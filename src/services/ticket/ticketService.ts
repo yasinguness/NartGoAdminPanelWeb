@@ -1,5 +1,6 @@
 import { api } from '../api';
 import type { SeatPlan, SeatPlanApplyResult } from '../../types/tickets/seatPlan';
+import type { BankTransferAdminSummary, EventPaymentMethod, EventPaymentSettings, TransferOrder } from '../../types/tickets/bankTransfer';
 import {
   TicketTypeResponse,
   CreateTicketTypeRequest,
@@ -123,6 +124,41 @@ export const ticketService = {
   // Admin seat map — zengin detay + stats
   getAdminSeatMap: async (eventId: string) => {
     const response = await api.get<ApiResponse<SeatMapResponse>>(`/tickets/admin/events/${eventId}/seat-map`);
+    return response.data;
+  },
+
+  // Havale/EFT ile satış (docs/plan/nartgo-etkinlik-havale-satisi.md)
+  /** Admin: bütün etkinliklerde onay bekleyen havale siparişleri (Dikkat isteyenler). */
+  getBankTransferAdminSummary: async (config?: Record<string, unknown>) => {
+    const response = await api.get<ApiResponse<BankTransferAdminSummary>>('/tickets/bank-transfer/admin/summary', config);
+    return response.data?.data ?? null;
+  },
+
+  getBankTransferSettings: async (eventId: string) => {
+    const response = await api.get<ApiResponse<EventPaymentSettings>>(`/tickets/bank-transfer/events/${eventId}/settings`);
+    return response.data;
+  },
+
+  updateBankTransferSettings: async (eventId: string, body: {
+    paymentMethod: EventPaymentMethod; iban?: string | null; accountHolder?: string | null;
+    bankName?: string | null; note?: string | null;
+  }) => {
+    const response = await api.put<ApiResponse<EventPaymentSettings>>(`/tickets/bank-transfer/events/${eventId}/settings`, body);
+    return response.data;
+  },
+
+  getPendingTransferOrders: async (eventId: string) => {
+    const response = await api.get<ApiResponse<TransferOrder[]>>(`/tickets/bank-transfer/events/${eventId}/orders`);
+    return response.data;
+  },
+
+  confirmTransferOrder: async (eventId: string, orderId: string) => {
+    const response = await api.post<ApiResponse<TransferOrder>>(`/tickets/bank-transfer/events/${eventId}/orders/${orderId}/confirm`, {});
+    return response.data;
+  },
+
+  rejectTransferOrder: async (eventId: string, orderId: string, reason?: string) => {
+    const response = await api.post<ApiResponse<TransferOrder>>(`/tickets/bank-transfer/events/${eventId}/orders/${orderId}/reject`, { reason: reason || null });
     return response.data;
   },
 

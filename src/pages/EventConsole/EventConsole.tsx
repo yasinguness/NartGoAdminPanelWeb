@@ -23,6 +23,7 @@ import {
   Notifications as NotifIcon,
   FileDownload as ExportIcon,
   Settings as SettingsIcon,
+  AccountBalance as BankIcon,
   Menu as MenuIcon,
   Circle as DotIcon,
   MoreVert as MoreIcon,
@@ -49,9 +50,10 @@ import StaffSection from './sections/StaffSection';
 import NotificationsSection from './sections/NotificationsSection';
 import ExportSection from './sections/ExportSection';
 import SettingsSection from './sections/SettingsSection';
+import BankTransferSection from './sections/BankTransferSection';
 import { SectionErrorBoundary } from './SectionErrorBoundary';
 
-type SectionKey = 'overview' | 'tickets' | 'seat-map' | 'sales' | 'orders' | 'check-in' | 'staff' | 'notifications' | 'export' | 'settings';
+type SectionKey = 'overview' | 'tickets' | 'seat-map' | 'sales' | 'orders' | 'bank-transfer' | 'check-in' | 'staff' | 'notifications' | 'export' | 'settings';
 
 interface NavItem {
   key: SectionKey;
@@ -66,6 +68,7 @@ const NAV_ITEMS: NavItem[] = [
   { key: 'seat-map', label: 'Koltuk Haritası', icon: <SeatIcon fontSize="small" />, group: 'ETKİNLİK' },
   { key: 'sales', label: 'Satış Raporu', icon: <SalesIcon fontSize="small" />, group: 'ETKİNLİK' },
   { key: 'orders', label: 'Siparişler & Katılımcılar', icon: <OrdersIcon fontSize="small" />, group: 'ETKİNLİK' },
+  { key: 'bank-transfer', label: 'Havale/EFT', icon: <BankIcon fontSize="small" />, group: 'ETKİNLİK' },
   { key: 'check-in', label: 'Giriş Kayıtları', icon: <CheckInIcon fontSize="small" />, group: 'KAPIDA' },
   { key: 'staff', label: 'Kapı Görevlileri', icon: <StaffIcon fontSize="small" />, group: 'KAPIDA' },
   { key: 'notifications', label: 'Bildirimler', icon: <NotifIcon fontSize="small" />, group: 'DİĞER' },
@@ -87,7 +90,7 @@ export default function EventConsole() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   // URL query param'dan aktif section'ı oku
-  const validSections: SectionKey[] = ['overview', 'tickets', 'seat-map', 'sales', 'orders', 'check-in', 'staff', 'notifications', 'export', 'settings'];
+  const validSections: SectionKey[] = ['overview', 'tickets', 'seat-map', 'sales', 'orders', 'bank-transfer', 'check-in', 'staff', 'notifications', 'export', 'settings'];
   const sectionFromUrl = searchParams.get('section') as SectionKey | null;
   const initialSection: SectionKey = sectionFromUrl && validSections.includes(sectionFromUrl) ? sectionFromUrl : 'overview';
 
@@ -313,6 +316,7 @@ export default function EventConsole() {
       'seat-map': { component: <SeatMapSection event={event} />, name: 'Koltuk Haritası' },
       'sales': { component: <SalesSection event={event} />, name: 'Satış Raporu' },
       'orders': { component: <OrdersSection event={event} />, name: 'Siparişler & Katılımcılar' },
+      'bank-transfer': { component: <BankTransferSection event={event} />, name: 'Havale/EFT' },
       'check-in': { component: <CheckInSection event={event} />, name: 'Giriş Kayıtları' },
       'staff': { component: <StaffSection event={event} />, name: 'Kapı Görevlileri' },
       'notifications': { component: <NotificationsSection event={event} />, name: 'Bildirimler' },

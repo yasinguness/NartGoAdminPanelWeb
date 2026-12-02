@@ -15,6 +15,7 @@ import { heritagePhotoService } from '../../services/heritagePhotoService';
 import { heritageMigrationService } from '../../services/heritageMigrationService';
 import { heritageVillageEditorService } from '../../services/heritageVillageEditorService';
 import { groupRoomService } from '../../services/groupRoomService';
+import { ticketService } from '../../services/ticket/ticketService';
 import { api } from '../../services/api';
 import { jobMonitorService } from '../../services/jobMonitor/jobMonitorService';
 
@@ -190,6 +191,18 @@ export default function AttentionPanel() {
       heritageVillageEditorService.list('requested', PANEL_REQ).then((e) =>
         push({ key: 'h-village-editor-requests', n: e.requested, title: 'Köy editörlüğü başvurusu',
           hint: 'onaylayın ya da reddedin', urgency: 'today', to: '/heritage/village-editors' })),
+
+      ticketService.getBankTransferAdminSummary(PANEL_REQ).then((s) => {
+        if (!s || !s.firstEventId) return;
+        const to = `/event-console/${s.firstEventId}?section=bank-transfer`;
+        const where = s.events > 1 ? `${s.events} etkinlikte; en acili ${s.firstEventName ?? 'etkinlik'}` : (s.firstEventName ?? '');
+        const lead = (tail: string) => (where ? `${where}; ${tail}` : tail.charAt(0).toLocaleUpperCase('tr-TR') + tail.slice(1));
+        // Havale/EFT: onaylanmayan sipariş süresi dolunca iptal olur (docs/plan/nartgo-etkinlik-havale-satisi.md).
+        push({ key: 'bt-expiring', n: s.expiringSoon, title: 'Süresi 12 saat içinde dolacak havale siparişi',
+          hint: lead('ödeme geldiyse onaylayın'), urgency: 'critical', to });
+        push({ key: 'bt-awaiting', n: s.awaiting - s.expiringSoon, title: 'Onay bekleyen havale siparişi',
+          hint: lead('ödeme hesaba geçince onaylayın'), urgency: 'today', to });
+      }),
 
       // Sohbet odaları: şikâyet alan mesaj, konu ya da yorum; üç kişiden şikâyet alan zaten gizli (docs/plan/nartgo-sohbet-odalari.md).
       groupRoomService.reportCount(PANEL_REQ).then((n) =>

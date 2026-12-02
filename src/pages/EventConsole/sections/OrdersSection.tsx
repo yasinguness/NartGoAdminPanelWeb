@@ -49,6 +49,8 @@ const STATUS_COLORS: Record<string, 'success' | 'warning' | 'error' | 'default'>
   CANCELLED: 'default',
   REFUNDED: 'error',
   PAYMENT_FAILED: 'error',
+  AWAITING_TRANSFER: 'warning',
+  EXPIRED: 'default',
 };
 
 const STATUS_LABEL: Record<string, string> = {
@@ -58,6 +60,8 @@ const STATUS_LABEL: Record<string, string> = {
   CANCELLED: 'İptal',
   REFUNDED: 'İade',
   PAYMENT_FAILED: 'Başarısız',
+  AWAITING_TRANSFER: 'Havale Bekleniyor',
+  EXPIRED: 'Süresi Doldu',
 };
 
 const FILTERS = [

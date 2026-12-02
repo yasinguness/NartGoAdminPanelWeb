@@ -21,6 +21,7 @@ const STATUS_COLORS: Record<string, 'success' | 'warning' | 'error' | 'default'>
   REFUNDED: 'error',
   PAYMENT_FAILED: 'error',
   EXPIRED: 'default',
+  AWAITING_TRANSFER: 'warning',
 };
 
 const STATUS_LABEL: Record<string, string> = {
@@ -32,6 +33,7 @@ const STATUS_LABEL: Record<string, string> = {
   REFUNDED: 'İade',
   PAYMENT_FAILED: 'Başarısız',
   EXPIRED: 'Süresi Doldu',
+  AWAITING_TRANSFER: 'Havale Bekleniyor',
 };
 
 export default function OrdersList({ rows, currency = 'TRY', loading }: Props) {

@@ -26,6 +26,8 @@ export enum OrderStatus {
   REFUNDED = 'REFUNDED',
   CANCELLED = 'CANCELLED',
   EXPIRED = 'EXPIRED',
+  /** Havale/EFT bekliyor: etkinlik sahibinin onayına kadar bilet yok. */
+  AWAITING_TRANSFER = 'AWAITING_TRANSFER',
 }
 
 // Bilet Kategorisi (Doküman: Bilet Türleri)

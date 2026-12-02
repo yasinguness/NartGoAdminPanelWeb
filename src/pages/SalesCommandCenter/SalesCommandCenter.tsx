@@ -29,6 +29,7 @@ const STATUS: Record<string, { label: string; color: string; icon: React.ReactNo
   PENDING:          { label: 'Bekliyor',          color: '#64748b', icon: <PendingIcon sx={{ fontSize: 14 }} /> },
   CHECKOUT_CREATED: { label: 'Ödeme Bekleniyor',  color: '#64748b', icon: <PendingIcon sx={{ fontSize: 14 }} /> },
   PAYMENT_FAILED:   { label: 'Ödeme Başarısız',   color: '#ef4444', icon: <WarningIcon sx={{ fontSize: 14 }} /> },
+  AWAITING_TRANSFER:{ label: 'Havale Bekleniyor', color: '#b08d2e', icon: <PendingIcon sx={{ fontSize: 14 }} /> },
 };
 
 const LIFECYCLE_TR: Record<string, string> = {
