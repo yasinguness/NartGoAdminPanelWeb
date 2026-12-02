@@ -1,4 +1,5 @@
 import { api } from '../api';
+import type { SeatPlan, SeatPlanApplyResult } from '../../types/tickets/seatPlan';
 import {
   TicketTypeResponse,
   CreateTicketTypeRequest,
@@ -122,6 +123,22 @@ export const ticketService = {
   // Admin seat map — zengin detay + stats
   getAdminSeatMap: async (eventId: string) => {
     const response = await api.get<ApiResponse<SeatMapResponse>>(`/tickets/admin/events/${eventId}/seat-map`);
+    return response.data;
+  },
+
+  // Koordinatlı salon planı (docs/plan/nartgo-koltuk-duzeni-mobil.md)
+  getSeatPlan: async (eventId: string) => {
+    const response = await api.get<ApiResponse<{ plan: SeatPlan | null; designer: Record<string, any> | null } | null>>(
+      `/tickets/admin/events/${eventId}/seat-plan`);
+    return response.data;
+  },
+
+  applySeatPlan: async (eventId: string, plan: SeatPlan, categoryTicketTypes: Record<string, string>,
+                        designer: Record<string, unknown> | null = null) => {
+    const response = await api.put<ApiResponse<SeatPlanApplyResult>>(
+      `/tickets/admin/events/${eventId}/seat-plan`,
+      { plan, categoryTicketTypes, designer }
+    );
     return response.data;
   },
 

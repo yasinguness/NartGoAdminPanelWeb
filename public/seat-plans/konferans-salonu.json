@@ -1,0 +1,5381 @@
+{
+ "version": 2,
+ "name": "Konferans Salonu",
+ "width": 62.85,
+ "height": 30.08,
+ "stage": {
+  "label": "Sahne",
+  "x": 20.93,
+  "y": 27.58,
+  "w": 20,
+  "h": 1.6
+ },
+ "categories": [
+  {
+   "name": "Salon",
+   "color": "#2E6B4A"
+  },
+  {
+   "name": "Balkon",
+   "color": "#B08D2E"
+  }
+ ],
+ "labels": [
+  {
+   "text": "A",
+   "x": 10.77,
+   "y": 25.38,
+   "kind": "row"
+  },
+  {
+   "text": "A",
+   "x": 19.77,
+   "y": 25.38,
+   "kind": "row"
+  },
+  {
+   "text": "A",
+   "x": 43.57,
+   "y": 25.38,
+   "kind": "row"
+  },
+  {
+   "text": "A",
+   "x": 53.73,
+   "y": 25.38,
+   "kind": "row"
+  },
+  {
+   "text": "B",
+   "x": 9.45,
+   "y": 24.06,
+   "kind": "row"
+  },
+  {
+   "text": "B",
+   "x": 19.45,
+   "y": 24.06,
+   "kind": "row"
+  },
+  {
+   "text": "B",
+   "x": 44.21,
+   "y": 24.06,
+   "kind": "row"
+  },
+  {
+   "text": "B",
+   "x": 54.83,
+   "y": 24.06,
+   "kind": "row"
+  },
+  {
+   "text": "C",
+   "x": 8.74,
+   "y": 22.74,
+   "kind": "row"
+  },
+  {
+   "text": "C",
+   "x": 18.74,
+   "y": 22.74,
+   "kind": "row"
+  },
+  {
+   "text": "C",
+   "x": 44.7,
+   "y": 22.74,
+   "kind": "row"
+  },
+  {
+   "text": "C",
+   "x": 55.29,
+   "y": 22.74,
+   "kind": "row"
+  },
+  {
+   "text": "D",
+   "x": 8.33,
+   "y": 21.42,
+   "kind": "row"
+  },
+  {
+   "text": "D",
+   "x": 18.33,
+   "y": 21.42,
+   "kind": "row"
+  },
+  {
+   "text": "D",
+   "x": 45.3,
+   "y": 21.42,
+   "kind": "row"
+  },
+  {
+   "text": "D",
+   "x": 55.79,
+   "y": 21.42,
+   "kind": "row"
+  },
+  {
+   "text": "E",
+   "x": 7.93,
+   "y": 20.1,
+   "kind": "row"
+  },
+  {
+   "text": "E",
+   "x": 17.93,
+   "y": 20.1,
+   "kind": "row"
+  },
+  {
+   "text": "E",
+   "x": 45.89,
+   "y": 20.1,
+   "kind": "row"
+  },
+  {
+   "text": "E",
+   "x": 56.2,
+   "y": 20.1,
+   "kind": "row"
+  },
+  {
+   "text": "F",
+   "x": 7.32,
+   "y": 18.78,
+   "kind": "row"
+  },
+  {
+   "text": "F",
+   "x": 17.32,
+   "y": 18.78,
+   "kind": "row"
+  },
+  {
+   "text": "F",
+   "x": 46.48,
+   "y": 18.78,
+   "kind": "row"
+  },
+  {
+   "text": "F",
+   "x": 56.51,
+   "y": 18.78,
+   "kind": "row"
+  },
+  {
+   "text": "G",
+   "x": 5.79,
+   "y": 17.56,
+   "kind": "row"
+  },
+  {
+   "text": "G",
+   "x": 16.79,
+   "y": 17.56,
+   "kind": "row"
+  },
+  {
+   "text": "G",
+   "x": 46.77,
+   "y": 17.56,
+   "kind": "row"
+  },
+  {
+   "text": "G",
+   "x": 58.11,
+   "y": 17.56,
+   "kind": "row"
+  },
+  {
+   "text": "H",
+   "x": 5.39,
+   "y": 16.24,
+   "kind": "row"
+  },
+  {
+   "text": "H",
+   "x": 16.39,
+   "y": 16.24,
+   "kind": "row"
+  },
+  {
+   "text": "H",
+   "x": 47.37,
+   "y": 16.24,
+   "kind": "row"
+  },
+  {
+   "text": "H",
+   "x": 58.62,
+   "y": 16.24,
+   "kind": "row"
+  },
+  {
+   "text": "J",
+   "x": 4.93,
+   "y": 15.03,
+   "kind": "row"
+  },
+  {
+   "text": "J",
+   "x": 15.93,
+   "y": 15.03,
+   "kind": "row"
+  },
+  {
+   "text": "J",
+   "x": 47.96,
+   "y": 15.03,
+   "kind": "row"
+  },
+  {
+   "text": "J",
+   "x": 59.23,
+   "y": 15.03,
+   "kind": "row"
+  },
+  {
+   "text": "K",
+   "x": 4.27,
+   "y": 13.71,
+   "kind": "row"
+  },
+  {
+   "text": "K",
+   "x": 15.27,
+   "y": 13.71,
+   "kind": "row"
+  },
+  {
+   "text": "K",
+   "x": 48.45,
+   "y": 13.71,
+   "kind": "row"
+  },
+  {
+   "text": "K",
+   "x": 59.64,
+   "y": 13.71,
+   "kind": "row"
+  },
+  {
+   "text": "L",
+   "x": 2.95,
+   "y": 12.49,
+   "kind": "row"
+  },
+  {
+   "text": "L",
+   "x": 14.95,
+   "y": 12.49,
+   "kind": "row"
+  },
+  {
+   "text": "L",
+   "x": 49.05,
+   "y": 12.49,
+   "kind": "row"
+  },
+  {
+   "text": "L",
+   "x": 61.04,
+   "y": 12.49,
+   "kind": "row"
+  },
+  {
+   "text": "M",
+   "x": 2.55,
+   "y": 11.27,
+   "kind": "row"
+  },
+  {
+   "text": "M",
+   "x": 14.55,
+   "y": 11.27,
+   "kind": "row"
+  },
+  {
+   "text": "M",
+   "x": 24.64,
+   "y": 11.27,
+   "kind": "row"
+  },
+  {
+   "text": "M",
+   "x": 37.79,
+   "y": 11.27,
+   "kind": "row"
+  },
+  {
+   "text": "M",
+   "x": 48.09,
+   "y": 11.27,
+   "kind": "row"
+  },
+  {
+   "text": "M",
+   "x": 61.35,
+   "y": 11.27,
+   "kind": "row"
+  },
+  {
+   "text": "N",
+   "x": 2.95,
+   "y": 10.0,
+   "kind": "row"
+  },
+  {
+   "text": "N",
+   "x": 13.95,
+   "y": 10.0,
+   "kind": "row"
+  },
+  {
+   "text": "N",
+   "x": 23.24,
+   "y": 10.0,
+   "kind": "row"
+  },
+  {
+   "text": "N",
+   "x": 25.29,
+   "y": 10.0,
+   "kind": "row"
+  },
+  {
+   "text": "N",
+   "x": 38.29,
+   "y": 10.0,
+   "kind": "row"
+  },
+  {
+   "text": "N",
+   "x": 40.52,
+   "y": 10.0,
+   "kind": "row"
+  },
+  {
+   "text": "N",
+   "x": 48.52,
+   "y": 10.0,
+   "kind": "row"
+  },
+  {
+   "text": "N",
+   "x": 60.75,
+   "y": 10.0,
+   "kind": "row"
+  },
+  {
+   "text": "O",
+   "x": 1.53,
+   "y": 8.73,
+   "kind": "row"
+  },
+  {
+   "text": "O",
+   "x": 12.53,
+   "y": 8.73,
+   "kind": "row"
+  },
+  {
+   "text": "O",
+   "x": 14.83,
+   "y": 8.73,
+   "kind": "row"
+  },
+  {
+   "text": "O",
+   "x": 23.83,
+   "y": 8.73,
+   "kind": "row"
+  },
+  {
+   "text": "O",
+   "x": 39.91,
+   "y": 8.73,
+   "kind": "row"
+  },
+  {
+   "text": "O",
+   "x": 48.91,
+   "y": 8.73,
+   "kind": "row"
+  },
+  {
+   "text": "O",
+   "x": 61.26,
+   "y": 8.73,
+   "kind": "row"
+  },
+  {
+   "text": "P",
+   "x": 1.12,
+   "y": 7.51,
+   "kind": "row"
+  },
+  {
+   "text": "P",
+   "x": 13.12,
+   "y": 7.51,
+   "kind": "row"
+  },
+  {
+   "text": "P",
+   "x": 49.35,
+   "y": 7.51,
+   "kind": "row"
+  },
+  {
+   "text": "P",
+   "x": 61.35,
+   "y": 7.51,
+   "kind": "row"
+  },
+  {
+   "text": "S Balkon",
+   "x": 12.99,
+   "y": 0.61,
+   "kind": "area"
+  },
+  {
+   "text": "R Balkon",
+   "x": 48.73,
+   "y": 0.61,
+   "kind": "area"
+  }
+ ],
+ "seats": [
+  {
+   "row": "A",
+   "number": 1,
+   "x": 11.77,
+   "y": 25.38,
+   "category": "Salon"
+  },
+  {
+   "row": "A",
+   "number": 2,
+   "x": 12.77,
+   "y": 25.38,
+   "category": "Salon"
+  },
+  {
+   "row": "A",
+   "number": 3,
+   "x": 13.77,
+   "y": 25.38,
+   "category": "Salon"
+  },
+  {
+   "row": "A",
+   "number": 4,
+   "x": 14.77,
+   "y": 25.38,
+   "category": "Salon"
+  },
+  {
+   "row": "A",
+   "number": 5,
+   "x": 15.77,
+   "y": 25.38,
+   "category": "Salon"
+  },
+  {
+   "row": "A",
+   "number": 6,
+   "x": 16.77,
+   "y": 25.38,
+   "category": "Salon"
+  },
+  {
+   "row": "A",
+   "number": 7,
+   "x": 17.77,
+   "y": 25.38,
+   "category": "Salon"
+  },
+  {
+   "row": "A",
+   "number": 8,
+   "x": 18.77,
+   "y": 25.38,
+   "category": "Salon"
+  },
+  {
+   "row": "A",
+   "number": 9,
+   "x": 21.57,
+   "y": 25.38,
+   "category": "Salon"
+  },
+  {
+   "row": "A",
+   "number": 10,
+   "x": 22.57,
+   "y": 25.38,
+   "category": "Salon"
+  },
+  {
+   "row": "A",
+   "number": 11,
+   "x": 23.57,
+   "y": 25.38,
+   "category": "Salon"
+  },
+  {
+   "row": "A",
+   "number": 12,
+   "x": 24.57,
+   "y": 25.38,
+   "category": "Salon"
+  },
+  {
+   "row": "A",
+   "number": 13,
+   "x": 25.57,
+   "y": 25.38,
+   "category": "Salon"
+  },
+  {
+   "row": "A",
+   "number": 14,
+   "x": 26.57,
+   "y": 25.38,
+   "category": "Salon"
+  },
+  {
+   "row": "A",
+   "number": 15,
+   "x": 27.57,
+   "y": 25.38,
+   "category": "Salon"
+  },
+  {
+   "row": "A",
+   "number": 16,
+   "x": 28.57,
+   "y": 25.38,
+   "category": "Salon"
+  },
+  {
+   "row": "A",
+   "number": 17,
+   "x": 29.57,
+   "y": 25.38,
+   "category": "Salon"
+  },
+  {
+   "row": "A",
+   "number": 18,
+   "x": 30.57,
+   "y": 25.38,
+   "category": "Salon"
+  },
+  {
+   "row": "A",
+   "number": 19,
+   "x": 31.57,
+   "y": 25.38,
+   "category": "Salon"
+  },
+  {
+   "row": "A",
+   "number": 20,
+   "x": 32.57,
+   "y": 25.38,
+   "category": "Salon"
+  },
+  {
+   "row": "A",
+   "number": 21,
+   "x": 33.57,
+   "y": 25.38,
+   "category": "Salon"
+  },
+  {
+   "row": "A",
+   "number": 22,
+   "x": 34.57,
+   "y": 25.38,
+   "category": "Salon"
+  },
+  {
+   "row": "A",
+   "number": 23,
+   "x": 35.57,
+   "y": 25.38,
+   "category": "Salon"
+  },
+  {
+   "row": "A",
+   "number": 24,
+   "x": 36.57,
+   "y": 25.38,
+   "category": "Salon"
+  },
+  {
+   "row": "A",
+   "number": 25,
+   "x": 37.57,
+   "y": 25.38,
+   "category": "Salon"
+  },
+  {
+   "row": "A",
+   "number": 26,
+   "x": 38.57,
+   "y": 25.38,
+   "category": "Salon"
+  },
+  {
+   "row": "A",
+   "number": 27,
+   "x": 39.57,
+   "y": 25.38,
+   "category": "Salon"
+  },
+  {
+   "row": "A",
+   "number": 28,
+   "x": 40.57,
+   "y": 25.38,
+   "category": "Salon"
+  },
+  {
+   "row": "A",
+   "number": 29,
+   "x": 41.57,
+   "y": 25.38,
+   "category": "Salon"
+  },
+  {
+   "row": "A",
+   "number": 30,
+   "x": 42.57,
+   "y": 25.38,
+   "category": "Salon"
+  },
+  {
+   "row": "A",
+   "number": 31,
+   "x": 45.73,
+   "y": 25.38,
+   "category": "Salon"
+  },
+  {
+   "row": "A",
+   "number": 32,
+   "x": 46.73,
+   "y": 25.38,
+   "category": "Salon"
+  },
+  {
+   "row": "A",
+   "number": 33,
+   "x": 47.73,
+   "y": 25.38,
+   "category": "Salon"
+  },
+  {
+   "row": "A",
+   "number": 34,
+   "x": 48.73,
+   "y": 25.38,
+   "category": "Salon"
+  },
+  {
+   "row": "A",
+   "number": 35,
+   "x": 49.73,
+   "y": 25.38,
+   "category": "Salon"
+  },
+  {
+   "row": "A",
+   "number": 36,
+   "x": 50.73,
+   "y": 25.38,
+   "category": "Salon"
+  },
+  {
+   "row": "A",
+   "number": 37,
+   "x": 51.73,
+   "y": 25.38,
+   "category": "Salon"
+  },
+  {
+   "row": "A",
+   "number": 38,
+   "x": 52.73,
+   "y": 25.38,
+   "category": "Salon"
+  },
+  {
+   "row": "B",
+   "number": 1,
+   "x": 10.45,
+   "y": 24.06,
+   "category": "Salon"
+  },
+  {
+   "row": "B",
+   "number": 2,
+   "x": 11.45,
+   "y": 24.06,
+   "category": "Salon"
+  },
+  {
+   "row": "B",
+   "number": 3,
+   "x": 12.45,
+   "y": 24.06,
+   "category": "Salon"
+  },
+  {
+   "row": "B",
+   "number": 4,
+   "x": 13.45,
+   "y": 24.06,
+   "category": "Salon"
+  },
+  {
+   "row": "B",
+   "number": 5,
+   "x": 14.45,
+   "y": 24.06,
+   "category": "Salon"
+  },
+  {
+   "row": "B",
+   "number": 6,
+   "x": 15.45,
+   "y": 24.06,
+   "category": "Salon"
+  },
+  {
+   "row": "B",
+   "number": 7,
+   "x": 16.45,
+   "y": 24.06,
+   "category": "Salon"
+  },
+  {
+   "row": "B",
+   "number": 8,
+   "x": 17.45,
+   "y": 24.06,
+   "category": "Salon"
+  },
+  {
+   "row": "B",
+   "number": 9,
+   "x": 18.45,
+   "y": 24.06,
+   "category": "Salon"
+  },
+  {
+   "row": "B",
+   "number": 10,
+   "x": 21.21,
+   "y": 24.06,
+   "category": "Salon"
+  },
+  {
+   "row": "B",
+   "number": 11,
+   "x": 22.21,
+   "y": 24.06,
+   "category": "Salon"
+  },
+  {
+   "row": "B",
+   "number": 12,
+   "x": 23.21,
+   "y": 24.06,
+   "category": "Salon"
+  },
+  {
+   "row": "B",
+   "number": 13,
+   "x": 24.21,
+   "y": 24.06,
+   "category": "Salon"
+  },
+  {
+   "row": "B",
+   "number": 14,
+   "x": 25.21,
+   "y": 24.06,
+   "category": "Salon"
+  },
+  {
+   "row": "B",
+   "number": 15,
+   "x": 26.21,
+   "y": 24.06,
+   "category": "Salon"
+  },
+  {
+   "row": "B",
+   "number": 16,
+   "x": 27.21,
+   "y": 24.06,
+   "category": "Salon"
+  },
+  {
+   "row": "B",
+   "number": 17,
+   "x": 28.21,
+   "y": 24.06,
+   "category": "Salon"
+  },
+  {
+   "row": "B",
+   "number": 18,
+   "x": 29.21,
+   "y": 24.06,
+   "category": "Salon"
+  },
+  {
+   "row": "B",
+   "number": 19,
+   "x": 30.21,
+   "y": 24.06,
+   "category": "Salon"
+  },
+  {
+   "row": "B",
+   "number": 20,
+   "x": 31.21,
+   "y": 24.06,
+   "category": "Salon"
+  },
+  {
+   "row": "B",
+   "number": 21,
+   "x": 32.21,
+   "y": 24.06,
+   "category": "Salon"
+  },
+  {
+   "row": "B",
+   "number": 22,
+   "x": 33.21,
+   "y": 24.06,
+   "category": "Salon"
+  },
+  {
+   "row": "B",
+   "number": 23,
+   "x": 34.21,
+   "y": 24.06,
+   "category": "Salon"
+  },
+  {
+   "row": "B",
+   "number": 24,
+   "x": 35.21,
+   "y": 24.06,
+   "category": "Salon"
+  },
+  {
+   "row": "B",
+   "number": 25,
+   "x": 36.21,
+   "y": 24.06,
+   "category": "Salon"
+  },
+  {
+   "row": "B",
+   "number": 26,
+   "x": 37.21,
+   "y": 24.06,
+   "category": "Salon"
+  },
+  {
+   "row": "B",
+   "number": 27,
+   "x": 38.21,
+   "y": 24.06,
+   "category": "Salon"
+  },
+  {
+   "row": "B",
+   "number": 28,
+   "x": 39.21,
+   "y": 24.06,
+   "category": "Salon"
+  },
+  {
+   "row": "B",
+   "number": 29,
+   "x": 40.21,
+   "y": 24.06,
+   "category": "Salon"
+  },
+  {
+   "row": "B",
+   "number": 30,
+   "x": 41.21,
+   "y": 24.06,
+   "category": "Salon"
+  },
+  {
+   "row": "B",
+   "number": 31,
+   "x": 42.21,
+   "y": 24.06,
+   "category": "Salon"
+  },
+  {
+   "row": "B",
+   "number": 32,
+   "x": 43.21,
+   "y": 24.06,
+   "category": "Salon"
+  },
+  {
+   "row": "B",
+   "number": 33,
+   "x": 45.83,
+   "y": 24.06,
+   "category": "Salon"
+  },
+  {
+   "row": "B",
+   "number": 34,
+   "x": 46.83,
+   "y": 24.06,
+   "category": "Salon"
+  },
+  {
+   "row": "B",
+   "number": 35,
+   "x": 47.83,
+   "y": 24.06,
+   "category": "Salon"
+  },
+  {
+   "row": "B",
+   "number": 36,
+   "x": 48.83,
+   "y": 24.06,
+   "category": "Salon"
+  },
+  {
+   "row": "B",
+   "number": 37,
+   "x": 49.83,
+   "y": 24.06,
+   "category": "Salon"
+  },
+  {
+   "row": "B",
+   "number": 38,
+   "x": 50.83,
+   "y": 24.06,
+   "category": "Salon"
+  },
+  {
+   "row": "B",
+   "number": 39,
+   "x": 51.83,
+   "y": 24.06,
+   "category": "Salon"
+  },
+  {
+   "row": "B",
+   "number": 40,
+   "x": 52.83,
+   "y": 24.06,
+   "category": "Salon"
+  },
+  {
+   "row": "B",
+   "number": 41,
+   "x": 53.83,
+   "y": 24.06,
+   "category": "Salon"
+  },
+  {
+   "row": "C",
+   "number": 1,
+   "x": 9.74,
+   "y": 22.74,
+   "category": "Salon"
+  },
+  {
+   "row": "C",
+   "number": 2,
+   "x": 10.74,
+   "y": 22.74,
+   "category": "Salon"
+  },
+  {
+   "row": "C",
+   "number": 3,
+   "x": 11.74,
+   "y": 22.74,
+   "category": "Salon"
+  },
+  {
+   "row": "C",
+   "number": 4,
+   "x": 12.74,
+   "y": 22.74,
+   "category": "Salon"
+  },
+  {
+   "row": "C",
+   "number": 5,
+   "x": 13.74,
+   "y": 22.74,
+   "category": "Salon"
+  },
+  {
+   "row": "C",
+   "number": 6,
+   "x": 14.74,
+   "y": 22.74,
+   "category": "Salon"
+  },
+  {
+   "row": "C",
+   "number": 7,
+   "x": 15.74,
+   "y": 22.74,
+   "category": "Salon"
+  },
+  {
+   "row": "C",
+   "number": 8,
+   "x": 16.74,
+   "y": 22.74,
+   "category": "Salon"
+  },
+  {
+   "row": "C",
+   "number": 9,
+   "x": 17.74,
+   "y": 22.74,
+   "category": "Salon"
+  },
+  {
+   "row": "C",
+   "number": 10,
+   "x": 20.7,
+   "y": 22.74,
+   "category": "Salon"
+  },
+  {
+   "row": "C",
+   "number": 11,
+   "x": 21.7,
+   "y": 22.74,
+   "category": "Salon"
+  },
+  {
+   "row": "C",
+   "number": 12,
+   "x": 22.7,
+   "y": 22.74,
+   "category": "Salon"
+  },
+  {
+   "row": "C",
+   "number": 13,
+   "x": 23.7,
+   "y": 22.74,
+   "category": "Salon"
+  },
+  {
+   "row": "C",
+   "number": 14,
+   "x": 24.7,
+   "y": 22.74,
+   "category": "Salon"
+  },
+  {
+   "row": "C",
+   "number": 15,
+   "x": 25.7,
+   "y": 22.74,
+   "category": "Salon"
+  },
+  {
+   "row": "C",
+   "number": 16,
+   "x": 26.7,
+   "y": 22.74,
+   "category": "Salon"
+  },
+  {
+   "row": "C",
+   "number": 17,
+   "x": 27.7,
+   "y": 22.74,
+   "category": "Salon"
+  },
+  {
+   "row": "C",
+   "number": 18,
+   "x": 28.7,
+   "y": 22.74,
+   "category": "Salon"
+  },
+  {
+   "row": "C",
+   "number": 19,
+   "x": 29.7,
+   "y": 22.74,
+   "category": "Salon"
+  },
+  {
+   "row": "C",
+   "number": 20,
+   "x": 30.7,
+   "y": 22.74,
+   "category": "Salon"
+  },
+  {
+   "row": "C",
+   "number": 21,
+   "x": 31.7,
+   "y": 22.74,
+   "category": "Salon"
+  },
+  {
+   "row": "C",
+   "number": 22,
+   "x": 32.7,
+   "y": 22.74,
+   "category": "Salon"
+  },
+  {
+   "row": "C",
+   "number": 23,
+   "x": 33.7,
+   "y": 22.74,
+   "category": "Salon"
+  },
+  {
+   "row": "C",
+   "number": 24,
+   "x": 34.7,
+   "y": 22.74,
+   "category": "Salon"
+  },
+  {
+   "row": "C",
+   "number": 25,
+   "x": 35.7,
+   "y": 22.74,
+   "category": "Salon"
+  },
+  {
+   "row": "C",
+   "number": 26,
+   "x": 36.7,
+   "y": 22.74,
+   "category": "Salon"
+  },
+  {
+   "row": "C",
+   "number": 27,
+   "x": 37.7,
+   "y": 22.74,
+   "category": "Salon"
+  },
+  {
+   "row": "C",
+   "number": 28,
+   "x": 38.7,
+   "y": 22.74,
+   "category": "Salon"
+  },
+  {
+   "row": "C",
+   "number": 29,
+   "x": 39.7,
+   "y": 22.74,
+   "category": "Salon"
+  },
+  {
+   "row": "C",
+   "number": 30,
+   "x": 40.7,
+   "y": 22.74,
+   "category": "Salon"
+  },
+  {
+   "row": "C",
+   "number": 31,
+   "x": 41.7,
+   "y": 22.74,
+   "category": "Salon"
+  },
+  {
+   "row": "C",
+   "number": 32,
+   "x": 42.7,
+   "y": 22.74,
+   "category": "Salon"
+  },
+  {
+   "row": "C",
+   "number": 33,
+   "x": 43.7,
+   "y": 22.74,
+   "category": "Salon"
+  },
+  {
+   "row": "C",
+   "number": 34,
+   "x": 46.29,
+   "y": 22.74,
+   "category": "Salon"
+  },
+  {
+   "row": "C",
+   "number": 35,
+   "x": 47.29,
+   "y": 22.74,
+   "category": "Salon"
+  },
+  {
+   "row": "C",
+   "number": 36,
+   "x": 48.29,
+   "y": 22.74,
+   "category": "Salon"
+  },
+  {
+   "row": "C",
+   "number": 37,
+   "x": 49.29,
+   "y": 22.74,
+   "category": "Salon"
+  },
+  {
+   "row": "C",
+   "number": 38,
+   "x": 50.29,
+   "y": 22.74,
+   "category": "Salon"
+  },
+  {
+   "row": "C",
+   "number": 39,
+   "x": 51.29,
+   "y": 22.74,
+   "category": "Salon"
+  },
+  {
+   "row": "C",
+   "number": 40,
+   "x": 52.29,
+   "y": 22.74,
+   "category": "Salon"
+  },
+  {
+   "row": "C",
+   "number": 41,
+   "x": 53.29,
+   "y": 22.74,
+   "category": "Salon"
+  },
+  {
+   "row": "C",
+   "number": 42,
+   "x": 54.29,
+   "y": 22.74,
+   "category": "Salon"
+  },
+  {
+   "row": "D",
+   "number": 1,
+   "x": 9.33,
+   "y": 21.42,
+   "category": "Salon"
+  },
+  {
+   "row": "D",
+   "number": 2,
+   "x": 10.33,
+   "y": 21.42,
+   "category": "Salon"
+  },
+  {
+   "row": "D",
+   "number": 3,
+   "x": 11.33,
+   "y": 21.42,
+   "category": "Salon"
+  },
+  {
+   "row": "D",
+   "number": 4,
+   "x": 12.33,
+   "y": 21.42,
+   "category": "Salon"
+  },
+  {
+   "row": "D",
+   "number": 5,
+   "x": 13.33,
+   "y": 21.42,
+   "category": "Salon"
+  },
+  {
+   "row": "D",
+   "number": 6,
+   "x": 14.33,
+   "y": 21.42,
+   "category": "Salon"
+  },
+  {
+   "row": "D",
+   "number": 7,
+   "x": 15.33,
+   "y": 21.42,
+   "category": "Salon"
+  },
+  {
+   "row": "D",
+   "number": 8,
+   "x": 16.33,
+   "y": 21.42,
+   "category": "Salon"
+  },
+  {
+   "row": "D",
+   "number": 9,
+   "x": 17.33,
+   "y": 21.42,
+   "category": "Salon"
+  },
+  {
+   "row": "D",
+   "number": 10,
+   "x": 20.3,
+   "y": 21.42,
+   "category": "Salon"
+  },
+  {
+   "row": "D",
+   "number": 11,
+   "x": 21.3,
+   "y": 21.42,
+   "category": "Salon"
+  },
+  {
+   "row": "D",
+   "number": 12,
+   "x": 22.3,
+   "y": 21.42,
+   "category": "Salon"
+  },
+  {
+   "row": "D",
+   "number": 13,
+   "x": 23.3,
+   "y": 21.42,
+   "category": "Salon"
+  },
+  {
+   "row": "D",
+   "number": 14,
+   "x": 24.3,
+   "y": 21.42,
+   "category": "Salon"
+  },
+  {
+   "row": "D",
+   "number": 15,
+   "x": 25.3,
+   "y": 21.42,
+   "category": "Salon"
+  },
+  {
+   "row": "D",
+   "number": 16,
+   "x": 26.3,
+   "y": 21.42,
+   "category": "Salon"
+  },
+  {
+   "row": "D",
+   "number": 17,
+   "x": 27.3,
+   "y": 21.42,
+   "category": "Salon"
+  },
+  {
+   "row": "D",
+   "number": 18,
+   "x": 28.3,
+   "y": 21.42,
+   "category": "Salon"
+  },
+  {
+   "row": "D",
+   "number": 19,
+   "x": 29.3,
+   "y": 21.42,
+   "category": "Salon"
+  },
+  {
+   "row": "D",
+   "number": 20,
+   "x": 30.3,
+   "y": 21.42,
+   "category": "Salon"
+  },
+  {
+   "row": "D",
+   "number": 21,
+   "x": 31.3,
+   "y": 21.42,
+   "category": "Salon"
+  },
+  {
+   "row": "D",
+   "number": 22,
+   "x": 32.3,
+   "y": 21.42,
+   "category": "Salon"
+  },
+  {
+   "row": "D",
+   "number": 23,
+   "x": 33.3,
+   "y": 21.42,
+   "category": "Salon"
+  },
+  {
+   "row": "D",
+   "number": 24,
+   "x": 34.3,
+   "y": 21.42,
+   "category": "Salon"
+  },
+  {
+   "row": "D",
+   "number": 25,
+   "x": 35.3,
+   "y": 21.42,
+   "category": "Salon"
+  },
+  {
+   "row": "D",
+   "number": 26,
+   "x": 36.3,
+   "y": 21.42,
+   "category": "Salon"
+  },
+  {
+   "row": "D",
+   "number": 27,
+   "x": 37.3,
+   "y": 21.42,
+   "category": "Salon"
+  },
+  {
+   "row": "D",
+   "number": 28,
+   "x": 38.3,
+   "y": 21.42,
+   "category": "Salon"
+  },
+  {
+   "row": "D",
+   "number": 29,
+   "x": 39.3,
+   "y": 21.42,
+   "category": "Salon"
+  },
+  {
+   "row": "D",
+   "number": 30,
+   "x": 40.3,
+   "y": 21.42,
+   "category": "Salon"
+  },
+  {
+   "row": "D",
+   "number": 31,
+   "x": 41.3,
+   "y": 21.42,
+   "category": "Salon"
+  },
+  {
+   "row": "D",
+   "number": 32,
+   "x": 42.3,
+   "y": 21.42,
+   "category": "Salon"
+  },
+  {
+   "row": "D",
+   "number": 33,
+   "x": 43.3,
+   "y": 21.42,
+   "category": "Salon"
+  },
+  {
+   "row": "D",
+   "number": 34,
+   "x": 44.3,
+   "y": 21.42,
+   "category": "Salon"
+  },
+  {
+   "row": "D",
+   "number": 35,
+   "x": 46.79,
+   "y": 21.42,
+   "category": "Salon"
+  },
+  {
+   "row": "D",
+   "number": 36,
+   "x": 47.79,
+   "y": 21.42,
+   "category": "Salon"
+  },
+  {
+   "row": "D",
+   "number": 37,
+   "x": 48.79,
+   "y": 21.42,
+   "category": "Salon"
+  },
+  {
+   "row": "D",
+   "number": 38,
+   "x": 49.79,
+   "y": 21.42,
+   "category": "Salon"
+  },
+  {
+   "row": "D",
+   "number": 39,
+   "x": 50.79,
+   "y": 21.42,
+   "category": "Salon"
+  },
+  {
+   "row": "D",
+   "number": 40,
+   "x": 51.79,
+   "y": 21.42,
+   "category": "Salon"
+  },
+  {
+   "row": "D",
+   "number": 41,
+   "x": 52.79,
+   "y": 21.42,
+   "category": "Salon"
+  },
+  {
+   "row": "D",
+   "number": 42,
+   "x": 53.79,
+   "y": 21.42,
+   "category": "Salon"
+  },
+  {
+   "row": "D",
+   "number": 43,
+   "x": 54.79,
+   "y": 21.42,
+   "category": "Salon"
+  },
+  {
+   "row": "E",
+   "number": 1,
+   "x": 8.93,
+   "y": 20.1,
+   "category": "Salon"
+  },
+  {
+   "row": "E",
+   "number": 2,
+   "x": 9.93,
+   "y": 20.1,
+   "category": "Salon"
+  },
+  {
+   "row": "E",
+   "number": 3,
+   "x": 10.93,
+   "y": 20.1,
+   "category": "Salon"
+  },
+  {
+   "row": "E",
+   "number": 4,
+   "x": 11.93,
+   "y": 20.1,
+   "category": "Salon"
+  },
+  {
+   "row": "E",
+   "number": 5,
+   "x": 12.93,
+   "y": 20.1,
+   "category": "Salon"
+  },
+  {
+   "row": "E",
+   "number": 6,
+   "x": 13.93,
+   "y": 20.1,
+   "category": "Salon"
+  },
+  {
+   "row": "E",
+   "number": 7,
+   "x": 14.93,
+   "y": 20.1,
+   "category": "Salon"
+  },
+  {
+   "row": "E",
+   "number": 8,
+   "x": 15.93,
+   "y": 20.1,
+   "category": "Salon"
+  },
+  {
+   "row": "E",
+   "number": 9,
+   "x": 16.93,
+   "y": 20.1,
+   "category": "Salon"
+  },
+  {
+   "row": "E",
+   "number": 10,
+   "x": 19.89,
+   "y": 20.1,
+   "category": "Salon"
+  },
+  {
+   "row": "E",
+   "number": 11,
+   "x": 20.89,
+   "y": 20.1,
+   "category": "Salon"
+  },
+  {
+   "row": "E",
+   "number": 12,
+   "x": 21.89,
+   "y": 20.1,
+   "category": "Salon"
+  },
+  {
+   "row": "E",
+   "number": 13,
+   "x": 22.89,
+   "y": 20.1,
+   "category": "Salon"
+  },
+  {
+   "row": "E",
+   "number": 14,
+   "x": 23.89,
+   "y": 20.1,
+   "category": "Salon"
+  },
+  {
+   "row": "E",
+   "number": 15,
+   "x": 24.89,
+   "y": 20.1,
+   "category": "Salon"
+  },
+  {
+   "row": "E",
+   "number": 16,
+   "x": 25.89,
+   "y": 20.1,
+   "category": "Salon"
+  },
+  {
+   "row": "E",
+   "number": 17,
+   "x": 26.89,
+   "y": 20.1,
+   "category": "Salon"
+  },
+  {
+   "row": "E",
+   "number": 18,
+   "x": 27.89,
+   "y": 20.1,
+   "category": "Salon"
+  },
+  {
+   "row": "E",
+   "number": 19,
+   "x": 28.89,
+   "y": 20.1,
+   "category": "Salon"
+  },
+  {
+   "row": "E",
+   "number": 20,
+   "x": 29.89,
+   "y": 20.1,
+   "category": "Salon"
+  },
+  {
+   "row": "E",
+   "number": 21,
+   "x": 30.89,
+   "y": 20.1,
+   "category": "Salon"
+  },
+  {
+   "row": "E",
+   "number": 22,
+   "x": 31.89,
+   "y": 20.1,
+   "category": "Salon"
+  },
+  {
+   "row": "E",
+   "number": 23,
+   "x": 32.89,
+   "y": 20.1,
+   "category": "Salon"
+  },
+  {
+   "row": "E",
+   "number": 24,
+   "x": 33.89,
+   "y": 20.1,
+   "category": "Salon"
+  },
+  {
+   "row": "E",
+   "number": 25,
+   "x": 34.89,
+   "y": 20.1,
+   "category": "Salon"
+  },
+  {
+   "row": "E",
+   "number": 26,
+   "x": 35.89,
+   "y": 20.1,
+   "category": "Salon"
+  },
+  {
+   "row": "E",
+   "number": 27,
+   "x": 36.89,
+   "y": 20.1,
+   "category": "Salon"
+  },
+  {
+   "row": "E",
+   "number": 28,
+   "x": 37.89,
+   "y": 20.1,
+   "category": "Salon"
+  },
+  {
+   "row": "E",
+   "number": 29,
+   "x": 38.89,
+   "y": 20.1,
+   "category": "Salon"
+  },
+  {
+   "row": "E",
+   "number": 30,
+   "x": 39.89,
+   "y": 20.1,
+   "category": "Salon"
+  },
+  {
+   "row": "E",
+   "number": 31,
+   "x": 40.89,
+   "y": 20.1,
+   "category": "Salon"
+  },
+  {
+   "row": "E",
+   "number": 32,
+   "x": 41.89,
+   "y": 20.1,
+   "category": "Salon"
+  },
+  {
+   "row": "E",
+   "number": 33,
+   "x": 42.89,
+   "y": 20.1,
+   "category": "Salon"
+  },
+  {
+   "row": "E",
+   "number": 34,
+   "x": 43.89,
+   "y": 20.1,
+   "category": "Salon"
+  },
+  {
+   "row": "E",
+   "number": 35,
+   "x": 44.89,
+   "y": 20.1,
+   "category": "Salon"
+  },
+  {
+   "row": "E",
+   "number": 36,
+   "x": 47.2,
+   "y": 20.1,
+   "category": "Salon"
+  },
+  {
+   "row": "E",
+   "number": 37,
+   "x": 48.2,
+   "y": 20.1,
+   "category": "Salon"
+  },
+  {
+   "row": "E",
+   "number": 38,
+   "x": 49.2,
+   "y": 20.1,
+   "category": "Salon"
+  },
+  {
+   "row": "E",
+   "number": 39,
+   "x": 50.2,
+   "y": 20.1,
+   "category": "Salon"
+  },
+  {
+   "row": "E",
+   "number": 40,
+   "x": 51.2,
+   "y": 20.1,
+   "category": "Salon"
+  },
+  {
+   "row": "E",
+   "number": 41,
+   "x": 52.2,
+   "y": 20.1,
+   "category": "Salon"
+  },
+  {
+   "row": "E",
+   "number": 42,
+   "x": 53.2,
+   "y": 20.1,
+   "category": "Salon"
+  },
+  {
+   "row": "E",
+   "number": 43,
+   "x": 54.2,
+   "y": 20.1,
+   "category": "Salon"
+  },
+  {
+   "row": "E",
+   "number": 44,
+   "x": 55.2,
+   "y": 20.1,
+   "category": "Salon"
+  },
+  {
+   "row": "F",
+   "number": 1,
+   "x": 8.32,
+   "y": 18.78,
+   "category": "Salon"
+  },
+  {
+   "row": "F",
+   "number": 2,
+   "x": 9.32,
+   "y": 18.78,
+   "category": "Salon"
+  },
+  {
+   "row": "F",
+   "number": 3,
+   "x": 10.32,
+   "y": 18.78,
+   "category": "Salon"
+  },
+  {
+   "row": "F",
+   "number": 4,
+   "x": 11.32,
+   "y": 18.78,
+   "category": "Salon"
+  },
+  {
+   "row": "F",
+   "number": 5,
+   "x": 12.32,
+   "y": 18.78,
+   "category": "Salon"
+  },
+  {
+   "row": "F",
+   "number": 6,
+   "x": 13.32,
+   "y": 18.78,
+   "category": "Salon"
+  },
+  {
+   "row": "F",
+   "number": 7,
+   "x": 14.32,
+   "y": 18.78,
+   "category": "Salon"
+  },
+  {
+   "row": "F",
+   "number": 8,
+   "x": 15.32,
+   "y": 18.78,
+   "category": "Salon"
+  },
+  {
+   "row": "F",
+   "number": 9,
+   "x": 16.32,
+   "y": 18.78,
+   "category": "Salon"
+  },
+  {
+   "row": "F",
+   "number": 10,
+   "x": 19.48,
+   "y": 18.78,
+   "category": "Salon"
+  },
+  {
+   "row": "F",
+   "number": 11,
+   "x": 20.48,
+   "y": 18.78,
+   "category": "Salon"
+  },
+  {
+   "row": "F",
+   "number": 12,
+   "x": 21.48,
+   "y": 18.78,
+   "category": "Salon"
+  },
+  {
+   "row": "F",
+   "number": 13,
+   "x": 22.48,
+   "y": 18.78,
+   "category": "Salon"
+  },
+  {
+   "row": "F",
+   "number": 14,
+   "x": 23.48,
+   "y": 18.78,
+   "category": "Salon"
+  },
+  {
+   "row": "F",
+   "number": 15,
+   "x": 24.48,
+   "y": 18.78,
+   "category": "Salon"
+  },
+  {
+   "row": "F",
+   "number": 16,
+   "x": 25.48,
+   "y": 18.78,
+   "category": "Salon"
+  },
+  {
+   "row": "F",
+   "number": 17,
+   "x": 26.48,
+   "y": 18.78,
+   "category": "Salon"
+  },
+  {
+   "row": "F",
+   "number": 18,
+   "x": 27.48,
+   "y": 18.78,
+   "category": "Salon"
+  },
+  {
+   "row": "F",
+   "number": 19,
+   "x": 28.48,
+   "y": 18.78,
+   "category": "Salon"
+  },
+  {
+   "row": "F",
+   "number": 20,
+   "x": 29.48,
+   "y": 18.78,
+   "category": "Salon"
+  },
+  {
+   "row": "F",
+   "number": 21,
+   "x": 30.48,
+   "y": 18.78,
+   "category": "Salon"
+  },
+  {
+   "row": "F",
+   "number": 22,
+   "x": 31.48,
+   "y": 18.78,
+   "category": "Salon"
+  },
+  {
+   "row": "F",
+   "number": 23,
+   "x": 32.48,
+   "y": 18.78,
+   "category": "Salon"
+  },
+  {
+   "row": "F",
+   "number": 24,
+   "x": 33.48,
+   "y": 18.78,
+   "category": "Salon"
+  },
+  {
+   "row": "F",
+   "number": 25,
+   "x": 34.48,
+   "y": 18.78,
+   "category": "Salon"
+  },
+  {
+   "row": "F",
+   "number": 26,
+   "x": 35.48,
+   "y": 18.78,
+   "category": "Salon"
+  },
+  {
+   "row": "F",
+   "number": 27,
+   "x": 36.48,
+   "y": 18.78,
+   "category": "Salon"
+  },
+  {
+   "row": "F",
+   "number": 28,
+   "x": 37.48,
+   "y": 18.78,
+   "category": "Salon"
+  },
+  {
+   "row": "F",
+   "number": 29,
+   "x": 38.48,
+   "y": 18.78,
+   "category": "Salon"
+  },
+  {
+   "row": "F",
+   "number": 30,
+   "x": 39.48,
+   "y": 18.78,
+   "category": "Salon"
+  },
+  {
+   "row": "F",
+   "number": 31,
+   "x": 40.48,
+   "y": 18.78,
+   "category": "Salon"
+  },
+  {
+   "row": "F",
+   "number": 32,
+   "x": 41.48,
+   "y": 18.78,
+   "category": "Salon"
+  },
+  {
+   "row": "F",
+   "number": 33,
+   "x": 42.48,
+   "y": 18.78,
+   "category": "Salon"
+  },
+  {
+   "row": "F",
+   "number": 34,
+   "x": 43.48,
+   "y": 18.78,
+   "category": "Salon"
+  },
+  {
+   "row": "F",
+   "number": 35,
+   "x": 44.48,
+   "y": 18.78,
+   "category": "Salon"
+  },
+  {
+   "row": "F",
+   "number": 36,
+   "x": 45.48,
+   "y": 18.78,
+   "category": "Salon"
+  },
+  {
+   "row": "F",
+   "number": 37,
+   "x": 47.51,
+   "y": 18.78,
+   "category": "Salon"
+  },
+  {
+   "row": "F",
+   "number": 38,
+   "x": 48.51,
+   "y": 18.78,
+   "category": "Salon"
+  },
+  {
+   "row": "F",
+   "number": 39,
+   "x": 49.51,
+   "y": 18.78,
+   "category": "Salon"
+  },
+  {
+   "row": "F",
+   "number": 40,
+   "x": 50.51,
+   "y": 18.78,
+   "category": "Salon"
+  },
+  {
+   "row": "F",
+   "number": 41,
+   "x": 51.51,
+   "y": 18.78,
+   "category": "Salon"
+  },
+  {
+   "row": "F",
+   "number": 42,
+   "x": 52.51,
+   "y": 18.78,
+   "category": "Salon"
+  },
+  {
+   "row": "F",
+   "number": 43,
+   "x": 53.51,
+   "y": 18.78,
+   "category": "Salon"
+  },
+  {
+   "row": "F",
+   "number": 44,
+   "x": 54.51,
+   "y": 18.78,
+   "category": "Salon"
+  },
+  {
+   "row": "F",
+   "number": 45,
+   "x": 55.51,
+   "y": 18.78,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 1,
+   "x": 6.79,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 2,
+   "x": 7.79,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 3,
+   "x": 8.79,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 4,
+   "x": 9.79,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 5,
+   "x": 10.79,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 6,
+   "x": 11.79,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 7,
+   "x": 12.79,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 8,
+   "x": 13.79,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 9,
+   "x": 14.79,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 10,
+   "x": 15.79,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 11,
+   "x": 18.77,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 12,
+   "x": 19.77,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 13,
+   "x": 20.77,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 14,
+   "x": 21.77,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 15,
+   "x": 22.77,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 16,
+   "x": 23.77,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 17,
+   "x": 24.77,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 18,
+   "x": 25.77,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 19,
+   "x": 26.77,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 20,
+   "x": 27.77,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 21,
+   "x": 28.77,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 22,
+   "x": 29.77,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 23,
+   "x": 30.77,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 24,
+   "x": 31.77,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 25,
+   "x": 32.77,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 26,
+   "x": 33.77,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 27,
+   "x": 34.77,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 28,
+   "x": 35.77,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 29,
+   "x": 36.77,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 30,
+   "x": 37.77,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 31,
+   "x": 38.77,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 32,
+   "x": 39.77,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 33,
+   "x": 40.77,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 34,
+   "x": 41.77,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 35,
+   "x": 42.77,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 36,
+   "x": 43.77,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 37,
+   "x": 44.77,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 38,
+   "x": 45.77,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 39,
+   "x": 48.11,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 40,
+   "x": 49.11,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 41,
+   "x": 50.11,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 42,
+   "x": 51.11,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 43,
+   "x": 52.11,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 44,
+   "x": 53.11,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 45,
+   "x": 54.11,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 46,
+   "x": 55.11,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 47,
+   "x": 56.11,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "G",
+   "number": 48,
+   "x": 57.11,
+   "y": 17.56,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 1,
+   "x": 6.39,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 2,
+   "x": 7.39,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 3,
+   "x": 8.39,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 4,
+   "x": 9.39,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 5,
+   "x": 10.39,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 6,
+   "x": 11.39,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 7,
+   "x": 12.39,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 8,
+   "x": 13.39,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 9,
+   "x": 14.39,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 10,
+   "x": 15.39,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 11,
+   "x": 18.37,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 12,
+   "x": 19.37,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 13,
+   "x": 20.37,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 14,
+   "x": 21.37,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 15,
+   "x": 22.37,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 16,
+   "x": 23.37,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 17,
+   "x": 24.37,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 18,
+   "x": 25.37,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 19,
+   "x": 26.37,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 20,
+   "x": 27.37,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 21,
+   "x": 28.37,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 22,
+   "x": 29.37,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 23,
+   "x": 30.37,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 24,
+   "x": 31.37,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 25,
+   "x": 32.37,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 26,
+   "x": 33.37,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 27,
+   "x": 34.37,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 28,
+   "x": 35.37,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 29,
+   "x": 36.37,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 30,
+   "x": 37.37,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 31,
+   "x": 38.37,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 32,
+   "x": 39.37,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 33,
+   "x": 40.37,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 34,
+   "x": 41.37,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 35,
+   "x": 42.37,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 36,
+   "x": 43.37,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 37,
+   "x": 44.37,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 38,
+   "x": 45.37,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 39,
+   "x": 46.37,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 40,
+   "x": 48.62,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 41,
+   "x": 49.62,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 42,
+   "x": 50.62,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 43,
+   "x": 51.62,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 44,
+   "x": 52.62,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 45,
+   "x": 53.62,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 46,
+   "x": 54.62,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 47,
+   "x": 55.62,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 48,
+   "x": 56.62,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "H",
+   "number": 49,
+   "x": 57.62,
+   "y": 16.24,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 1,
+   "x": 5.93,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 2,
+   "x": 6.93,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 3,
+   "x": 7.93,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 4,
+   "x": 8.93,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 5,
+   "x": 9.93,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 6,
+   "x": 10.93,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 7,
+   "x": 11.93,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 8,
+   "x": 12.93,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 9,
+   "x": 13.93,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 10,
+   "x": 14.93,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 11,
+   "x": 17.96,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 12,
+   "x": 18.96,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 13,
+   "x": 19.96,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 14,
+   "x": 20.96,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 15,
+   "x": 21.96,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 16,
+   "x": 22.96,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 17,
+   "x": 23.96,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 18,
+   "x": 24.96,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 19,
+   "x": 25.96,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 20,
+   "x": 26.96,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 21,
+   "x": 27.96,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 22,
+   "x": 28.96,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 23,
+   "x": 29.96,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 24,
+   "x": 30.96,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 25,
+   "x": 31.96,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 26,
+   "x": 32.96,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 27,
+   "x": 33.96,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 28,
+   "x": 34.96,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 29,
+   "x": 35.96,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 30,
+   "x": 36.96,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 31,
+   "x": 37.96,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 32,
+   "x": 38.96,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 33,
+   "x": 39.96,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 34,
+   "x": 40.96,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 35,
+   "x": 41.96,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 36,
+   "x": 42.96,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 37,
+   "x": 43.96,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 38,
+   "x": 44.96,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 39,
+   "x": 45.96,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 40,
+   "x": 46.96,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 41,
+   "x": 49.23,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 42,
+   "x": 50.23,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 43,
+   "x": 51.23,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 44,
+   "x": 52.23,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 45,
+   "x": 53.23,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 46,
+   "x": 54.23,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 47,
+   "x": 55.23,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 48,
+   "x": 56.23,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 49,
+   "x": 57.23,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "J",
+   "number": 50,
+   "x": 58.23,
+   "y": 15.03,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 1,
+   "x": 5.27,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 2,
+   "x": 6.27,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 3,
+   "x": 7.27,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 4,
+   "x": 8.27,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 5,
+   "x": 9.27,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 6,
+   "x": 10.27,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 7,
+   "x": 11.27,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 8,
+   "x": 12.27,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 9,
+   "x": 13.27,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 10,
+   "x": 14.27,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 11,
+   "x": 17.45,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 12,
+   "x": 18.45,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 13,
+   "x": 19.45,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 14,
+   "x": 20.45,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 15,
+   "x": 21.45,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 16,
+   "x": 22.45,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 17,
+   "x": 23.45,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 18,
+   "x": 24.45,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 19,
+   "x": 25.45,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 20,
+   "x": 26.45,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 21,
+   "x": 27.45,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 22,
+   "x": 28.45,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 23,
+   "x": 29.45,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 24,
+   "x": 30.45,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 25,
+   "x": 31.45,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 26,
+   "x": 32.45,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 27,
+   "x": 33.45,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 28,
+   "x": 34.45,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 29,
+   "x": 35.45,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 30,
+   "x": 36.45,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 31,
+   "x": 37.45,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 32,
+   "x": 38.45,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 33,
+   "x": 39.45,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 34,
+   "x": 40.45,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 35,
+   "x": 41.45,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 36,
+   "x": 42.45,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 37,
+   "x": 43.45,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 38,
+   "x": 44.45,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 39,
+   "x": 45.45,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 40,
+   "x": 46.45,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 41,
+   "x": 47.45,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 42,
+   "x": 49.64,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 43,
+   "x": 50.64,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 44,
+   "x": 51.64,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 45,
+   "x": 52.64,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 46,
+   "x": 53.64,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 47,
+   "x": 54.64,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 48,
+   "x": 55.64,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 49,
+   "x": 56.64,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 50,
+   "x": 57.64,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "K",
+   "number": 51,
+   "x": 58.64,
+   "y": 13.71,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 1,
+   "x": 3.95,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 2,
+   "x": 4.95,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 3,
+   "x": 5.95,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 4,
+   "x": 6.95,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 5,
+   "x": 7.95,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 6,
+   "x": 8.95,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 7,
+   "x": 9.95,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 8,
+   "x": 10.95,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 9,
+   "x": 11.95,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 10,
+   "x": 12.95,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 11,
+   "x": 13.95,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 12,
+   "x": 17.05,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 13,
+   "x": 18.05,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 14,
+   "x": 19.05,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 15,
+   "x": 20.05,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 16,
+   "x": 21.05,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 17,
+   "x": 22.05,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 18,
+   "x": 23.05,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 19,
+   "x": 24.05,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 20,
+   "x": 25.05,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 21,
+   "x": 26.05,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 22,
+   "x": 27.05,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 23,
+   "x": 28.05,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 24,
+   "x": 29.05,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 25,
+   "x": 30.05,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 26,
+   "x": 31.05,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 27,
+   "x": 32.05,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 28,
+   "x": 33.05,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 29,
+   "x": 34.05,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 30,
+   "x": 35.05,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 31,
+   "x": 36.05,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 32,
+   "x": 37.05,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 33,
+   "x": 38.05,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 34,
+   "x": 39.05,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 35,
+   "x": 40.05,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 36,
+   "x": 41.05,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 37,
+   "x": 42.05,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 38,
+   "x": 43.05,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 39,
+   "x": 44.05,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 40,
+   "x": 45.05,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 41,
+   "x": 46.05,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 42,
+   "x": 47.05,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 43,
+   "x": 48.05,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 44,
+   "x": 50.04,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 45,
+   "x": 51.04,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 46,
+   "x": 52.04,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 47,
+   "x": 53.04,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 48,
+   "x": 54.04,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 49,
+   "x": 55.04,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 50,
+   "x": 56.04,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 51,
+   "x": 57.04,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 52,
+   "x": 58.04,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 53,
+   "x": 59.04,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "L",
+   "number": 54,
+   "x": 60.04,
+   "y": 12.49,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 1,
+   "x": 3.55,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 2,
+   "x": 4.55,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 3,
+   "x": 5.55,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 4,
+   "x": 6.55,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 5,
+   "x": 7.55,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 6,
+   "x": 8.55,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 7,
+   "x": 9.55,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 8,
+   "x": 10.55,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 9,
+   "x": 11.55,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 10,
+   "x": 12.55,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 11,
+   "x": 13.55,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 12,
+   "x": 16.64,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 13,
+   "x": 17.64,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 14,
+   "x": 18.64,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 15,
+   "x": 19.64,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 16,
+   "x": 20.64,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 17,
+   "x": 21.64,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 18,
+   "x": 22.64,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 19,
+   "x": 23.64,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 20,
+   "x": 26.79,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 21,
+   "x": 27.79,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 22,
+   "x": 28.79,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 23,
+   "x": 29.79,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 24,
+   "x": 30.79,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 25,
+   "x": 31.79,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 26,
+   "x": 32.79,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 27,
+   "x": 33.79,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 28,
+   "x": 34.79,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 29,
+   "x": 35.79,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 30,
+   "x": 36.79,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 31,
+   "x": 40.09,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 32,
+   "x": 41.09,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 33,
+   "x": 42.09,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 34,
+   "x": 43.09,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 35,
+   "x": 44.09,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 36,
+   "x": 45.09,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 37,
+   "x": 46.09,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 38,
+   "x": 47.09,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 39,
+   "x": 50.35,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 40,
+   "x": 51.35,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 41,
+   "x": 52.35,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 42,
+   "x": 53.35,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 43,
+   "x": 54.35,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 44,
+   "x": 55.35,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 45,
+   "x": 56.35,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 46,
+   "x": 57.35,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 47,
+   "x": 58.35,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 48,
+   "x": 59.35,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "M",
+   "number": 49,
+   "x": 60.35,
+   "y": 11.27,
+   "category": "Salon"
+  },
+  {
+   "row": "N",
+   "number": 1,
+   "x": 3.95,
+   "y": 10.0,
+   "category": "Salon"
+  },
+  {
+   "row": "N",
+   "number": 2,
+   "x": 4.95,
+   "y": 10.0,
+   "category": "Salon"
+  },
+  {
+   "row": "N",
+   "number": 3,
+   "x": 5.95,
+   "y": 10.0,
+   "category": "Salon"
+  },
+  {
+   "row": "N",
+   "number": 4,
+   "x": 6.95,
+   "y": 10.0,
+   "category": "Salon"
+  },
+  {
+   "row": "N",
+   "number": 5,
+   "x": 7.95,
+   "y": 10.0,
+   "category": "Salon"
+  },
+  {
+   "row": "N",
+   "number": 6,
+   "x": 8.95,
+   "y": 10.0,
+   "category": "Salon"
+  },
+  {
+   "row": "N",
+   "number": 7,
+   "x": 9.95,
+   "y": 10.0,
+   "category": "Salon"
+  },
+  {
+   "row": "N",
+   "number": 8,
+   "x": 10.95,
+   "y": 10.0,
+   "category": "Salon"
+  },
+  {
+   "row": "N",
+   "number": 9,
+   "x": 11.95,
+   "y": 10.0,
+   "category": "Salon"
+  },
+  {
+   "row": "N",
+   "number": 10,
+   "x": 12.95,
+   "y": 10.0,
+   "category": "Salon"
+  },
+  {
+   "row": "N",
+   "number": 11,
+   "x": 16.24,
+   "y": 10.0,
+   "category": "Salon"
+  },
+  {
+   "row": "N",
+   "number": 12,
+   "x": 17.24,
+   "y": 10.0,
+   "category": "Salon"
+  },
+  {
+   "row": "N",
+   "number": 13,
+   "x": 18.24,
+   "y": 10.0,
+   "category": "Salon"
+  },
+  {
+   "row": "N",
+   "number": 14,
+   "x": 19.24,
+   "y": 10.0,
+   "category": "Salon"
+  },
+  {
+   "row": "N",
+   "number": 15,
+   "x": 20.24,
+   "y": 10.0,
+   "category": "Salon"
+  },
+  {
+   "row": "N",
+   "number": 16,
+   "x": 21.24,
+   "y": 10.0,
+   "category": "Salon"
+  },
+  {
+   "row": "N",
+   "number": 17,
+   "x": 22.24,
+   "y": 10.0,
+   "category": "Salon"
+  },
+  {
+   "row": "N",
+   "number": 18,
+   "x": 26.29,
+   "y": 10.0,
+   "category": "Salon"
+  },
+  {
+   "row": "N",
+   "number": 19,
+   "x": 27.29,
+   "y": 10.0,
+   "category": "Salon"
+  },
+  {
+   "row": "N",
+   "number": 20,
+   "x": 28.29,
+   "y": 10.0,
+   "category": "Salon"
+  },
+  {
+   "row": "N",
+   "number": 21,
+   "x": 29.29,
+   "y": 10.0,
+   "category": "Salon"
+  },
+  {
+   "row": "N",
+   "number": 22,
+   "x": 30.29,
+   "y": 10.0,
+   "category": "Salon"
+  },
+  {
+   "row": "N",
+   "number": 23,
+   "x": 31.29,
+   "y": 10.0,
+   "category": "Salon"
+  },
+  {
+   "row": "N",
+   "number": 24,
+   "x": 32.29,
+   "y": 10.0,
+   "category": "Salon"
+  },
+  {
+   "row": "N",
+   "number": 25,
+   "x": 33.29,
+   "y": 10.0,
+   "category": "Salon"
+  },
+  {
+   "row": "N",
+   "number": 26,
+   "x": 34.29,
+   "y": 10.0,
+   "category": "Salon"
+  },
+  {
+   "row": "N",
+   "number": 27,
+   "x": 35.29,
+   "y": 10.0,
+   "category": "Salon"
+  },
+  {
+   "row": "N",
+   "number": 28,
+   "x": 36.29,
+   "y": 10.0,
+   "category": "Salon"
+  },
+  {
+   "row": "N",
+   "number": 29,
+   "x": 37.29,
+   "y": 10.0,
+   "category": "Salon"
+  },
+  {
+   "row": "N",
+   "number": 30,
+   "x": 41.52,
+   "y": 10.0,
+   "category": "Salon"
+  },
+  {
+   "row": "N",
+   "number": 31,
+   "x": 42.52,
+   "y": 10.0,
+   "category": "Salon"
+  },
+  {
+   "row": "N",
+   "number": 32,
+   "x": 43.52,
+   "y": 10.0,
+   "category": "Salon"
+  },
+  {
+   "row": "N",
+   "number": 33,
+   "x": 44.52,
+   "y": 10.0,
+   "category": "Salon"
+  },
+  {
+   "row": "N",
+   "number": 34,
+   "x": 45.52,
+   "y": 10.0,
+   "category": "Salon"
+  },
+  {
+   "row": "N",
+   "number": 35,
+   "x": 46.52,
+   "y": 10.0,
+   "category": "Salon"
+  },
+  {
+   "row": "N",
+   "number": 36,
+   "x": 47.52,
+   "y": 10.0,
+   "category": "Salon"
+  },
+  {
+   "row": "N",
+   "number": 37,
+   "x": 50.75,
+   "y": 10.0,
+   "category": "Salon"
+  },
+  {
+   "row": "N",
+   "number": 38,
+   "x": 51.75,
+   "y": 10.0,
+   "category": "Salon"
+  },
+  {
+   "row": "N",
+   "number": 39,
+   "x": 52.75,
+   "y": 10.0,
+   "category": "Salon"
+  },
+  {
+   "row": "N",
+   "number": 40,
+   "x": 53.75,
+   "y": 10.0,
+   "category": "Salon"
+  },
+  {
+   "row": "N",
+   "number": 41,
+   "x": 54.75,
+   "y": 10.0,
+   "category": "Salon"
+  },
+  {
+   "row": "N",
+   "number": 42,
+   "x": 55.75,
+   "y": 10.0,
+   "category": "Salon"
+  },
+  {
+   "row": "N",
+   "number": 43,
+   "x": 56.75,
+   "y": 10.0,
+   "category": "Salon"
+  },
+  {
+   "row": "N",
+   "number": 44,
+   "x": 57.75,
+   "y": 10.0,
+   "category": "Salon"
+  },
+  {
+   "row": "N",
+   "number": 45,
+   "x": 58.75,
+   "y": 10.0,
+   "category": "Salon"
+  },
+  {
+   "row": "N",
+   "number": 46,
+   "x": 59.75,
+   "y": 10.0,
+   "category": "Salon"
+  },
+  {
+   "row": "O",
+   "number": 1,
+   "x": 2.53,
+   "y": 8.73,
+   "category": "Salon"
+  },
+  {
+   "row": "O",
+   "number": 2,
+   "x": 3.53,
+   "y": 8.73,
+   "category": "Salon"
+  },
+  {
+   "row": "O",
+   "number": 3,
+   "x": 4.53,
+   "y": 8.73,
+   "category": "Salon"
+  },
+  {
+   "row": "O",
+   "number": 4,
+   "x": 5.53,
+   "y": 8.73,
+   "category": "Salon"
+  },
+  {
+   "row": "O",
+   "number": 5,
+   "x": 6.53,
+   "y": 8.73,
+   "category": "Salon"
+  },
+  {
+   "row": "O",
+   "number": 6,
+   "x": 7.53,
+   "y": 8.73,
+   "category": "Salon"
+  },
+  {
+   "row": "O",
+   "number": 7,
+   "x": 8.53,
+   "y": 8.73,
+   "category": "Salon"
+  },
+  {
+   "row": "O",
+   "number": 8,
+   "x": 9.53,
+   "y": 8.73,
+   "category": "Salon"
+  },
+  {
+   "row": "O",
+   "number": 9,
+   "x": 10.53,
+   "y": 8.73,
+   "category": "Salon"
+  },
+  {
+   "row": "O",
+   "number": 10,
+   "x": 11.53,
+   "y": 8.73,
+   "category": "Salon"
+  },
+  {
+   "row": "O",
+   "number": 11,
+   "x": 15.83,
+   "y": 8.73,
+   "category": "Salon"
+  },
+  {
+   "row": "O",
+   "number": 12,
+   "x": 16.83,
+   "y": 8.73,
+   "category": "Salon"
+  },
+  {
+   "row": "O",
+   "number": 13,
+   "x": 17.83,
+   "y": 8.73,
+   "category": "Salon"
+  },
+  {
+   "row": "O",
+   "number": 14,
+   "x": 18.83,
+   "y": 8.73,
+   "category": "Salon"
+  },
+  {
+   "row": "O",
+   "number": 15,
+   "x": 19.83,
+   "y": 8.73,
+   "category": "Salon"
+  },
+  {
+   "row": "O",
+   "number": 16,
+   "x": 20.83,
+   "y": 8.73,
+   "category": "Salon"
+  },
+  {
+   "row": "O",
+   "number": 17,
+   "x": 21.83,
+   "y": 8.73,
+   "category": "Salon"
+  },
+  {
+   "row": "O",
+   "number": 18,
+   "x": 22.83,
+   "y": 8.73,
+   "category": "Salon"
+  },
+  {
+   "row": "O",
+   "number": 19,
+   "x": 40.91,
+   "y": 8.73,
+   "category": "Salon"
+  },
+  {
+   "row": "O",
+   "number": 20,
+   "x": 41.91,
+   "y": 8.73,
+   "category": "Salon"
+  },
+  {
+   "row": "O",
+   "number": 21,
+   "x": 42.91,
+   "y": 8.73,
+   "category": "Salon"
+  },
+  {
+   "row": "O",
+   "number": 22,
+   "x": 43.91,
+   "y": 8.73,
+   "category": "Salon"
+  },
+  {
+   "row": "O",
+   "number": 23,
+   "x": 44.91,
+   "y": 8.73,
+   "category": "Salon"
+  },
+  {
+   "row": "O",
+   "number": 24,
+   "x": 45.91,
+   "y": 8.73,
+   "category": "Salon"
+  },
+  {
+   "row": "O",
+   "number": 25,
+   "x": 46.91,
+   "y": 8.73,
+   "category": "Salon"
+  },
+  {
+   "row": "O",
+   "number": 26,
+   "x": 47.91,
+   "y": 8.73,
+   "category": "Salon"
+  },
+  {
+   "row": "O",
+   "number": 27,
+   "x": 51.26,
+   "y": 8.73,
+   "category": "Salon"
+  },
+  {
+   "row": "O",
+   "number": 28,
+   "x": 52.26,
+   "y": 8.73,
+   "category": "Salon"
+  },
+  {
+   "row": "O",
+   "number": 29,
+   "x": 53.26,
+   "y": 8.73,
+   "category": "Salon"
+  },
+  {
+   "row": "O",
+   "number": 30,
+   "x": 54.26,
+   "y": 8.73,
+   "category": "Salon"
+  },
+  {
+   "row": "O",
+   "number": 31,
+   "x": 55.26,
+   "y": 8.73,
+   "category": "Salon"
+  },
+  {
+   "row": "O",
+   "number": 32,
+   "x": 56.26,
+   "y": 8.73,
+   "category": "Salon"
+  },
+  {
+   "row": "O",
+   "number": 33,
+   "x": 57.26,
+   "y": 8.73,
+   "category": "Salon"
+  },
+  {
+   "row": "O",
+   "number": 34,
+   "x": 58.26,
+   "y": 8.73,
+   "category": "Salon"
+  },
+  {
+   "row": "O",
+   "number": 35,
+   "x": 59.26,
+   "y": 8.73,
+   "category": "Salon"
+  },
+  {
+   "row": "O",
+   "number": 36,
+   "x": 60.26,
+   "y": 8.73,
+   "category": "Salon"
+  },
+  {
+   "row": "P",
+   "number": 1,
+   "x": 2.12,
+   "y": 7.51,
+   "category": "Salon"
+  },
+  {
+   "row": "P",
+   "number": 2,
+   "x": 3.12,
+   "y": 7.51,
+   "category": "Salon"
+  },
+  {
+   "row": "P",
+   "number": 3,
+   "x": 4.12,
+   "y": 7.51,
+   "category": "Salon"
+  },
+  {
+   "row": "P",
+   "number": 4,
+   "x": 5.12,
+   "y": 7.51,
+   "category": "Salon"
+  },
+  {
+   "row": "P",
+   "number": 5,
+   "x": 6.12,
+   "y": 7.51,
+   "category": "Salon"
+  },
+  {
+   "row": "P",
+   "number": 6,
+   "x": 7.12,
+   "y": 7.51,
+   "category": "Salon"
+  },
+  {
+   "row": "P",
+   "number": 7,
+   "x": 8.12,
+   "y": 7.51,
+   "category": "Salon"
+  },
+  {
+   "row": "P",
+   "number": 8,
+   "x": 9.12,
+   "y": 7.51,
+   "category": "Salon"
+  },
+  {
+   "row": "P",
+   "number": 9,
+   "x": 10.12,
+   "y": 7.51,
+   "category": "Salon"
+  },
+  {
+   "row": "P",
+   "number": 10,
+   "x": 11.12,
+   "y": 7.51,
+   "category": "Salon"
+  },
+  {
+   "row": "P",
+   "number": 11,
+   "x": 12.12,
+   "y": 7.51,
+   "category": "Salon"
+  },
+  {
+   "row": "P",
+   "number": 12,
+   "x": 50.35,
+   "y": 7.51,
+   "category": "Salon"
+  },
+  {
+   "row": "P",
+   "number": 13,
+   "x": 51.35,
+   "y": 7.51,
+   "category": "Salon"
+  },
+  {
+   "row": "P",
+   "number": 14,
+   "x": 52.35,
+   "y": 7.51,
+   "category": "Salon"
+  },
+  {
+   "row": "P",
+   "number": 15,
+   "x": 53.35,
+   "y": 7.51,
+   "category": "Salon"
+  },
+  {
+   "row": "P",
+   "number": 16,
+   "x": 54.35,
+   "y": 7.51,
+   "category": "Salon"
+  },
+  {
+   "row": "P",
+   "number": 17,
+   "x": 55.35,
+   "y": 7.51,
+   "category": "Salon"
+  },
+  {
+   "row": "P",
+   "number": 18,
+   "x": 56.35,
+   "y": 7.51,
+   "category": "Salon"
+  },
+  {
+   "row": "P",
+   "number": 19,
+   "x": 57.35,
+   "y": 7.51,
+   "category": "Salon"
+  },
+  {
+   "row": "P",
+   "number": 20,
+   "x": 58.35,
+   "y": 7.51,
+   "category": "Salon"
+  },
+  {
+   "row": "P",
+   "number": 21,
+   "x": 59.35,
+   "y": 7.51,
+   "category": "Salon"
+  },
+  {
+   "row": "P",
+   "number": 22,
+   "x": 60.35,
+   "y": 7.51,
+   "category": "Salon"
+  },
+  {
+   "row": "S",
+   "number": 1,
+   "x": 9.23,
+   "y": 4.47,
+   "category": "Balkon"
+  },
+  {
+   "row": "S",
+   "number": 2,
+   "x": 10.23,
+   "y": 4.47,
+   "category": "Balkon"
+  },
+  {
+   "row": "S",
+   "number": 3,
+   "x": 11.23,
+   "y": 4.47,
+   "category": "Balkon"
+  },
+  {
+   "row": "S",
+   "number": 4,
+   "x": 12.23,
+   "y": 4.47,
+   "category": "Balkon"
+  },
+  {
+   "row": "S",
+   "number": 5,
+   "x": 13.23,
+   "y": 4.47,
+   "category": "Balkon"
+  },
+  {
+   "row": "S",
+   "number": 6,
+   "x": 14.81,
+   "y": 4.47,
+   "category": "Balkon"
+  },
+  {
+   "row": "S",
+   "number": 7,
+   "x": 15.81,
+   "y": 4.47,
+   "category": "Balkon"
+  },
+  {
+   "row": "S",
+   "number": 8,
+   "x": 16.81,
+   "y": 4.47,
+   "category": "Balkon"
+  },
+  {
+   "row": "S",
+   "number": 9,
+   "x": 17.81,
+   "y": 4.47,
+   "category": "Balkon"
+  },
+  {
+   "row": "S",
+   "number": 10,
+   "x": 9.23,
+   "y": 3.3,
+   "category": "Balkon"
+  },
+  {
+   "row": "S",
+   "number": 11,
+   "x": 10.23,
+   "y": 3.3,
+   "category": "Balkon"
+  },
+  {
+   "row": "S",
+   "number": 12,
+   "x": 11.23,
+   "y": 3.3,
+   "category": "Balkon"
+  },
+  {
+   "row": "S",
+   "number": 13,
+   "x": 12.23,
+   "y": 3.3,
+   "category": "Balkon"
+  },
+  {
+   "row": "S",
+   "number": 14,
+   "x": 13.23,
+   "y": 3.3,
+   "category": "Balkon"
+  },
+  {
+   "row": "S",
+   "number": 15,
+   "x": 14.81,
+   "y": 3.3,
+   "category": "Balkon"
+  },
+  {
+   "row": "S",
+   "number": 16,
+   "x": 15.81,
+   "y": 3.3,
+   "category": "Balkon"
+  },
+  {
+   "row": "S",
+   "number": 17,
+   "x": 16.81,
+   "y": 3.3,
+   "category": "Balkon"
+  },
+  {
+   "row": "S",
+   "number": 18,
+   "x": 17.81,
+   "y": 3.3,
+   "category": "Balkon"
+  },
+  {
+   "row": "S",
+   "number": 19,
+   "x": 9.23,
+   "y": 2.08,
+   "category": "Balkon"
+  },
+  {
+   "row": "S",
+   "number": 20,
+   "x": 10.23,
+   "y": 2.08,
+   "category": "Balkon"
+  },
+  {
+   "row": "S",
+   "number": 21,
+   "x": 11.23,
+   "y": 2.08,
+   "category": "Balkon"
+  },
+  {
+   "row": "S",
+   "number": 22,
+   "x": 12.23,
+   "y": 2.08,
+   "category": "Balkon"
+  },
+  {
+   "row": "S",
+   "number": 23,
+   "x": 13.23,
+   "y": 2.08,
+   "category": "Balkon"
+  },
+  {
+   "row": "R",
+   "number": 1,
+   "x": 45.07,
+   "y": 4.47,
+   "category": "Balkon"
+  },
+  {
+   "row": "R",
+   "number": 2,
+   "x": 46.07,
+   "y": 4.47,
+   "category": "Balkon"
+  },
+  {
+   "row": "R",
+   "number": 3,
+   "x": 47.07,
+   "y": 4.47,
+   "category": "Balkon"
+  },
+  {
+   "row": "R",
+   "number": 4,
+   "x": 48.07,
+   "y": 4.47,
+   "category": "Balkon"
+  },
+  {
+   "row": "R",
+   "number": 5,
+   "x": 50.14,
+   "y": 4.47,
+   "category": "Balkon"
+  },
+  {
+   "row": "R",
+   "number": 6,
+   "x": 51.14,
+   "y": 4.47,
+   "category": "Balkon"
+  },
+  {
+   "row": "R",
+   "number": 7,
+   "x": 52.14,
+   "y": 4.47,
+   "category": "Balkon"
+  },
+  {
+   "row": "R",
+   "number": 8,
+   "x": 53.14,
+   "y": 4.47,
+   "category": "Balkon"
+  },
+  {
+   "row": "R",
+   "number": 9,
+   "x": 54.14,
+   "y": 4.47,
+   "category": "Balkon"
+  },
+  {
+   "row": "R",
+   "number": 10,
+   "x": 45.07,
+   "y": 3.3,
+   "category": "Balkon"
+  },
+  {
+   "row": "R",
+   "number": 11,
+   "x": 46.07,
+   "y": 3.3,
+   "category": "Balkon"
+  },
+  {
+   "row": "R",
+   "number": 12,
+   "x": 47.07,
+   "y": 3.3,
+   "category": "Balkon"
+  },
+  {
+   "row": "R",
+   "number": 13,
+   "x": 48.07,
+   "y": 3.3,
+   "category": "Balkon"
+  },
+  {
+   "row": "R",
+   "number": 14,
+   "x": 50.14,
+   "y": 3.3,
+   "category": "Balkon"
+  },
+  {
+   "row": "R",
+   "number": 15,
+   "x": 51.14,
+   "y": 3.3,
+   "category": "Balkon"
+  },
+  {
+   "row": "R",
+   "number": 16,
+   "x": 52.14,
+   "y": 3.3,
+   "category": "Balkon"
+  },
+  {
+   "row": "R",
+   "number": 17,
+   "x": 53.14,
+   "y": 3.3,
+   "category": "Balkon"
+  },
+  {
+   "row": "R",
+   "number": 18,
+   "x": 54.14,
+   "y": 3.3,
+   "category": "Balkon"
+  },
+  {
+   "row": "R",
+   "number": 19,
+   "x": 50.14,
+   "y": 2.08,
+   "category": "Balkon"
+  },
+  {
+   "row": "R",
+   "number": 20,
+   "x": 51.14,
+   "y": 2.08,
+   "category": "Balkon"
+  },
+  {
+   "row": "R",
+   "number": 21,
+   "x": 52.14,
+   "y": 2.08,
+   "category": "Balkon"
+  },
+  {
+   "row": "R",
+   "number": 22,
+   "x": 53.14,
+   "y": 2.08,
+   "category": "Balkon"
+  },
+  {
+   "row": "R",
+   "number": 23,
+   "x": 54.14,
+   "y": 2.08,
+   "category": "Balkon"
+  }
+ ]
+}

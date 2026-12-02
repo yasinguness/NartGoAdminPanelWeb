@@ -22,6 +22,9 @@ import PreviewSidebar from './components/PreviewSidebar';
 import SeatTooltip from './components/SeatTooltip';
 import OrderDialog from './components/OrderDialog';
 import SeatActionPanel from './components/SeatActionPanel';
+import SeatPlanImportDialog from './components/SeatPlanImportDialog';
+import { venueToSeatPlan } from './seatPlanFromVenue';
+import type { SeatPlan } from '../../types/tickets/seatPlan';
 
 /* ═══════════════════════════════════════════════════════════════════════════
    DESIGNER INNER
@@ -58,8 +61,9 @@ const SeatMapDesignerInner: React.FC<{ event: EventSummary; onBack: () => void }
   const [isPainting, setIsPainting] = useState(false);
 
   // UI state
-  const [saving, setSaving] = useState(false);
-  const [publishing, setPublishing] = useState(false);
+  // Kayıt artık plan penceresinde yürür; üst çubuk göstergeleri hep kapalı.
+  const [saving] = useState(false);
+  const [publishing] = useState(false);
   const [orderOpen, setOrderOpen] = useState(false);
   const [editingSectionId, setEditingSectionId] = useState<string | null>(null);
   const [leftTab, setLeftTab] = useState<'templates' | 'sections' | 'stage' | 'saved'>('templates');
@@ -76,7 +80,12 @@ const SeatMapDesignerInner: React.FC<{ event: EventSummary; onBack: () => void }
     (async () => {
       setLoadingDesign(true);
       try {
-        const res = await ticketService.getSeatMap(event.id);
+        // Salon planıyla kaydedilmiş tasarım: tasarımcının kendi düzeni planın yanında saklanır.
+        let savedDesigner: Record<string, any> | null = null;
+        try {
+          savedDesigner = (await ticketService.getSeatPlan(event.id))?.data?.designer ?? null;
+        } catch { /* plan yok ya da yetki yok: haritadan devam */ }
+        const res = savedDesigner ? { data: savedDesigner } : await ticketService.getSeatMap(event.id);
         if (cancelled) return;
         const data = res?.data as any;
         if (data) {
@@ -330,12 +339,16 @@ const SeatMapDesignerInner: React.FC<{ event: EventSummary; onBack: () => void }
   const avail = useMemo(() => { const c: Record<string, number> = {}; categories.forEach(cat => c[cat.id] = 0); seats.forEach(s => { if (s.status !== 'disabled' && !soldSeats.has(s.id)) c[s.category] = (c[s.category] || 0) + 1; }); return c; }, [seats, categories, soldSeats]);
   const price = useMemo(() => { const sub = selectedSeats.reduce((a, s) => a + (categories.find(c => c.id === s.category)?.price || 0), 0); const fee = Math.round(sub * 0.05); return { sub, fee, total: sub + fee }; }, [selectedSeats, categories]);
 
-  const doSave = async (publish = false) => {
+  const [planDialogOpen, setPlanDialogOpen] = useState(false);
+  const [designPlan, setDesignPlan] = useState<{ plan: SeatPlan; designer: Record<string, unknown>; notes: string[] } | null>(null);
+
+  // Kaydet ve Yayınla aynı yoldan: tasarım koordinatlı salon planına çevrilir, bilet türü eşlemesi
+  // pencerede seçilir, plan koltuklara ve mobil haritaya yazılır (docs/plan/nartgo-koltuk-duzeni-mobil.md).
+  // Eski /seat-map kaydı blokları birleştirip konumları attığı için artık kullanılmıyor.
+  const doSave = async (_publish = false) => {
     const errs = validateVenueDesign(venue, seats); if (errs.length) { errs.forEach(e => enqueueSnackbar(e, { variant: 'warning' })); return; }
-    publish ? setPublishing(true) : setSaving(true);
-    try { await ticketService.saveSeatMapDesign(event.id, { ...serializeVenueDesign(venue, seats, categories), ...(publish && { published: true }) }); enqueueSnackbar(`"${event.name}" ${publish ? 'yayına alındı' : 'kaydedildi'}!`, { variant: 'success' }); }
-    catch (err: any) { enqueueSnackbar(err?.response?.data?.message || 'İşlem başarısız', { variant: 'error' }); }
-    finally { setSaving(false); setPublishing(false); }
+    const { plan, warnings } = venueToSeatPlan(venue, seats, categories);
+    setDesignPlan({ plan, designer: serializeVenueDesign(venue, seats, categories), notes: warnings });
   };
 
   // ── RENDER ──────────────────────────────────────────────
@@ -413,6 +426,8 @@ const SeatMapDesignerInner: React.FC<{ event: EventSummary; onBack: () => void }
               <Divider orientation="vertical" flexItem sx={{ mx: 0.5, my: 1 }} />
               <Button size="small" onClick={() => setSelectedSeats([...seats])}>Tümünü Seç</Button>
               <Button size="small">Izgaraya Uydur</Button>
+              <Divider orientation="vertical" flexItem sx={{ mx: 0.5, my: 1 }} />
+              <Button size="small" variant="outlined" onClick={() => setPlanDialogOpen(true)}>Salon Planı Yükle</Button>
               <Box sx={{ flex: 1 }} />
               <Typography variant="caption" color="text.secondary">
                 %{Math.round(vp.zoom * 100)} · Space+Sürükle: Kaydır
@@ -508,6 +523,11 @@ const SeatMapDesignerInner: React.FC<{ event: EventSummary; onBack: () => void }
 
       {tip && <SeatTooltip tip={tip} categories={categories} mode={mode} />}
       <OrderDialog open={orderOpen} onClose={() => setOrderOpen(false)} selectedSeats={selectedSeats} categories={categories} price={price} />
+      <SeatPlanImportDialog open={planDialogOpen} eventId={event.id} eventName={event.name}
+        onClose={() => setPlanDialogOpen(false)} />
+      <SeatPlanImportDialog open={designPlan !== null} eventId={event.id} eventName={event.name}
+        initialPlan={designPlan?.plan} designer={designPlan?.designer} notes={designPlan?.notes}
+        onClose={() => setDesignPlan(null)} />
     </Box>
   );
 };

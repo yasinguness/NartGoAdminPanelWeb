@@ -86,6 +86,11 @@ export interface SectionConfig {
   colorOverride?: string;
   /** Koltuk numaralandırma düzeni — tüm sıralara uygulanır (sıra bazlı override için RowConfig.numberingMode) */
   numberingMode?: import('../../utils/seatNumbering').SeatNumberingMode;
+  /**
+   * Numaralar soldaki bloktan devam eder: aynı harfli sırada soldaki blokların en büyük numarasından sonra
+   * başlar (A: sol 1-8, orta 9-30, sağ 31-38). Kapalıysa her blok 1'den başlar.
+   */
+  continueNumbering?: boolean;
 }
 
 export interface RowConfig {
@@ -250,10 +255,41 @@ export function generateSectionSeats(section: SectionConfig): Seat[] {
  */
 export function generateVenueSeats(venue: VenueConfig): Seat[] {
   const allSeats: Seat[] = [];
+  const bySection = new Map<string, Seat[]>();
   for (const section of venue.sections) {
-    allSeats.push(...generateSectionSeats(section));
+    const seats = generateSectionSeats(section);
+    bySection.set(section.id, seats);
+    allSeats.push(...seats);
   }
+  applyContinuousNumbering(venue, bySection);
   return allSeats;
+}
+
+/**
+ * "Numaralar soldaki bloktan devam etsin" seçili bloklarda numaraları kaydırır. Bloklar soldan sağa
+ * (en soldaki koltuğa göre) işlenir; her sıra harfi için o ana kadarki en büyük numara tutulur.
+ */
+function applyContinuousNumbering(venue: VenueConfig, bySection: Map<string, Seat[]>) {
+  if (!venue.sections.some(s => s.continueNumbering)) return;
+  const minX = (seats: Seat[]) => seats.reduce((m, s) => Math.min(m, s.x), Infinity);
+  const ordered = [...venue.sections].sort((a, b) =>
+    minX(bySection.get(a.id) ?? []) - minX(bySection.get(b.id) ?? []));
+  const maxByRow = new Map<string, number>();
+  for (const section of ordered) {
+    const seats = bySection.get(section.id) ?? [];
+    if (section.continueNumbering) {
+      for (const seat of seats) {
+        const offset = maxByRow.get(seat.rowLabel) ?? 0;
+        if (offset > 0) {
+          seat.seatNumber += offset;
+          seat.id = `${section.id}-${seat.rowLabel}-${seat.seatNumber}`;
+        }
+      }
+    }
+    for (const seat of seats) {
+      maxByRow.set(seat.rowLabel, Math.max(maxByRow.get(seat.rowLabel) ?? 0, seat.seatNumber));
+    }
+  }
 }
 
 // ─── HELPER: Row builder ────────────────────────────────────────────────────
@@ -1126,6 +1162,9 @@ export function deserializeVenueDesign(saved: Record<string, any>): {
     defaultCategory: s.defaultCategory || 'standard',
     blockLabel: s.blockLabel || s.name || '',
     seatRangeDesc: s.seatRangeDesc || '',
+    numberingMode: s.numberingMode,
+    continueNumbering: Boolean(s.continueNumbering),
+    colorOverride: s.colorOverride,
     rows: Array.isArray(s.rows) ? s.rows.map((r: any, ri: number) => ({
       label: r.label || trLetterAt(ri),
       seatCount: r.seatCount ?? 16,
@@ -1133,6 +1172,7 @@ export function deserializeVenueDesign(saved: Record<string, any>): {
       rowGap: r.rowGap ?? 28,
       aisleAfter: r.aisleAfter || [],
       aisleWidth: r.aisleWidth || 20,
+      numberingMode: r.numberingMode,
     })) : [{ label: 'A', seatCount: 16, seatSpacing: 26, rowGap: 28, aisleAfter: [], aisleWidth: 20 }],
   }));
 

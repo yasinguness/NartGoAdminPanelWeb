@@ -117,6 +117,16 @@ export default function AttentionPanel() {
           urgency: 'today', to: '/nartbusiness/trial-center' });
       }),
 
+      nbAdminService.listTalentApplications('NEW', PANEL_REQ).then((rows) =>
+        push({ key: 'nb-talent-new', n: rows.length, title: 'Aranmayı bekleyen iş arayan aday',
+          hint: 'adayı 2 iş günü içinde arayıp teyit edin',
+          urgency: 'today', to: '/nartbusiness/talent' })),
+
+      nbAdminService.listPendingPerks(PANEL_REQ).then((perks) =>
+        push({ key: 'nb-perks', n: perks.length, title: 'Teyit bekleyen üye ayrıcalığı',
+          hint: 'üyeyi arayıp gerçekten üyelere özel olduğunu sorun',
+          urgency: 'week', to: '/nartbusiness/perks' })),
+
       businessClaimService.getClaims({ status: 'PENDING', page: 0, size: 1 }, PANEL_REQ).then((p) =>
         push({ key: 'claims', n: p?.totalElements ?? 0, title: 'İşletme sahiplenme talebi',
           urgency: 'today', to: '/business-claims' })),

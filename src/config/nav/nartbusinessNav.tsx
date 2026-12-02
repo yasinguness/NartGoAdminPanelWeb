@@ -25,6 +25,10 @@ import {
     QuestionAnswer as QuestionsIcon,
     Newspaper as NewsIcon,
     FormatQuote as TestimonialIcon,
+    Redeem as PerkIcon,
+    ShoppingCart as PurchasesIcon,
+    MilitaryTech as AdvisorIcon,
+    Badge as TalentIcon,
     Assignment as NeedIcon,
     Storefront as ListingIcon,
     Gavel as TenderIcon,
@@ -82,6 +86,12 @@ export const nartbusinessNavSections: NavSection[] = [
             { text: 'Üyelik Tipleri', icon: <TierIcon />, path: '/nartbusiness/tiers', allowedRoles: NB_MANAGE },
             { text: 'Üyelik Süreleri & Ödemeler', icon: <BillingIcon />, path: '/nartbusiness/billing', allowedRoles: NB_MANAGE },
             { text: 'Kurumlar', icon: <PartnerOrgIcon />, path: '/nartbusiness/partner-orgs', allowedRoles: NB_MANAGE },
+            // Üyeden üyeye ayrıcalık: ekip telefonda toplar, teyit eder.
+            { text: 'Üye Ayrıcalıkları', icon: <PerkIcon />, path: '/nartbusiness/perks', allowedRoles: NB_MODERATE },
+            // Alım listesi: ekip telefonda "düzenli ne alıyorsunuz?" diye sorar.
+            { text: 'Alım Listesi', icon: <PurchasesIcon />, path: '/nartbusiness/purchases', allowedRoles: NB_MODERATE },
+            // Ağabey katmanı: rolü yalnız ekip verir, açık sitede tanıtılır.
+            { text: 'Kurucu Danışmanlar', icon: <AdvisorIcon />, path: '/nartbusiness/advisors', allowedRoles: NB_MANAGE },
         ],
     },
     {
@@ -98,6 +108,8 @@ export const nartbusinessNavSections: NavSection[] = [
         title: 'Ticaret & Fırsatlar',
         items: [
             { text: 'İhtiyaç Formları', icon: <NeedIcon />, path: '/nartbusiness/need-intakes', allowedRoles: NB_MANAGE },
+            // CV havuzu Faz 0: nartgo.net/is-ariyorum başvuruları.
+            { text: 'Aday Havuzu', icon: <TalentIcon />, path: '/nartbusiness/talent', allowedRoles: NB_MANAGE },
             { text: 'İlanlar (Talep/Arz)', icon: <ListingIcon />, path: '/nartbusiness/listings', allowedRoles: NB_MODERATE },
             { text: 'İhaleler', icon: <TenderIcon />, path: '/nartbusiness/tenders', allowedRoles: NB_MANAGE },
             { text: 'Haftalık İhale Seçkisi', icon: <ShortlistIcon />, path: '/nartbusiness/weekly-shortlist', allowedRoles: NB_MANAGE },

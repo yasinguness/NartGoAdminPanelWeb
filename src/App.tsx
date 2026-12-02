@@ -137,6 +137,10 @@ const NbTenderReferrals = lazy(() => import('./pages/NartBusiness/NbTenderReferr
 const NbDlqPanel = lazy(() => import('./pages/NartBusiness/NbDlqPanel'));
 const NbShareAnalytics = lazy(() => import('./pages/NartBusiness/NbShareAnalytics'));
 const NbTestimonials = lazy(() => import('./pages/NartBusiness/NbTestimonials'));
+const NbMemberPerks = lazy(() => import('./pages/NartBusiness/NbMemberPerks'));
+const NbRegularPurchases = lazy(() => import('./pages/NartBusiness/NbRegularPurchases'));
+const NbFoundingAdvisors = lazy(() => import('./pages/NartBusiness/NbFoundingAdvisors'));
+const NbTalentPool = lazy(() => import('./pages/NartBusiness/NbTalentPool'));
 const NbMarketOpinions = lazy(() => import('./pages/NartBusiness/NbMarketOpinions'));
 const NbMarketNews = lazy(() => import('./pages/NartBusiness/NbMarketNews'));
 const NbJobModeration = lazy(() => import('./pages/NartBusiness/NbJobModeration'));
@@ -322,6 +326,10 @@ function App() {
                 <Route path="nartbusiness/dlq" element={<NbDlqPanel />} />
                 <Route path="nartbusiness/share-analytics" element={<NbShareAnalytics />} />
                 <Route path="nartbusiness/testimonials" element={<NbTestimonials />} />
+                <Route path="nartbusiness/perks" element={<NbMemberPerks />} />
+                <Route path="nartbusiness/purchases" element={<NbRegularPurchases />} />
+                <Route path="nartbusiness/advisors" element={<NbFoundingAdvisors />} />
+                <Route path="nartbusiness/talent" element={<NbTalentPool />} />
                 <Route path="nartbusiness/market-opinions" element={<NbMarketOpinions />} />
                 <Route path="nartbusiness/market-news" element={<NbMarketNews />} />
                 <Route path="nartbusiness/jobs" element={<NbJobModeration />} />

@@ -204,6 +204,10 @@ export const ROLE_ROUTE_MAP: RouteAccess[] = [
   { path: '/nartbusiness/dlq', roles: NB, description: 'NB DLQ' },
   { path: '/nartbusiness/share-analytics', roles: NB, description: 'Paylaşım analitikleri' },
   { path: '/nartbusiness/testimonials', roles: NB, description: 'Referanslar' },
+  { path: '/nartbusiness/perks', roles: NB, description: 'Üye ayrıcalıkları' },
+  { path: '/nartbusiness/purchases', roles: NB, description: 'Alım listesi' },
+  { path: '/nartbusiness/advisors', roles: NB, description: 'Kurucu danışmanlar' },
+  { path: '/nartbusiness/talent', roles: NB, description: 'Aday havuzu (CV havuzu Faz 0)' },
   { path: '/nartbusiness/market-opinions', roles: NB, description: 'Üye görüşleri moderasyonu' },
   // Bu sekiz sayfa sidebar'da vardı ama haritada yoktu; default-deny gereği
   // ADMIN dışındaki NB rolleri hepsinde 403 alıyordu.

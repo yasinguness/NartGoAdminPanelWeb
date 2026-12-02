@@ -167,6 +167,12 @@ export interface AdminUpdateDirectoryProfileRequest {
   photoUrls?: string[];
   promoVideoUrl?: string;
   promoVideoDurationSeconds?: number;
+  /** Üyelere özel ayrıcalık ("" = temizle). Kaydetmek teyit etmez; teyit ayrı uçtan. */
+  memberPerk?: string;
+  /** Alım listesi: en fazla 5 kalem ([] = temizle). */
+  regularPurchases?: string[];
+  /** Bağlantılı ülke/bölgeler, ISO 3166 kodu ([] = temizle). */
+  abroadCountries?: string[];
   // verifiedBusiness bilerek yok: rozetin doğruluk kaynağı üyelik servisi,
   // dizin profili oradan periyodik olarak hizalanıyor.
 }
@@ -623,4 +629,74 @@ export interface TestimonialUpsert {
   memberId?: string;
   approved: boolean;
   sortOrder: number;
+}
+
+/**
+ * Üye ayrıcalığı satırı (nb-directory V39).
+ * Backend: GET /nb/admin/directory/perks/pending, POST|DELETE /nb/admin/directory/{memberId}/perk/verify
+ */
+export interface NbMemberPerk {
+  memberId: string;
+  companyName?: string | null;
+  displayName?: string | null;
+  personTitle?: string | null;
+  logoUrl?: string | null;
+  sectorCodes?: string[] | null;
+  sectorCode?: string | null;
+  city?: string | null;
+  verifiedBusiness: boolean;
+  perk: string;
+  /** null = teyit bekliyor. */
+  verifiedAt?: string | null;
+  updatedAt?: string | null;
+}
+
+/** Alım listesi satırı (nb-directory V40). Backend: GET /nb/admin/directory/purchases */
+export interface NbRegularPurchasesRow {
+  memberId: string;
+  companyName?: string | null;
+  displayName?: string | null;
+  sectorCode?: string | null;
+  city?: string | null;
+  phoneNumber?: string | null;
+  /** Düzenli aldıkları; boş olabilir. */
+  items: string[];
+  /** Sundukları (başlıklar): "kim kime satabilir" eşlemesi için. */
+  offerings: string[];
+  updatedAt?: string | null;
+}
+
+/** Kurucu danışman (nb-directory V42). Backend: GET /nb/admin/directory/advisors */
+export interface NbFoundingAdvisor {
+  memberId: string;
+  displayName?: string | null;
+  personTitle?: string | null;
+  companyName?: string | null;
+  logoUrl?: string | null;
+  sectorCode?: string | null;
+  city?: string | null;
+  since: string;
+}
+
+/** CV havuzu Faz 0 aday başvurusu (nb-needs V33). Backend: /nb/needs/admin/talent */
+export type NbTalentStatus = 'NEW' | 'CONFIRMED' | 'PROPOSED' | 'INTERVIEWED' | 'HIRED' | 'WITHDRAWN';
+export interface NbTalentApplication {
+  id: string;
+  fullName: string;
+  phone: string;
+  email?: string | null;
+  city: string;
+  occupation: string;
+  experience: 'NONE' | 'Y1_3' | 'Y3_5' | 'Y5_10' | 'Y10_PLUS';
+  skills: string[];
+  languages?: string | null;
+  workTypes: Array<'FULL_TIME' | 'PART_TIME' | 'PROJECT' | 'INTERNSHIP'>;
+  relocate?: 'YES' | 'NO' | 'MAYBE' | null;
+  startWhen: 'NOW' | 'ONE_MONTH' | 'THREE_MONTHS';
+  status: NbTalentStatus;
+  teamNote?: string | null;
+  /** CV dosyasının künyesi (nb-needs V34); dosya yalnız indirme ucundan gelir. */
+  cv?: { fileName: string; sizeBytes: number; uploadedAt: string } | null;
+  createdAt: string;
+  updatedAt: string;
 }

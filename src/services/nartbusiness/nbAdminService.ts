@@ -1328,6 +1328,102 @@ async function updateDirectoryProfile(
   return unwrap(res.data);
 }
 
+// ── Üye ayrıcalıkları (nb-directory V39) ──
+
+/** Teyit bekleyen ayrıcalıklar, en eski önce. */
+async function listPendingPerks(config?: Record<string, unknown>): Promise<import('./nbTypes').NbMemberPerk[]> {
+  const res = await api.get<any>('/nb/admin/directory/perks/pending', config);
+  return unwrap<import('./nbTypes').NbMemberPerk[]>(res.data) ?? [];
+}
+
+/**
+ * Teyitli ayrıcalıklar. Üyelerin gördüğü listeyle aynı uç; admin rolü
+ * NB_MEMBER'ı kapsadığı için ayrı bir admin ucu gerekmiyor.
+ */
+async function listVerifiedPerks(): Promise<import('./nbTypes').NbMemberPerk[]> {
+  const res = await api.get<any>('/nb/directory/perks');
+  return unwrap<import('./nbTypes').NbMemberPerk[]>(res.data) ?? [];
+}
+
+async function verifyPerk(memberId: string): Promise<import('./nbTypes').NbMemberPerk | null> {
+  const res = await api.post<any>(`/nb/admin/directory/${memberId}/perk/verify`);
+  return unwrap(res.data);
+}
+
+async function unverifyPerk(memberId: string): Promise<import('./nbTypes').NbMemberPerk | null> {
+  const res = await api.delete<any>(`/nb/admin/directory/${memberId}/perk/verify`);
+  return unwrap(res.data);
+}
+
+/** Ayrıcalık metnini yazar ya da siler (""). Metin değişirse teyit düşer. */
+async function setMemberPerk(memberId: string, perk: string, adminNote: string): Promise<void> {
+  await api.put<any>(`/nb/admin/directory/${memberId}/profile`, { memberPerk: perk, adminNote });
+}
+
+// ── CV havuzu Faz 0 (nb-needs V33) ──
+
+async function listTalentApplications(
+  status?: import('./nbTypes').NbTalentStatus,
+  config?: Record<string, unknown>,
+): Promise<import('./nbTypes').NbTalentApplication[]> {
+  const res = await api.get<any>('/nb/needs/admin/talent', { ...(config ?? {}), params: status ? { status } : undefined });
+  return unwrap<import('./nbTypes').NbTalentApplication[]>(res.data) ?? [];
+}
+
+async function updateTalentApplication(
+  id: string,
+  body: { status?: import('./nbTypes').NbTalentStatus; teamNote?: string },
+): Promise<import('./nbTypes').NbTalentApplication | null> {
+  const res = await api.patch<any>(`/nb/needs/admin/talent/${id}`, body);
+  return unwrap(res.data);
+}
+
+/**
+ * Adayın CV'sini indirir. Dosyanın açık adresi yok; yetkili istekle gelen
+ * içerikten geçici bir indirme yapılır. Her indirme sunucuda denetim kaydına düşer.
+ */
+async function downloadTalentCv(id: string, fileName: string): Promise<void> {
+  const res = await api.get<Blob>(`/nb/needs/admin/talent/${id}/cv`, { responseType: 'blob' });
+  const url = URL.createObjectURL(res.data);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+// ── Kurucu danışmanlar (nb-directory V42) ──
+
+async function listFoundingAdvisors(): Promise<import('./nbTypes').NbFoundingAdvisor[]> {
+  const res = await api.get<any>('/nb/admin/directory/advisors');
+  return unwrap<import('./nbTypes').NbFoundingAdvisor[]>(res.data) ?? [];
+}
+
+async function grantFoundingAdvisor(memberId: string): Promise<void> {
+  await api.post<any>(`/nb/admin/directory/${memberId}/advisor`);
+}
+
+async function revokeFoundingAdvisor(memberId: string): Promise<void> {
+  await api.delete<any>(`/nb/admin/directory/${memberId}/advisor`);
+}
+
+// ── Alım listesi (nb-directory V40) ──
+
+/** Bütün üyeler ve düzenli aldıkları; listesi boş olanlar da gelir. */
+async function listRegularPurchases(): Promise<import('./nbTypes').NbRegularPurchasesRow[]> {
+  const res = await api.get<any>('/nb/admin/directory/purchases');
+  return unwrap<import('./nbTypes').NbRegularPurchasesRow[]>(res.data) ?? [];
+}
+
+async function setRegularPurchases(memberId: string, items: string[]): Promise<void> {
+  await api.put<any>(`/nb/admin/directory/${memberId}/profile`, {
+    regularPurchases: items,
+    adminNote: 'Alım listesi güncellendi',
+  });
+}
+
 /** Giriş kaydı satırı — auth_logs üzerinden, NB üyeleriyle sınırlı. */
 export interface NbLoginLogRow {
   id: string;
@@ -2372,6 +2468,23 @@ async function assignPartnerOrg(
 }
 
 export const nbAdminService = {
+  // CV havuzu Faz 0
+  listTalentApplications,
+  updateTalentApplication,
+  downloadTalentCv,
+  // Kurucu danışmanlar
+  listFoundingAdvisors,
+  grantFoundingAdvisor,
+  revokeFoundingAdvisor,
+  // Alım listesi
+  listRegularPurchases,
+  setRegularPurchases,
+  // Üye ayrıcalıkları
+  listPendingPerks,
+  listVerifiedPerks,
+  verifyPerk,
+  unverifyPerk,
+  setMemberPerk,
   // Dashboard
   getDashboardStats,
   getReferralImpact,

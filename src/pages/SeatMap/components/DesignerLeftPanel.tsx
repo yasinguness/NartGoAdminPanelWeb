@@ -1,4 +1,4 @@
-import { Box, Typography, Button, TextField, Divider, Chip, Stack } from '@mui/material';
+import { Box, Typography, Button, TextField, Divider, Chip, Stack, FormControlLabel, Switch } from '@mui/material';
 import { SelectAll, EventSeat, TableRows, Stadium, LinearScale, Delete } from '@mui/icons-material';
 import type { VenueConfig, Seat, SeatCategory } from '../venueEngine';
 import { NUMBERING_MODES, type SeatNumberingMode } from '../../../utils/seatNumbering';
@@ -181,6 +181,23 @@ export default function DesignerLeftPanel({ venue, categories, currentTool, onTo
           </Stack>
           <Typography variant="caption" color="text.disabled" sx={{ mt: 0.5, display: 'block', fontSize: 10 }}>
             {NUMBERING_MODES.find(m => m.value === ((venue.sections.find(s => s.id === activeSection.id) as any)?.numberingMode || 'ltr'))?.example}
+          </Typography>
+          <FormControlLabel
+            sx={{ mt: 1, ml: 0 }}
+            control={
+              <Switch
+                size="small"
+                checked={Boolean(venue.sections.find(s => s.id === activeSection.id)?.continueNumbering)}
+                onChange={(_, checked) => onVenueChange({
+                  ...venue,
+                  sections: venue.sections.map(s => s.id === activeSection.id ? { ...s, continueNumbering: checked } : s),
+                })}
+              />
+            }
+            label={<Typography sx={{ fontSize: 11 }}>Numaralar soldaki bloktan devam etsin</Typography>}
+          />
+          <Typography variant="caption" color="text.disabled" sx={{ display: 'block', fontSize: 10 }}>
+            Örnek: A sırası sol blokta 1-8 ise bu blokta 9'dan başlar.
           </Typography>
         </Box>
       )}
