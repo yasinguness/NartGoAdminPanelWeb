@@ -73,6 +73,8 @@ export interface EventResponseDTO {
      * `undefined` = bilinmiyor (eski kayıt); iddia edilmez.
      */
     ticketsSoldOnNartgo?: boolean;
+    /** Instagram, web sitesi; `url` ve `label` sunucudan gelir. */
+    links?: EventLink[];
     isFeatured: boolean;
     isPrivate: boolean;
     checkInEnabled?: boolean;
@@ -121,4 +123,13 @@ export interface UpcomingEventDTO {
     imageUrl: string;
     /** NartBusiness görünürlük flag'i (admin panelden yönetilir). */
     isShowNb?: boolean;
+}
+/** Etkinlik bağlantısı (docs/plan/nartgo-etkinlik-baglantilari.md). */
+export type EventLinkType = 'INSTAGRAM' | 'WEBSITE';
+export interface EventLink {
+    type: EventLinkType;
+    /** Instagram'da hesap adı ("kisnisevent"), web sitesinde https adresi. */
+    value: string;
+    url?: string;
+    label?: string;
 }

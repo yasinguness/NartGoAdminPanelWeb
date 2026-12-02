@@ -20,6 +20,7 @@ import { api } from '../../../services/api';
 import { adminOperationsService } from '../../../services/admin/adminOperationsService';
 import { eventService } from '../../../services/event/eventService';
 import { useAuthStore } from '../../../store/authStore';
+import EventLinksPanel from './EventLinksPanel';
 
 export default function SettingsSection({ event }: { event: EventResponseDTO }) {
   const theme = useTheme();
@@ -209,6 +210,8 @@ export default function SettingsSection({ event }: { event: EventResponseDTO }) 
           />
         </Stack>
       </Paper>
+
+      <EventLinksPanel event={event} />
 
       {/* Kapasite & Temel Bilgiler */}
       <Paper variant="outlined" sx={{ p: 3, borderRadius: 2 }}>

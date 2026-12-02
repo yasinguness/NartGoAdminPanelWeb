@@ -143,6 +143,12 @@ export const eventService = {
         return response.data;
     },
 
+    /** Bağlantılar bütün olarak değişir; boş değer satırı siler. */
+    updateEventLinks: async (id: string, links: { type: string; value: string }[]) => {
+        const response = await api.put<ApiResponse<import('../../types/events/eventModel').EventLink[]>>(`/events/${id}/links`, { links });
+        return response.data;
+    },
+
     getEventsByOrganizerId: async (organizerId: string) => {
         const response = await api.get<ApiResponse<AssociationEventSummary>>(`/events/organizer/${organizerId}`);
         return response.data;
