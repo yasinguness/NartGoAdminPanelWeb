@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "about": "NartMusic satır bulucu ve kelime dolgusu altın dosyası. Admin önizlemesi (timingModel.ts) ve uygulamadaki oynatıcı (Dart) aynı sonucu vermeli. fills: bulunan satırın kelime dolgu oranları, kelime zamanı yoksa tek oran. Oranlar 0.01 hassasiyetle karşılaştırılır.",
+  "lines": [
+    { "startMs": 1000, "endMs": 4000, "words": [ { "s": 1000, "e": 1800 }, { "s": 1800, "e": 2600 }, { "s": 2600, "e": 4000 } ] },
+    { "startMs": 5000, "endMs": 8000, "words": [] },
+    { "startMs": 8000, "endMs": 11000, "words": [ { "s": 8000, "e": 9000 }, { "s": 9500, "e": 11000 } ] }
+  ],
+  "cases": [
+    { "t": 0, "line": -1, "active": false, "nextInMs": 1000, "fills": [] },
+    { "t": 999, "line": -1, "active": false, "nextInMs": 1, "fills": [] },
+    { "t": 1000, "line": 0, "active": true, "nextInMs": 4000, "fills": [0, 0, 0] },
+    { "t": 1400, "line": 0, "active": true, "nextInMs": 3600, "fills": [0.5, 0, 0] },
+    { "t": 2600, "line": 0, "active": true, "nextInMs": 2400, "fills": [1, 1, 0] },
+    { "t": 3300, "line": 0, "active": true, "nextInMs": 1700, "fills": [1, 1, 0.5] },
+    { "t": 4000, "line": 0, "active": false, "nextInMs": 1000, "fills": [1, 1, 1] },
+    { "t": 4500, "line": 0, "active": false, "nextInMs": 500, "fills": [1, 1, 1] },
+    { "t": 6500, "line": 1, "active": true, "nextInMs": 1500, "fills": [0.5] },
+    { "t": 8000, "line": 2, "active": true, "nextInMs": null, "fills": [0, 0] },
+    { "t": 9200, "line": 2, "active": true, "nextInMs": null, "fills": [1, 0] },
+    { "t": 10250, "line": 2, "active": true, "nextInMs": null, "fills": [1, 0.5] },
+    { "t": 11000, "line": 2, "active": false, "nextInMs": null, "fills": [1, 1] },
+    { "t": 60000, "line": 2, "active": false, "nextInMs": null, "fills": [1, 1] }
+  ]
+}

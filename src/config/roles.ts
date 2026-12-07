@@ -167,6 +167,8 @@ export const ROLE_ROUTE_MAP: RouteAccess[] = [
   // ── NartMusic ──
   { path: '/music', roles: MUSIC, description: 'NartMusic genel bakış: şarkı ve kayıt sayıları, itiraz, süresi dolan izin' },
   { path: '/music/works', roles: MUSIC, description: 'NartMusic şarkılar: bilgi, kayıt ve ses yükleme, kaynak, hak kaydı, yayın' },
+  { path: '/music/approvals', roles: MUSIC, description: 'NartMusic onay bekleyen söz katmanları: Kiril, okunuş, çeviri' },
+  { path: '/music/recordings', roles: MUSIC, description: 'NartMusic zamanlama editörü: satır ve kelime zamanı, önizleme' },
   { path: '/music/rights', roles: MUSIC, description: 'NartMusic hak kontrolü: eksik hak, süresi dolan izin, itiraz kararı' },
   { path: '/users/360', roles: ADMIN_ONLY, description: 'User 360\u00b0 destek g\u00f6r\u00fcn\u00fcm\u00fc' },
   { path: '/associations', roles: [ROLES.ADMIN, ROLES.ASSOCIATION], description: 'Dernekler' },

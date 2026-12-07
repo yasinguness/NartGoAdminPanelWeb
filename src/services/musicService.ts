@@ -122,6 +122,41 @@ export interface AuditEntry {
   before?: string; after?: string; note?: string; at: string;
 }
 
+// ── söz ve zamanlama (Teslimat 3) ──
+export type LayerKind = 'orig' | 'pron' | 'trans';
+export type LayerStatus = 'draft' | 'approved';
+export interface LyricLayer {
+  id: string; kind: LayerKind; lang?: string; text: string; wordCount: number; status: LayerStatus; approvedBy?: string; approvedAt?: string;
+}
+export interface LyricLine { id: string; seq: number; section?: string; orig?: LyricLayer; pron?: LyricLayer; tr?: LyricLayer; en?: LyricLayer }
+export interface LayerSummary { kind: LayerKind; lang?: string; filled: number; approved: number }
+export interface LyricVersion {
+  id: string; workId: string; label: string; status: string; basedOnId?: string; workDefault: boolean;
+  usedByRecordings: string[]; lines: LyricLine[]; layers: LayerSummary[]; warnings: string[]; updatedAt: string;
+}
+export interface LyricVersionSummary { id: string; label: string; status: string; lines: number; workDefault: boolean; recordings: number; updatedAt: string }
+export interface LineInput { id?: string; section?: string | null; orig?: string | null; pron?: string | null; tr?: string | null; en?: string | null }
+export interface PendingLayers { workId: string; workTitle: string; versionId: string; versionLabel: string; kind: LayerKind; lang?: string; pending: number; total: number }
+
+export interface WordTime { i: number; s: number; e: number }
+export interface TimedLine {
+  lineId: string; seq: number; section?: string; orig: string; pron?: string; words: string[]; pronWords: string[];
+  startMs?: number; endMs?: number; wordTimes?: WordTime[];
+}
+export type SyncLevel = 'none' | 'line' | 'word';
+export interface Timing {
+  recordingId: string; lyricVersionId: string; durationMs?: number; sync: SyncLevel; status: 'draft' | 'previewed';
+  lockVersion: number; previewedBy?: string; previewedAt?: string; lines: TimedLine[]; warnings: string[];
+}
+export interface LineTimingInput { lineId: string; startMs: number; endMs: number; words: WordTime[] }
+
+export type ImportFormat = 'lrc' | 'ttml' | 'csv';
+export interface ImportedLine {
+  sourceLine: number; section?: string; orig?: string; pron?: string; tr?: string; en?: string;
+  startMs?: number; endMs?: number; words?: { text: string; s: number; e?: number }[];
+}
+export interface ImportPreview { lines: ImportedLine[]; createsLines: boolean; appliesTiming: boolean; hasWords: boolean; warnings: string[] }
+
 const unwrap = <T,>(response: { data: unknown }): T => {
   const body = response.data as { data?: T } | T;
   return (body && typeof body === 'object' && 'data' in (body as object) ? (body as { data: T }).data : body) as T;
@@ -139,6 +174,11 @@ const CODE_TEXT: Record<string, string> = {
   MUSIC_TOO_LARGE: 'Dosya çok büyük',
   MUSIC_UPLOAD_MISSING: 'Dosya depoya ulaşmadı; yeniden yükleyin',
   MUSIC_CONFLICT: 'Kayıt veri kurallarına uymuyor',
+  MUSIC_STATE: 'Bu işlem şu an yapılamaz',
+  MUSIC_VERSION_CONFLICT: 'Bu zamanlama siz açtıktan sonra başka biri tarafından kaydedildi',
+  MUSIC_TIMING_INVALID: 'Zamanlama kurallara uymuyor',
+  MUSIC_WORD_COUNT_MISMATCH: 'Kelime sayısı tutmuyor',
+  MUSIC_IMPORT_PARSE: 'Dosya okunamadı',
 };
 
 export function musicError(e: unknown, fallback = 'İşlem yapılamadı'): string {
@@ -148,6 +188,11 @@ export function musicError(e: unknown, fallback = 'İşlem yapılamadı'): strin
   const [code, ...details] = errors;
   const head = (code && CODE_TEXT[code]) || res?.data?.message || fallback;
   return details.length ? `${head}: ${details.join(' · ')}` : head;
+}
+
+/** Sunucu hata kodu (errors[0]); yoksa boş. */
+export function musicErrorCode(e: unknown): string | undefined {
+  return (e as { response?: { data?: { errors?: string[] } } })?.response?.data?.errors?.[0];
 }
 
 function putWithProgress(url: string, file: File, contentType: string, onProgress?: (pct: number) => void): Promise<void> {
@@ -211,6 +256,9 @@ export const musicService = {
   // ── kayıt ──
   async recordings(workId: string): Promise<Recording[]> {
     return unwrap(await api.get(`${A}/works/${workId}/recordings`));
+  },
+  async recording(id: string): Promise<Recording> {
+    return unwrap(await api.get(`${A}/recordings/${id}`));
   },
   async createRecording(workId: string, input: RecordingInput): Promise<Recording> {
     return unwrap(await api.post(`${A}/works/${workId}/recordings`, input));
@@ -291,6 +339,55 @@ export const musicService = {
     return unwrap(await api.post(`${A}/disputes/${id}/decision`, { decision, note }));
   },
 
+  // ── söz ──
+  async lyricVersions(workId: string): Promise<LyricVersionSummary[]> {
+    return unwrap(await api.get(`${A}/works/${workId}/lyric-versions`));
+  },
+  async lyricVersion(id: string): Promise<LyricVersion> {
+    return unwrap(await api.get(`${A}/lyric-versions/${id}`));
+  },
+  async createLyricVersion(workId: string, input: { label: string; basedOnId?: string | null }): Promise<LyricVersion> {
+    return unwrap(await api.post(`${A}/works/${workId}/lyric-versions`, input));
+  },
+  async renameLyricVersion(id: string, label: string): Promise<LyricVersion> {
+    return unwrap(await api.put(`${A}/lyric-versions/${id}`, { label }));
+  },
+  async deleteLyricVersion(id: string): Promise<void> {
+    await api.delete(`${A}/lyric-versions/${id}`);
+  },
+  async makeDefaultLyricVersion(id: string): Promise<LyricVersion> {
+    return unwrap(await api.post(`${A}/lyric-versions/${id}/default`));
+  },
+  async saveLyricLines(id: string, lines: LineInput[]): Promise<LyricVersion> {
+    return unwrap(await api.put(`${A}/lyric-versions/${id}/lines`, { lines }));
+  },
+  /** Bir katmanın bütün satırlarını onayla ya da onayı geri al. Çeviride lang zorunlu (tr, en). */
+  async approveLayerKind(id: string, kind: LayerKind, lang: string | undefined, approved: boolean): Promise<LyricVersion> {
+    return unwrap(await api.post(`${A}/lyric-versions/${id}/approve`, { kind, lang, approved }));
+  },
+  async approveLayer(layerId: string, approved: boolean): Promise<LyricVersion> {
+    return unwrap(await api.post(`${A}/lyric-layers/${layerId}/approve`, null, { params: { approved } }));
+  },
+  async pendingLayers(params: { kind?: string; lang?: string }): Promise<PendingLayers[]> {
+    return unwrap(await api.get(`${A}/lyric-layers/pending`, { params }));
+  },
+
+  // ── zamanlama (iyimser kilit: ETag / If-Match = lockVersion) ──
+  async timing(recordingId: string): Promise<Timing> {
+    return unwrap(await api.get(`${A}/recordings/${recordingId}/timing`));
+  },
+  async saveTiming(recordingId: string, lockVersion: number, lines: LineTimingInput[]): Promise<Timing> {
+    return unwrap(await api.put(`${A}/recordings/${recordingId}/timing`, { lines }, { headers: { 'If-Match': `"${lockVersion}"` } }));
+  },
+  async markTimingPreviewed(recordingId: string, lockVersion: number): Promise<Timing> {
+    return unwrap(await api.post(`${A}/recordings/${recordingId}/timing/previewed`, null, { headers: { 'If-Match': `"${lockVersion}"` } }));
+  },
+
+  // ── içe aktarma (LRC, TTML, CSV); dryRun yalnız önizler ──
+  async importLyrics(input: { format: ImportFormat; content: string; lyricVersionId: string; recordingId?: string | null }, dryRun: boolean): Promise<ImportPreview> {
+    return unwrap(await api.post(`${A}/import`, input, { params: { dryRun } }));
+  },
+
   // ── yayın ──
   async publishCheck(recordingId: string): Promise<GateCheck> {
     return unwrap(await api.get(`${A}/recordings/${recordingId}/publish-check`));
@@ -364,4 +461,16 @@ export const fmtDuration = (ms?: number) => {
   if (!ms) return '';
   const s = Math.round(ms / 1000);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+
+export const SECTION_LABEL: Record<string, string> = { verse: 'Kıta', chorus: 'Nakarat', bridge: 'Köprü', spoken: 'Konuşma' };
+export const LAYER_LABEL: Record<string, string> = { orig: 'Kiril (asıl)', pron: 'Türkçe okunuş', tr: 'Türkçe çeviri', en: 'İngilizce çeviri' };
+export const layerKey = (kind: LayerKind, lang?: string) => (kind === 'trans' ? (lang ?? 'tr') : kind);
+/** 83450 → "1:23.45" (dakika:saniye.salise). Boşsa boş metin. */
+export const fmtMs = (ms?: number | null) => {
+  if (ms == null) return '';
+  const cs = Math.round(ms / 10);
+  const m = Math.floor(cs / 6000);
+  const s = Math.floor((cs % 6000) / 100);
+  return `${m}:${String(s).padStart(2, '0')}.${String(cs % 100).padStart(2, '0')}`;
 };

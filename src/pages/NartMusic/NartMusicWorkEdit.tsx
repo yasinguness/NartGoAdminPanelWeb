@@ -7,13 +7,15 @@ import { musicError, musicService } from '../../services/musicService';
 import { useDictionaries, useMusicCaps, WorkStatusChip } from './musicUi';
 import WorkInfoTab from './work/WorkInfoTab';
 import RecordingsTab from './work/RecordingsTab';
+import LyricsTab from './work/LyricsTab';
 import SourcesRightsTab from './work/SourcesRightsTab';
 import PublishTab from './work/PublishTab';
 import HistoryTab from './work/HistoryTab';
 
-/** NartMusic › Şarkı düzenleme. Sekmeler: Bilgi, Kayıtlar, Kaynak ve Hak, Yayın, Geçmiş. */
+/** NartMusic › Şarkı düzenleme. Sekmeler: Bilgi, Sözler, Kayıtlar, Kaynak ve Hak, Yayın, Geçmiş. */
 const TABS = [
   { key: 'bilgi', label: 'Bilgi' },
+  { key: 'sozler', label: 'Sözler' },
   { key: 'kayitlar', label: 'Kayıtlar' },
   { key: 'kaynak', label: 'Kaynak ve Hak' },
   { key: 'yayin', label: 'Yayın' },
@@ -79,6 +81,7 @@ export default function NartMusicWorkEdit() {
       {!work ? <Skeleton variant="rounded" height={320} /> : (
         <>
           {tab === 'bilgi' && <WorkInfoTab work={work} />}
+          {tab === 'sozler' && <LyricsTab work={work} />}
           {tab === 'kayitlar' && <RecordingsTab work={work} />}
           {tab === 'kaynak' && <SourcesRightsTab work={work} />}
           {tab === 'yayin' && <PublishTab work={work} />}

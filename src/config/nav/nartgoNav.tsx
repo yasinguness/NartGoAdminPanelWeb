@@ -58,6 +58,7 @@ import {
     LibraryMusic as LibraryMusicIcon,
     QueueMusic as QueueMusicIcon,
     Policy as MusicRightsIcon,
+    Rule as MusicApprovalsIcon,
     Star as StarIcon,
     Category as CategoryIcon,
     AutoAwesome as FeaturedStoryIcon,
@@ -208,6 +209,7 @@ export const nartgoNavSections: NavSection[] = [
         items: [
             { text: 'Genel Bakış', icon: <LibraryMusicIcon />, path: '/music' },
             { text: 'Şarkılar', icon: <QueueMusicIcon />, path: '/music/works' },
+            { text: 'Onay Bekleyenler', icon: <MusicApprovalsIcon />, path: '/music/approvals' },
             { text: 'Hak Kontrolü', icon: <MusicRightsIcon />, path: '/music/rights' },
         ],
     },

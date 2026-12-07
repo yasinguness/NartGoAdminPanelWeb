@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link as RouterLink } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import {
@@ -86,6 +87,9 @@ function RecordingCard({ r, all, onEdit }: { r: Recording; all: Recording[]; onE
         <Stack direction="row" spacing={1} alignItems="flex-start" flexWrap="wrap" useFlexGap>
           {r.originalAssetId ? <Button size="small" onClick={listen}>Dinle</Button> : null}
           {canEdit && r.originalStatus === 'failed' ? <Button size="small" onClick={() => retry.mutate()}>Yeniden Dönüştür</Button> : null}
+          {r.lyricVersionId && r.originalStatus === 'ready' ? (
+            <Button size="small" component={RouterLink} to={`/music/recordings/${r.id}/timing`}>Zamanlama</Button>
+          ) : null}
           {canEdit ? <Button size="small" onClick={onEdit}>Düzenle</Button> : null}
           <Button size="small" onClick={() => setShowCredits((v) => !v)}>Emek Verenler</Button>
           {canEdit && r.contentVersion === 0 ? (
@@ -109,6 +113,8 @@ function RecordingDialog({ work, recording, all, onClose }: { work: Work; record
   const [year, setYear] = useState(recording?.year ? String(recording.year) : '');
   const [asset, setAsset] = useState<MediaAsset | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
+  const [lyricVersionId, setLyricVersionId] = useState(recording?.lyricVersionId ?? work.lyricVersionId ?? '');
+  const { data: versions = [] } = useQuery({ queryKey: ['music', 'lyric-versions', work.id], queryFn: () => musicService.lyricVersions(work.id) });
   const originals = all.filter((r) => r.kind === 'original' && r.id !== recording?.id);
 
   const pick = async (file?: File) => {
@@ -128,7 +134,7 @@ function RecordingDialog({ work, recording, all, onClose }: { work: Work; record
       const input: RecordingInput = {
         kind, instrumentalOfId: kind === 'instrumental' ? instrumentalOfId || null : null, titleNote: titleNote || null,
         year: year ? Number(year) : null, originalAssetId: asset?.id ?? recording?.originalAssetId ?? null,
-        coverAssetId: recording?.coverAssetId ?? null, lyricVersionId: recording?.lyricVersionId ?? work.lyricVersionId ?? null,
+        coverAssetId: recording?.coverAssetId ?? null, lyricVersionId: lyricVersionId || null,
         downloadable: recording?.downloadable ?? false,
       };
       return recording ? musicService.updateRecording(recording.id, input) : musicService.createRecording(work.id, input);
@@ -155,6 +161,12 @@ function RecordingDialog({ work, recording, all, onClose }: { work: Work; record
               {originals.map((o) => <MenuItem key={o.id} value={o.id}>{o.titleNote || 'Original kayıt'}{o.year ? ` (${o.year})` : ''}</MenuItem>)}
             </TextField>
           ) : null}
+          <TextField select label="Söz sürümü" value={lyricVersionId} onChange={(e) => setLyricVersionId(e.target.value)}
+            helperText={recording?.lyricVersionId && lyricVersionId !== recording.lyricVersionId
+              ? 'Sürüm değişirse bu kaydın zamanlaması silinir.' : 'Zamanlama bu sürümün satırlarına yapılır.'}>
+            <MenuItem value="">Söz yok</MenuItem>
+            {versions.map((v) => <MenuItem key={v.id} value={v.id}>{v.label}{v.workDefault ? ' (esas)' : ''} · {v.lines} satır</MenuItem>)}
+          </TextField>
           <TextField label="Kayıt notu" helperText="Örnek: seslendiren ya da derleme adı" value={titleNote} onChange={(e) => setTitleNote(e.target.value)} />
           <TextField label="Yıl" type="number" value={year} onChange={(e) => setYear(e.target.value)} inputProps={{ min: 1800, max: 2100 }} />
           <Box>
