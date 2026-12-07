@@ -22,6 +22,7 @@ const HeritageMigration = lazy(() => import('./pages/HeritageMigration/HeritageM
 const HeritageVillageEditors = lazy(() => import('./pages/HeritageVillageEditors/HeritageVillageEditors'));
 const GroupRooms = lazy(() => import('./pages/GroupRooms/GroupRooms'));
 const HeritageDesk = lazy(() => import('./pages/HeritageDesk/HeritageDesk'));
+const NartMusicOverview = lazy(() => import('./pages/NartMusic/NartMusicOverview'));
 const HeritageVillages = lazy(() => import('./pages/HeritageVillages/HeritageVillages'));
 const NbAuditLog = lazy(() => import('./pages/NartBusiness/NbAuditLog'));
 const NbEmailLogs = lazy(() => import('./pages/NartBusiness/NbEmailLogs'));
@@ -238,6 +239,7 @@ function App() {
                 <Route path="heritage/village-editors" element={<HeritageVillageEditors />} />
                 <Route path="community/rooms" element={<GroupRooms />} />
                 <Route path="heritage/desk" element={<HeritageDesk />} />
+                <Route path="music" element={<NartMusicOverview />} />
                 <Route path="users/:id" element={<UserDetails />} />
                 {/* 360° ayrı bir sayfaydı ve içeriğinin dördü kullanıcı
                     detayında zaten vardı; benzersiz olan ticari özet oraya

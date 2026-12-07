@@ -55,6 +55,7 @@ import {
     LocalOffer as CampaignOfferIcon,
     Business as BusinessIcon,
     FactCheck as FactCheckIcon,
+    LibraryMusic as LibraryMusicIcon,
     Star as StarIcon,
     Category as CategoryIcon,
     AutoAwesome as FeaturedStoryIcon,
@@ -195,6 +196,15 @@ export const nartgoNavSections: NavSection[] = [
             { text: 'Göç Yolu', icon: <PlaceIcon />, path: '/heritage/migration' },
             { text: 'Köy Editörü Masası', icon: <FactCheckIcon />, path: '/heritage/editor-desk', allowedRoles: ['ADMIN'] },
             { text: 'Köy Editörleri', icon: <FactCheckIcon />, path: '/heritage/village-editors', allowedRoles: ['ADMIN'] },
+        ],
+    },
+    {
+        // Şarkılar, söz, zamanlama, kaynak ve hak (docs/plan/nartmusic-uygulama-plani.md).
+        // Sonraki teslimatların ekranları bu gruba eklenir.
+        title: 'NartMusic',
+        allowedRoles: ['ADMIN', 'MUSIC_ADMIN', 'MUSIC_EDITOR', 'RIGHTS_OFFICER'],
+        items: [
+            { text: 'Genel Bakış', icon: <LibraryMusicIcon />, path: '/music' },
         ],
     },
     {

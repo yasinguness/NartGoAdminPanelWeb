@@ -48,6 +48,7 @@ const categoryLabels: Record<string, string> = {
   gamification: 'Puan & Ödüller',
   home: 'Ana Sayfa',
   premium: 'Abonelik (NartPlus)',
+  music: 'NartMusic',
 };
 
 const humanizeCategory = (raw?: string) =>

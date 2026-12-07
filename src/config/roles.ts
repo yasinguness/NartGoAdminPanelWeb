@@ -36,6 +36,10 @@ export const ROLES = {
   NB_COMMITTEE: 'NB_COMMITTEE',
   // Köy Editörü (Keycloak: nart_village_editor). Yalnız Ortak Hafıza ekranları; bkz. docs/plan/nartgo-koy-editoru.md
   NART_VILLAGE_EDITOR: 'NART_VILLAGE_EDITOR',
+  // NartMusic (Keycloak: music_editor, rights_officer, music_admin). Sunucu MusicRoles ile aynı; bkz. docs/plan/nartmusic-uygulama-plani.md
+  MUSIC_EDITOR: 'MUSIC_EDITOR',
+  RIGHTS_OFFICER: 'RIGHTS_OFFICER',
+  MUSIC_ADMIN: 'MUSIC_ADMIN',
 } as const;
 
 export type Role = typeof ROLES[keyof typeof ROLES];
@@ -65,12 +69,15 @@ export const RAFFLE: Role[] = [ROLES.ADMIN, ROLES.EVENT_ORGANIZATOR, ROLES.ROLE_
 export const NB: Role[] = [ROLES.ADMIN, ROLES.NB_ADMIN, ROLES.NB_CO_ADMIN, ROLES.NB_COMMITTEE];
 /** Ortak Hafıza (köy, konum, sülale). Toplu ve tehlikeli işler sayfa içinde yalnız ADMIN'e; sunucu HeritageRoles ile aynı. */
 export const HERITAGE: Role[] = [ROLES.ADMIN, ROLES.NART_VILLAGE_EDITOR];
+/** NartMusic: müzik rollerinden biri. Düzenleme / hak ayrımını sunucu yapar, panel `capabilities` ile düğme açar. */
+export const MUSIC: Role[] = [ROLES.ADMIN, ROLES.MUSIC_ADMIN, ROLES.MUSIC_EDITOR, ROLES.RIGHTS_OFFICER];
 export const AUTHENTICATED: Role[] = [
   ROLES.ADMIN, ROLES.EVENT_ORGANIZATOR, ROLES.EDITOR, ROLES.ASSOCIATION,
   ROLES.CHECK_IN_STAFF, ROLES.RAFFLE_MODERATOR, ROLES.ROLE_BUSINESS,
   ROLES.ROLE_RAFFLE_ADMIN, ROLES.STORE_ADMIN,
   ROLES.NB_ADMIN, ROLES.NB_CO_ADMIN, ROLES.NB_COMMITTEE,
   ROLES.NART_VILLAGE_EDITOR,
+  ROLES.MUSIC_ADMIN, ROLES.MUSIC_EDITOR, ROLES.RIGHTS_OFFICER,
 ];
 
 // ─── Path → Rol eşlemesi ─────────────────────────────────────
@@ -156,6 +163,9 @@ export const ROLE_ROUTE_MAP: RouteAccess[] = [
   { path: '/heritage/migration', roles: HERITAGE, description: 'Göç yolu: köyün köken yeri ve durakları, kaynaklı' },
   { path: '/community/rooms', roles: ADMIN_ONLY, description: 'Sohbet odaları: oda tanımı, moderatörler, şikâyet kararı' },
   { path: '/heritage/village-editors', roles: ADMIN_ONLY, description: 'Köye bağlı köy editörleri: adaylar, davet, başvuru kararı' },
+
+  // ── NartMusic ──
+  { path: '/music', roles: MUSIC, description: 'NartMusic genel bakış: şarkı ve kayıt sayıları, itiraz, süresi dolan izin' },
   { path: '/users/360', roles: ADMIN_ONLY, description: 'User 360\u00b0 destek g\u00f6r\u00fcn\u00fcm\u00fc' },
   { path: '/associations', roles: [ROLES.ADMIN, ROLES.ASSOCIATION], description: 'Dernekler' },
 
@@ -278,6 +288,7 @@ export function getDefaultPath(roles: string[]): string {
   if (n.includes(ROLES.EDITOR)) return '/content';
   if (n.includes(ROLES.ASSOCIATION)) return '/associations';
   if (n.includes(ROLES.NART_VILLAGE_EDITOR)) return '/heritage/locations';
+  if (n.some((r) => r === ROLES.MUSIC_ADMIN || r === ROLES.MUSIC_EDITOR || r === ROLES.RIGHTS_OFFICER)) return '/music';
   // Yalnızca NB rolü olan kullanıcı /dashboard'a giremez → NB dashboard'a indir.
   if (isNbOnlyRole(n)) return '/nartbusiness/dashboard';
   return '/dashboard';
@@ -307,6 +318,7 @@ export function getFallbackPath(roles: string[]): string {
   if (n.includes(ROLES.EDITOR)) return '/content';
   if (n.includes(ROLES.ASSOCIATION)) return '/associations';
   if (n.includes(ROLES.NART_VILLAGE_EDITOR)) return '/heritage/locations';
+  if (n.some((r) => r === ROLES.MUSIC_ADMIN || r === ROLES.MUSIC_EDITOR || r === ROLES.RIGHTS_OFFICER)) return '/music';
   if (isNbOnlyRole(n)) return '/nartbusiness/dashboard';
   return '/dashboard';
 }
