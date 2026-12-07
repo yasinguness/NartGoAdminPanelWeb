@@ -18,13 +18,350 @@ export interface MusicOverview {
   capabilities: MusicCapability[];
 }
 
+export interface PageOf<T> { items: T[]; page: number; size: number; total: number }
+
+export interface DictItem { code: string; name_tr: string; name_en?: string; ethnos_code?: string }
+export interface Dictionaries { ethnos: DictItem[]; dialects: DictItem[]; genres: DictItem[] }
+
+export type WorkStatus = 'draft' | 'published' | 'unpublished' | 'archived';
+export type TitleScript = 'cyrl' | 'latn' | 'pron_tr';
+
+export interface WorkSummary {
+  id: string; slug: string; titleCyrl: string; ethnosCode: string; status: WorkStatus; genres: string[];
+  recordings: number; publishedRecordings: number; hasAudio: boolean; audioRightsOk: boolean; lyricsPublished: boolean;
+  updatedAt: string;
+}
+
+export interface Title { script: TitleScript; text: string; canonical: boolean }
+export interface Credit { personId: string; displayName: string; role: CreditRole; sort: number }
+export type CreditRole = 'ozan' | 'derleyen' | 'icraci' | 'cevirmen' | 'danisman' | 'zamanlayici' | 'duzenleyen';
+
+export interface Work {
+  id: string; slug: string; titleCyrl: string; ethnosCode: string; languageCode: string; dialectCode?: string;
+  subdialect?: string; storyTr?: string; storyEn?: string; heritageVillageId?: string; region?: string; era?: string;
+  context?: string; isTraditional: boolean; infoCertainty: 'certain' | 'probable' | 'uncertain'; status: WorkStatus;
+  lyricVersionId?: string; lyricsContentVersion: number; lyricsPublishedAt?: string; genres: string[]; titles: Title[];
+  credits: Credit[]; createdAt: string; updatedAt: string;
+}
+
+export interface WorkInput {
+  titleCyrl: string; ethnosCode: string; dialectCode?: string | null; subdialect?: string | null;
+  storyTr?: string | null; storyEn?: string | null; region?: string | null; era?: string | null; context?: string | null;
+  isTraditional?: boolean; infoCertainty?: string; genres?: string[]; titles?: Title[];
+}
+
+export interface Person { id: string; displayName: string; nameCyrl?: string; nameLatn?: string; bioTr?: string; bioEn?: string; creditCount: number }
+
+export type RecordingStatus = 'draft' | 'in_review' | 'published' | 'unpublished';
+export type MediaStatus = 'pending' | 'uploaded' | 'processing' | 'ready' | 'failed';
+
+export interface Recording {
+  id: string; workId: string; kind: 'original' | 'instrumental'; instrumentalOfId?: string; titleNote?: string; year?: number;
+  durationMs?: number; originalAssetId?: string; originalStatus?: MediaStatus; deliveryAssetId?: string; coverAssetId?: string;
+  lyricVersionId?: string; downloadable: boolean; status: RecordingStatus; contentVersion: number; publishedAt?: string;
+  unpublishedReason?: string; unpublishedAt?: string; rightsStatus: RightsStatus; credits: Credit[];
+  createdAt: string; updatedAt: string;
+}
+
+export interface RecordingInput {
+  kind?: 'original' | 'instrumental'; instrumentalOfId?: string | null; titleNote?: string | null; year?: number | null;
+  originalAssetId?: string | null; coverAssetId?: string | null; lyricVersionId?: string | null; downloadable?: boolean;
+}
+
+export type MediaKind = 'audio_original' | 'cover' | 'evidence';
+export interface MediaAsset {
+  id: string; kind: string; status: MediaStatus; originalFilename?: string; contentType?: string; durationMs?: number;
+  sizeBytes?: number; loudnessLufs?: number; processingError?: string; createdAt: string;
+}
+interface UploadTicket { assetId: string; uploadUrl: string; headers: Record<string, string>; expiresAt: string }
+
+export type SourceKind = 'book' | 'archive' | 'field' | 'artist' | 'community' | 'web' | 'own';
+export type SourceAspect = 'lyric' | 'audio' | 'latin' | 'pronunciation' | 'translation' | 'story';
+export type SubjectType = 'work' | 'recording' | 'lyric_version' | 'lyric_layer';
+export interface SourceLink { subjectType: SubjectType; subjectId: string; aspect: SourceAspect }
+export interface Source {
+  id: string; kind: SourceKind; citation: string; url?: string; rightsHolder?: string; license?: string;
+  evidenceAssetId?: string; note?: string; links: SourceLink[]; createdAt: string;
+}
+export interface SourceInput {
+  kind: SourceKind; citation: string; url?: string | null; rightsHolder?: string | null; license?: string | null;
+  evidenceAssetId?: string | null; note?: string | null;
+}
+
+export type RightsSubject = 'recording_audio' | 'lyric_orig' | 'lyric_latn' | 'lyric_pron' | 'translation';
+export type RightsStatus = 'unknown' | 'requested' | 'granted' | 'public_domain' | 'own_production' | 'rejected';
+export type RightsScope = 'app_stream' | 'web_stream' | 'offline' | 'social' | 'karaoke' | 'user_recording' | 'commercial';
+export interface Rights {
+  id: string; subjectType: RightsSubject; subjectId: string; status: RightsStatus; holder?: string; scope: RightsScope[];
+  region?: string; validUntil?: string; publicDomainReason?: string; evidenceAssetId?: string; checkedBy?: string;
+  checkedAt?: string; note?: string; usable: boolean;
+}
+export interface RightsInput {
+  status: RightsStatus; holder?: string | null; scope: RightsScope[]; region?: string | null; validUntil?: string | null;
+  publicDomainReason?: string | null; evidenceAssetId?: string | null; note?: string | null;
+}
+
+export type DisputeDecision = 'open' | 'upheld' | 'rejected' | 'withdrawn';
+export interface Dispute {
+  id: string; subjectType: RightsSubject; subjectId: string; complainant: string; reason: string; receivedAt: string;
+  reviewer?: string; decision: DisputeDecision; decisionNote?: string; decidedAt?: string; workTitle?: string; workId?: string;
+}
+export interface AttentionItem { kind: string; recordingId: string; workId: string; workTitle: string; detail?: string; date?: string }
+export interface RightsAttention {
+  publishedWithoutRights: AttentionItem[]; expiringSoon: AttentionItem[]; missingRights: AttentionItem[]; openDisputes: Dispute[];
+}
+
+export interface GateMissing { code: string; message: string }
+export interface GateCheck { ok: boolean; missing: GateMissing[] }
+export interface Publication {
+  subjectType: 'recording' | 'work'; subjectId: string; status: string; version: number;
+  history: { version: number; publishedBy: string; publishedAt: string; current: boolean }[];
+}
+export interface AuditEntry {
+  id: number; actorId: string; actorRole?: string; entityType: string; entityId?: string; action: string;
+  before?: string; after?: string; note?: string; at: string;
+}
+
 const unwrap = <T,>(response: { data: unknown }): T => {
   const body = response.data as { data?: T } | T;
   return (body && typeof body === 'object' && 'data' in (body as object) ? (body as { data: T }).data : body) as T;
 };
 
+const A = '/music/admin';
+
+/** Sunucu hata kodları (MusicException) ve kullanıcıya gösterilecek metin. */
+const CODE_TEXT: Record<string, string> = {
+  MUSIC_PUBLISH_GATE: 'Yayın şartları eksik',
+  MUSIC_PUBLISHED_DELETE: 'Yayınlanmış kayıt silinmez; yayından kaldırın ya da arşivleyin',
+  MUSIC_STILL_PUBLISHED: 'Önce yayındaki kayıtları yayından kaldırın',
+  MUSIC_IN_USE: 'Bu kayıt başka yerde kullanılıyor',
+  MUSIC_STORAGE_OFF: 'Ses deposu henüz bağlanmadı (MUSIC_R2_* ayarları)',
+  MUSIC_TOO_LARGE: 'Dosya çok büyük',
+  MUSIC_UPLOAD_MISSING: 'Dosya depoya ulaşmadı; yeniden yükleyin',
+  MUSIC_CONFLICT: 'Kayıt veri kurallarına uymuyor',
+};
+
+export function musicError(e: unknown, fallback = 'İşlem yapılamadı'): string {
+  const res = (e as { response?: { status?: number; data?: { message?: string; errors?: string[] } } })?.response;
+  if (res?.status === 403) return 'Bu işlem için yetkiniz yok';
+  const errors = res?.data?.errors ?? [];
+  const [code, ...details] = errors;
+  const head = (code && CODE_TEXT[code]) || res?.data?.message || fallback;
+  return details.length ? `${head}: ${details.join(' · ')}` : head;
+}
+
+function putWithProgress(url: string, file: File, contentType: string, onProgress?: (pct: number) => void): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', url);
+    xhr.setRequestHeader('Content-Type', contentType);
+    xhr.upload.onprogress = (ev) => { if (ev.lengthComputable && onProgress) onProgress(Math.round((ev.loaded / ev.total) * 100)); };
+    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(`Yükleme başarısız (${xhr.status})`)));
+    xhr.onerror = () => reject(new Error('Yükleme sırasında bağlantı koptu'));
+    xhr.send(file);
+  });
+}
+
 export const musicService = {
   async overview(): Promise<MusicOverview> {
-    return unwrap<MusicOverview>(await api.get('/music/admin/overview'));
+    return unwrap<MusicOverview>(await api.get(`${A}/overview`));
   },
+
+  async dictionaries(): Promise<Dictionaries> {
+    const raw = unwrap<Record<string, DictItem[]>[]>(await api.get(`${A}/dictionaries`));
+    const out: Dictionaries = { ethnos: [], dialects: [], genres: [] };
+    raw.forEach((m) => Object.assign(out, m));
+    return out;
+  },
+
+  // ── şarkı ──
+  async works(params: { q?: string; ethnos?: string; status?: string; page?: number; size?: number }): Promise<PageOf<WorkSummary>> {
+    return unwrap(await api.get(`${A}/works`, { params }));
+  },
+  async work(id: string): Promise<Work> {
+    return unwrap(await api.get(`${A}/works/${id}`));
+  },
+  async createWork(input: WorkInput): Promise<Work> {
+    return unwrap(await api.post(`${A}/works`, input));
+  },
+  async updateWork(id: string, input: WorkInput): Promise<Work> {
+    return unwrap(await api.put(`${A}/works/${id}`, input));
+  },
+  async deleteWork(id: string): Promise<void> {
+    await api.delete(`${A}/works/${id}`);
+  },
+  async archiveWork(id: string, archived: boolean): Promise<Work> {
+    return unwrap(await api.post(`${A}/works/${id}/archive`, null, { params: { archived } }));
+  },
+  async setWorkCredits(id: string, credits: { personId: string; role: CreditRole }[]): Promise<Credit[]> {
+    return unwrap(await api.put(`${A}/works/${id}/credits`, credits));
+  },
+  async workAudit(id: string): Promise<AuditEntry[]> {
+    return unwrap(await api.get(`${A}/works/${id}/audit`));
+  },
+
+  // ── kişi ──
+  async persons(q?: string): Promise<PageOf<Person>> {
+    return unwrap(await api.get(`${A}/persons`, { params: { q, size: 20 } }));
+  },
+  async createPerson(input: { displayName: string; nameCyrl?: string; nameLatn?: string }): Promise<Person> {
+    return unwrap(await api.post(`${A}/persons`, input));
+  },
+
+  // ── kayıt ──
+  async recordings(workId: string): Promise<Recording[]> {
+    return unwrap(await api.get(`${A}/works/${workId}/recordings`));
+  },
+  async createRecording(workId: string, input: RecordingInput): Promise<Recording> {
+    return unwrap(await api.post(`${A}/works/${workId}/recordings`, input));
+  },
+  async updateRecording(id: string, input: RecordingInput): Promise<Recording> {
+    return unwrap(await api.put(`${A}/recordings/${id}`, input));
+  },
+  async deleteRecording(id: string): Promise<void> {
+    await api.delete(`${A}/recordings/${id}`);
+  },
+  async updateRecordingCredits(id: string, credits: { personId: string; role: CreditRole }[]): Promise<Credit[]> {
+    return unwrap(await api.put(`${A}/recordings/${id}/credits`, credits));
+  },
+  async recordingAudioUrl(id: string): Promise<string> {
+    return unwrap<{ url: string }>(await api.get(`${A}/recordings/${id}/audio`)).url;
+  },
+
+  // ── dosya ──
+  /** İmzalı bağlantı al → dosyayı doğrudan özel bucket'a yükle → tamamla. Ses ise ardından dönüştürme başlar. */
+  async upload(file: File, kind: MediaKind, onProgress?: (pct: number) => void): Promise<MediaAsset> {
+    const contentType = file.type || (kind === 'evidence' ? 'application/pdf' : 'audio/mpeg');
+    const ticket = unwrap<UploadTicket>(await api.post(`${A}/media/upload-url`, {
+      kind, filename: file.name, contentType, sizeBytes: file.size,
+    }));
+    await putWithProgress(ticket.uploadUrl, file, contentType, onProgress);
+    return unwrap(await api.post(`${A}/media/${ticket.assetId}/complete`));
+  },
+  async media(id: string): Promise<MediaAsset> {
+    return unwrap(await api.get(`${A}/media/${id}`));
+  },
+  async retryMedia(id: string): Promise<MediaAsset> {
+    return unwrap(await api.post(`${A}/media/${id}/retry`));
+  },
+  async mediaUrl(id: string): Promise<string> {
+    return unwrap<{ url: string }>(await api.get(`${A}/media/${id}/url`)).url;
+  },
+
+  // ── kaynak ──
+  async workSources(workId: string): Promise<Source[]> {
+    return unwrap(await api.get(`${A}/works/${workId}/sources`));
+  },
+  async sources(q?: string): Promise<Source[]> {
+    return unwrap(await api.get(`${A}/sources`, { params: { q } }));
+  },
+  async createSource(input: SourceInput): Promise<Source> {
+    return unwrap(await api.post(`${A}/sources`, input));
+  },
+  async updateSource(id: string, input: SourceInput): Promise<Source> {
+    return unwrap(await api.put(`${A}/sources/${id}`, input));
+  },
+  async deleteSource(id: string): Promise<void> {
+    await api.delete(`${A}/sources/${id}`);
+  },
+  async linkSource(id: string, link: SourceLink): Promise<Source> {
+    return unwrap(await api.post(`${A}/sources/${id}/links`, link));
+  },
+  async unlinkSource(id: string, link: SourceLink): Promise<Source> {
+    return unwrap(await api.delete(`${A}/sources/${id}/links`, { data: link }));
+  },
+
+  // ── hak ──
+  async workRights(workId: string): Promise<Rights[]> {
+    return unwrap(await api.get(`${A}/works/${workId}/rights`));
+  },
+  async putRights(subjectType: RightsSubject, subjectId: string, input: RightsInput): Promise<Rights> {
+    return unwrap(await api.put(`${A}/rights/${subjectType}/${subjectId}`, input));
+  },
+  async rightsAttention(config?: Record<string, unknown>): Promise<RightsAttention> {
+    return unwrap(await api.get(`${A}/rights/attention`, config));
+  },
+  async disputes(params: { decision?: string; workId?: string }): Promise<Dispute[]> {
+    return unwrap(await api.get(`${A}/disputes`, { params }));
+  },
+  async openDispute(input: { subjectType: RightsSubject; subjectId: string; complainant: string; reason: string }): Promise<Dispute> {
+    return unwrap(await api.post(`${A}/disputes`, input));
+  },
+  async decideDispute(id: string, decision: DisputeDecision, note: string): Promise<Dispute> {
+    return unwrap(await api.post(`${A}/disputes/${id}/decision`, { decision, note }));
+  },
+
+  // ── yayın ──
+  async publishCheck(recordingId: string): Promise<GateCheck> {
+    return unwrap(await api.get(`${A}/recordings/${recordingId}/publish-check`));
+  },
+  async publication(recordingId: string): Promise<Publication> {
+    return unwrap(await api.get(`${A}/recordings/${recordingId}/publication`));
+  },
+  async publish(recordingId: string): Promise<Publication> {
+    return unwrap(await api.post(`${A}/recordings/${recordingId}/publish`));
+  },
+  async unpublish(recordingId: string, reason: string): Promise<Publication> {
+    return unwrap(await api.post(`${A}/recordings/${recordingId}/unpublish`, { reason }));
+  },
+  async rollback(recordingId: string, version: number): Promise<Publication> {
+    return unwrap(await api.post(`${A}/recordings/${recordingId}/rollback`, null, { params: { version } }));
+  },
+  async lyricsPublishCheck(workId: string): Promise<GateCheck> {
+    return unwrap(await api.get(`${A}/works/${workId}/lyrics/publish-check`));
+  },
+  async lyricsPublication(workId: string): Promise<Publication> {
+    return unwrap(await api.get(`${A}/works/${workId}/lyrics/publication`));
+  },
+  async publishLyrics(workId: string): Promise<Publication> {
+    return unwrap(await api.post(`${A}/works/${workId}/lyrics/publish`));
+  },
+  async unpublishLyrics(workId: string, reason: string): Promise<Publication> {
+    return unwrap(await api.post(`${A}/works/${workId}/lyrics/unpublish`, { reason }));
+  },
+};
+
+// ── etiketler (durum etiketleri her kelime büyük harfle) ──
+
+export const WORK_STATUS_LABEL: Record<WorkStatus, string> = {
+  draft: 'Taslak', published: 'Yayında', unpublished: 'Yayından Kaldırıldı', archived: 'Arşivde',
+};
+export const RECORDING_STATUS_LABEL: Record<RecordingStatus, string> = {
+  draft: 'Taslak', in_review: 'İncelemede', published: 'Yayında', unpublished: 'Yayından Kaldırıldı',
+};
+export const MEDIA_STATUS_LABEL: Record<MediaStatus, string> = {
+  pending: 'Yükleniyor', uploaded: 'Sırada', processing: 'Dönüştürülüyor', ready: 'Hazır', failed: 'Hatalı',
+};
+export const RIGHTS_STATUS_LABEL: Record<RightsStatus, string> = {
+  unknown: 'Bilinmiyor', requested: 'İzin İstendi', granted: 'İzin Var', public_domain: 'Kamu Malı',
+  own_production: 'Kendi Üretimimiz', rejected: 'Reddedildi',
+};
+export const RIGHTS_SCOPE_LABEL: Record<RightsScope, string> = {
+  app_stream: 'Uygulamada dinleme', web_stream: 'Web sitesinde dinleme', offline: 'Çevrimdışı indirme',
+  social: 'Sosyal medya paylaşımı', karaoke: 'Karaoke', user_recording: 'Kullanıcı kaydı', commercial: 'Ticari kullanım',
+};
+export const RIGHTS_SUBJECT_LABEL: Record<RightsSubject, string> = {
+  recording_audio: 'Kayıt sesi', lyric_orig: 'Orijinal söz', lyric_latn: 'Latin harfli söz', lyric_pron: 'Türkçe okunuş',
+  translation: 'Çeviri',
+};
+export const SOURCE_KIND_LABEL: Record<SourceKind, string> = {
+  book: 'Kitap', archive: 'Arşiv', field: 'Alan derlemesi', artist: 'Sanatçı', community: 'Topluluk', web: 'İnternet',
+  own: 'Kendi üretimimiz',
+};
+export const SOURCE_ASPECT_LABEL: Record<SourceAspect, string> = {
+  lyric: 'Söz', audio: 'Ses', latin: 'Latin harfli yazım', pronunciation: 'Okunuş', translation: 'Çeviri', story: 'Hikâye',
+};
+export const CREDIT_ROLE_LABEL: Record<CreditRole, string> = {
+  ozan: 'Söz yazarı / ozan', derleyen: 'Derleyen', icraci: 'Seslendiren', cevirmen: 'Çevirmen', danisman: 'Dil danışmanı',
+  zamanlayici: 'Zamanlayan', duzenleyen: 'Düzenleyen',
+};
+export const DISPUTE_DECISION_LABEL: Record<DisputeDecision, string> = {
+  open: 'Açık', upheld: 'Haklı Bulundu', rejected: 'Reddedildi', withdrawn: 'Geri Çekildi',
+};
+export const CERTAINTY_LABEL: Record<string, string> = { certain: 'Kesin', probable: 'Büyük olasılıkla', uncertain: 'Belirsiz' };
+
+export const fmtDuration = (ms?: number) => {
+  if (!ms) return '';
+  const s = Math.round(ms / 1000);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };

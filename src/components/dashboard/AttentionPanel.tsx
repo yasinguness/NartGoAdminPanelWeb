@@ -18,6 +18,7 @@ import { groupRoomService } from '../../services/groupRoomService';
 import { ticketService } from '../../services/ticket/ticketService';
 import { api } from '../../services/api';
 import { jobMonitorService } from '../../services/jobMonitor/jobMonitorService';
+import { musicService } from '../../services/musicService';
 
 /**
  * "Dikkat isteyenler" — panelin açılışta cevapladığı tek soru: bugün neye
@@ -186,6 +187,16 @@ export default function AttentionPanel() {
       heritageMigrationService.queue(PANEL_REQ).then((m) =>
         push({ key: 'h-migration-waiting', n: m.waiting, title: 'Göç yolu girilebilecek köy',
           hint: 'tarihçesi ya da ses kaydı var', urgency: 'week', to: '/heritage/migration' })),
+
+      // NartMusic hak kontrolü (docs/plan/nartmusic-uygulama-plani.md). Servis kapalıyken satırlar düşer.
+      musicService.rightsAttention(PANEL_REQ).then((m) => {
+        push({ key: 'music-published-no-rights', n: m.publishedWithoutRights.length, title: 'Hakkı eksik yayındaki kayıt',
+          hint: 'dinleyici açamıyor; izni yenileyin ya da yayından kaldırın', urgency: 'critical', to: '/music/rights' });
+        push({ key: 'music-disputes', n: m.openDisputes.length, title: 'Şarkıya açık hak itirazı',
+          hint: 'karar verin', urgency: 'today', to: '/music/rights' });
+        push({ key: 'music-expiring', n: m.expiringSoon.length, title: 'İzni 30 gün içinde dolan kayıt',
+          hint: 'izni yenileyin', urgency: 'week', to: '/music/rights' });
+      }),
 
       // Köy editörlüğü başvuruları: yalnız yönetici karar verir (docs/plan/nartgo-koy-editoru-koy-bazli.md).
       heritageVillageEditorService.list('requested', PANEL_REQ).then((e) =>

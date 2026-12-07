@@ -56,6 +56,8 @@ import {
     Business as BusinessIcon,
     FactCheck as FactCheckIcon,
     LibraryMusic as LibraryMusicIcon,
+    QueueMusic as QueueMusicIcon,
+    Policy as MusicRightsIcon,
     Star as StarIcon,
     Category as CategoryIcon,
     AutoAwesome as FeaturedStoryIcon,
@@ -205,6 +207,8 @@ export const nartgoNavSections: NavSection[] = [
         allowedRoles: ['ADMIN', 'MUSIC_ADMIN', 'MUSIC_EDITOR', 'RIGHTS_OFFICER'],
         items: [
             { text: 'Genel Bakış', icon: <LibraryMusicIcon />, path: '/music' },
+            { text: 'Şarkılar', icon: <QueueMusicIcon />, path: '/music/works' },
+            { text: 'Hak Kontrolü', icon: <MusicRightsIcon />, path: '/music/rights' },
         ],
     },
     {

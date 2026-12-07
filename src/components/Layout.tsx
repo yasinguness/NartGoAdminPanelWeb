@@ -162,6 +162,7 @@ function LayoutShell({ workspace, canSwitch }: LayoutShellProps) {
         }
         // Detay sayfaları: üst bölümün başlığı ("/users/:id" → "Kullanıcı detayı").
         if (/^\/users\/[^/]+$/.test(location.pathname)) return 'Kullanıcı detayı';
+        if (/^\/music\/works\/[^/]+$/.test(location.pathname)) return 'Şarkı';
         return 'Kontrol Paneli';
     }, [location.pathname, workspace.nav]);
 
