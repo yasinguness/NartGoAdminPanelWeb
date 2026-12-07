@@ -44,6 +44,31 @@ export default function BankTransferSection({ event }: { event: EventResponseDTO
   const [rejecting, setRejecting] = useState<TransferOrder | null>(null);
   const [reason, setReason] = useState('');
 
+  // Arama: kod, ad soyad, e-posta ya da banka açıklamasının tamamı (sunucuda süzülür).
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<TransferOrder[] | null>(null);
+  const [searching, setSearching] = useState(false);
+
+  useEffect(() => {
+    const q = query.trim();
+    if (!q) { setResults(null); return; }
+    let cancelled = false;
+    const t = setTimeout(async () => {
+      setSearching(true);
+      try {
+        const res = await ticketService.getPendingTransferOrders(event.id, q);
+        if (!cancelled) setResults(res.data ?? []);
+      } catch (err) {
+        if (!cancelled) enqueueSnackbar(errorText(err, 'Arama yapılamadı.'), { variant: 'error' });
+      } finally {
+        if (!cancelled) setSearching(false);
+      }
+    }, 350);
+    return () => { cancelled = true; clearTimeout(t); };
+  }, [query, event.id, orders, enqueueSnackbar]);
+
+  const shown = results ?? orders;
+
   const load = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
@@ -101,6 +126,7 @@ export default function BankTransferSection({ event }: { event: EventResponseDTO
     try {
       await ticketService.confirmTransferOrder(event.id, o.orderId);
       setOrders(list => list.filter(x => x.orderId !== o.orderId));
+      setResults(list => list && list.filter(x => x.orderId !== o.orderId));
       enqueueSnackbar(`${o.customerName ?? 'Kişi'} için bilet tanımlandı.`, { variant: 'success' });
     } catch (err) {
       enqueueSnackbar(errorText(err, 'Ödeme onaylanamadı.'), { variant: 'error' });
@@ -116,6 +142,7 @@ export default function BankTransferSection({ event }: { event: EventResponseDTO
     try {
       await ticketService.rejectTransferOrder(event.id, o.orderId, reason.trim() || undefined);
       setOrders(list => list.filter(x => x.orderId !== o.orderId));
+      setResults(list => list && list.filter(x => x.orderId !== o.orderId));
       enqueueSnackbar('Sipariş iptal edildi.', { variant: 'success' });
     } catch (err) {
       enqueueSnackbar(errorText(err, 'Sipariş iptal edilemedi.'), { variant: 'error' });
@@ -215,8 +242,26 @@ export default function BankTransferSection({ event }: { event: EventResponseDTO
             <Button size="small" onClick={load}>Yenile</Button>
           </Stack>
 
+          {orders.length > 0 && (
+            <TextField
+              fullWidth
+              size="small"
+              sx={{ mb: 2 }}
+              label="Ara"
+              placeholder="Kod, ad soyad ya da e-posta"
+              value={query}
+              onChange={e => setQuery(e.target.value)}
+              helperText={searching
+                ? 'Aranıyor'
+                : 'Banka hareketindeki açıklamayı olduğu gibi yapıştırabilirsiniz; kod ve ad soyad bulunur.'}
+              inputProps={{ spellCheck: false }}
+            />
+          )}
+
           {orders.length === 0 ? (
             <SectionEmpty title="Onay bekleyen havale yok." />
+          ) : shown.length === 0 ? (
+            <SectionEmpty title="Aramayla eşleşen havale yok." />
           ) : (
             <Table size="small">
               <TableHead>
@@ -230,9 +275,14 @@ export default function BankTransferSection({ event }: { event: EventResponseDTO
                 </TableRow>
               </TableHead>
               <TableBody>
-                {orders.map(o => (
+                {shown.map(o => (
                   <TableRow key={o.orderId} hover>
-                    <TableCell>{o.customerName || '-'}</TableCell>
+                    <TableCell>
+                      {o.customerName || '-'}
+                      {o.customerEmail && (
+                        <Typography variant="caption" color="text.secondary" display="block">{o.customerEmail}</Typography>
+                      )}
+                    </TableCell>
                     <TableCell>{o.ticketSummary || o.quantity}</TableCell>
                     <TableCell align="right">{money(o.amount, o.currency)}</TableCell>
                     <TableCell sx={{ fontFamily: 'monospace', fontWeight: 600 }}>{o.transferCode}</TableCell>

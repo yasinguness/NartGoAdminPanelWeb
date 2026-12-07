@@ -29,6 +29,8 @@ export interface TransferOrder {
   createdAt?: string;
   expiresAt?: string;
   status?: string;
+  /** Yalnız yönetici listesinde dolu; düzenleyene gitmez. */
+  customerEmail?: string;
 }
 
 export interface BankTransferAdminSummary {

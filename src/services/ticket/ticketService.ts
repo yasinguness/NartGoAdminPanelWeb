@@ -147,8 +147,11 @@ export const ticketService = {
     return response.data;
   },
 
-  getPendingTransferOrders: async (eventId: string) => {
-    const response = await api.get<ApiResponse<TransferOrder[]>>(`/tickets/bank-transfer/events/${eventId}/orders`);
+  /** query: kod, ad soyad, e-posta ya da banka açıklamasının tamamı; sunucuda süzülür. */
+  getPendingTransferOrders: async (eventId: string, query?: string) => {
+    const q = query?.trim();
+    const response = await api.get<ApiResponse<TransferOrder[]>>(`/tickets/bank-transfer/events/${eventId}/orders`,
+      { params: q ? { q } : undefined });
     return response.data;
   },
 
