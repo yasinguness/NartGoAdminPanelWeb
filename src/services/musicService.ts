@@ -179,7 +179,22 @@ const CODE_TEXT: Record<string, string> = {
   MUSIC_TIMING_INVALID: 'Zamanlama kurallara uymuyor',
   MUSIC_WORD_COUNT_MISMATCH: 'Kelime sayısı tutmuyor',
   MUSIC_IMPORT_PARSE: 'Dosya okunamadı',
+  MUSIC_COLLECTION_HAS_CHILDREN: 'Önce alt koleksiyonları silin ya da taşıyın',
+  MUSIC_FAVORITES_FULL: 'Kitaplık dolu',
 };
+
+export type CollectionStatus = 'draft' | 'published' | 'hidden';
+export interface CollectionRule { genres?: string[]; ethnos?: string | null; language?: string | null }
+export interface MusicCollection {
+  id: string; parentId?: string; ethnosCode?: string; nameTr: string; nameNative?: string; nameEn?: string;
+  selection: 'manual' | 'tag_rule'; rule?: CollectionRule; sort: number; status: CollectionStatus; showOnHome: boolean; itemCount: number;
+}
+export interface CollectionItem { workId: string; title: string; status: WorkStatus; sort: number }
+export interface CollectionDetail { collection: MusicCollection; items: CollectionItem[] }
+export interface CollectionInput {
+  parentId?: string | null; ethnosCode?: string | null; nameTr: string; nameNative?: string | null; nameEn?: string | null;
+  selection: 'manual' | 'tag_rule'; rule?: CollectionRule | null; status: CollectionStatus; showOnHome: boolean;
+}
 
 export function musicError(e: unknown, fallback = 'İşlem yapılamadı'): string {
   const res = (e as { response?: { status?: number; data?: { message?: string; errors?: string[] } } })?.response;
@@ -416,6 +431,31 @@ export const musicService = {
   async unpublishLyrics(workId: string, reason: string): Promise<Publication> {
     return unwrap(await api.post(`${A}/works/${workId}/lyrics/unpublish`, { reason }));
   },
+  // ── koleksiyon (Keşfet düzeni) ──
+  async collections(): Promise<MusicCollection[]> {
+    return unwrap(await api.get(`${A}/collections`));
+  },
+  async collection(id: string): Promise<CollectionDetail> {
+    return unwrap(await api.get(`${A}/collections/${id}`));
+  },
+  async createCollection(input: CollectionInput): Promise<CollectionDetail> {
+    return unwrap(await api.post(`${A}/collections`, input));
+  },
+  async updateCollection(id: string, input: CollectionInput): Promise<CollectionDetail> {
+    return unwrap(await api.put(`${A}/collections/${id}`, input));
+  },
+  async deleteCollection(id: string): Promise<void> {
+    await api.delete(`${A}/collections/${id}`);
+  },
+  async reorderCollections(parentId: string | null, ids: string[]): Promise<MusicCollection[]> {
+    return unwrap(await api.post(`${A}/collections/reorder`, { parentId, ids }));
+  },
+  async setCollectionItems(id: string, workIds: string[]): Promise<CollectionDetail> {
+    return unwrap(await api.put(`${A}/collections/${id}/items`, { workIds }));
+  },
+  async reindexSearch(): Promise<{ works: number }> {
+    return unwrap(await api.post(`${A}/search/reindex`));
+  },
 };
 
 // ── etiketler (durum etiketleri her kelime büyük harfle) ──
@@ -474,3 +514,4 @@ export const fmtMs = (ms?: number | null) => {
   const s = Math.floor((cs % 6000) / 100);
   return `${m}:${String(s).padStart(2, '0')}.${String(cs % 100).padStart(2, '0')}`;
 };
+export const COLLECTION_STATUS_LABEL: Record<CollectionStatus, string> = { draft: 'Taslak', published: 'Yayında', hidden: 'Gizli' };
