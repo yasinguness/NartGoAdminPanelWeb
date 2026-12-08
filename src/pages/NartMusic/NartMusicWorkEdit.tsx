@@ -30,7 +30,7 @@ export default function NartMusicWorkEdit() {
   const [params, setParams] = useSearchParams();
   const tab = TABS.find((t) => t.key === params.get('sekme'))?.key ?? 'bilgi';
   const { canEdit } = useMusicCaps();
-  useDictionaries();
+  const { data: dict } = useDictionaries();
 
   const { data: work, isLoading, error } = useQuery({ queryKey: ['music', 'work', id], queryFn: () => musicService.work(id) });
 
@@ -53,6 +53,11 @@ export default function NartMusicWorkEdit() {
     <PageContainer>
       <PageHeader
         title={work?.titleCyrl ?? ''}
+        subtitle={work ? [
+          work.titles.find((t) => t.script === 'latn' && t.canonical)?.text,
+          dict?.ethnos.find((e) => e.code === work.ethnosCode)?.name_tr,
+          dict?.dialects.find((d) => d.code === work.dialectCode)?.name_tr,
+        ].filter(Boolean).join(' · ') : undefined}
         loading={isLoading}
         breadcrumbs={[{ label: 'NartMusic', href: '/music' }, { label: 'Şarkılar', href: '/music/works' }, { label: work?.titleCyrl ?? '' }]}
         actions={work ? (

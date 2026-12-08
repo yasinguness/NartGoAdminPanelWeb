@@ -151,6 +151,20 @@ function LayoutShell({ workspace, canSwitch }: LayoutShellProps) {
             .filter((s) => s.items.length > 0);
     }, [canAccess, isAdmin, roles, workspace.nav]);
 
+    // Seçili menü satırı: adresle birebir eşleşen ya da adresin önüne en uzun oturan yol.
+    // Böylece /music/works açıkken /music (Genel Bakış) seçili görünmez.
+    const activePath = useMemo(() => {
+        const p = location.pathname;
+        let best = '';
+        for (const s of visibleSections) {
+            for (const i of s.items) {
+                const hit = p === i.path || (i.path !== '/dashboard' && p.startsWith(i.path + '/'));
+                if (hit && i.path.length > best.length) best = i.path;
+            }
+        }
+        return best;
+    }, [location.pathname, visibleSections]);
+
     const isZenMode = location.pathname.includes('seat-map') && new URLSearchParams(location.search).get('zen') === 'true';
     // Kendi tam ekran düzenini taşıyan sayfalar: kenar boşluğu ve genişlik sınırı yok.
     const fullBleed = ['seat-map', 'heritage/locations', 'editors-desk', 'editor-masasi'].some((p) => location.pathname.includes(p));
@@ -292,10 +306,7 @@ function LayoutShell({ workspace, canSwitch }: LayoutShellProps) {
                         : section.items;
                     if (items.length === 0) return null;
 
-                    const hasActive = items.some(
-                        (i) => location.pathname === i.path
-                            || (i.path !== '/dashboard' && location.pathname.startsWith(i.path + '/')),
-                    );
+                    const hasActive = items.some((i) => i.path === activePath);
                     // Arama sırasında her şey açık; aksi hâlde yalnız içinde
                     // bulunduğun grup ve elle açtıkların.
                     const open = !!q || hasActive || collapsed[sectionKey(section.title)] === false;
@@ -355,8 +366,7 @@ function LayoutShell({ workspace, canSwitch }: LayoutShellProps) {
                             </Box>
 
                             {open && items.map((item) => {
-                                const isActive = location.pathname === item.path
-                                    || (item.path !== '/dashboard' && location.pathname.startsWith(item.path + '/'));
+                                const isActive = item.path === activePath;
 
                                 return (
                                     <Box

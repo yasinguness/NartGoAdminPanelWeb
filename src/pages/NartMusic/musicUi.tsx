@@ -36,3 +36,9 @@ export const RightsStatusChip = ({ status }: { status: RightsStatus }) =>
 export const fmtDate = (iso?: string) => (iso ? new Date(iso).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 export const fmtDateTime = (iso?: string) =>
   (iso ? new Date(iso).toLocaleString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
+
+/** Kayıt türünün Türkçe adı; panelin her yerinde aynı. */
+export const recordingKindLabel = (kind: 'original' | 'instrumental') => (kind === 'instrumental' ? 'Altyapı (karaoke)' : 'Sözlü kayıt');
+/** "Sözlü kayıt, Köy kaydı (1968)" biçiminde kayıt adı. */
+export const recordingLabel = (r: { kind: 'original' | 'instrumental'; titleNote?: string; year?: number }, withYear = true) =>
+  `${recordingKindLabel(r.kind)}${r.titleNote ? `, ${r.titleNote}` : ''}${withYear && r.year ? ` (${r.year})` : ''}`;

@@ -6,6 +6,7 @@ import {
   TableRow, TextField, Typography,
 } from '@mui/material';
 import UploadIcon from '@mui/icons-material/UploadFile';
+import { recordingLabel } from '../musicUi';
 import {
   fmtMs, musicError, musicService, type ImportFormat, type ImportPreview, type LyricVersion,
 } from '../../../services/musicService';
@@ -77,7 +78,7 @@ export default function ImportDialog({ workId, version, onClose, onApplied }: {
               onChange={(e) => changed(() => setRecordingId(e.target.value))}
               helperText={using.length ? 'Seçmezseniz yalnız metin aktarılır.' : 'Bu sürümü kullanan kayıt yok; yalnız metin aktarılır.'}>
               <MenuItem value="">Yalnız metin</MenuItem>
-              {using.map((r) => <MenuItem key={r.id} value={r.id}>{r.titleNote || (r.kind === 'instrumental' ? 'Instrumental' : 'Original kayıt')}</MenuItem>)}
+              {using.map((r) => <MenuItem key={r.id} value={r.id}>{recordingLabel(r, false)}</MenuItem>)}
             </TextField>
             <Box>
               <Button component="label" variant="outlined" startIcon={<UploadIcon />} sx={{ height: 56 }}>

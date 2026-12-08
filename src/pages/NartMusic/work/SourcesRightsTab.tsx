@@ -3,8 +3,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import {
   Alert, Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, FormGroup,
-  Link, MenuItem, Paper, Stack, TextField, Typography,
+  IconButton, Link, Menu, MenuItem, Paper, Stack, TextField, Typography,
 } from '@mui/material';
+import MoreIcon from '@mui/icons-material/MoreVert';
 import AddIcon from '@mui/icons-material/Add';
 import UploadIcon from '@mui/icons-material/UploadFile';
 import {
@@ -12,7 +13,7 @@ import {
   type Recording, type Rights, type RightsInput, type RightsScope, type RightsStatus, type RightsSubject, type Source,
   type SourceAspect, type SourceInput, type SourceKind, type SourceLink, type Work,
 } from '../../../services/musicService';
-import { fmtDate, RightsStatusChip, useMusicCaps } from '../musicUi';
+import { fmtDate, recordingLabel, RightsStatusChip, useMusicCaps } from '../musicUi';
 
 /**
  * Kaynak ve Hak. Kaynağın bulunması yayın izni demek değildir; izin hak kaydındadır.
@@ -23,7 +24,7 @@ export default function SourcesRightsTab({ work }: { work: Work }) {
   const { data: rights = [] } = useQuery({ queryKey: ['music', 'rights', work.id], queryFn: () => musicService.workRights(work.id) });
   const { data: sources = [] } = useQuery({ queryKey: ['music', 'sources', work.id], queryFn: () => musicService.workSources(work.id) });
 
-  const recLabel = (r: Recording) => `${r.kind === 'instrumental' ? 'Instrumental' : 'Original'}${r.titleNote ? `, ${r.titleNote}` : ''}${r.year ? ` (${r.year})` : ''}`;
+  const recLabel = (r: Recording) => recordingLabel(r);
   const subjects: { type: RightsSubject; id: string; label: string; instrumental?: boolean }[] = [
     ...recordings.map((r) => ({ type: 'recording_audio' as const, id: r.id, label: `${RIGHTS_SUBJECT_LABEL.recording_audio}: ${recLabel(r)}`, instrumental: r.kind === 'instrumental' })),
     ...(work.lyricVersionId ? (['lyric_orig', 'lyric_pron', 'translation'] as const).map((t) => ({ type: t, id: work.lyricVersionId!, label: RIGHTS_SUBJECT_LABEL[t] })) : []),
@@ -67,6 +68,7 @@ function RightsCard({ subject, current }: {
   const { canRights } = useMusicCaps();
   const [open, setOpen] = useState(false);
   const [dispute, setDispute] = useState(false);
+  const [menu, setMenu] = useState<HTMLElement | null>(null);
   const [f, setF] = useState<RightsInput>(() => ({
     status: current?.status ?? 'unknown', holder: current?.holder ?? '', scope: current?.scope ?? ['app_stream'],
     region: current?.region ?? '', validUntil: current?.validUntil ?? '', publicDomainReason: current?.publicDomainReason ?? '',
@@ -107,28 +109,33 @@ function RightsCard({ subject, current }: {
   return (
     <Paper variant="outlined" sx={{ p: 2.5 }}>
       <Stack direction={{ xs: 'column', md: 'row' }} justifyContent="space-between" spacing={2}>
-        <Box>
-          <Typography fontWeight={600}>{subject.label}</Typography>
-          <Stack direction="row" spacing={1} sx={{ mt: 1 }} flexWrap="wrap" useFlexGap alignItems="center">
+        <Box sx={{ minWidth: 0 }}>
+          <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" useFlexGap>
+            <Typography fontWeight={600}>{subject.label}</Typography>
             <RightsStatusChip status={current?.status ?? 'unknown'} />
             {current && !current.usable && ['granted', 'public_domain', 'own_production'].includes(current.status) ? (
               <Chip size="small" color="error" label="Süresi Dolmuş" />
             ) : null}
-            {current?.scope.map((s) => <Chip key={s} size="small" variant="outlined" label={RIGHTS_SCOPE_LABEL[s]} />)}
           </Stack>
           {current ? (
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-              {[current.holder && `Hak sahibi: ${current.holder}`, current.validUntil && `Geçerlilik: ${fmtDate(current.validUntil)}`,
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+              {[current.scope.length ? `Kapsam: ${current.scope.map((x) => RIGHTS_SCOPE_LABEL[x]).join(', ')}` : null,
+                current.holder && `Hak sahibi: ${current.holder}`, current.validUntil && `Geçerlilik: ${fmtDate(current.validUntil)}`,
                 current.checkedAt && `Son kontrol: ${fmtDate(current.checkedAt)}`].filter(Boolean).join(' · ')}
             </Typography>
-          ) : null}
+          ) : (
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>Hak kaydı girilmedi; bu haliyle yayına alınamaz.</Typography>
+          )}
           {current?.publicDomainReason ? <Typography variant="body2" sx={{ mt: 0.5 }}>Kamu malı gerekçesi: {current.publicDomainReason}</Typography> : null}
           {current?.note ? <Typography variant="body2" sx={{ mt: 0.5 }}>{current.note}</Typography> : null}
           {current?.evidenceAssetId ? <Link component="button" variant="body2" onClick={() => openEvidence(current.evidenceAssetId!)}>Belgeyi aç</Link> : null}
         </Box>
-        <Stack direction="row" spacing={1} alignItems="flex-start">
+        <Stack direction="row" spacing={1} alignItems="center" flexShrink={0}>
           {canRights ? <Button size="small" variant="outlined" onClick={() => setOpen(true)}>{current ? 'Düzenle' : 'Hak Kaydı Gir'}</Button> : null}
-          <Button size="small" onClick={() => setDispute(true)}>İtiraz Kaydet</Button>
+          <IconButton size="small" aria-label="Diğer işlemler" onClick={(e) => setMenu(e.currentTarget)}><MoreIcon fontSize="small" /></IconButton>
+          <Menu anchorEl={menu} open={!!menu} onClose={() => setMenu(null)}>
+            <MenuItem onClick={() => { setMenu(null); setDispute(true); }}>İtiraz Kaydet</MenuItem>
+          </Menu>
         </Stack>
       </Stack>
 

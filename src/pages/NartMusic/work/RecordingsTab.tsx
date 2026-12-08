@@ -3,17 +3,18 @@ import { Link as RouterLink } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import {
-  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, LinearProgress, MenuItem, Paper, Stack, TextField, Typography,
+  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, LinearProgress, Menu, MenuItem, Paper, Stack, TextField, Typography,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import UploadIcon from '@mui/icons-material/UploadFile';
+import MoreIcon from '@mui/icons-material/MoreVert';
 import {
-  fmtDuration, musicError, musicService, type MediaAsset, type Recording, type RecordingInput, type Work,
+  fmtDuration, MEDIA_STATUS_LABEL, musicError, musicService, RIGHTS_STATUS_LABEL, type MediaAsset, type Recording, type RecordingInput, type Work,
 } from '../../../services/musicService';
-import { MediaStatusChip, RecordingStatusChip, RightsStatusChip, useMusicCaps } from '../musicUi';
+import { recordingLabel, RecordingStatusChip, useMusicCaps } from '../musicUi';
 import { CreditsEditor } from './WorkInfoTab';
 
-/** Kayıtlar: bir şarkının original ve instrumental kayıtları; ses orijinali yüklenir, teslim dosyası sunucuda üretilir. */
+/** Kayıtlar: bir şarkının sözlü kayıtları ve altyapıları (karaoke); ses orijinali yüklenir, teslim dosyası sunucuda üretilir. */
 export default function RecordingsTab({ work }: { work: Work }) {
   const { canEdit } = useMusicCaps();
   const [editing, setEditing] = useState<Recording | 'new' | null>(null);
@@ -65,37 +66,50 @@ function RecordingCard({ r, all, onEdit }: { r: Recording; all: Recording[]; onE
     onError: (e) => enqueueSnackbar(musicError(e), { variant: 'error' }),
   });
 
+  const [menu, setMenu] = useState<HTMLElement | null>(null);
+  const mediaText = !r.originalAssetId ? 'Ses yüklenmedi'
+    : r.originalStatus === 'ready' ? 'Ses hazır' : `Ses: ${MEDIA_STATUS_LABEL[r.originalStatus ?? 'pending']}`;
+  const detail = [
+    mediaText,
+    `Hak: ${RIGHTS_STATUS_LABEL[r.rightsStatus] ?? r.rightsStatus}`,
+    r.durationMs ? fmtDuration(r.durationMs) : null,
+  ].filter(Boolean).join(' · ');
+  const canTime = !!r.lyricVersionId && r.originalStatus === 'ready';
+  const canDelete = canEdit && r.contentVersion === 0;
+
   return (
     <Paper variant="outlined" sx={{ p: 2.5 }}>
-      <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} justifyContent="space-between">
-        <Box>
-          <Typography fontWeight={600}>
-            {r.kind === 'instrumental' ? 'Instrumental (karaoke)' : 'Original kayıt'}
-            {r.titleNote ? `, ${r.titleNote}` : ''}{r.year ? ` (${r.year})` : ''}
-          </Typography>
-          {parent ? <Typography variant="body2" color="text.secondary">Bağlı olduğu kayıt: {parent.titleNote || 'original kayıt'}</Typography> : null}
-          <Stack direction="row" spacing={1} sx={{ mt: 1 }} flexWrap="wrap" useFlexGap>
+      <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} justifyContent="space-between" alignItems={{ md: 'center' }}>
+        <Box sx={{ minWidth: 0 }}>
+          <Stack direction="row" spacing={1.5} alignItems="center">
+            <Typography fontWeight={600}>{recordingLabel(r)}</Typography>
             <RecordingStatusChip status={r.status} />
-            {r.originalAssetId ? <MediaStatusChip status={r.originalStatus} /> : <Typography variant="body2" color="text.secondary">Ses yüklenmedi</Typography>}
-            <RightsStatusChip status={r.rightsStatus} />
-            {r.durationMs ? <Typography variant="body2" color="text.secondary">{fmtDuration(r.durationMs)}</Typography> : null}
           </Stack>
+          <Typography variant="body2" color={r.originalStatus === 'failed' ? 'error.main' : 'text.secondary'} sx={{ mt: 0.5 }}>
+            {detail}
+          </Typography>
+          {parent ? <Typography variant="body2" color="text.secondary">Altyapısı olduğu kayıt: {recordingLabel(parent, false)}</Typography> : null}
           {r.status === 'unpublished' && r.unpublishedReason ? (
-            <Typography variant="body2" color="warning.main" sx={{ mt: 1 }}>Kaldırma gerekçesi: {r.unpublishedReason}</Typography>
+            <Typography variant="body2" color="warning.main" sx={{ mt: 0.5 }}>Kaldırma gerekçesi: {r.unpublishedReason}</Typography>
           ) : null}
         </Box>
-        <Stack direction="row" spacing={1} alignItems="flex-start" flexWrap="wrap" useFlexGap>
-          {r.originalAssetId ? <Button size="small" onClick={listen}>Dinle</Button> : null}
+        <Stack direction="row" spacing={1} alignItems="center" flexShrink={0}>
+          {r.originalAssetId && r.originalStatus === 'ready' ? <Button size="small" onClick={listen}>Dinle</Button> : null}
           {canEdit && r.originalStatus === 'failed' ? <Button size="small" onClick={() => retry.mutate()}>Yeniden Dönüştür</Button> : null}
-          {r.lyricVersionId && r.originalStatus === 'ready' ? (
-            <Button size="small" component={RouterLink} to={`/music/recordings/${r.id}/timing`}>Zamanlama</Button>
-          ) : null}
-          {canEdit ? <Button size="small" onClick={onEdit}>Düzenle</Button> : null}
-          <Button size="small" onClick={() => setShowCredits((v) => !v)}>Emek Verenler</Button>
-          {canEdit && r.contentVersion === 0 ? (
-            <Button size="small" color="error" disabled={remove.isPending}
-              onClick={() => { if (window.confirm('Kayıt silinecek. Bu geri alınamaz.')) remove.mutate(); }}>Sil</Button>
-          ) : null}
+          {canTime ? <Button size="small" component={RouterLink} to={`/music/recordings/${r.id}/timing`}>Zamanlama</Button> : null}
+          {canEdit ? <Button size="small" variant="outlined" onClick={onEdit}>Düzenle</Button> : null}
+          <IconButton size="small" aria-label="Diğer işlemler" onClick={(e) => setMenu(e.currentTarget)}><MoreIcon fontSize="small" /></IconButton>
+          <Menu anchorEl={menu} open={!!menu} onClose={() => setMenu(null)}>
+            <MenuItem onClick={() => { setMenu(null); setShowCredits((v) => !v); }}>
+              {showCredits ? 'Emek Verenleri Gizle' : 'Emek Verenler'}
+            </MenuItem>
+            {canDelete ? (
+              <MenuItem sx={{ color: 'error.main' }} disabled={remove.isPending}
+                onClick={() => { setMenu(null); if (window.confirm('Kayıt silinecek. Bu geri alınamaz.')) remove.mutate(); }}>
+                Kaydı Sil
+              </MenuItem>
+            ) : null}
+          </Menu>
         </Stack>
       </Stack>
       {audioUrl ? <Box component="audio" src={audioUrl} controls autoPlay sx={{ width: '100%', mt: 2 }} /> : null}
@@ -153,12 +167,12 @@ function RecordingDialog({ work, recording, all, onClose }: { work: Work; record
       <DialogContent>
         <Stack spacing={2} sx={{ mt: 1 }}>
           <TextField select label="Tür" value={kind} onChange={(e) => setKind(e.target.value as 'original' | 'instrumental')}>
-            <MenuItem value="original">Original (sözlü)</MenuItem>
-            <MenuItem value="instrumental" disabled={!originals.length}>Instrumental (karaoke için, sözsüz)</MenuItem>
+            <MenuItem value="original">Sözlü kayıt</MenuItem>
+            <MenuItem value="instrumental" disabled={!originals.length}>Altyapı (karaoke için, sözsüz)</MenuItem>
           </TextField>
           {kind === 'instrumental' ? (
-            <TextField select label="Bağlı olduğu original kayıt" value={instrumentalOfId} onChange={(e) => setInstrumentalOfId(e.target.value)} required>
-              {originals.map((o) => <MenuItem key={o.id} value={o.id}>{o.titleNote || 'Original kayıt'}{o.year ? ` (${o.year})` : ''}</MenuItem>)}
+            <TextField select label="Altyapısı olduğu sözlü kayıt" value={instrumentalOfId} onChange={(e) => setInstrumentalOfId(e.target.value)} required>
+              {originals.map((o) => <MenuItem key={o.id} value={o.id}>{o.titleNote || 'Sözlü kayıt'}{o.year ? ` (${o.year})` : ''}</MenuItem>)}
             </TextField>
           ) : null}
           <TextField select label="Söz sürümü" value={lyricVersionId} onChange={(e) => setLyricVersionId(e.target.value)}

@@ -29,6 +29,7 @@ export default function WorkInfoTab({ work }: { work: Work }) {
     genres: work.genres, region: work.region ?? '', era: work.era ?? '', context: work.context ?? '',
     isTraditional: work.isTraditional, infoCertainty: work.infoCertainty, storyTr: work.storyTr ?? '', storyEn: work.storyEn ?? '',
   }));
+  const [saved, setSaved] = useState(f);
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((p) => ({ ...p, [k]: v }));
   const dialects = dict?.dialects.filter((d) => d.ethnos_code === f.ethnosCode) ?? [];
 
@@ -46,24 +47,33 @@ export default function WorkInfoTab({ work }: { work: Work }) {
       };
       return musicService.updateWork(work.id, input);
     },
-    onSuccess: (w) => { qc.setQueryData(['music', 'work', work.id], w); qc.invalidateQueries({ queryKey: ['music', 'works'] }); enqueueSnackbar('Kaydedildi', { variant: 'success' }); },
+    onSuccess: (w) => { setSaved(f); qc.setQueryData(['music', 'work', work.id], w); qc.invalidateQueries({ queryKey: ['music', 'works'] }); enqueueSnackbar('Kaydedildi', { variant: 'success' }); },
     onError: (e) => enqueueSnackbar(musicError(e), { variant: 'error' }),
   });
 
   const ro = !canEdit;
+  const dirty = JSON.stringify(f) !== JSON.stringify(saved);
+  const grid3 = { display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: 'repeat(3, 1fr)' } } as const;
+  const grid2 = { display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' } } as const;
   return (
     <Stack spacing={3}>
       <Paper variant="outlined" sx={{ p: 3 }}>
-        <Typography variant="subtitle1" fontWeight={600} sx={{ mb: 2 }}>Başlık ve Köken</Typography>
-        <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' } }}>
-          <TextField label="Başlık (Kiril)" value={f.titleCyrl} onChange={(e) => set('titleCyrl', e.target.value)} required disabled={ro} />
-          <TextField label="Başlık (Latin harfle)" value={f.titleLatn} onChange={(e) => set('titleLatn', e.target.value)} disabled={ro} />
+        <Typography variant="subtitle1" fontWeight={600} sx={{ mb: 2 }}>Başlık</Typography>
+        <Box sx={grid3}>
+          <TextField label="Kiril" value={f.titleCyrl} onChange={(e) => set('titleCyrl', e.target.value)} required disabled={ro} />
+          <TextField label="Latin harfle" helperText="Aramada ve bağlantı adresinde kullanılır" value={f.titleLatn} onChange={(e) => set('titleLatn', e.target.value)} disabled={ro} />
           <TextField label="Türkçe okunuşu" value={f.titlePron} onChange={(e) => set('titlePron', e.target.value)} disabled={ro} />
-          <Box />
+        </Box>
+        <Box sx={{ ...grid2, mt: 2 }}>
           <TextField label="Başka Kiril yazımları" helperText="Her satıra bir yazım; aramada bulunur" multiline minRows={2}
             value={f.altCyrl} onChange={(e) => set('altCyrl', e.target.value)} disabled={ro} />
           <TextField label="Başka Latin yazımları" helperText="Her satıra bir yazım; aramada bulunur" multiline minRows={2}
             value={f.altLatn} onChange={(e) => set('altLatn', e.target.value)} disabled={ro} />
+        </Box>
+      </Paper>
+      <Paper variant="outlined" sx={{ p: 3 }}>
+        <Typography variant="subtitle1" fontWeight={600} sx={{ mb: 2 }}>Köken</Typography>
+        <Box sx={grid3}>
           <TextField select label="Halk" value={f.ethnosCode} disabled={ro}
             onChange={(e) => setF((p) => ({ ...p, ethnosCode: e.target.value, dialectCode: '' }))}>
             {dict?.ethnos.map((e) => <MenuItem key={e.code} value={e.code}>{e.name_tr}</MenuItem>)}
@@ -89,15 +99,22 @@ export default function WorkInfoTab({ work }: { work: Work }) {
       </Paper>
       <Paper variant="outlined" sx={{ p: 3 }}>
         <Typography variant="subtitle1" fontWeight={600} sx={{ mb: 2 }}>Hikâye</Typography>
-        <Stack spacing={2}>
+        <Box sx={grid2}>
           <TextField label="Türkçe" multiline minRows={4} value={f.storyTr} onChange={(e) => set('storyTr', e.target.value)} disabled={ro} />
           <TextField label="İngilizce" multiline minRows={4} value={f.storyEn} onChange={(e) => set('storyEn', e.target.value)} disabled={ro} />
-        </Stack>
+        </Box>
       </Paper>
       {canEdit ? (
-        <Box>
-          <Button variant="contained" disabled={!f.titleCyrl.trim() || save.isPending} onClick={() => save.mutate()}>Kaydet</Button>
-        </Box>
+        <Stack direction="row" spacing={2} alignItems="center"
+          sx={dirty ? { position: 'sticky', bottom: 0, zIndex: 2, bgcolor: 'background.default', py: 1.5, borderTop: 1, borderColor: 'divider' } : undefined}>
+          <Button variant="contained" disabled={!dirty || !f.titleCyrl.trim() || save.isPending} onClick={() => save.mutate()}>Bilgileri Kaydet</Button>
+          {dirty ? (
+            <>
+              <Typography variant="body2" color="text.secondary">Kaydedilmemiş değişiklik var</Typography>
+              <Button onClick={() => setF(saved)}>Geri Al</Button>
+            </>
+          ) : null}
+        </Stack>
       ) : null}
       <CreditsEditor subject="work" subjectId={work.id} credits={work.credits} />
     </Stack>

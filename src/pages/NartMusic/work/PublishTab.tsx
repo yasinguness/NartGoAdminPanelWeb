@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link as RouterLink } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import {
@@ -9,7 +10,7 @@ import MissingIcon from '@mui/icons-material/RadioButtonUnchecked';
 import {
   musicError, musicService, type GateCheck, type Publication, type Recording, type Work,
 } from '../../../services/musicService';
-import { fmtDateTime, RecordingStatusChip, useMusicCaps } from '../musicUi';
+import { fmtDateTime, recordingLabel, RecordingStatusChip, useMusicCaps } from '../musicUi';
 
 /**
  * Yayın: her kaydın yayın şartları, yayına alma, tek tık kaldırma, önceki yayına dönüş; ayrıca yalnız söz yayını.
@@ -25,19 +26,34 @@ export default function PublishTab({ work }: { work: Work }) {
   );
 }
 
-function GateList({ check }: { check?: GateCheck }) {
+/** Eksik şartın düzeltileceği yer: sekme ya da zamanlama editörü. */
+function fixTarget(code: string, recordingId?: string): { label: string; to: string } | null {
+  if (code === 'timing_not_previewed' && recordingId) return { label: 'Zamanlamayı Aç', to: `/music/recordings/${recordingId}/timing` };
+  if (code === 'audio_missing' || (code === 'lyrics_missing' && recordingId)) return { label: 'Kayıtlar', to: '?sekme=kayitlar' };
+  if (code.startsWith('lyrics_') || code === 'pron_word_count') return { label: 'Sözler', to: '?sekme=sozler' };
+  if (code.includes('rights') || code.endsWith('_scope') || code === 'lyric_source' || code === 'dispute_open') {
+    return { label: 'Kaynak ve Hak', to: '?sekme=kaynak' };
+  }
+  return null;
+}
+
+function GateList({ check, recordingId }: { check?: GateCheck; recordingId?: string }) {
   if (!check) return null;
   if (check.ok) return <Alert severity="success" sx={{ mt: 2 }}>Bütün yayın şartları tamam.</Alert>;
   return (
     <Box sx={{ mt: 2 }}>
       <Typography variant="body2" fontWeight={600}>Yayın için eksikler</Typography>
       <List dense disablePadding>
-        {check.missing.map((m) => (
-          <ListItem key={m.code + m.message} disableGutters>
-            <ListItemIcon sx={{ minWidth: 28 }}><MissingIcon fontSize="small" color="warning" /></ListItemIcon>
-            <ListItemText primary={m.message} />
-          </ListItem>
-        ))}
+        {check.missing.map((m) => {
+          const fix = fixTarget(m.code, recordingId);
+          return (
+            <ListItem key={m.code + m.message} disableGutters
+              secondaryAction={fix ? <Button size="small" component={RouterLink} to={fix.to}>{fix.label}</Button> : undefined}>
+              <ListItemIcon sx={{ minWidth: 28 }}><MissingIcon fontSize="small" color="warning" /></ListItemIcon>
+              <ListItemText primary={m.message} />
+            </ListItem>
+          );
+        })}
       </List>
     </Box>
   );
@@ -105,18 +121,16 @@ function RecordingPublish({ r }: { r: Recording }) {
   return (
     <Paper variant="outlined" sx={{ p: 2.5 }}>
       <Stack direction={{ xs: 'column', md: 'row' }} justifyContent="space-between" spacing={2}>
-        <Box>
-          <Typography fontWeight={600}>
-            {r.kind === 'instrumental' ? 'Instrumental (karaoke)' : 'Original kayıt'}{r.titleNote ? `, ${r.titleNote}` : ''}
-          </Typography>
-          <Box sx={{ mt: 1 }}><RecordingStatusChip status={r.status} /></Box>
-        </Box>
+        <Stack direction="row" spacing={1.5} alignItems="center">
+          <Typography fontWeight={600}>{recordingLabel(r)}</Typography>
+          <RecordingStatusChip status={r.status} />
+        </Stack>
         {canRights ? (
           <Stack direction="row" spacing={1} alignItems="flex-start">
             {r.status === 'published' ? (
               <>
-                <Button variant="outlined" disabled={!check?.ok || publish.isPending} onClick={() => publish.mutate()}>Yeniden Yayınla</Button>
-                <Button color="error" variant="contained" onClick={() => setAsking(true)}>Yayından Kaldır</Button>
+                {check?.ok ? <Button variant="outlined" disabled={publish.isPending} onClick={() => publish.mutate()}>Yeniden Yayınla</Button> : null}
+                <Button color="error" variant="outlined" onClick={() => setAsking(true)}>Yayından Kaldır</Button>
               </>
             ) : (
               <Button variant="contained" disabled={!check?.ok || publish.isPending} onClick={() => publish.mutate()}>Yayına Al</Button>
@@ -129,7 +143,7 @@ function RecordingPublish({ r }: { r: Recording }) {
           Kayıtta yapılan değişiklikler yeniden yayınlanana kadar dinleyiciye görünmez.
         </Typography>
       ) : null}
-      <GateList check={check} />
+      <GateList check={check} recordingId={r.id} />
       <History pub={pub} canRollback={canRights} onRollback={(v) => rollback.mutate(v)} />
       {!canRights ? <Typography variant="caption" color="text.secondary">Yayın kararını hak sorumlusu verir.</Typography> : null}
       {asking ? <ReasonDialog title="Kaydı Yayından Kaldır" busy={unpublish.isPending} onClose={() => setAsking(false)} onConfirm={(x) => unpublish.mutate(x)} /> : null}
@@ -164,7 +178,7 @@ function LyricsOnlyPublish({ work }: { work: Work }) {
             <Button variant={live ? 'outlined' : 'contained'} disabled={!check?.ok || publish.isPending} onClick={() => publish.mutate()}>
               {live ? 'Yeniden Yayınla' : 'Sözü Yayına Al'}
             </Button>
-            {live ? <Button color="error" variant="contained" onClick={() => setAsking(true)}>Yayından Kaldır</Button> : null}
+            {live ? <Button color="error" variant="outlined" onClick={() => setAsking(true)}>Yayından Kaldır</Button> : null}
           </Stack>
         ) : null}
       </Stack>

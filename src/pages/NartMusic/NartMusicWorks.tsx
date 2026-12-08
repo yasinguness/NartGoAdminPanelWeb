@@ -1,13 +1,11 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import {
-  Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, TextField, Tooltip, Typography,
+  Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, TextField, Typography,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
-import CheckIcon from '@mui/icons-material/CheckCircleOutline';
-import WarningIcon from '@mui/icons-material/ErrorOutline';
 import { PageContainer, PageHeader } from '../../components/Page';
 import { DataTable } from '../../components/Data';
 import { musicError, musicService, WORK_STATUS_LABEL, type WorkStatus, type WorkSummary } from '../../services/musicService';
@@ -20,7 +18,8 @@ export default function NartMusicWorks() {
   const { data: dict } = useDictionaries();
   const [q, setQ] = useState('');
   const [ethnos, setEthnos] = useState('');
-  const [status, setStatus] = useState('');
+  const [params] = useSearchParams();
+  const [status, setStatus] = useState(() => params.get('durum') ?? '');
   const [page, setPage] = useState(1);
   const [creating, setCreating] = useState(false);
 
@@ -30,11 +29,11 @@ export default function NartMusicWorks() {
   });
   const ethnosName = (code: string) => dict?.ethnos.find((e) => e.code === code)?.name_tr ?? code;
 
-  const flag = (ok: boolean, yes: string, no: string) => (
-    <Tooltip title={ok ? yes : no}>
-      {ok ? <CheckIcon fontSize="small" color="success" /> : <WarningIcon fontSize="small" color="disabled" />}
-    </Tooltip>
-  );
+  /** Yayına engel olan eksikler, düz metin. Hepsi tamamsa boş döner. */
+  const gaps = (w: WorkSummary) => [
+    !w.hasAudio && 'Ses yok',
+    w.hasAudio && !w.audioRightsOk && 'Ses izni yok',
+  ].filter(Boolean) as string[];
 
   return (
     <PageContainer>
@@ -64,10 +63,18 @@ export default function NartMusicWorks() {
             </Box>
           ) },
           { id: 'status', label: 'Durum', render: (w) => <WorkStatusChip status={w.status} /> },
-          { id: 'recordings', label: 'Kayıt', align: 'center', render: (w) => `${w.publishedRecordings} / ${w.recordings}` },
-          { id: 'audio', label: 'Ses', align: 'center', render: (w) => flag(w.hasAudio, 'Dönüştürülmüş ses var', 'Ses yok') },
-          { id: 'rights', label: 'Ses Hakkı', align: 'center', render: (w) => flag(w.audioRightsOk, 'En az bir kaydın izni var', 'İzni girilmiş kayıt yok') },
-          { id: 'lyrics', label: 'Yalnız Söz', align: 'center', hideOnMobile: true, render: (w) => flag(w.lyricsPublished, 'Söz yayında', 'Söz ayrıca yayında değil') },
+          { id: 'recordings', label: 'Kayıt', render: (w) => (w.recordings
+            ? <Typography variant="body2">{w.recordings} kayıt<Typography component="span" variant="body2" color="text.secondary">, {w.publishedRecordings} yayında</Typography></Typography>
+            : <Typography variant="body2" color="text.secondary">Kayıt yok</Typography>) },
+          { id: 'gaps', label: 'Eksik', render: (w) => {
+            const g = gaps(w);
+            return g.length
+              ? <Typography variant="body2" color="warning.dark">{g.join(', ')}</Typography>
+              : <Typography variant="body2" color="success.main">Tamam</Typography>;
+          } },
+          { id: 'lyrics', label: 'Söz', hideOnMobile: true, render: (w) => (
+            <Typography variant="body2" color={w.lyricsPublished ? 'text.primary' : 'text.secondary'}>{w.lyricsPublished ? 'Yayında' : 'Yayında değil'}</Typography>
+          ) },
           { id: 'updated', label: 'Son Değişiklik', hideOnMobile: true, render: (w) => fmtDate(w.updatedAt) },
         ]}
         data={data?.items ?? []}

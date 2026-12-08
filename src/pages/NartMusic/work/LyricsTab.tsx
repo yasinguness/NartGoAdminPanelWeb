@@ -11,11 +11,12 @@ import DeleteIcon from '@mui/icons-material/DeleteOutline';
 import UpIcon from '@mui/icons-material/KeyboardArrowUp';
 import DownIcon from '@mui/icons-material/KeyboardArrowDown';
 import CheckIcon from '@mui/icons-material/CheckCircle';
+import PendingIcon from '@mui/icons-material/RadioButtonUnchecked';
 import {
   LAYER_LABEL, layerKey, musicError, musicService, SECTION_LABEL,
   type LayerKind, type LineInput, type LyricLine, type LyricVersion, type Work,
 } from '../../../services/musicService';
-import { fmtDateTime, useMusicCaps } from '../musicUi';
+import { fmtDateTime, recordingLabel, useMusicCaps } from '../musicUi';
 import ImportDialog from './ImportDialog';
 
 /**
@@ -180,38 +181,38 @@ function VersionEditor({ version, onSaved }: { version: LyricVersion; onSaved: (
   return (
     <Stack spacing={2}>
       <Paper variant="outlined" sx={{ p: 2 }}>
-        <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} justifyContent="space-between">
-          <Box>
-            <Typography fontWeight={600}>{version.label}{version.workDefault ? ' (esas sürüm)' : ''}</Typography>
-            <Typography variant="body2" color="text.secondary">Son değişiklik {fmtDateTime(version.updatedAt)}</Typography>
-            {version.usedByRecordings.length ? (
-              <Typography variant="body2" color="text.secondary">
-                {version.usedByRecordings.length} kayıt bu sürümü kullanıyor. Metin değişirse o kayıtların zamanlaması yeniden önizleme ister.
-              </Typography>
-            ) : null}
-          </Box>
-          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap alignItems="flex-start">
-            {FIELDS.map((f) => {
-              const s = summary(f);
-              const { kind, lang } = kindOf(f);
-              const all = !!s && s.filled > 0 && s.approved === s.filled;
-              return (
-                <Paper key={f} variant="outlined" sx={{ px: 1.5, py: 1, minWidth: 150 }}>
-                  <Typography variant="caption" color="text.secondary">{LAYER_LABEL[f]}</Typography>
-                  <Typography variant="body2" fontWeight={600}>
+        <Typography fontWeight={600}>{version.label}{version.workDefault ? ' (esas sürüm)' : ''}</Typography>
+        <Typography variant="body2" color="text.secondary">
+          Son değişiklik {fmtDateTime(version.updatedAt)}
+          {version.usedByRecordings.length
+            ? `. ${version.usedByRecordings.length} kayıt bu sürümü kullanıyor; metin değişirse o kayıtların zamanlaması yeniden önizleme ister.`
+            : ''}
+        </Typography>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(4, 1fr)' }, gap: 1.5, mt: 2 }}>
+          {FIELDS.map((f) => {
+            const s = summary(f);
+            const { kind, lang } = kindOf(f);
+            const all = !!s && s.filled > 0 && s.approved === s.filled;
+            return (
+              <Box key={f} sx={{ border: 1, borderColor: 'divider', borderRadius: 1, px: 1.5, py: 1.25 }}>
+                <Stack direction="row" justifyContent="space-between" alignItems="baseline">
+                  <Typography variant="body2" color="text.secondary">{LAYER_LABEL[f]}</Typography>
+                  <Typography variant="body2" fontWeight={600} color={all ? 'success.main' : 'text.primary'}>
                     {s?.filled ? `${s.approved}/${s.filled} onaylı` : 'Boş'}
                   </Typography>
-                  {canEdit && s?.filled ? (
-                    <Button size="small" sx={{ px: 0, minWidth: 0 }} disabled={approve.isPending || dirty}
-                      onClick={() => approve.mutate({ kind, lang, ok: !all })}>
-                      {all ? 'Onayı Geri Al' : 'Tümünü Onayla'}
-                    </Button>
-                  ) : null}
-                </Paper>
-              );
-            })}
-          </Stack>
-        </Stack>
+                </Stack>
+                <LinearProgress variant="determinate" color={all ? 'success' : 'primary'}
+                  value={s?.filled ? (s.approved / s.filled) * 100 : 0} sx={{ mt: 1, height: 4, borderRadius: 2 }} />
+                {canEdit && s?.filled ? (
+                  <Button size="small" sx={{ px: 0, minWidth: 0, mt: 0.5 }} disabled={approve.isPending || dirty}
+                    onClick={() => approve.mutate({ kind, lang, ok: !all })}>
+                    {all ? 'Onayı Geri Al' : 'Tümünü Onayla'}
+                  </Button>
+                ) : null}
+              </Box>
+            );
+          })}
+        </Box>
         {dirty ? <Typography variant="caption" color="text.secondary">Onaylamadan önce değişiklikleri kaydedin.</Typography> : null}
       </Paper>
 
@@ -256,7 +257,7 @@ function VersionEditor({ version, onSaved }: { version: LyricVersion; onSaved: (
                       endAdornment: unchanged && canEdit ? (
                         <Tooltip title={approved ? 'Onaylı; geri almak için tıklayın' : 'Bu satırı onayla'}>
                           <IconButton size="small" onClick={() => approveOne.mutate({ id: layer.id, ok: !approved })} disabled={dirty}>
-                            <CheckIcon fontSize="small" color={approved ? 'success' : 'disabled'} />
+                            {approved ? <CheckIcon fontSize="small" color="success" /> : <PendingIcon fontSize="small" color="disabled" />}
                           </IconButton>
                         </Tooltip>
                       ) : undefined,
@@ -276,10 +277,12 @@ function VersionEditor({ version, onSaved }: { version: LyricVersion; onSaved: (
       </Paper>
 
       {canEdit ? (
-        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap alignItems="center"
+          sx={dirty ? { position: 'sticky', bottom: 0, zIndex: 2, bgcolor: 'background.default', py: 1.5, borderTop: 1, borderColor: 'divider' } : undefined}>
           <Button startIcon={<AddIcon />} onClick={() => add(rows.length)}>Satır Ekle</Button>
           <Button onClick={() => setPasteOpen(true)}>Toplu Yapıştır</Button>
           <Box sx={{ flex: 1 }} />
+          {dirty ? <Typography variant="body2" color="text.secondary">Kaydedilmemiş değişiklik var</Typography> : null}
           {dirty ? <Button onClick={() => setRows(toRows(version.lines))}>Değişiklikleri Geri Al</Button> : null}
           <Button variant="contained" disabled={!dirty || save.isPending} onClick={() => save.mutate()}>Kaydet</Button>
         </Stack>
@@ -305,7 +308,7 @@ function RecordingsUsing({ version }: { version: LyricVersion }) {
       <Stack spacing={1}>
         {using.map((r) => (
           <Stack key={r.id} direction="row" spacing={1.5} alignItems="center">
-            <Typography sx={{ flex: 1 }}>{r.kind === 'instrumental' ? 'Instrumental' : 'Original kayıt'}{r.titleNote ? `, ${r.titleNote}` : ''}</Typography>
+            <Typography sx={{ flex: 1 }}>{recordingLabel(r)}</Typography>
             <Button size="small" variant="outlined" component={RouterLink} to={`/music/recordings/${r.id}/timing`}
               disabled={r.originalStatus !== 'ready'}>
               Zamanlamayı Aç
