@@ -5,7 +5,7 @@ import { api } from './api';
  * Rol ayrımını sunucu yapar (MusicRoles); panel yalnız `capabilities` ile düğmeleri açar.
  */
 
-export type MusicCapability = 'edit' | 'rights';
+export type MusicCapability = 'edit' | 'rights' | 'manage';
 
 export interface MusicOverview {
   /** Eser sayısı, duruma göre (draft, published, unpublished, archived). */
@@ -456,7 +456,29 @@ export const musicService = {
   async reindexSearch(): Promise<{ works: number }> {
     return unwrap(await api.post(`${A}/search/reindex`));
   },
+  // ── kapalı deneme (pilot) ve dinleme sayıları ──
+  async access(): Promise<MusicAccessState> {
+    return unwrap(await api.get(`${A}/access`));
+  },
+  async setAccessMode(mode: AccessMode): Promise<{ mode: AccessMode }> {
+    return unwrap(await api.put(`${A}/access`, { mode }));
+  },
+  async addPilotMember(input: { userId: string; displayName?: string; note?: string }): Promise<PilotMember[]> {
+    return unwrap(await api.post(`${A}/pilot`, input));
+  },
+  async removePilotMember(userId: string): Promise<PilotMember[]> {
+    return unwrap(await api.delete(`${A}/pilot/${encodeURIComponent(userId)}`));
+  },
+  async plays(days = 30): Promise<WorkPlays[]> {
+    return unwrap(await api.get(`${A}/plays`, { params: { days } }));
+  },
 };
+
+export type AccessMode = 'pilot' | 'open';
+export interface PilotMember { userId: string; displayName?: string; note?: string; addedBy?: string; addedAt?: string }
+export interface MusicAccessState { mode: AccessMode; members: PilotMember[] }
+export interface WorkPlays { workId: string; title: string; plays: number; completes: number; lyricsOnPlays: number }
+export const ACCESS_MODE_LABEL: Record<AccessMode, string> = { pilot: 'Kapalı Deneme', open: 'Herkese Açık' };
 
 // ── etiketler (durum etiketleri her kelime büyük harfle) ──
 

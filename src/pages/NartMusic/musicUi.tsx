@@ -10,7 +10,7 @@ import {
 export function useMusicCaps() {
   const { data } = useQuery({ queryKey: ['music', 'overview'], queryFn: musicService.overview, staleTime: 60_000 });
   const caps = data?.capabilities ?? [];
-  return { canEdit: caps.includes('edit'), canRights: caps.includes('rights') };
+  return { canEdit: caps.includes('edit'), canRights: caps.includes('rights'), canManage: caps.includes('manage') };
 }
 
 export function useDictionaries() {

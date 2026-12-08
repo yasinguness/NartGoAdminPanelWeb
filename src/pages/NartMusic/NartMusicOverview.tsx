@@ -12,6 +12,7 @@ import { musicService, type MusicCapability } from '../../services/musicService'
 const capabilityLabel: Record<MusicCapability, string> = {
   edit: 'Şarkı, Söz ve Zamanlama Düzenleme',
   rights: 'Hak Kaydı ve Yayın Kararı',
+  manage: 'Kapalı Deneme ve Erişim',
 };
 
 const sum = (m?: Record<string, number>) => Object.values(m ?? {}).reduce((a, b) => a + b, 0);
