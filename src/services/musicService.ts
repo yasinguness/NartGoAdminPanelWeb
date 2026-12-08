@@ -188,12 +188,15 @@ export interface CollectionRule { genres?: string[]; ethnos?: string | null; lan
 export interface MusicCollection {
   id: string; parentId?: string; ethnosCode?: string; nameTr: string; nameNative?: string; nameEn?: string;
   selection: 'manual' | 'tag_rule'; rule?: CollectionRule; sort: number; status: CollectionStatus; showOnHome: boolean; itemCount: number;
+  /** Kapak görseli (cover türünde, hazır dosya). */
+  coverAssetId?: string | null;
 }
 export interface CollectionItem { workId: string; title: string; status: WorkStatus; sort: number }
 export interface CollectionDetail { collection: MusicCollection; items: CollectionItem[] }
 export interface CollectionInput {
   parentId?: string | null; ethnosCode?: string | null; nameTr: string; nameNative?: string | null; nameEn?: string | null;
   selection: 'manual' | 'tag_rule'; rule?: CollectionRule | null; status: CollectionStatus; showOnHome: boolean;
+  coverAssetId?: string | null;
 }
 
 export function musicError(e: unknown, fallback = 'İşlem yapılamadı'): string {

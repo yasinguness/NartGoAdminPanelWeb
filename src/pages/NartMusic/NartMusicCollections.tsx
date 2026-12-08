@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import {
@@ -276,7 +276,9 @@ function CollectionDialog({ initial, parentId, tops, onClose, onSaved }: {
     rule: initial?.rule ?? { genres: [] },
     status: initial?.status ?? 'draft',
     showOnHome: initial?.showOnHome ?? false,
+    coverAssetId: initial?.coverAssetId ?? null,
   }));
+  const [coverBusy, setCoverBusy] = useState(false);
   const set = (patch: Partial<CollectionInput>) => setF((x) => ({ ...x, ...patch }));
   const isTop = !f.parentId;
 
@@ -325,6 +327,8 @@ function CollectionDialog({ initial, parentId, tops, onClose, onSaved }: {
           {initial && initial.selection === 'manual' && f.selection === 'tag_rule' && initial.itemCount > 0 ? (
             <Alert severity="warning">Elle seçilmiş {initial.itemCount} şarkı listeden çıkar.</Alert>
           ) : null}
+          <CoverField value={f.coverAssetId ?? null} isTop={isTop} onBusy={setCoverBusy}
+            onChange={(id) => set({ coverAssetId: id })} />
           <TextField select label="Durum" value={f.status} onChange={(e) => set({ status: e.target.value as CollectionStatus })}>
             {(Object.keys(COLLECTION_STATUS_LABEL) as CollectionStatus[]).map((s) => (
               <MenuItem key={s} value={s}>{COLLECTION_STATUS_LABEL[s]}</MenuItem>
@@ -339,10 +343,77 @@ function CollectionDialog({ initial, parentId, tops, onClose, onSaved }: {
       <DialogActions>
         <Button onClick={onClose}>Vazgeç</Button>
         <Button variant="contained" onClick={() => save.mutate()}
-          disabled={save.isPending || !f.nameTr.trim() || (isTop && !f.ethnosCode) || (f.selection === 'tag_rule' && !(f.rule?.genres?.length))}>
+          disabled={save.isPending || coverBusy || !f.nameTr.trim() || (isTop && !f.ethnosCode) || (f.selection === 'tag_rule' && !(f.rule?.genres?.length))}>
           Kaydet
         </Button>
       </DialogActions>
     </Dialog>
+  );
+}
+
+/** Kapak görseli: imzalı adresle özel bucket'a yüklenir, önizleme kısa süreli bağlantıyla. */
+function CoverField({ value, isTop, onChange, onBusy }: {
+  value: string | null; isTop: boolean; onChange: (id: string | null) => void; onBusy: (busy: boolean) => void;
+}) {
+  const { enqueueSnackbar } = useSnackbar();
+  const input = useRef<HTMLInputElement>(null);
+  const [pct, setPct] = useState<number | null>(null);
+  const { data: url } = useQuery({
+    queryKey: ['music', 'media-url', value],
+    queryFn: () => musicService.mediaUrl(value as string),
+    enabled: !!value,
+    staleTime: 10 * 60 * 1000,
+  });
+
+  const pick = async (file: File | undefined) => {
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      enqueueSnackbar('Kapak JPEG, PNG ya da WebP olmalı', { variant: 'error' });
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      enqueueSnackbar('Kapak en çok 10 MB olabilir', { variant: 'error' });
+      return;
+    }
+    onBusy(true);
+    setPct(0);
+    try {
+      const asset = await musicService.upload(file, 'cover', setPct);
+      onChange(asset.id);
+    } catch (e) {
+      enqueueSnackbar(musicError(e), { variant: 'error' });
+    } finally {
+      setPct(null);
+      onBusy(false);
+      if (input.current) input.current.value = '';
+    }
+  };
+
+  return (
+    <Box>
+      <Typography variant="subtitle2">Kapak Görseli</Typography>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+        {isTop ? 'Keşfet ekranındaki halk kartında, ' : 'Koleksiyon kartında ve '}koleksiyon sayfasının üstünde görünür.
+        Yatay görsel kullanın (en az 1200×675); kartta ortası görünür, adı üstüne yazılır. JPEG, PNG ya da WebP, en çok 10 MB.
+      </Typography>
+      {value ? (
+        <Box sx={{ position: 'relative', width: '100%', aspectRatio: '16 / 9', borderRadius: 1, overflow: 'hidden',
+          bgcolor: 'action.hover', mb: 1 }}>
+          {url ? <Box component="img" src={url} alt="Kapak önizlemesi"
+            sx={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} /> : null}
+        </Box>
+      ) : null}
+      {pct !== null ? <LinearProgress variant="determinate" value={pct} sx={{ mb: 1 }} /> : null}
+      <input ref={input} type="file" hidden accept="image/jpeg,image/png,image/webp"
+        onChange={(e) => void pick(e.target.files?.[0])} />
+      <Stack direction="row" spacing={1}>
+        <Button size="small" variant="outlined" disabled={pct !== null} onClick={() => input.current?.click()}>
+          {value ? 'Görseli Değiştir' : 'Görsel Seç'}
+        </Button>
+        {value ? (
+          <Button size="small" color="error" disabled={pct !== null} onClick={() => onChange(null)}>Kaldır</Button>
+        ) : null}
+      </Stack>
+    </Box>
   );
 }
