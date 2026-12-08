@@ -49,12 +49,13 @@ export default function TimingPreview({ clock, marks, lines, durationMs }: {
 
   return (
     <Paper variant="outlined" sx={{ p: 2.5, minHeight: 220 }}>
-      <Typography variant="caption" color="text.secondary">Önizleme (kaydedilmemiş hâl)</Typography>
+      <Typography variant="body2" fontWeight={600}>Önizleme</Typography>
+      <Typography variant="caption" color="text.secondary">Uygulamada nasıl görüneceği; kaydedilmemiş değişiklikler dahil.</Typography>
       {fl.length === 0 ? (
         <Typography color="text.secondary" sx={{ mt: 2 }}>Henüz zamanlanmış satır yok.</Typography>
       ) : (
         <Stack spacing={1} sx={{ mt: 1.5 }}>
-          {gap ? (
+          {gap && cur ? (
             <Typography color="text.secondary">Sonraki satıra {Math.ceil(found.nextInMs! / 1000)} sn</Typography>
           ) : null}
           {cur ? (
@@ -71,10 +72,6 @@ export default function TimingPreview({ clock, marks, lines, durationMs }: {
           {next ? <Typography color="text.disabled" sx={{ fontSize: 18 }}>{next.orig}</Typography> : null}
         </Stack>
       )}
-      <Box sx={{ mt: 3, pt: 1.5, borderTop: 1, borderColor: 'divider' }}>
-        <Typography variant="caption" color="text.secondary">Yazı tipi denemesi</Typography>
-        <Typography sx={{ fontSize: 22 }}>Ӏ ӏ Къ Гъ кӀ дж Кӏуэ Лъэпкъ Щӏыуэпс</Typography>
-      </Box>
     </Paper>
   );
 }

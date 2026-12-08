@@ -154,7 +154,8 @@ function LayoutShell({ workspace, canSwitch }: LayoutShellProps) {
     // Seçili menü satırı: adresle birebir eşleşen ya da adresin önüne en uzun oturan yol.
     // Böylece /music/works açıkken /music (Genel Bakış) seçili görünmez.
     const activePath = useMemo(() => {
-        const p = location.pathname;
+        // Menüde kendi satırı olmayan alt sayfalar ait oldukları listeyi seçili gösterir.
+        const p = location.pathname.replace(/^\/music\/recordings\//, '/music/works/');
         let best = '';
         for (const s of visibleSections) {
             for (const i of s.items) {

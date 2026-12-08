@@ -5,7 +5,8 @@ import { useSnackbar } from 'notistack';
 import {
   Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Paper, Stack, TextField, Typography,
 } from '@mui/material';
-import { PageContainer, PageHeader, PageSection } from '../../components/Page';
+import { PageContainer, PageHeader } from '../../components/Page';
+import ExpandIcon from '@mui/icons-material/ExpandMore';
 import {
   DISPUTE_DECISION_LABEL, musicError, musicService, RIGHTS_STATUS_LABEL, RIGHTS_SUBJECT_LABEL,
   type AttentionItem, type Dispute, type DisputeDecision, type RightsStatus,
@@ -21,52 +22,121 @@ export default function NartMusicRights() {
   const { data, isLoading, error } = useQuery({ queryKey: ['music', 'rights-attention'], queryFn: () => musicService.rightsAttention() });
   const [deciding, setDeciding] = useState<Dispute | null>(null);
   const open = (i: AttentionItem) => navigate(`/music/works/${i.workId}?sekme=kaynak`);
+  const status = (i: AttentionItem) => RIGHTS_STATUS_LABEL[i.detail as RightsStatus] ?? i.detail;
 
-  const Row = ({ i, detail }: { i: AttentionItem; detail: string }) => (
-    <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ py: 1 }}>
-      <Box>
-        <Typography fontWeight={600}>{i.workTitle}</Typography>
-        <Typography variant="body2" color="text.secondary">{detail}</Typography>
-      </Box>
-      <Button size="small" onClick={() => open(i)}>Aç</Button>
-    </Stack>
-  );
+  const sections = data ? [
+    {
+      key: 'published', tone: 'error.main', items: data.publishedWithoutRights,
+      title: 'Yayında ama geçerli izni yok',
+      hint: 'Dinleyici bu kayıtları açamıyor. İzni yenileyin ya da kaydı yayından kaldırın.',
+      detail: (i: AttentionItem) => `Hak durumu: ${status(i)}${i.date ? `, geçerlilik ${fmtDate(i.date)}` : ''}`,
+    },
+    {
+      key: 'expiring', tone: 'warning.dark', items: data.expiringSoon,
+      title: 'İzni 30 gün içinde doluyor',
+      hint: 'Süre dolunca kayıt dinleyiciden kendiliğinden çekilir.',
+      detail: (i: AttentionItem) => `${i.detail ? `${i.detail}, ` : ''}son gün ${fmtDate(i.date)}`,
+    },
+    {
+      key: 'missing', tone: 'text.primary', items: data.missingRights,
+      title: 'Sesi hazır, hak kaydı girilmedi',
+      hint: 'Hak kaydı girilmeden yayına alınamaz.',
+      detail: (i: AttentionItem) => `Hak durumu: ${status(i)}`,
+    },
+  ] : [];
+  const empty = !!data && data.openDisputes.length === 0 && sections.every((x) => x.items.length === 0);
 
   return (
     <PageContainer>
-      <PageHeader title="Hak Kontrolü" subtitle="Hak kaydı eksik ya da süresi dolmak üzere olan kayıtlar ve açık itirazlar." loading={isLoading} />
+      <PageHeader title="Hak Kontrolü" subtitle="Hak kaydı eksik ya da süresi dolmak üzere olan kayıtlar ve itirazlar." loading={isLoading} />
       {error ? <Alert severity="error" sx={{ mb: 3 }}>{musicError(error, 'NartMusic servisine ulaşılamadı')}</Alert> : null}
+      {empty ? <Alert severity="success" sx={{ mb: 3 }}>Bekleyen hak işi yok.</Alert> : null}
       {data ? (
         <Stack spacing={3}>
-          <PageSection title={`Hakkı eksik yayındaki kayıt (${data.publishedWithoutRights.length})`}>
-            {data.publishedWithoutRights.length === 0 ? <Typography color="text.secondary">Yok.</Typography> : null}
-            {data.publishedWithoutRights.map((i) => (
-              <Row key={i.recordingId} i={i}
-                detail={`Hak durumu: ${RIGHTS_STATUS_LABEL[i.detail as RightsStatus] ?? i.detail}${i.date ? `, geçerlilik ${fmtDate(i.date)}` : ''}. Dinleyici bu kaydı açamıyor; izni yenileyin ya da yayından kaldırın.`} />
-            ))}
-          </PageSection>
-          <PageSection title={`İzni 30 gün içinde dolan kayıt (${data.expiringSoon.length})`}>
-            {data.expiringSoon.length === 0 ? <Typography color="text.secondary">Yok.</Typography> : null}
-            {data.expiringSoon.map((i) => (
-              <Row key={i.recordingId} i={i} detail={`${i.detail ? `${i.detail}, ` : ''}son gün ${fmtDate(i.date)}`} />
-            ))}
-          </PageSection>
-          <PageSection title={`Açık itiraz (${data.openDisputes.length})`}>
-            {data.openDisputes.length === 0 ? <Typography color="text.secondary">Yok.</Typography> : null}
-            <Stack spacing={1.5}>
-              {data.openDisputes.map((d) => <DisputeRow key={d.id} d={d} onDecide={() => setDeciding(d)} />)}
-            </Stack>
-          </PageSection>
-          <PageSection title={`Sesi hazır, hakkı girilmemiş kayıt (${data.missingRights.length})`}>
-            {data.missingRights.length === 0 ? <Typography color="text.secondary">Yok.</Typography> : null}
-            {data.missingRights.map((i) => (
-              <Row key={i.recordingId} i={i} detail={`Hak durumu: ${RIGHTS_STATUS_LABEL[i.detail as RightsStatus] ?? i.detail}`} />
-            ))}
-          </PageSection>
+          {data.openDisputes.length ? (
+            <Box>
+              <SectionTitle title="Açık itiraz" count={data.openDisputes.length} tone="error.main"
+                hint="Karar verilene kadar itiraz edilen kayıt yeniden yayına alınamaz." />
+              <Stack spacing={1.5}>
+                {data.openDisputes.map((d) => <DisputeRow key={d.id} d={d} onDecide={() => setDeciding(d)} />)}
+              </Stack>
+            </Box>
+          ) : null}
+          {sections.filter((x) => x.items.length).map((x) => (
+            <Box key={x.key}>
+              <SectionTitle title={x.title} count={x.items.length} tone={x.tone} hint={x.hint} />
+              <Paper variant="outlined">
+                {x.items.map((i, k) => (
+                  <Stack key={`${i.recordingId}-${k}`} direction="row" alignItems="center" spacing={2} onClick={() => open(i)}
+                    sx={{ px: 2.5, py: 1.5, cursor: 'pointer', borderTop: k ? 1 : 0, borderColor: 'divider', '&:hover': { bgcolor: 'action.hover' } }}>
+                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                      <Typography fontWeight={600} noWrap>{i.workTitle}</Typography>
+                      <Typography variant="body2" color="text.secondary">{x.detail(i)}</Typography>
+                    </Box>
+                    <Button size="small" onClick={(e) => { e.stopPropagation(); open(i); }}>Hak Kaydına Git</Button>
+                  </Stack>
+                ))}
+              </Paper>
+            </Box>
+          ))}
+          <ClosedDisputes />
         </Stack>
       ) : null}
       {deciding ? <DecideDialog d={deciding} onClose={() => setDeciding(null)} /> : null}
     </PageContainer>
+  );
+}
+
+function SectionTitle({ title, count, tone, hint }: { title: string; count: number; tone: string; hint: string }) {
+  return (
+    <Box sx={{ mb: 1.25 }}>
+      <Stack direction="row" spacing={1} alignItems="baseline">
+        <Typography variant="subtitle1" fontWeight={600}>{title}</Typography>
+        <Typography fontWeight={700} sx={{ color: tone }}>{count}</Typography>
+      </Stack>
+      <Typography variant="body2" color="text.secondary">{hint}</Typography>
+    </Box>
+  );
+}
+
+/** Sonuçlanan itirazlar: kayıt için geçmiş; varsayılan kapalı, açılınca yüklenir. */
+function ClosedDisputes() {
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const { data = [], isLoading } = useQuery({
+    queryKey: ['music', 'disputes', 'all'], queryFn: () => musicService.disputes({}), enabled: open,
+  });
+  const closed = data.filter((d) => d.decision !== 'open');
+  return (
+    <Box>
+      <Stack direction="row" alignItems="center" spacing={1} onClick={() => setOpen((v) => !v)} sx={{ cursor: 'pointer', width: 'fit-content' }}>
+        <Typography variant="subtitle1" fontWeight={600}>Sonuçlanan itirazlar</Typography>
+        <ExpandIcon sx={{ color: 'text.secondary', transform: open ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }} />
+      </Stack>
+      {open ? (
+        <Paper variant="outlined" sx={{ mt: 1.25 }}>
+          {isLoading ? <Box sx={{ p: 2 }}><Typography color="text.secondary">Yükleniyor</Typography></Box> : null}
+          {!isLoading && closed.length === 0 ? <Box sx={{ p: 2 }}><Typography color="text.secondary">Sonuçlanan itiraz yok.</Typography></Box> : null}
+          {closed.map((d, k) => (
+            <Stack key={d.id} direction="row" spacing={2} alignItems="center"
+              sx={{ px: 2.5, py: 1.5, borderTop: k ? 1 : 0, borderColor: 'divider', cursor: d.workId ? 'pointer' : 'default' }}
+              onClick={() => d.workId && navigate(`/music/works/${d.workId}?sekme=kaynak`)}>
+              <Box sx={{ flex: 1, minWidth: 0 }}>
+                <Typography fontWeight={600}>{d.workTitle ?? 'Şarkı'}: {RIGHTS_SUBJECT_LABEL[d.subjectType]}</Typography>
+                <Typography variant="body2" color="text.secondary">
+                  {d.complainant}, {fmtDate(d.receivedAt)}. {d.reason}
+                </Typography>
+                {d.decisionNote ? <Typography variant="body2" sx={{ mt: 0.25 }}>Karar notu: {d.decisionNote}</Typography> : null}
+              </Box>
+              <Box sx={{ textAlign: 'right', flexShrink: 0 }}>
+                <Typography variant="body2" fontWeight={600}>{DISPUTE_DECISION_LABEL[d.decision]}</Typography>
+                <Typography variant="caption" color="text.secondary">{fmtDate(d.decidedAt)}</Typography>
+              </Box>
+            </Stack>
+          ))}
+        </Paper>
+      ) : null}
+    </Box>
   );
 }
 
@@ -81,9 +151,9 @@ function DisputeRow({ d, onDecide }: { d: Dispute; onDecide: () => void }) {
           <Typography variant="body2" color="text.secondary">{d.complainant}, {fmtDate(d.receivedAt)}</Typography>
           <Typography variant="body2" sx={{ mt: 0.5 }}>{d.reason}</Typography>
         </Box>
-        <Stack direction="row" spacing={1} alignItems="flex-start">
-          {d.workId ? <Button size="small" onClick={() => navigate(`/music/works/${d.workId}?sekme=yayin`)}>Şarkıyı Aç</Button> : null}
-          {canRights ? <Button size="small" variant="outlined" onClick={onDecide}>Karar Ver</Button> : null}
+        <Stack direction="row" spacing={1} alignItems="center" flexShrink={0}>
+          {d.workId ? <Button size="small" onClick={() => navigate(`/music/works/${d.workId}?sekme=kaynak`)}>Şarkıyı Aç</Button> : null}
+          {canRights ? <Button size="small" variant="contained" onClick={onDecide}>Karar Ver</Button> : null}
         </Stack>
       </Stack>
     </Paper>

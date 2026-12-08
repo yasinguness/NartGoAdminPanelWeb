@@ -13,6 +13,7 @@ import PlayIcon from '@mui/icons-material/PlayArrow';
 import PauseIcon from '@mui/icons-material/Pause';
 import UndoIcon from '@mui/icons-material/Undo';
 import RedoIcon from '@mui/icons-material/Redo';
+import ExpandIcon from '@mui/icons-material/ExpandMore';
 import { PageContainer, PageHeader } from '../../../components/Page';
 import {
   fmtMs, musicError, musicErrorCode, musicService, SECTION_LABEL, type Timing,
@@ -88,6 +89,14 @@ export default function NartMusicTiming() {
   const issues = useMemo(() => validate(marks, duration), [marks, duration]);
   const errors = issues.filter((i) => i.level === 'error');
   const allTimed = marks.length > 0 && marks.every((m) => m.start != null);
+  const timedCount = marks.filter((m) => m.start != null).length;
+  // Kısayol kutusu: ilk açılışta açık, kapatılırsa tarayıcıda kapalı kalır.
+  const [showKeys, setShowKeysState] = useState(() => localStorage.getItem('music.timing.keys') !== '0');
+  const setShowKeys = (f: (v: boolean) => boolean) => setShowKeysState((v) => {
+    const n = f(v);
+    localStorage.setItem('music.timing.keys', n ? '1' : '0');
+    return n;
+  });
 
   const load = useCallback((t: Timing) => {
     const m = marksFrom(t.lines.map((l) => ({ ...l, wordCount: l.words.length })));
@@ -304,18 +313,17 @@ export default function NartMusicTiming() {
         ]}
         actions={timing ? (
           <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
-            <Chip size="small" variant="outlined" color={timing.status === 'previewed' && !dirty ? 'success' : 'default'}
-              label={timing.status === 'previewed' && !dirty ? 'Önizlemeden Geçti' : dirty ? 'Kaydedilmemiş Değişiklik' : 'Taslak'} />
+            <Chip size="small" variant="outlined" color={timing.status === 'previewed' && !dirty ? 'success' : dirty ? 'warning' : 'default'}
+              label={timing.status === 'previewed' && !dirty ? 'Önizlendi' : dirty ? 'Kaydedilmemiş Değişiklik' : 'Taslak'} />
             {canEdit ? (
               <>
-                <Button variant="contained" disabled={!dirty || save.isPending || errors.length > 0 || loadedLock == null}
+                <Button variant={dirty ? 'contained' : 'outlined'} disabled={!dirty || save.isPending || errors.length > 0 || loadedLock == null}
                   onClick={() => save.mutate(loadedLock!)}>Kaydet</Button>
-                <Tooltip title={!allTimed ? 'Bütün satırlar zamanlanmalı' : dirty ? 'Önce kaydedin' : ''}>
-                  <span>
-                    <Button disabled={dirty || !allTimed || errors.length > 0 || timing.status === 'previewed' || previewed.isPending}
-                      onClick={() => previewed.mutate()}>Önizlemeden Geçti</Button>
-                  </span>
-                </Tooltip>
+                {timing.status !== 'previewed' || dirty ? (
+                  <Button variant={dirty ? 'outlined' : 'contained'}
+                    disabled={dirty || !allTimed || errors.length > 0 || previewed.isPending}
+                    onClick={() => previewed.mutate()}>Önizledim, Onayla</Button>
+                ) : null}
               </>
             ) : null}
           </Stack>
@@ -324,8 +332,15 @@ export default function NartMusicTiming() {
 
       {!timing ? <LinearProgress /> : (
         <Stack spacing={2}>
-          {timing.previewedAt && timing.status === 'previewed' ? (
-            <Typography variant="body2" color="text.secondary">Son önizleme {fmtDateTime(timing.previewedAt)}</Typography>
+          {canEdit ? (
+            <Typography variant="body2" color="text.secondary">
+              {timing.status === 'previewed' && !dirty
+                ? `Önizlendi${timing.previewedAt ? `, ${fmtDateTime(timing.previewedAt)}` : ''}. Kayıt bu haliyle yayına alınabilir.`
+                : errors.length > 0 ? `Kaydetmeden önce ${errors.length} hatayı düzeltin (sağdaki Kontrol listesi).`
+                  : !allTimed ? `${timing.lines.length - timedCount} satırın başlangıcı yok. Bütün satırlar zamanlanınca önizleyip onaylayın.`
+                    : dirty ? 'Değişiklikleri kaydedin, sonra sesi baştan dinleyip onaylayın.'
+                      : 'Sesi baştan sona önizlemede dinleyin; doğruysa "Önizledim, Onayla" deyin. Yayın için bu onay şart.'}
+            </Typography>
           ) : null}
           {draft ? (
             <Alert severity="info" action={(
@@ -378,8 +393,11 @@ export default function NartMusicTiming() {
               ) : null}
               {canEdit ? <BulkShift selected={sel.line} count={marks.length} onShift={(d, lines) => apply((m) => shift(m, d, lines))} /> : null}
               <Paper variant="outlined" sx={{ p: 2 }}>
-                <Typography fontWeight={600} gutterBottom>Kısayollar</Typography>
-                {SHORTCUTS.map(([k, v]) => (
+                <Stack direction="row" alignItems="center" sx={{ cursor: 'pointer' }} onClick={() => setShowKeys((v) => !v)}>
+                  <Typography fontWeight={600} sx={{ flex: 1 }}>Klavye Kısayolları</Typography>
+                  <ExpandIcon sx={{ transform: showKeys ? 'rotate(180deg)' : 'none', transition: 'transform .2s', color: 'text.secondary' }} />
+                </Stack>
+                {showKeys && SHORTCUTS.map(([k, v]) => (
                   <Stack key={k} direction="row" spacing={1}>
                     <Typography variant="body2" sx={{ minWidth: 130, fontWeight: 600 }}>{k}</Typography>
                     <Typography variant="body2" color="text.secondary">{v}</Typography>
@@ -475,12 +493,12 @@ function LinesPanel({ marks, timing, duration, sel, canEdit, onSelect, onClear }
                   <Box key={k} onClick={(e) => { e.stopPropagation(); onSelect({ line: i, word: k, edge: 'start' }); }}
                     sx={{
                       px: 0.75, py: 0.25, borderRadius: 1, border: 1, cursor: 'pointer',
-                      borderColor: on ? 'error.main' : s != null ? 'success.light' : 'divider',
+                      borderColor: on ? 'primary.main' : s != null ? 'success.light' : 'divider', borderStyle: s != null || on ? 'solid' : 'dashed',
                       bgcolor: on ? 'action.hover' : undefined,
                     }}>
                     <Typography sx={{ fontSize: 16, lineHeight: 1.3 }}>{w}</Typography>
                     <Typography variant="caption" color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>
-                      {s != null ? `${fmtMs(s)}–${fmtMs(wordEnd(marks, i, k, duration))}` : '·'}
+                      {s != null ? `${fmtMs(s)}–${fmtMs(wordEnd(marks, i, k, duration))}` : '\u00a0'}
                     </Typography>
                   </Box>
                 );
@@ -510,8 +528,8 @@ function BulkShift({ selected, count, onShift }: { selected: number; count: numb
     <Paper variant="outlined" sx={{ p: 2 }}>
       <Typography fontWeight={600} gutterBottom>Toplu Kaydırma</Typography>
       <Stack direction="row" spacing={1} alignItems="flex-start">
-        <TextField size="small" label="ms" value={ms} onChange={(e) => setMs(e.target.value.replace(/[^\d-]/g, ''))} sx={{ width: 100 }}
-          helperText="Eksi: erkene" />
+        <TextField size="small" label="Milisaniye" value={ms} onChange={(e) => setMs(e.target.value.replace(/[^\d-]/g, ''))} sx={{ width: 150 }}
+          helperText="Eksi: erkene alır" />
         <TextField size="small" select value={scope} onChange={(e) => setScope(e.target.value as 'all' | 'from' | 'one')} sx={{ flex: 1 }}>
           <MenuItem value="all">Bütün şarkı</MenuItem>
           <MenuItem value="from">{selected + 1}. satırdan sona</MenuItem>

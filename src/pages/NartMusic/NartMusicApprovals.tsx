@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  Alert, Button, LinearProgress, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField,
+  Alert, Box, Button, LinearProgress, Paper, Stack, ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material';
 import { PageContainer, PageHeader } from '../../components/Page';
-import { LAYER_LABEL, layerKey, musicError, musicService } from '../../services/musicService';
+import { LAYER_LABEL, layerKey, musicError, musicService, type PendingLayers } from '../../services/musicService';
 
 /** NartMusic › Onay Bekleyen Katmanlar: onaylanmamış söz katmanı olan sürümler. Yayın için Kiril ve okunuş onaylı olmalı. */
 const FILTERS = [
@@ -17,46 +17,59 @@ const FILTERS = [
 ] as const;
 
 export default function NartMusicApprovals() {
+  const navigate = useNavigate();
   const [filter, setFilter] = useState('');
   const f = FILTERS.find((x) => x.key === filter) ?? FILTERS[0];
   const { data = [], isLoading, error } = useQuery({
     queryKey: ['music', 'pending-layers', f.kind, f.lang],
     queryFn: () => musicService.pendingLayers({ kind: f.kind, lang: f.lang }),
   });
+  // Aynı şarkının katmanları tek satırda; en çok bekleyen üstte.
+  const groups = Object.values(data.reduce<Record<string, { workId: string; workTitle: string; rows: PendingLayers[] }>>((acc, p) => {
+    (acc[p.workId] ??= { workId: p.workId, workTitle: p.workTitle, rows: [] }).rows.push(p);
+    return acc;
+  }, {})).sort((x, y) => y.rows.reduce((a, r) => a + r.pending, 0) - x.rows.reduce((a, r) => a + r.pending, 0));
 
   return (
     <PageContainer>
-      <PageHeader title="Onay Bekleyen Katmanlar" breadcrumbs={[{ label: 'NartMusic', href: '/music' }, { label: 'Onay Bekleyenler' }]} />
+      <PageHeader title="Onay Bekleyenler"
+        subtitle="Onaylanmamış söz satırları. Yayın için Kiril metin ve Türkçe okunuş onaylı olmalı; çeviriler yayını durdurmaz." />
       <Stack spacing={2}>
-        <TextField select size="small" label="Katman" value={filter} onChange={(e) => setFilter(e.target.value)} sx={{ maxWidth: 260 }}>
-          {FILTERS.map((x) => <MenuItem key={x.key} value={x.key}>{x.label}</MenuItem>)}
-        </TextField>
+        <ToggleButtonGroup size="small" exclusive value={filter} onChange={(_, v) => { if (v !== null) setFilter(v); }}
+          sx={{
+            '& .MuiToggleButton-root': { textTransform: 'none', px: 1.75, fontWeight: 500 },
+            '& .MuiToggleButton-root.Mui-selected, & .MuiToggleButton-root.Mui-selected:hover': { bgcolor: 'text.primary', color: 'background.paper' },
+          }}>
+          {FILTERS.map((x) => <ToggleButton key={x.key} value={x.key}>{x.label}</ToggleButton>)}
+        </ToggleButtonGroup>
         {isLoading ? <LinearProgress /> : null}
         {error ? <Alert severity="error">{musicError(error, 'Liste alınamadı')}</Alert> : null}
-        {!isLoading && !error && data.length === 0 ? <Alert severity="success">Onay bekleyen katman yok.</Alert> : null}
-        {data.length ? (
+        {!isLoading && !error && data.length === 0 ? <Alert severity="success">Onay bekleyen satır yok.</Alert> : null}
+        {groups.length ? (
           <Paper variant="outlined">
-            <Table size="small">
-              <TableHead>
-                <TableRow>
-                  <TableCell>Şarkı</TableCell><TableCell>Sürüm</TableCell><TableCell>Katman</TableCell>
-                  <TableCell align="right">Bekleyen satır</TableCell><TableCell />
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {data.map((p) => (
-                  <TableRow key={`${p.versionId}:${p.kind}:${p.lang ?? ''}`} hover>
-                    <TableCell>{p.workTitle}</TableCell>
-                    <TableCell>{p.versionLabel}</TableCell>
-                    <TableCell>{LAYER_LABEL[layerKey(p.kind, p.lang)] ?? p.kind}</TableCell>
-                    <TableCell align="right">{p.pending}/{p.total}</TableCell>
-                    <TableCell align="right">
-                      <Button size="small" component={RouterLink} to={`/music/works/${p.workId}?sekme=sozler`}>Aç</Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            {groups.map((g, k) => (
+              <Stack key={g.workId} direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems={{ md: 'center' }}
+                onClick={() => navigate(`/music/works/${g.workId}?sekme=sozler`)}
+                sx={{ px: 2.5, py: 1.75, cursor: 'pointer', borderTop: k ? 1 : 0, borderColor: 'divider', '&:hover': { bgcolor: 'action.hover' } }}>
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Typography fontWeight={600}>{g.workTitle}</Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    {[...new Set(g.rows.map((r) => r.versionLabel))].join(', ')}
+                  </Typography>
+                </Box>
+                <Stack spacing={0.25} sx={{ minWidth: { md: 280 } }}>
+                  {g.rows.map((r) => (
+                    <Typography key={`${r.versionId}:${r.kind}:${r.lang ?? ''}`} variant="body2">
+                      <Box component="span" sx={{ color: r.kind === 'trans' ? 'text.secondary' : 'warning.dark', fontWeight: 600 }}>
+                        {LAYER_LABEL[layerKey(r.kind, r.lang)] ?? r.kind}
+                      </Box>
+                      {`: ${r.total} satırın ${r.pending} tanesi bekliyor`}
+                    </Typography>
+                  ))}
+                </Stack>
+                <Button size="small" onClick={(e) => { e.stopPropagation(); navigate(`/music/works/${g.workId}?sekme=sozler`); }}>Sözleri Aç</Button>
+              </Stack>
+            ))}
           </Paper>
         ) : null}
       </Stack>

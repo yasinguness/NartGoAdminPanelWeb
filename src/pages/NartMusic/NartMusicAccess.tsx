@@ -1,9 +1,10 @@
 import { useState } from 'react';
+import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import {
-  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, IconButton, LinearProgress,
-  MenuItem, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography,
+  Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, IconButton, LinearProgress,
+  Link, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography,
 } from '@mui/material';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import { PageContainer, PageHeader } from '../../components/Page';
@@ -17,7 +18,7 @@ import { useMusicCaps, fmtDateTime } from './musicUi';
 /**
  * NartMusic › Kapalı Deneme: uygulamada NartMusic'i kim görür ve dinler.
  * "Kapalı Deneme" kipinde yalnız buradaki liste ve müzik ekibi; "Herkese Açık" kipinde giriş yapan herkes.
- * Genel anahtar ayrıca Özellik Bayrakları'ndaki `music.enabled`; kapalıyken kimse görmez.
+ * Genel anahtar ayrıca Özellik Açma / Kapama sayfasındaki `music.enabled`; kapalıyken kimse görmez.
  * Altta son günlerin dinleme sayıları (kimin dinlediği saklanmaz).
  */
 const userName = (u: UserDTO) => u.displayName?.trim() || [u.firstName, u.lastName].filter(Boolean).join(' ') || u.email;
@@ -26,6 +27,7 @@ export default function NartMusicAccess() {
   const qc = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
   const { canManage } = useMusicCaps();
+  const navigate = useNavigate();
   const [days, setDays] = useState(30);
   const [picked, setPicked] = useState<UserDTO | null>(null);
   const [note, setNote] = useState('');
@@ -76,14 +78,11 @@ export default function NartMusicAccess() {
   const access = accessQ.data;
   const members = access?.members ?? [];
   const plays = playsQ.data ?? [];
-  const total = plays.reduce((a, p) => ({ plays: a.plays + p.plays, completes: a.completes + p.completes }), { plays: 0, completes: 0 });
+  const total = plays.reduce((a, p) => ({ plays: a.plays + p.plays, completes: a.completes + p.completes, lyrics: a.lyrics + p.lyricsOnPlays }), { plays: 0, completes: 0, lyrics: 0 });
 
   return (
     <PageContainer>
-      <PageHeader
-        title="Kapalı Deneme ve Dinleme"
-        breadcrumbs={[{ label: 'NartMusic', href: '/music' }, { label: 'Kapalı Deneme' }]}
-      />
+      <PageHeader title="Kapalı Deneme" subtitle="Uygulamada NartMusic'i kimin göreceği ve son günlerin dinleme sayıları." />
       {accessQ.isLoading ? <LinearProgress /> : null}
       {accessQ.error ? <Alert severity="error">{musicError(accessQ.error, 'Erişim bilgisi alınamadı')}</Alert> : null}
 
@@ -92,12 +91,15 @@ export default function NartMusicAccess() {
           <Paper variant="outlined" sx={{ p: 2 }}>
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ sm: 'center' }} justifyContent="space-between">
               <Box>
-                <Typography variant="subtitle1" fontWeight={600}>Kim Dinleyebilir: {ACCESS_MODE_LABEL[access.mode]}</Typography>
-                <Typography variant="body2" color="text.secondary">
+                <Stack direction="row" spacing={1.5} alignItems="center">
+                  <Typography variant="subtitle1" fontWeight={600}>Kim dinleyebilir</Typography>
+                  <Chip size="small" variant="outlined" color={access.mode === 'open' ? 'success' : 'warning'} label={ACCESS_MODE_LABEL[access.mode]} />
+                </Stack>
+                <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
                   {access.mode === 'pilot'
-                    ? 'Uygulamada NartMusic yalnız aşağıdaki listedekilere ve müzik ekibine görünür.'
-                    : 'Giriş yapan herkes NartMusic\'i görür ve dinler.'}
-                  {' '}Özellik Bayrakları'ndaki music.enabled kapalıysa kimse görmez.
+                    ? `Yalnız aşağıdaki ${members.length} kişi ve müzik ekibi görür.`
+                    : 'Giriş yapan herkes görür ve dinler.'}
+                  {' '}NartMusic, <Link component={RouterLink} to="/feature-flags">Özellik Açma / Kapama</Link> sayfasında kapalıysa kimse görmez.
                 </Typography>
               </Box>
               {canManage ? (
@@ -114,7 +116,10 @@ export default function NartMusicAccess() {
           </Paper>
 
           <Paper variant="outlined" sx={{ p: 2 }}>
-            <Typography variant="subtitle1" fontWeight={600} gutterBottom>Deneme Listesi ({members.length})</Typography>
+            <Stack direction="row" spacing={1} alignItems="baseline" sx={{ mb: 1.5 }}>
+              <Typography variant="subtitle1" fontWeight={600}>Deneme listesi</Typography>
+              <Typography color="text.secondary">{members.length}</Typography>
+            </Stack>
             {canManage ? (
               <Stack direction={{ xs: 'column', md: 'row' }} spacing={1} sx={{ mb: 2 }} alignItems={{ md: 'flex-start' }}>
                 <Box sx={{ flex: 2, minWidth: 260 }}>
@@ -158,7 +163,7 @@ export default function NartMusicAccess() {
                           <IconButton
                             size="small"
                             aria-label={`${m.displayName || m.userId} listeden çıkar`}
-                            onClick={() => remove.mutate(m.userId)}
+                            onClick={() => { if (window.confirm(`${m.displayName || 'Bu kişi'} deneme listesinden çıkarılsın mı? NartMusic'i artık göremez.`)) remove.mutate(m.userId); }}
                             disabled={remove.isPending}
                           >
                             <DeleteOutlineIcon fontSize="small" />
@@ -179,7 +184,7 @@ export default function NartMusicAccess() {
           <Box>
             <Typography variant="subtitle1" fontWeight={600}>Dinleme Sayıları</Typography>
             <Typography variant="body2" color="text.secondary">
-              10 saniyeden uzun dinleme sayılır; aynı kişinin aynı kaydı 10 dakika içinde tekrar açması bir kez sayılır. Kimin dinlediği saklanmaz.
+              10 saniyeden uzun dinleme sayılır; aynı kişinin aynı kaydı 10 dakika içinde yeniden açması bir kez sayılır. Kimin dinlediği saklanmaz.
             </Typography>
           </Box>
           <TextField select size="small" label="Dönem" value={days} onChange={(e) => setDays(Number(e.target.value))} sx={{ minWidth: 140 }}>
@@ -204,7 +209,7 @@ export default function NartMusicAccess() {
               {plays.length === 0 ? (
                 <TableRow><TableCell colSpan={4}>Bu dönemde dinleme yok.</TableCell></TableRow>
               ) : plays.map((p) => (
-                <TableRow key={p.workId}>
+                <TableRow key={p.workId} hover sx={{ cursor: 'pointer' }} onClick={() => navigate(`/music/works/${p.workId}`)}>
                   <TableCell>{p.title}</TableCell>
                   <TableCell align="right">{p.plays}</TableCell>
                   <TableCell align="right">{p.completes}</TableCell>
@@ -216,7 +221,7 @@ export default function NartMusicAccess() {
                   <TableCell><strong>Toplam</strong></TableCell>
                   <TableCell align="right"><strong>{total.plays}</strong></TableCell>
                   <TableCell align="right"><strong>{total.completes}</strong></TableCell>
-                  <TableCell />
+                  <TableCell align="right"><strong>{total.lyrics}</strong></TableCell>
                 </TableRow>
               ) : null}
             </TableBody>
@@ -229,7 +234,7 @@ export default function NartMusicAccess() {
         <DialogContent>
           <DialogContentText>
             {confirmMode === 'open'
-              ? 'Giriş yapan her kullanıcı NartMusic\'i görecek ve dinleyebilecek (music.enabled açıksa). Deneme listesi silinmez.'
+              ? 'Giriş yapan her kullanıcı NartMusic\'i görecek ve dinleyebilecek (Özellik Açma / Kapama sayfasında NartMusic açıksa). Deneme listesi silinmez.'
               : 'NartMusic yalnız deneme listesindekilere ve müzik ekibine görünecek. Diğer kullanıcılar dinleyemez.'}
           </DialogContentText>
         </DialogContent>
