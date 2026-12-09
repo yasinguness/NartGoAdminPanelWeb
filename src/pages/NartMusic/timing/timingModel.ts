@@ -133,6 +133,39 @@ export function clearWords(marks: Marks, i: number): LineMark[] {
   return withLine(marks, i, (m) => ({ ...m, words: m.words.map(() => ({ s: null, e: null })) }));
 }
 
+/** Satırın başlangıcı ve bitişi belli ise kelimelere karakter uzunluğuna göre başlangıç zamanı dağıtır (ince ayar için başlangıç noktası). */
+export function distributeWordsEvenly(
+  marks: Marks,
+  i: number,
+  wordsTexts: readonly string[],
+  durationMs?: number | null,
+): LineMark[] {
+  const m = marks[i];
+  if (!m || m.start == null || m.words.length === 0) return [...marks];
+  const end = lineEnd(marks, i, durationMs);
+  if (end == null || end <= m.start) return [...marks];
+  const totalSpan = end - m.start;
+  const weights = m.words.map((_, k) => Math.max(1, (wordsTexts[k] ?? '').length));
+  const totalWeight = weights.reduce((a, b) => a + b, 0);
+  if (totalSpan < m.words.length) return [...marks];
+
+  let cursor = m.start;
+  const nextWords: WordMark[] = m.words.map((_, k) => {
+    const start = Math.round(cursor);
+    cursor += (weights[k] / totalWeight) * totalSpan;
+    // Ardışık kelimeler arasında en az 1 ms boşluk kalsın ki doğrulama sıfır süre hatası vermesin.
+    const clamped = k === 0 ? m.start : Math.min(end - (m.words.length - k), Math.max(start, m.start + k));
+    return { s: clamped, e: null };
+  });
+  // Monotonik artan olduğundan emin ol.
+  for (let k = 1; k < nextWords.length; k++) {
+    if (nextWords[k].s! <= nextWords[k - 1].s!) {
+      nextWords[k] = { s: Math.min(end - (nextWords.length - k), nextWords[k - 1].s! + 1), e: null };
+    }
+  }
+  return withLine(marks, i, (line) => ({ ...line, words: nextWords }));
+}
+
 export function sameMarks(a: Marks, b: Marks): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }

@@ -7,6 +7,8 @@ import {
   MenuItem, Paper, Stack, TextField, Typography,
 } from '@mui/material';
 import MissingIcon from '@mui/icons-material/RadioButtonUnchecked';
+import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
+import { ConfirmDialog } from '../../../components/Actions';
 import {
   musicError, musicService, type GateCheck, type Publication, type Recording, type Work,
 } from '../../../services/musicService';
@@ -42,15 +44,19 @@ function GateList({ check, recordingId }: { check?: GateCheck; recordingId?: str
   if (check.ok) return <Alert severity="success" sx={{ mt: 2 }}>Bütün yayın şartları tamam.</Alert>;
   return (
     <Box sx={{ mt: 2 }}>
-      <Typography variant="body2" fontWeight={600}>Yayın için eksikler</Typography>
+      <Typography variant="body2" fontWeight={600} sx={{ mb: 0.5 }}>Yayın için eksikler ({check.missing.length})</Typography>
       <List dense disablePadding>
         {check.missing.map((m) => {
           const fix = fixTarget(m.code, recordingId);
           return (
             <ListItem key={m.code + m.message} disableGutters
-              secondaryAction={fix ? <Button size="small" component={RouterLink} to={fix.to}>{fix.label}</Button> : undefined}>
+              secondaryAction={fix ? (
+                <Button size="small" variant="outlined" endIcon={<ArrowForwardIcon />} component={RouterLink} to={fix.to}>
+                  {fix.label}
+                </Button>
+              ) : undefined}>
               <ListItemIcon sx={{ minWidth: 28 }}><MissingIcon fontSize="small" color="warning" /></ListItemIcon>
-              <ListItemText primary={m.message} />
+              <ListItemText primary={m.message} sx={{ pr: fix ? 14 : 0 }} />
             </ListItem>
           );
         })}
@@ -59,29 +65,46 @@ function GateList({ check, recordingId }: { check?: GateCheck; recordingId?: str
   );
 }
 
-function History({ pub, onRollback, canRollback }: { pub?: Publication; onRollback: (v: number) => void; canRollback: boolean }) {
+function History({ pub, onRollback, canRollback, busy }: {
+  pub?: Publication; onRollback: (v: number) => void; canRollback: boolean; busy?: boolean;
+}) {
   const [version, setVersion] = useState<number | ''>('');
+  const [confirmVersion, setConfirmVersion] = useState<number | null>(null);
   if (!pub || pub.history.length === 0) return null;
   const older = pub.history.filter((h) => !h.current);
   return (
-    <Box sx={{ mt: 2 }}>
-      <Typography variant="body2" fontWeight={600}>Yayın geçmişi</Typography>
+    <Box sx={{ mt: 2, pt: 2, borderTop: 1, borderColor: 'divider' }}>
+      <Typography variant="body2" fontWeight={600} sx={{ mb: 0.5 }}>Yayın geçmişi</Typography>
       {pub.history.slice(0, 5).map((h) => (
         <Typography key={h.version} variant="body2" color={h.current ? 'text.primary' : 'text.secondary'}>
           Sürüm {h.version}, {fmtDateTime(h.publishedAt)}{h.current ? ' (şu an yayında)' : ''}
         </Typography>
       ))}
       {canRollback && older.length ? (
-        <Stack direction="row" spacing={1} sx={{ mt: 1 }} alignItems="center">
+        <Stack direction="row" spacing={1} sx={{ mt: 1.25 }} alignItems="center">
           <TextField select size="small" label="Önceki sürüm" value={version} onChange={(e) => setVersion(Number(e.target.value))} sx={{ minWidth: 160 }}>
             {older.map((h) => <MenuItem key={h.version} value={h.version}>Sürüm {h.version}</MenuItem>)}
           </TextField>
-          <Button size="small" disabled={version === ''}
-            onClick={() => { if (version !== '' && window.confirm(`Sürüm ${version} yeniden yayınlanacak.`)) onRollback(version); }}>
+          <Button size="small" variant="outlined" disabled={version === ''} onClick={() => version !== '' && setConfirmVersion(version)}>
             Bu Sürüme Dön
           </Button>
         </Stack>
       ) : null}
+      <ConfirmDialog
+        open={confirmVersion !== null}
+        onClose={() => setConfirmVersion(null)}
+        onConfirm={() => {
+          if (confirmVersion !== null) {
+            onRollback(confirmVersion);
+            setConfirmVersion(null);
+          }
+        }}
+        title="Önceki Sürüme Dön"
+        message={`Sürüm ${confirmVersion ?? ''} yeniden yayınlanacak. Devam edilsin mi?`}
+        confirmText="Yeniden Yayınla"
+        severity="warning"
+        loading={busy}
+      />
     </Box>
   );
 }
@@ -122,7 +145,7 @@ function RecordingPublish({ r }: { r: Recording }) {
     <Paper variant="outlined" sx={{ p: 2.5 }}>
       <Stack direction={{ xs: 'column', md: 'row' }} justifyContent="space-between" spacing={2}>
         <Stack direction="row" spacing={1.5} alignItems="center">
-          <Typography fontWeight={600}>{recordingLabel(r)}</Typography>
+          <Typography fontWeight={700}>{recordingLabel(r)}</Typography>
           <RecordingStatusChip status={r.status} />
         </Stack>
         {canRights ? (
@@ -144,8 +167,8 @@ function RecordingPublish({ r }: { r: Recording }) {
         </Typography>
       ) : null}
       <GateList check={check} recordingId={r.id} />
-      <History pub={pub} canRollback={canRights} onRollback={(v) => rollback.mutate(v)} />
-      {!canRights ? <Typography variant="caption" color="text.secondary">Yayın kararını hak sorumlusu verir.</Typography> : null}
+      <History pub={pub} canRollback={canRights} onRollback={(v) => rollback.mutate(v)} busy={rollback.isPending} />
+      {!canRights ? <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>Yayın kararını hak sorumlusu verir.</Typography> : null}
       {asking ? <ReasonDialog title="Kaydı Yayından Kaldır" busy={unpublish.isPending} onClose={() => setAsking(false)} onConfirm={(x) => unpublish.mutate(x)} /> : null}
     </Paper>
   );
@@ -168,7 +191,7 @@ function LyricsOnlyPublish({ work }: { work: Work }) {
     <Paper variant="outlined" sx={{ p: 2.5 }}>
       <Stack direction={{ xs: 'column', md: 'row' }} justifyContent="space-between" spacing={2}>
         <Box>
-          <Typography fontWeight={600}>Yalnız Söz</Typography>
+          <Typography fontWeight={700}>Yalnız Söz Yayını</Typography>
           <Typography variant="body2" color="text.secondary">
             Kaydı olmayan ya da sesi henüz izinli olmayan şarkının sözü okunabilir. Ses hakkı ve zamanlama aranmaz.
           </Typography>

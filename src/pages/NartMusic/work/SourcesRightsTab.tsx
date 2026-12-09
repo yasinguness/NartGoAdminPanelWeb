@@ -1,13 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import {
-  Alert, Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, FormGroup,
-  IconButton, Link, Menu, MenuItem, Paper, Stack, TextField, Typography,
+  Alert, Autocomplete, Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel,
+  FormGroup, IconButton, Link, Menu, MenuItem, Paper, Stack, TextField, Typography,
 } from '@mui/material';
 import MoreIcon from '@mui/icons-material/MoreVert';
 import AddIcon from '@mui/icons-material/Add';
 import UploadIcon from '@mui/icons-material/UploadFile';
+import LinkIcon from '@mui/icons-material/LinkOutlined';
 import {
   musicError, musicService, RIGHTS_SCOPE_LABEL, RIGHTS_STATUS_LABEL, RIGHTS_SUBJECT_LABEL, SOURCE_ASPECT_LABEL, SOURCE_KIND_LABEL,
   type Recording, type Rights, type RightsInput, type RightsScope, type RightsStatus, type RightsSubject, type Source,
@@ -40,6 +41,7 @@ export default function SourcesRightsTab({ work }: { work: Work }) {
         Kaynağın bulunması yayın izni demek değildir. Yayın için her kaydın sesine ve sözüne ayrı hak kaydı girilir.
         Bu kayıtlar hukuki görüş yerine geçmez.
       </Alert>
+
       <Box>
         <Typography variant="h6" sx={{ mb: 1.5 }}>Hak Kayıtları</Typography>
         {subjects.length === 0 ? <Typography color="text.secondary">Önce kayıt ekleyin ya da söz sürümü seçin.</Typography> : null}
@@ -55,10 +57,22 @@ export default function SourcesRightsTab({ work }: { work: Work }) {
           </Typography>
         ) : null}
       </Box>
+
       <SourcesSection workId={work.id} sources={sources} targets={linkTargets} />
     </Stack>
   );
 }
+
+const emptyRightsForm = (current?: Rights): RightsInput => ({
+  status: current?.status ?? 'unknown',
+  holder: current?.holder ?? '',
+  scope: current?.scope ?? ['app_stream'],
+  region: current?.region ?? '',
+  validUntil: current?.validUntil ?? '',
+  publicDomainReason: current?.publicDomainReason ?? '',
+  evidenceAssetId: current?.evidenceAssetId ?? null,
+  note: current?.note ?? '',
+});
 
 function RightsCard({ subject, current }: {
   subject: { type: RightsSubject; id: string; label: string; instrumental?: boolean }; current?: Rights;
@@ -69,17 +83,21 @@ function RightsCard({ subject, current }: {
   const [open, setOpen] = useState(false);
   const [dispute, setDispute] = useState(false);
   const [menu, setMenu] = useState<HTMLElement | null>(null);
-  const [f, setF] = useState<RightsInput>(() => ({
-    status: current?.status ?? 'unknown', holder: current?.holder ?? '', scope: current?.scope ?? ['app_stream'],
-    region: current?.region ?? '', validUntil: current?.validUntil ?? '', publicDomainReason: current?.publicDomainReason ?? '',
-    evidenceAssetId: current?.evidenceAssetId ?? null, note: current?.note ?? '',
-  }));
+  const [f, setF] = useState<RightsInput>(() => emptyRightsForm(current));
   const [uploading, setUploading] = useState(false);
+
+  useEffect(() => {
+    if (open) setF(emptyRightsForm(current));
+  }, [open, current]);
 
   const save = useMutation({
     mutationFn: () => musicService.putRights(subject.type, subject.id, {
-      ...f, holder: f.holder || null, region: f.region || null, validUntil: f.validUntil || null,
-      publicDomainReason: f.publicDomainReason || null, note: f.note || null,
+      ...f,
+      holder: f.holder || null,
+      region: f.region || null,
+      validUntil: f.validUntil || null,
+      publicDomainReason: f.publicDomainReason || null,
+      note: f.note || null,
     }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['music'] });
@@ -161,7 +179,7 @@ function RightsCard({ subject, current }: {
                 ))}
               </FormGroup>
               <Typography variant="caption" color="text.secondary">
-                Uygulamada dinleme için "Uygulamada dinleme" şart{subject.instrumental ? '; instrumental kayıt için "Karaoke" da' : ''}.
+                Uygulamada dinleme için "Uygulamada dinleme" şart{subject.instrumental ? '; enstrümantal kayıt için "Karaoke" da' : ''}.
               </Typography>
             </Box>
             <TextField label="Bölge" helperText="Boşsa her yer" value={f.region ?? ''} onChange={(e) => setF((p) => ({ ...p, region: e.target.value }))} />
@@ -182,6 +200,7 @@ function RightsCard({ subject, current }: {
           <Button variant="contained" disabled={save.isPending || uploading} onClick={() => save.mutate()}>Kaydet</Button>
         </DialogActions>
       </Dialog>
+
       {dispute ? <DisputeDialog subjectType={subject.type} subjectId={subject.id} onClose={() => setDispute(false)} /> : null}
     </Paper>
   );
@@ -225,19 +244,28 @@ function SourcesSection({ workId, sources, targets }: {
   const qc = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
   const [editing, setEditing] = useState<Source | 'new' | null>(null);
+  const [reuseOpen, setReuseOpen] = useState(false);
+
   const targetLabel = (l: SourceLink) => targets.find((t) => t.subjectType === l.subjectType && t.subjectId === l.subjectId)?.label ?? l.subjectType;
   const unlink = useMutation({
     mutationFn: ({ id, link }: { id: string; link: SourceLink }) => musicService.unlinkSource(id, link),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['music', 'sources', workId] }),
     onError: (e) => enqueueSnackbar(musicError(e), { variant: 'error' }),
   });
+  const openEvidence = async (id: string) => {
+    try { window.open(await musicService.mediaUrl(id), '_blank', 'noopener'); } catch (e) { enqueueSnackbar(musicError(e), { variant: 'error' }); }
+  };
 
   return (
     <Box>
-      <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1.5 }}>
+      <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'center' }} spacing={1} sx={{ mb: 1.5 }}>
         <Typography variant="h6">Kaynaklar</Typography>
-        <Button startIcon={<AddIcon />} onClick={() => setEditing('new')}>Kaynak Ekle</Button>
+        <Stack direction="row" spacing={1}>
+          <Button variant="outlined" startIcon={<LinkIcon />} onClick={() => setReuseOpen(true)}>Mevcut Kaynaktan Bağla</Button>
+          <Button variant="contained" startIcon={<AddIcon />} onClick={() => setEditing('new')}>Yeni Kaynak Ekle</Button>
+        </Stack>
       </Stack>
+
       {sources.length === 0 ? <Typography color="text.secondary">Bu şarkıya bağlı kaynak yok. Söz yayını için en az bir söz kaynağı gerekir.</Typography> : null}
       <Stack spacing={2}>
         {sources.map((s) => (
@@ -248,7 +276,8 @@ function SourcesSection({ workId, sources, targets }: {
                 <Typography variant="body2" color="text.secondary">
                   {[SOURCE_KIND_LABEL[s.kind], s.rightsHolder && `Hak sahibi: ${s.rightsHolder}`, s.license].filter(Boolean).join(' · ')}
                 </Typography>
-                {s.url ? <Link href={s.url} target="_blank" rel="noopener" variant="body2">{s.url}</Link> : null}
+                {s.url ? <Link href={s.url} target="_blank" rel="noopener noreferrer" variant="body2" sx={{ display: 'inline-block', mr: 2 }}>{s.url}</Link> : null}
+                {s.evidenceAssetId ? <Link component="button" variant="body2" onClick={() => openEvidence(s.evidenceAssetId!)}>Belgeyi aç</Link> : null}
               </Box>
               <Button size="small" onClick={() => setEditing(s)}>Düzenle</Button>
             </Stack>
@@ -261,8 +290,71 @@ function SourcesSection({ workId, sources, targets }: {
           </Paper>
         ))}
       </Stack>
+
       {editing ? <SourceDialog workId={workId} source={editing === 'new' ? null : editing} targets={targets} onClose={() => setEditing(null)} /> : null}
+      {reuseOpen ? <LinkExistingSourceDialog workId={workId} targets={targets} onClose={() => setReuseOpen(false)} /> : null}
     </Box>
+  );
+}
+
+function LinkExistingSourceDialog({ workId, targets, onClose }: {
+  workId: string; targets: { subjectType: 'work' | 'recording'; subjectId: string; label: string }[]; onClose: () => void;
+}) {
+  const qc = useQueryClient();
+  const { enqueueSnackbar } = useSnackbar();
+  const [q, setQ] = useState('');
+  const [picked, setPicked] = useState<Source | null>(null);
+  const [target, setTarget] = useState(`${targets[0].subjectType}:${targets[0].subjectId}`);
+  const [aspect, setAspect] = useState<SourceAspect>('lyric');
+
+  const { data: list = [] } = useQuery({
+    queryKey: ['music', 'all-sources', q],
+    queryFn: () => musicService.sources(q || undefined),
+  });
+
+  const link = useMutation({
+    mutationFn: () => {
+      const [subjectType, subjectId] = target.split(':') as ['work' | 'recording', string];
+      return musicService.linkSource(picked!.id, { subjectType, subjectId, aspect });
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['music', 'sources', workId] });
+      enqueueSnackbar('Kaynak bağlandı', { variant: 'success' });
+      onClose();
+    },
+    onError: (e) => enqueueSnackbar(musicError(e), { variant: 'error' }),
+  });
+
+  return (
+    <Dialog open onClose={onClose} maxWidth="sm" fullWidth>
+      <DialogTitle>Mevcut Kaynaktan Bağla</DialogTitle>
+      <DialogContent>
+        <Stack spacing={2} sx={{ mt: 1 }}>
+          <Autocomplete<Source>
+            options={list}
+            value={picked}
+            inputValue={q}
+            onInputChange={(_, v) => setQ(v)}
+            onChange={(_, v) => setPicked(v)}
+            getOptionLabel={(s) => `${SOURCE_KIND_LABEL[s.kind]}: ${s.citation}`}
+            filterOptions={(x) => x}
+            renderInput={(p) => <TextField {...p} label="Kayıtlı kaynaklarda ara" placeholder="Kitap, arşiv, derleyen..." />}
+          />
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+            <TextField select fullWidth label="Konu" value={target} onChange={(e) => setTarget(e.target.value)}>
+              {targets.map((t) => <MenuItem key={t.subjectId} value={`${t.subjectType}:${t.subjectId}`}>{t.label}</MenuItem>)}
+            </TextField>
+            <TextField select fullWidth label="Yön" value={aspect} onChange={(e) => setAspect(e.target.value as SourceAspect)}>
+              {(Object.keys(SOURCE_ASPECT_LABEL) as SourceAspect[]).map((a) => <MenuItem key={a} value={a}>{SOURCE_ASPECT_LABEL[a]}</MenuItem>)}
+            </TextField>
+          </Stack>
+        </Stack>
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose}>Vazgeç</Button>
+        <Button variant="contained" disabled={!picked || link.isPending} onClick={() => link.mutate()}>Bağla</Button>
+      </DialogActions>
+    </Dialog>
   );
 }
 
@@ -277,22 +369,43 @@ function SourceDialog({ workId, source, targets, onClose }: {
   }));
   const [target, setTarget] = useState(`${targets[0].subjectType}:${targets[0].subjectId}`);
   const [aspect, setAspect] = useState<SourceAspect>('lyric');
+  const [addLink, setAddLink] = useState(!source);
+  const [uploading, setUploading] = useState(false);
+
+  const evidence = async (file?: File) => {
+    if (!file) return;
+    setUploading(true);
+    try {
+      const a = await musicService.upload(file, 'evidence');
+      setF((p) => ({ ...p, evidenceAssetId: a.id }));
+    } catch (e) {
+      enqueueSnackbar(musicError(e, 'Belge yüklenemedi'), { variant: 'error' });
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const save = useMutation({
     mutationFn: async () => {
       const input = { ...f, url: f.url || null, rightsHolder: f.rightsHolder || null, license: f.license || null, note: f.note || null };
       const s = source ? await musicService.updateSource(source.id, input) : await musicService.createSource(input);
-      const [subjectType, subjectId] = target.split(':') as ['work' | 'recording', string];
-      await musicService.linkSource(s.id, { subjectType, subjectId, aspect });
+      if (addLink) {
+        const [subjectType, subjectId] = target.split(':') as ['work' | 'recording', string];
+        await musicService.linkSource(s.id, { subjectType, subjectId, aspect });
+      }
       return s;
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['music', 'sources', workId] }); enqueueSnackbar('Kaynak kaydedildi', { variant: 'success' }); onClose(); },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['music', 'sources', workId] });
+      enqueueSnackbar('Kaynak kaydedildi', { variant: 'success' });
+      onClose();
+    },
     onError: (e) => enqueueSnackbar(musicError(e), { variant: 'error' }),
   });
 
   return (
     <Dialog open onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle>{source ? 'Kaynağı Düzenle' : 'Kaynak Ekle'}</DialogTitle>
+      <DialogTitle>{source ? 'Kaynağı Düzenle' : 'Yeni Kaynak Ekle'}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ mt: 1 }}>
           <TextField select label="Kaynak türü" value={f.kind} onChange={(e) => setF((p) => ({ ...p, kind: e.target.value as SourceKind }))}>
@@ -301,23 +414,42 @@ function SourceDialog({ workId, source, targets, onClose }: {
           <TextField label="Künye" required multiline minRows={2} helperText="Kitap adı, yayın yeri ve yılı, sayfa; arşiv numarası; derleyen ve tarih"
             value={f.citation} onChange={(e) => setF((p) => ({ ...p, citation: e.target.value }))} />
           <TextField label="Bağlantı" value={f.url ?? ''} onChange={(e) => setF((p) => ({ ...p, url: e.target.value }))} />
-          <TextField label="Hak sahibi" value={f.rightsHolder ?? ''} onChange={(e) => setF((p) => ({ ...p, rightsHolder: e.target.value }))} />
-          <TextField label="Lisans" value={f.license ?? ''} onChange={(e) => setF((p) => ({ ...p, license: e.target.value }))} />
-          <TextField label="Not" multiline minRows={2} value={f.note ?? ''} onChange={(e) => setF((p) => ({ ...p, note: e.target.value }))} />
-          <Typography variant="body2" fontWeight={600}>{source ? 'Yeni bağlantı ekle' : 'Neye kaynak?'}</Typography>
-          <Stack direction="row" spacing={2}>
-            <TextField select fullWidth label="Konu" value={target} onChange={(e) => setTarget(e.target.value)}>
-              {targets.map((t) => <MenuItem key={t.subjectId} value={`${t.subjectType}:${t.subjectId}`}>{t.label}</MenuItem>)}
-            </TextField>
-            <TextField select fullWidth label="Yön" value={aspect} onChange={(e) => setAspect(e.target.value as SourceAspect)}>
-              {(Object.keys(SOURCE_ASPECT_LABEL) as SourceAspect[]).map((a) => <MenuItem key={a} value={a}>{SOURCE_ASPECT_LABEL[a]}</MenuItem>)}
-            </TextField>
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+            <TextField fullWidth label="Hak sahibi" value={f.rightsHolder ?? ''} onChange={(e) => setF((p) => ({ ...p, rightsHolder: e.target.value }))} />
+            <TextField fullWidth label="Lisans" value={f.license ?? ''} onChange={(e) => setF((p) => ({ ...p, license: e.target.value }))} />
           </Stack>
+          <Box>
+            <Button component="label" variant="outlined" size="small" startIcon={<UploadIcon />} disabled={uploading}>
+              {f.evidenceAssetId ? 'Kanıt Belgesini Değiştir' : 'Kanıt Belgesi Yükle'}
+              <input hidden type="file" accept="application/pdf,image/*" onChange={(e) => void evidence(e.target.files?.[0])} />
+            </Button>
+            {f.evidenceAssetId ? <Typography variant="caption" color="success.main" sx={{ ml: 1 }}>Belge ekli</Typography> : null}
+          </Box>
+          <TextField label="Not" multiline minRows={2} value={f.note ?? ''} onChange={(e) => setF((p) => ({ ...p, note: e.target.value }))} />
+
+          {source ? (
+            <FormControlLabel
+              control={<Checkbox checked={addLink} onChange={(e) => setAddLink(e.target.checked)} />}
+              label="Bu kaynağa yeni bir bağlantı daha ekle"
+            />
+          ) : (
+            <Typography variant="body2" fontWeight={600}>Neye kaynak?</Typography>
+          )}
+          {addLink ? (
+            <Stack direction="row" spacing={2}>
+              <TextField select fullWidth label="Konu" value={target} onChange={(e) => setTarget(e.target.value)}>
+                {targets.map((t) => <MenuItem key={t.subjectId} value={`${t.subjectType}:${t.subjectId}`}>{t.label}</MenuItem>)}
+              </TextField>
+              <TextField select fullWidth label="Yön" value={aspect} onChange={(e) => setAspect(e.target.value as SourceAspect)}>
+                {(Object.keys(SOURCE_ASPECT_LABEL) as SourceAspect[]).map((a) => <MenuItem key={a} value={a}>{SOURCE_ASPECT_LABEL[a]}</MenuItem>)}
+              </TextField>
+            </Stack>
+          ) : null}
         </Stack>
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>Vazgeç</Button>
-        <Button variant="contained" disabled={!f.citation.trim() || save.isPending} onClick={() => save.mutate()}>Kaydet</Button>
+        <Button variant="contained" disabled={!f.citation.trim() || save.isPending || uploading} onClick={() => save.mutate()}>Kaydet</Button>
       </DialogActions>
     </Dialog>
   );

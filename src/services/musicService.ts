@@ -51,6 +51,7 @@ export interface WorkInput {
 }
 
 export interface Person { id: string; displayName: string; nameCyrl?: string; nameLatn?: string; bioTr?: string; bioEn?: string; creditCount: number }
+export interface PersonInput { displayName: string; nameCyrl?: string | null; nameLatn?: string | null; bioTr?: string | null; bioEn?: string | null }
 
 export type RecordingStatus = 'draft' | 'in_review' | 'published' | 'unpublished';
 export type MediaStatus = 'pending' | 'uploaded' | 'processing' | 'ready' | 'failed';
@@ -264,11 +265,17 @@ export const musicService = {
   },
 
   // ── kişi ──
-  async persons(q?: string): Promise<PageOf<Person>> {
-    return unwrap(await api.get(`${A}/persons`, { params: { q, size: 20 } }));
+  async persons(q?: string, page = 0, size = 20): Promise<PageOf<Person>> {
+    return unwrap(await api.get(`${A}/persons`, { params: { q, page, size } }));
   },
-  async createPerson(input: { displayName: string; nameCyrl?: string; nameLatn?: string }): Promise<Person> {
+  async createPerson(input: PersonInput): Promise<Person> {
     return unwrap(await api.post(`${A}/persons`, input));
+  },
+  async updatePerson(id: string, input: PersonInput): Promise<Person> {
+    return unwrap(await api.put(`${A}/persons/${id}`, input));
+  },
+  async deletePerson(id: string): Promise<void> {
+    await api.delete(`${A}/persons/${id}`);
   },
 
   // ── kayıt ──

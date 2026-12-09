@@ -2,14 +2,16 @@ import { useMemo, useRef, useState, type DragEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import {
-  Alert, Autocomplete, Box, Button, Chip, IconButton, LinearProgress, List, ListItemText, Menu, MenuItem, Paper, Stack, TextField,
-  ToggleButton, ToggleButtonGroup, Typography, alpha,
+  Alert, Autocomplete, Box, Button, Chip, IconButton, LinearProgress, List, ListItemText, Menu, MenuItem, Paper, Stack,
+  TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography, alpha,
 } from '@mui/material';
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import DragIcon from '@mui/icons-material/DragIndicator';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
+import HomeIcon from '@mui/icons-material/HomeOutlined';
+import { ConfirmDialog } from '../../components/Actions';
 import { PageContainer, PageHeader } from '../../components/Page';
 import {
   COLLECTION_STATUS_LABEL, musicError, musicService,
@@ -18,9 +20,9 @@ import {
 import { useDictionaries, useMusicCaps, WorkStatusChip } from './musicUi';
 
 /**
- * NartMusic › Koleksiyonlar: uygulamadaki Keşfet düzeni. Solda halk ağacı (halk kartı ve altındaki koleksiyonlar,
- * sürükleyerek sıralanır), sağda seçilenin yerinde düzenlenmesi ve şarkıları. Tasarım: NartGoMusic.pdf, Ürün ve UX.
- * Uygulamada yalnız "Yayında" koleksiyon ve yayındaki şarkı görünür.
+ * NartMusic › Koleksiyonlar: uygulamadaki Keşfet düzeni.
+ * Solda halk ağacı (halk kartı ve altındaki koleksiyonlar; sürükle-bırak veya yukarı/aşağı oklarla sıralanır),
+ * sağda seçilenin yerinde düzenlenmesi ve şarkıları.
  */
 const statusColor: Record<CollectionStatus, 'success' | 'default' | 'warning'> = { published: 'success', draft: 'warning', hidden: 'default' };
 
@@ -32,7 +34,6 @@ const move = <T,>(list: T[], i: number, d: number) => {
   return out;
 };
 
-/** Düzenlenen: var olan bir koleksiyon ya da yeni (üst düzeyde halk kartı veya bir halkın altında). */
 type Target = { kind: 'existing'; id: string } | { kind: 'new'; parentId: string | null };
 
 export default function NartMusicCollections() {
@@ -47,7 +48,6 @@ export default function NartMusicCollections() {
   const tops = data.filter((c) => !c.parentId);
   const children = (id: string) => data.filter((c) => c.parentId === id);
   const current = target?.kind === 'existing' ? data.find((c) => c.id === target.id) ?? null : null;
-  // "Alt Koleksiyon Ekle" seçili halkın (ya da seçili koleksiyonun halkının) altına ekler; seçim yoksa ilk halka.
   const activeTop = current ? (current.parentId ?? current.id) : target?.kind === 'new' ? target.parentId : null;
   const addParent = activeTop ?? tops[0]?.id ?? null;
 
@@ -62,7 +62,6 @@ export default function NartMusicCollections() {
     onError: (e) => enqueueSnackbar(musicError(e), { variant: 'error' }),
   });
 
-  /** Aynı düzeydeki bir satırın üstüne bırakınca sürüklenen onun yerine geçer. */
   const drop = (over: MusicCollection, siblings: MusicCollection[]) => {
     if (!drag || drag.id === over.id || (drag.parentId ?? null) !== (over.parentId ?? null)) return;
     const rest = siblings.filter((x) => x.id !== drag.id);
@@ -72,7 +71,13 @@ export default function NartMusicCollections() {
     reorder.mutate({ parentId: over.parentId ?? null, ids: rest.map((x) => x.id) });
   };
 
-  const row = (c: MusicCollection, siblings: MusicCollection[], depth: number) => {
+  const nudgeOrder = (c: MusicCollection, siblings: MusicCollection[], idx: number, dir: -1 | 1) => {
+    const next = move(siblings, idx, dir);
+    if (next === siblings) return;
+    reorder.mutate({ parentId: c.parentId ?? null, ids: next.map((x) => x.id) });
+  };
+
+  const row = (c: MusicCollection, siblings: MusicCollection[], idx: number, depth: number) => {
     const selected = current?.id === c.id;
     const kids = depth === 0 ? children(c.id).length : 0;
     const allow = (e: DragEvent) => {
@@ -85,18 +90,40 @@ export default function NartMusicCollections() {
         onClick={() => setTarget({ kind: 'existing', id: c.id })}
         onKeyDown={(e) => { if (e.key === 'Enter') setTarget({ kind: 'existing', id: c.id }); }}
         sx={{
-          display: 'flex', alignItems: 'center', gap: 1, pl: depth ? 4 : 1.5, pr: 2, py: 1.1, cursor: 'pointer',
+          display: 'flex', alignItems: 'center', gap: 0.75, pl: depth ? 3.5 : 1.5, pr: 1, py: 1, cursor: 'pointer',
           borderLeft: 3, borderColor: selected ? 'primary.main' : 'transparent',
           bgcolor: selected ? (t) => alpha(t.palette.primary.main, 0.08) : 'transparent', opacity: drag?.id === c.id ? 0.4 : 1,
           '&:hover': { bgcolor: (t) => alpha(t.palette.primary.main, selected ? 0.12 : 0.04) },
         }}>
-        {canEdit ? <DragIcon fontSize="small" sx={{ color: 'text.disabled', cursor: 'grab' }} /> : null}
-        <Typography sx={{ flex: 1, minWidth: 0 }} fontWeight={depth === 0 ? 600 : 400} noWrap>{c.nameTr}</Typography>
-        {depth === 0 ? (
-          <Typography variant="caption" color="text.secondary">{kids ? `${kids} alt` : 'Alt koleksiyon yok'}</Typography>
-        ) : (
-          <Chip size="small" variant="outlined" color={statusColor[c.status]} label={COLLECTION_STATUS_LABEL[c.status]} />
-        )}
+        {canEdit ? <DragIcon fontSize="small" sx={{ color: 'text.disabled', cursor: 'grab', flexShrink: 0 }} /> : null}
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Stack direction="row" spacing={0.5} alignItems="center">
+            <Typography fontWeight={depth === 0 ? 700 : 500} variant="body2" noWrap>{c.nameTr}</Typography>
+            {c.showOnHome && depth > 0 ? (
+              <Tooltip title="Ana sayfada da gösteriliyor"><HomeIcon sx={{ fontSize: 14, color: 'primary.main' }} /></Tooltip>
+            ) : null}
+          </Stack>
+          <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block' }}>
+            {depth === 0
+              ? (kids ? `${kids} alt koleksiyon` : 'Alt koleksiyon yok')
+              : `${c.itemCount} şarkı · ${c.selection === 'tag_rule' ? 'Etiket kuralı' : 'Elle'}`}
+          </Typography>
+        </Box>
+        {depth > 0 ? (
+          <Chip size="small" variant="outlined" color={statusColor[c.status]} label={COLLECTION_STATUS_LABEL[c.status]} sx={{ height: 22 }} />
+        ) : null}
+        {canEdit && siblings.length > 1 ? (
+          <Stack direction="row" spacing={0} onClick={(e) => e.stopPropagation()}>
+            <IconButton size="small" aria-label="Yukarı" disabled={idx === 0 || reorder.isPending}
+              onClick={() => nudgeOrder(c, siblings, idx, -1)} sx={{ p: 0.25 }}>
+              <ArrowUpwardIcon sx={{ fontSize: 15 }} />
+            </IconButton>
+            <IconButton size="small" aria-label="Aşağı" disabled={idx === siblings.length - 1 || reorder.isPending}
+              onClick={() => nudgeOrder(c, siblings, idx, 1)} sx={{ p: 0.25 }}>
+              <ArrowDownwardIcon sx={{ fontSize: 15 }} />
+            </IconButton>
+          </Stack>
+        ) : null}
       </Box>
     );
   };
@@ -105,7 +132,8 @@ export default function NartMusicCollections() {
     <PageContainer>
       <PageHeader
         title="Koleksiyonlar"
-        subtitle="Keşfet ekranının düzeni. Sırayı değiştirmek için satırı sürükleyin."
+        subtitle="Keşfet ekranının düzeni. Sırayı değiştirmek için satırı sürükleyin veya ok düğmelerini kullanın."
+        breadcrumbs={[{ label: 'NartMusic', href: '/music' }, { label: 'Koleksiyonlar' }]}
         actions={canEdit ? (
           <Stack direction="row" spacing={1} alignItems="center">
             <Button variant="outlined" sx={{ whiteSpace: 'nowrap' }} onClick={() => setTarget({ kind: 'new', parentId: null })}>Halk Ekle</Button>
@@ -121,20 +149,22 @@ export default function NartMusicCollections() {
           </Stack>
         ) : undefined}
       />
+
       {isLoading ? <LinearProgress /> : null}
       {error ? <Alert severity="error">{musicError(error, 'Koleksiyonlar alınamadı')}</Alert> : null}
       {!isLoading && !error && data.length === 0 && !target ? (
         <Alert severity="info">Henüz koleksiyon yok. Uygulamada Keşfet ekranı halk kartlarıyla başlar; önce bir halk ekleyin.</Alert>
       ) : null}
+
       <Paper variant="outlined" sx={{
-        display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(280px, 340px) 1fr' }, overflow: 'hidden',
+        display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(300px, 360px) 1fr' }, overflow: 'hidden',
         visibility: data.length || target ? 'visible' : 'hidden',
       }}>
         <Box sx={(t) => ({ borderRight: { md: `1px solid ${t.palette.divider}` }, borderBottom: { xs: `1px solid ${t.palette.divider}`, md: 'none' }, py: 1 })}>
-          {tops.map((t) => (
+          {tops.map((t, ti) => (
             <Box key={t.id}>
-              {row(t, tops, 0)}
-              {children(t.id).map((c) => row(c, children(t.id), 1))}
+              {row(t, tops, ti, 0)}
+              {children(t.id).map((c, ci) => row(c, children(t.id), ci, 1))}
             </Box>
           ))}
         </Box>
@@ -155,13 +185,11 @@ export default function NartMusicCollections() {
   );
 }
 
-/** Seçili seçenek koyu dolgulu; tasarımdaki ikili seçim. */
 const segmented = {
   '& .MuiToggleButton-root': { textTransform: 'none', px: 1.75, fontWeight: 500 },
   '& .MuiToggleButton-root.Mui-selected, & .MuiToggleButton-root.Mui-selected:hover': { bgcolor: 'text.primary', color: 'background.paper' },
 } as const;
 
-/** "Çerkes" → "Çerkesçe", "Abhaz" → "Abhazca": dil adı, ünlü uyumu ve sert ünsüzle. */
 const languageOf = (ethnos: string) => {
   const low = ethnos.toLocaleLowerCase('tr');
   const vowel = [...low].reverse().find((ch) => 'aeıioöuü'.includes(ch)) ?? 'e';
@@ -171,7 +199,6 @@ const languageOf = (ethnos: string) => {
 
 const sectionLabel = (text: string) => <Typography variant="body2" fontWeight={600} sx={{ mb: 0.75 }}>{text}</Typography>;
 
-/** Seçilen koleksiyonun yerinde düzenlenmesi; altında elle seçilen koleksiyonun şarkıları. */
 function CollectionEditor({ initial, parentId, tops, childCount, canEdit, onSaved, onDeleted }: {
   initial: MusicCollection | null; parentId: string | null; tops: MusicCollection[]; childCount: number; canEdit: boolean;
   onSaved: (id: string) => void; onDeleted: () => void;
@@ -179,6 +206,8 @@ function CollectionEditor({ initial, parentId, tops, childCount, canEdit, onSave
   const qc = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
   const { data: dict } = useDictionaries();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
   const blank = (): CollectionInput => {
     const parent = tops.find((t) => t.id === parentId);
     return {
@@ -227,6 +256,7 @@ function CollectionEditor({ initial, parentId, tops, childCount, canEdit, onSave
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['music', 'collections'] });
       enqueueSnackbar('Silindi', { variant: 'success' });
+      setConfirmDelete(false);
       onDeleted();
     },
     onError: (e) => enqueueSnackbar(musicError(e), { variant: 'error' }),
@@ -294,7 +324,7 @@ function CollectionEditor({ initial, parentId, tops, childCount, canEdit, onSave
             ) : null}
           </Box>
 
-          <CoverField value={f.coverAssetId ?? null} isTop={isTop} disabled={ro} onBusy={setCoverBusy}
+          <CoverField value={f.coverAssetId ?? null} titlePreview={f.nameTr || 'Koleksiyon'} isTop={isTop} disabled={ro} onBusy={setCoverBusy}
             onChange={(id) => set({ coverAssetId: id })} />
 
           {!isTop ? (
@@ -310,7 +340,7 @@ function CollectionEditor({ initial, parentId, tops, childCount, canEdit, onSave
         </Stack>
 
         {canEdit ? (
-          <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 3 }}>
+          <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 3 }} flexWrap="wrap" useFlexGap>
             {f.status === 'published' ? (
               <Button variant="contained" disabled={busy || invalid || !dirty} onClick={() => save.mutate('published')}>Kaydet</Button>
             ) : (
@@ -329,13 +359,7 @@ function CollectionEditor({ initial, parentId, tops, childCount, canEdit, onSave
               <Button color="inherit" disabled={busy} onClick={() => save.mutate('hidden')}>Uygulamada Gizle</Button>
             ) : null}
             {initial ? (
-              <Button color="error" disabled={remove.isPending}
-                onClick={() => {
-                  const msg = isTop
-                    ? `"${initial.nameTr}" halk kartı silinsin mi? Önce altındaki koleksiyonlar silinmeli. Şarkılar silinmez.`
-                    : `"${initial.nameTr}" silinsin mi? Şarkılar silinmez, yalnız bu koleksiyon.`;
-                  if (window.confirm(msg)) remove.mutate();
-                }}>
+              <Button color="error" disabled={remove.isPending} onClick={() => setConfirmDelete(true)}>
                 Sil
               </Button>
             ) : null}
@@ -348,11 +372,23 @@ function CollectionEditor({ initial, parentId, tops, childCount, canEdit, onSave
           <CollectionSongs collection={initial} canEdit={canEdit} />
         </Box>
       ) : null}
+
+      <ConfirmDialog
+        open={confirmDelete}
+        onClose={() => setConfirmDelete(false)}
+        onConfirm={() => remove.mutate()}
+        title="Koleksiyonu Sil"
+        message={isTop
+          ? `"${initial?.nameTr ?? ''}" halk kartı silinsin mi? Önce altındaki koleksiyonlar silinmeli. Şarkılar silinmez.`
+          : `"${initial?.nameTr ?? ''}" koleksiyonu silinsin mi? Şarkılar silinmez.`}
+        confirmText="Sil"
+        severity="error"
+        loading={remove.isPending}
+      />
     </Box>
   );
 }
 
-/** Elle seçilen koleksiyonun şarkıları ve sırası. */
 function CollectionSongs({ collection, canEdit }: { collection: MusicCollection; canEdit: boolean }) {
   const qc = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
@@ -441,9 +477,10 @@ function CollectionSongs({ collection, canEdit }: { collection: MusicCollection;
   );
 }
 
-/** Kapak görseli: imzalı adresle özel bucket'a yüklenir, önizleme kısa süreli bağlantıyla. */
-function CoverField({ value, isTop, disabled, onChange, onBusy }: {
-  value: string | null; isTop: boolean; disabled?: boolean; onChange: (id: string | null) => void; onBusy: (busy: boolean) => void;
+/** Kapak görseli: imzalı adresle özel bucket'a yüklenir, mobil kart önizlemesiyle gösterilir. */
+function CoverField({ value, titlePreview, isTop, disabled, onChange, onBusy }: {
+  value: string | null; titlePreview: string; isTop: boolean; disabled?: boolean;
+  onChange: (id: string | null) => void; onBusy: (busy: boolean) => void;
 }) {
   const { enqueueSnackbar } = useSnackbar();
   const input = useRef<HTMLInputElement>(null);
@@ -481,16 +518,27 @@ function CoverField({ value, isTop, disabled, onChange, onBusy }: {
 
   return (
     <Box>
-      {sectionLabel('Kapak')}
+      {sectionLabel('Kapak & Mobil Kart Önizlemesi')}
       <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
         {isTop ? 'Keşfet ekranındaki halk kartında, ' : 'Koleksiyon kartında ve '}koleksiyon sayfasının üstünde görünür.
         Yatay görsel kullanın (en az 1200×675); kartta ortası görünür, adı üstüne yazılır. JPEG, PNG ya da WebP, en çok 10 MB.
       </Typography>
       {value ? (
-        <Box sx={{ position: 'relative', width: '100%', maxWidth: 360, aspectRatio: '16 / 9', borderRadius: 1, overflow: 'hidden',
-          bgcolor: 'action.hover', mb: 1 }}>
-          {url ? <Box component="img" src={url} alt="Kapak önizlemesi"
-            sx={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} /> : null}
+        <Box sx={{
+          position: 'relative', width: '100%', maxWidth: 360, aspectRatio: '16 / 9', borderRadius: 2, overflow: 'hidden',
+          bgcolor: '#0F1A14', mb: 1,
+        }}>
+          {url ? (
+            <Box component="img" src={url} alt="Kapak önizlemesi"
+              sx={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+          ) : null}
+          <Box sx={{
+            position: 'absolute', inset: 0,
+            background: 'linear-gradient(180deg, rgba(0,0,0,0) 40%, rgba(0,0,0,0.72) 100%)',
+            display: 'flex', alignItems: 'flex-end', p: 1.5,
+          }}>
+            <Typography sx={{ color: '#fff', fontWeight: 700, fontSize: 15 }}>{titlePreview}</Typography>
+          </Box>
         </Box>
       ) : null}
       {pct !== null ? <LinearProgress variant="determinate" value={pct} sx={{ mb: 1 }} /> : null}

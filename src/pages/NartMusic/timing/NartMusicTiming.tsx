@@ -6,28 +6,37 @@ import WaveSurfer from 'wavesurfer.js';
 import RegionsPlugin, { type Region } from 'wavesurfer.js/dist/plugins/regions.esm.js';
 import TimelinePlugin from 'wavesurfer.js/dist/plugins/timeline.esm.js';
 import {
-  Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, IconButton, LinearProgress,
-  MenuItem, Paper, Slider, Stack, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography, useTheme,
+  Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, FormControlLabel,
+  IconButton, LinearProgress, Menu, MenuItem, Paper, Slider, Stack, Switch, TextField, ToggleButton, ToggleButtonGroup,
+  Tooltip, Typography, useTheme,
 } from '@mui/material';
 import PlayIcon from '@mui/icons-material/PlayArrow';
 import PauseIcon from '@mui/icons-material/Pause';
 import UndoIcon from '@mui/icons-material/Undo';
 import RedoIcon from '@mui/icons-material/Redo';
 import ExpandIcon from '@mui/icons-material/ExpandMore';
+import ReplayIcon from '@mui/icons-material/Replay';
+import ForwardIcon from '@mui/icons-material/Forward5';
+import RepeatIcon from '@mui/icons-material/RepeatOne';
+import AutoFixIcon from '@mui/icons-material/AutoFixHigh';
+import DownloadIcon from '@mui/icons-material/DownloadOutlined';
+import FlagIcon from '@mui/icons-material/OutlinedFlag';
 import { PageContainer, PageHeader } from '../../../components/Page';
 import {
   fmtMs, musicError, musicErrorCode, musicService, SECTION_LABEL, type Timing,
 } from '../../../services/musicService';
 import { fmtDateTime, useMusicCaps } from '../musicUi';
 import {
-  clearLine, clearWords, historyOf, lineEnd, markLineEnd, markLineStart, marksFrom, markWord, nudge, push, redo, shift,
-  toSaveLines, undo, validate, wordEnd, type History, type LineMark, type Marks, type Target,
+  clearLine, clearWords, distributeWordsEvenly, findLine, finderLines, historyOf, lineEnd, markLineEnd, markLineStart,
+  marksFrom, markWord, nudge, push, redo, shift, toSaveLines, undo, validate, wordEnd,
+  type History, type LineMark, type Marks, type Target,
 } from './timingModel';
 import TimingPreview, { createClock, useClock, type PreviewLine } from './TimingPreview';
+import { downloadTextFile, exportTimingJson, exportTimingLrc, exportTimingSrt } from './subtitleExport';
 
 /**
- * NartMusic › Zamanlama editörü. 1. tur Enter ile satır başı, 2. tur K ile kelime başı.
- * Yerel taslak 30 sn'de bir tarayıcıya yazılır; sunucuya kayıt If-Match (kilit sürümü) ile, çakışmada sessiz üzerine yazma yok.
+ * NartMusic › Subtitle & Karaoke Stüdyosu.
+ * WaveSurfer dalga formu + dokunmatik/klavye senkron çubuğu + kelime zamanı dağıtımı + canlı karaoke önizleme + LRC/SRT/JSON dışa aktarım.
  */
 const DRAFT_EVERY_MS = 30_000;
 const draftKey = (recordingId: string, lock: number) => `nartmusic.timing.${recordingId}.${lock}`;
@@ -81,6 +90,9 @@ export default function NartMusicTiming() {
   const [rate, setRate] = useState(1);
   const [zoom, setZoom] = useState(80);
   const [ready, setReady] = useState(false);
+  const [loopLine, setLoopLine] = useState(false);
+  const [autoFollow, setAutoFollow] = useState(true);
+  const [exportAnchor, setExportAnchor] = useState<HTMLElement | null>(null);
   const clock = useMemo(createClock, []);
 
   const duration = timing?.durationMs ?? recording?.durationMs ?? null;
@@ -90,7 +102,7 @@ export default function NartMusicTiming() {
   const errors = issues.filter((i) => i.level === 'error');
   const allTimed = marks.length > 0 && marks.every((m) => m.start != null);
   const timedCount = marks.filter((m) => m.start != null).length;
-  // Kısayol kutusu: ilk açılışta açık, kapatılırsa tarayıcıda kapalı kalır.
+
   const [showKeys, setShowKeysState] = useState(() => localStorage.getItem('music.timing.keys') !== '0');
   const setShowKeys = (f: (v: boolean) => boolean) => setShowKeysState((v) => {
     const n = f(v);
@@ -109,7 +121,6 @@ export default function NartMusicTiming() {
 
   useEffect(() => { if (timing && timing.lockVersion !== loadedLock) load(timing); }, [timing, loadedLock, load]);
 
-  // Yerel taslak.
   const latest = useRef({ marks, dirty, lock: loadedLock });
   latest.current = { marks, dirty, lock: loadedLock };
   useEffect(() => {
@@ -133,6 +144,11 @@ export default function NartMusicTiming() {
   const nowMs = () => Math.round((wsRef.current?.getCurrentTime() ?? 0) * 1000);
   const seek = (ms: number) => { const ws = wsRef.current; if (ws) ws.setTime(Math.max(0, ms) / 1000); };
 
+  const loopBoundsRef = useRef<{ active: boolean; start: number | null; end: number | null }>({ active: false, start: null, end: null });
+  const activeStart = marks[sel.line]?.start ?? null;
+  const activeEnd = lineEnd(marks, sel.line, duration);
+  loopBoundsRef.current = { active: loopLine, start: activeStart, end: activeEnd };
+
   useEffect(() => {
     if (!audioUrl || !waveRef.current) return undefined;
     const regions = RegionsPlugin.create();
@@ -144,18 +160,32 @@ export default function NartMusicTiming() {
     wsRef.current = ws;
     regionsRef.current = regions;
     ws.on('ready', () => setReady(true));
-    ws.on('timeupdate', (s) => clock.set(Math.round(s * 1000)));
+    ws.on('timeupdate', (s) => {
+      const ms = Math.round(s * 1000);
+      clock.set(ms);
+      const lb = loopBoundsRef.current;
+      if (lb.active && lb.start != null && lb.end != null && ms >= lb.end) {
+        ws.setTime(lb.start / 1000);
+      }
+    });
     ws.on('play', () => setPlaying(true));
     ws.on('pause', () => setPlaying(false));
     return () => { ws.destroy(); wsRef.current = null; regionsRef.current = null; setReady(false); };
-    // Tema renkleri yalnız açılışta okunur.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [audioUrl, clock]);
 
   useEffect(() => { if (ready) wsRef.current?.zoom(zoom); }, [zoom, ready]);
   useEffect(() => { wsRef.current?.setPlaybackRate(rate, true); }, [rate, ready]);
 
-  // Bölgeler: satırlar dikdörtgen, seçili satırın kelimeleri işaret. Sürükleme bitince işarete yazılır.
+  // Oynatma sırasında aktif satırı takip et (autoFollow açıksa).
+  const finder = useMemo(() => finderLines(marks, duration), [marks, duration]);
+  const clockMs = useClock(clock);
+  const activePlaybackLine = useMemo(() => {
+    if (!playing || !autoFollow || finder.lines.length === 0) return null;
+    const f = findLine(finder.lines, clockMs);
+    return f.line >= 0 ? finder.index[f.line] : null;
+  }, [playing, autoFollow, finder, clockMs]);
+
   useEffect(() => {
     const regions = regionsRef.current;
     if (!regions || !ready) return undefined;
@@ -184,7 +214,6 @@ export default function NartMusicTiming() {
       if (kind !== 'line') return;
       if (side === 'start') { apply((cur) => markLineStart(cur, i, startMs)); setSel({ line: i, word: null, edge: 'start' }); return; }
       if (side === 'end') { apply((cur) => markLineEnd(cur, i, Math.round(r.end * 1000))); setSel({ line: i, word: null, edge: 'end' }); return; }
-      // Bütün satır sürüklendi: başlangıç, açık bitiş ve kelimeler birlikte kayar.
       apply((cur) => shift(cur, startMs - (cur[i].start ?? startMs), [i]));
     };
     const onClicked = (r: Region, e: MouseEvent) => {
@@ -197,6 +226,44 @@ export default function NartMusicTiming() {
     return () => { offU(); offC(); };
   }, [marks, sel.line, sel.word, ready, duration, canEdit, apply]);
 
+  // ── senkron aksiyonları (hem klavye hem dokunmatik/fare çubuğu kullanır) ──
+  const nLines = marks.length;
+  const safeLine = Math.min(sel.line, Math.max(0, nLines - 1));
+
+  const actionLineStartAdvance = useCallback(() => {
+    if (!canEdit || !nLines) return;
+    apply((m) => markLineStart(m, safeLine, nowMs()));
+    setSel({ line: Math.min(nLines - 1, safeLine + 1), word: null, edge: 'start' });
+  }, [canEdit, nLines, safeLine, apply]);
+
+  const actionWordAdvance = useCallback(() => {
+    if (!canEdit || !nLines) return;
+    const wCount = marks[safeLine]?.words.length ?? 0;
+    if (!wCount) return;
+    const k = sel.word ?? 0;
+    apply((m) => markWord(m, safeLine, k, nowMs()));
+    if (k + 1 < wCount) setSel({ line: safeLine, word: k + 1, edge: 'start' });
+    else if (safeLine + 1 < nLines) setSel({ line: safeLine + 1, word: 0, edge: 'start' });
+    else setSel({ line: safeLine, word: k, edge: 'start' });
+  }, [canEdit, nLines, marks, safeLine, sel.word, apply]);
+
+  const actionLineStartHold = useCallback(() => {
+    if (!canEdit || !nLines) return;
+    apply((m) => markLineStart(m, safeLine, nowMs()));
+    setSel({ line: safeLine, word: null, edge: 'start' });
+  }, [canEdit, nLines, safeLine, apply]);
+
+  const actionLineEndHold = useCallback(() => {
+    if (!canEdit || !nLines) return;
+    apply((m) => markLineEnd(m, safeLine, nowMs()));
+    setSel({ line: safeLine, word: null, edge: 'end' });
+  }, [canEdit, nLines, safeLine, apply]);
+
+  const actionDistributeWords = useCallback(() => {
+    if (!canEdit || !timing?.lines[safeLine]) return;
+    apply((m) => distributeWordsEvenly(m, safeLine, timing.lines[safeLine].words, duration));
+  }, [canEdit, timing, safeLine, duration, apply]);
+
   // ── klavye ──
   const keyRef = useRef<(e: KeyboardEvent) => void>(() => undefined);
   keyRef.current = (e: KeyboardEvent) => {
@@ -207,49 +274,32 @@ export default function NartMusicTiming() {
     if (mod && key === 'z') { e.preventDefault(); setHistory((h) => (e.shiftKey ? redo(h) : undo(h))); return; }
     if (mod && key === 'y') { e.preventDefault(); setHistory(redo); return; }
     if (mod || e.altKey) return;
-    const n = marks.length;
-    if (!n) return;
-    const line = Math.min(sel.line, n - 1);
+    if (!nLines) return;
     switch (e.key) {
       case ' ': e.preventDefault(); wsRef.current?.playPause(); return;
       case 'Tab': {
         e.preventDefault();
-        const next = Math.max(0, Math.min(n - 1, line + (e.shiftKey ? -1 : 1)));
+        const next = Math.max(0, Math.min(nLines - 1, safeLine + (e.shiftKey ? -1 : 1)));
         setSel({ line: next, word: null, edge: 'start' });
         const s = marks[next].start;
         if (s != null && !playing) seek(s - 500);
         return;
       }
-      case 'Enter': {
-        if (!canEdit) return;
-        e.preventDefault();
-        apply((m) => markLineStart(m, line, nowMs()));
-        setSel({ line: Math.min(n - 1, line + 1), word: null, edge: 'start' });
-        return;
-      }
+      case 'Enter': e.preventDefault(); actionLineStartAdvance(); return;
       case 'ArrowLeft': case 'ArrowRight': {
         if (!canEdit) return;
         e.preventDefault();
         const delta = (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 1000 : 100);
-        const target = { ...sel, line };
-        apply((m) => nudge(m, target, delta), `nudge:${line}:${target.word ?? target.edge}`);
+        const target = { ...sel, line: safeLine };
+        apply((m) => nudge(m, target, delta), `nudge:${safeLine}:${target.word ?? target.edge}`);
         return;
       }
       default: break;
     }
     if (!canEdit) return;
-    if (key === 's') { e.preventDefault(); apply((m) => markLineStart(m, line, nowMs())); setSel({ line, word: null, edge: 'start' }); }
-    else if (key === 'e') { e.preventDefault(); apply((m) => markLineEnd(m, line, nowMs())); setSel({ line, word: null, edge: 'end' }); }
-    else if (key === 'k') {
-      e.preventDefault();
-      const words = marks[line].words.length;
-      if (!words) return;
-      const k = sel.word ?? 0;
-      apply((m) => markWord(m, line, k, nowMs()));
-      if (k + 1 < words) setSel({ line, word: k + 1, edge: 'start' });
-      else if (line + 1 < n) setSel({ line: line + 1, word: 0, edge: 'start' });
-      else setSel({ line, word: k, edge: 'start' });
-    }
+    if (key === 's') { e.preventDefault(); actionLineStartHold(); }
+    else if (key === 'e') { e.preventDefault(); actionLineEndHold(); }
+    else if (key === 'k') { e.preventDefault(); actionWordAdvance(); }
   };
   useEffect(() => {
     const h = (e: KeyboardEvent) => keyRef.current(e);
@@ -279,19 +329,21 @@ export default function NartMusicTiming() {
   });
   const previewed = useMutation({
     mutationFn: () => musicService.markTimingPreviewed(id, loadedLock!),
-    onSuccess: (t) => { qc.setQueryData(['music', 'timing', id], t); setLoadedLock(t.lockVersion); enqueueSnackbar('Önizlemeden geçti olarak işaretlendi', { variant: 'success' }); },
+    onSuccess: (t) => {
+      qc.setQueryData(['music', 'timing', id], t);
+      setLoadedLock(t.lockVersion);
+      enqueueSnackbar('Önizlemeden geçti olarak işaretlendi', { variant: 'success' });
+    },
     onError: (e) => enqueueSnackbar(musicError(e), { variant: 'error' }),
   });
 
   const takeServer = (t: Timing) => {
-    // Sizin hâliniz yeni kilit sürümüne yerel taslak olarak yazılır; yüklendikten sonra geri alınabilir.
     localStorage.setItem(draftKey(id, t.lockVersion), JSON.stringify({ at: new Date().toISOString(), marks }));
     qc.setQueryData(['music', 'timing', id], t);
     load(t);
     setConflict(null);
   };
 
-  // ── önizleme satırları ──
   const previewLines: PreviewLine[] = useMemo(() => (timing?.lines ?? []).map((l) => ({
     orig: l.orig, pron: l.pron, words: l.words, pronWords: l.pronWords,
     tr: version?.lines.find((v) => v.id === l.lineId)?.tr?.text,
@@ -302,19 +354,47 @@ export default function NartMusicTiming() {
   }
 
   const title = work?.titleCyrl ?? '';
+  const baseFile = work?.slug || id;
+  const activeTimedLine = timing?.lines[safeLine];
+  const activeMark = marks[safeLine];
+
   return (
     <PageContainer>
       <PageHeader
-        title={title ? `${title}: Zamanlama` : 'Zamanlama'}
+        title={title ? `${title}: Karaoke & Altyazı Stüdyosu` : 'Karaoke & Altyazı Stüdyosu'}
         loading={!timing}
         breadcrumbs={[
-          { label: 'NartMusic', href: '/music' }, { label: 'Şarkılar', href: '/music/works' },
-          { label: title || 'Şarkı', href: recording ? `/music/works/${recording.workId}?sekme=kayitlar` : undefined }, { label: 'Zamanlama' },
+          { label: 'NartMusic', href: '/music' },
+          { label: 'Şarkılar', href: '/music/works' },
+          { label: title || 'Şarkı', href: recording ? `/music/works/${recording.workId}?sekme=kayitlar` : undefined },
+          { label: 'Zamanlama' },
         ]}
         actions={timing ? (
           <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
-            <Chip size="small" variant="outlined" color={timing.status === 'previewed' && !dirty ? 'success' : dirty ? 'warning' : 'default'}
-              label={timing.status === 'previewed' && !dirty ? 'Önizlendi' : dirty ? 'Kaydedilmemiş Değişiklik' : 'Taslak'} />
+            <Chip
+              size="small"
+              variant="outlined"
+              color={timing.status === 'previewed' && !dirty ? 'success' : dirty ? 'warning' : 'default'}
+              label={timing.status === 'previewed' && !dirty ? 'Önizlendi' : dirty ? 'Kaydedilmemiş Değişiklik' : 'Taslak'}
+            />
+            <Chip size="small" variant="outlined" label={`${timedCount}/${marks.length} satır zamanlı`} />
+            <Button size="small" variant="outlined" startIcon={<DownloadIcon />} onClick={(e) => setExportAnchor(e.currentTarget)}>
+              Dışa Aktar
+            </Button>
+            <Menu anchorEl={exportAnchor} open={!!exportAnchor} onClose={() => setExportAnchor(null)}>
+              <MenuItem onClick={() => { setExportAnchor(null); downloadTextFile(`${baseFile}.lrc`, exportTimingLrc(timing, marks, duration, true, title)); }}>
+                Enhanced LRC (Kelime zamanlı)
+              </MenuItem>
+              <MenuItem onClick={() => { setExportAnchor(null); downloadTextFile(`${baseFile}-line.lrc`, exportTimingLrc(timing, marks, duration, false, title)); }}>
+                Standart LRC (Satır zamanlı)
+              </MenuItem>
+              <MenuItem onClick={() => { setExportAnchor(null); downloadTextFile(`${baseFile}.srt`, exportTimingSrt(timing, marks, duration, true)); }}>
+                SRT Altyazı (.srt)
+              </MenuItem>
+              <MenuItem onClick={() => { setExportAnchor(null); downloadTextFile(`${baseFile}.json`, exportTimingJson(timing, marks, duration, work, version), 'application/json'); }}>
+                Wered JSON (.json)
+              </MenuItem>
+            </Menu>
             {canEdit ? (
               <>
                 <Button variant={dirty ? 'contained' : 'outlined'} disabled={!dirty || save.isPending || errors.length > 0 || loadedLock == null}
@@ -342,6 +422,7 @@ export default function NartMusicTiming() {
                       : 'Sesi baştan sona önizlemede dinleyin; doğruysa "Önizledim, Onayla" deyin. Yayın için bu onay şart.'}
             </Typography>
           ) : null}
+
           {draft ? (
             <Alert severity="info" action={(
               <Stack direction="row" spacing={1}>
@@ -355,31 +436,122 @@ export default function NartMusicTiming() {
           {timing.warnings.map((w) => <Alert key={w} severity="warning">{w}</Alert>)}
           {audioError ? <Alert severity="error">{musicError(audioError, 'Ses açılamadı')}</Alert> : null}
 
+          {/* Dalga Formu & Transport */}
           <Paper variant="outlined" sx={{ p: 1.5 }}>
             <Box ref={waveRef} sx={{ minHeight: 146 }} />
             {!ready && audioUrl ? <LinearProgress sx={{ mt: 1 }} /> : null}
-            <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems={{ md: 'center' }} sx={{ mt: 1 }}>
-              <IconButton onClick={() => wsRef.current?.playPause()} disabled={!ready} aria-label={playing ? 'Durdur' : 'Çal'}>
-                {playing ? <PauseIcon /> : <PlayIcon />}
-              </IconButton>
-              <TimeReadout clock={clock} durationMs={duration} />
+            <Stack direction={{ xs: 'column', lg: 'row' }} spacing={1.5} alignItems={{ lg: 'center' }} sx={{ mt: 1 }} flexWrap="wrap" useFlexGap>
+              <Stack direction="row" spacing={0.5} alignItems="center">
+                <Tooltip title="-2 sn">
+                  <span>
+                    <IconButton size="small" disabled={!ready} onClick={() => seek(nowMs() - 2000)} aria-label="2 saniye geri">
+                      <ReplayIcon fontSize="small" />
+                    </IconButton>
+                  </span>
+                </Tooltip>
+                <IconButton color="primary" onClick={() => wsRef.current?.playPause()} disabled={!ready} aria-label={playing ? 'Durdur' : 'Çal'}>
+                  {playing ? <PauseIcon /> : <PlayIcon />}
+                </IconButton>
+                <Tooltip title="+2 sn">
+                  <span>
+                    <IconButton size="small" disabled={!ready} onClick={() => seek(nowMs() + 2000)} aria-label="2 saniye ileri">
+                      <ForwardIcon fontSize="small" />
+                    </IconButton>
+                  </span>
+                </Tooltip>
+                <TimeReadout clock={clock} durationMs={duration} />
+              </Stack>
+
               <ToggleButtonGroup size="small" exclusive value={rate} onChange={(_, v) => v && setRate(v)}>
-                {[0.5, 0.75, 1].map((r) => <ToggleButton key={r} value={r}>{r}x</ToggleButton>)}
+                {[0.5, 0.75, 1, 1.25, 1.5].map((r) => <ToggleButton key={r} value={r}>{r}x</ToggleButton>)}
               </ToggleButtonGroup>
-              <Stack direction="row" spacing={1} alignItems="center" sx={{ minWidth: 220 }}>
-                <Typography variant="body2" color="text.secondary">Yakınlık</Typography>
+
+              <Tooltip title="Seçili satırı sürekli tekrarla (kelime ince ayarı için)">
+                <ToggleButton
+                  size="small"
+                  value="loop"
+                  selected={loopLine}
+                  disabled={activeStart == null}
+                  onChange={() => setLoopLine((v) => !v)}
+                >
+                  <RepeatIcon fontSize="small" sx={{ mr: 0.5 }} />Satır Döngüsü
+                </ToggleButton>
+              </Tooltip>
+
+              <FormControlLabel
+                control={<Switch size="small" checked={autoFollow} onChange={(e) => setAutoFollow(e.target.checked)} />}
+                label={<Typography variant="caption">Otomatik takip</Typography>}
+              />
+
+              <Stack direction="row" spacing={1} alignItems="center" sx={{ minWidth: 190 }}>
+                <Typography variant="caption" color="text.secondary">Yakınlık</Typography>
                 <Slider size="small" min={20} max={400} value={zoom} onChange={(_, v) => setZoom(v as number)} />
               </Stack>
+
               <Box sx={{ flex: 1 }} />
-              <Tooltip title="Geri al (Ctrl+Z)"><span><IconButton disabled={!history.past.length} onClick={() => setHistory(undo)}><UndoIcon /></IconButton></span></Tooltip>
-              <Tooltip title="Yinele (Ctrl+Y)"><span><IconButton disabled={!history.future.length} onClick={() => setHistory(redo)}><RedoIcon /></IconButton></span></Tooltip>
+              <Stack direction="row" spacing={0.5}>
+                <Tooltip title="Geri al (Ctrl+Z)"><span><IconButton disabled={!history.past.length} onClick={() => setHistory(undo)}><UndoIcon /></IconButton></span></Tooltip>
+                <Tooltip title="Yinele (Ctrl+Y)"><span><IconButton disabled={!history.future.length} onClick={() => setHistory(redo)}><RedoIcon /></IconButton></span></Tooltip>
+              </Stack>
             </Stack>
           </Paper>
 
+          {/* Aktif Satır Odak & Dokunmatik Canlı Senkron Çubuğu */}
+          {canEdit && activeTimedLine ? (
+            <Paper variant="outlined" sx={{ p: 2, borderColor: 'primary.light' }}>
+              <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems={{ md: 'center' }} justifyContent="space-between">
+                <Box sx={{ minWidth: 0, flex: 1 }}>
+                  <Typography variant="caption" color="text.secondary">
+                    Seçili satır #{safeLine + 1}{sel.word != null ? ` · Kelime #${sel.word + 1}: "${activeTimedLine.words[sel.word] ?? ''}"` : ''}
+                  </Typography>
+                  <Typography variant="h6" sx={{ fontWeight: 700, lineHeight: 1.3 }}>{activeTimedLine.orig}</Typography>
+                  {activeTimedLine.pron ? (
+                    <Typography variant="body2" color="text.secondary">{activeTimedLine.pron}</Typography>
+                  ) : null}
+                </Box>
+                <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                  <Button variant="contained" size="small" startIcon={<FlagIcon />} disabled={!ready} onClick={actionLineStartAdvance}>
+                    Satır Başı (Enter)
+                  </Button>
+                  <Button variant="outlined" size="small" disabled={!ready || activeTimedLine.words.length === 0} onClick={actionWordAdvance}>
+                    Kelime İşaretle (K)
+                  </Button>
+                  <Button variant="outlined" size="small" disabled={!ready} onClick={actionLineEndHold}>
+                    Satır Sonu (E)
+                  </Button>
+                  <Tooltip title="Satırın başı ile sonu arasındaki süreye kelimeleri uzunluklarına göre eşit dağıtır">
+                    <span>
+                      <Button
+                        variant="outlined"
+                        size="small"
+                        startIcon={<AutoFixIcon />}
+                        disabled={!activeMark || activeMark.start == null || activeTimedLine.words.length === 0}
+                        onClick={actionDistributeWords}
+                      >
+                        Kelimeleri Dağıt
+                      </Button>
+                    </span>
+                  </Tooltip>
+                </Stack>
+              </Stack>
+            </Paper>
+          ) : null}
+
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 3fr) minmax(320px, 2fr)' }, gap: 2, alignItems: 'start' }}>
-            <LinesPanel marks={marks} timing={timing} duration={duration} sel={sel} canEdit={canEdit}
-              onSelect={(t) => { setSel(t); const s = t.word != null ? marks[t.line].words[t.word].s : marks[t.line].start; if (s != null && !playing) seek(s); }}
-              onClear={(i, wordsOnly) => apply((m) => (wordsOnly ? clearWords(m, i) : clearLine(m, i)))} />
+            <LinesPanel
+              marks={marks}
+              timing={timing}
+              duration={duration}
+              sel={sel}
+              activePlaybackLine={activePlaybackLine}
+              canEdit={canEdit}
+              onSelect={(t) => {
+                setSel(t);
+                const s = t.word != null ? marks[t.line].words[t.word].s : marks[t.line].start;
+                if (s != null && !playing) seek(s);
+              }}
+              onClear={(i, wordsOnly) => apply((m) => (wordsOnly ? clearWords(m, i) : clearLine(m, i)))}
+            />
             <Stack spacing={2}>
               <TimingPreview clock={clock} marks={marks} lines={previewLines} durationMs={duration} />
               {issues.length ? (
@@ -398,7 +570,7 @@ export default function NartMusicTiming() {
                   <ExpandIcon sx={{ transform: showKeys ? 'rotate(180deg)' : 'none', transition: 'transform .2s', color: 'text.secondary' }} />
                 </Stack>
                 {showKeys && SHORTCUTS.map(([k, v]) => (
-                  <Stack key={k} direction="row" spacing={1}>
+                  <Stack key={k} direction="row" spacing={1} sx={{ mt: 0.5 }}>
                     <Typography variant="body2" sx={{ minWidth: 130, fontWeight: 600 }}>{k}</Typography>
                     <Typography variant="body2" color="text.secondary">{v}</Typography>
                   </Stack>
@@ -446,28 +618,39 @@ function diffCount(mine: Marks, server: Timing, duration?: number | null): numbe
 
 function TimeReadout({ clock, durationMs }: { clock: ReturnType<typeof createClock>; durationMs?: number | null }) {
   const t = useClock(clock);
-  return <Typography sx={{ fontVariantNumeric: 'tabular-nums', minWidth: 140 }}>{fmtMs(t)} / {fmtMs(durationMs ?? 0)}</Typography>;
+  return <Typography sx={{ fontVariantNumeric: 'tabular-nums', minWidth: 135, fontSize: 13, fontWeight: 600 }}>{fmtMs(t)} / {fmtMs(durationMs ?? 0)}</Typography>;
 }
 
-function LinesPanel({ marks, timing, duration, sel, canEdit, onSelect, onClear }: {
-  marks: Marks; timing: Timing; duration?: number | null; sel: Target; canEdit: boolean;
+function LinesPanel({ marks, timing, duration, sel, activePlaybackLine, canEdit, onSelect, onClear }: {
+  marks: Marks; timing: Timing; duration?: number | null; sel: Target; activePlaybackLine: number | null; canEdit: boolean;
   onSelect: (t: Target) => void; onClear: (i: number, wordsOnly: boolean) => void;
 }) {
   const selRef = useRef<HTMLDivElement>(null);
+  const playRef = useRef<HTMLDivElement>(null);
   useEffect(() => { selRef.current?.scrollIntoView({ block: 'nearest' }); }, [sel.line]);
+  useEffect(() => {
+    if (activePlaybackLine != null) playRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [activePlaybackLine]);
+
   return (
     <Paper variant="outlined" sx={{ maxHeight: '62vh', overflow: 'auto' }}>
       {timing.lines.map((l, i) => {
         const m = marks[i];
         if (!m) return null;
         const active = i === sel.line;
+        const singing = i === activePlaybackLine;
         const end = lineEnd(marks, i, duration);
         return (
-          <Box key={l.lineId} ref={active ? selRef : undefined}
+          <Box key={l.lineId}
+            ref={(el: HTMLDivElement | null) => {
+              if (active) selRef.current = el;
+              if (singing) playRef.current = el;
+            }}
             onClick={() => onSelect({ line: i, word: null, edge: 'start' })}
             sx={{
               px: 2, py: 1.25, borderBottom: 1, borderColor: 'divider', cursor: 'pointer',
-              bgcolor: active ? 'action.selected' : undefined, borderLeft: 3, borderLeftColor: active ? 'primary.main' : 'transparent',
+              bgcolor: active ? 'action.selected' : singing ? 'action.hover' : undefined,
+              borderLeft: 3, borderLeftColor: active ? 'primary.main' : singing ? 'success.main' : 'transparent',
             }}>
             <Stack direction="row" spacing={1} alignItems="center">
               <Typography variant="caption" color="text.secondary" sx={{ minWidth: 22 }}>{i + 1}</Typography>
@@ -493,7 +676,8 @@ function LinesPanel({ marks, timing, duration, sel, canEdit, onSelect, onClear }
                   <Box key={k} onClick={(e) => { e.stopPropagation(); onSelect({ line: i, word: k, edge: 'start' }); }}
                     sx={{
                       px: 0.75, py: 0.25, borderRadius: 1, border: 1, cursor: 'pointer',
-                      borderColor: on ? 'primary.main' : s != null ? 'success.light' : 'divider', borderStyle: s != null || on ? 'solid' : 'dashed',
+                      borderColor: on ? 'primary.main' : s != null ? 'success.light' : 'divider',
+                      borderStyle: s != null || on ? 'solid' : 'dashed',
                       bgcolor: on ? 'action.hover' : undefined,
                     }}>
                     <Typography sx={{ fontSize: 16, lineHeight: 1.3 }}>{w}</Typography>

@@ -1,25 +1,26 @@
 import { useState } from 'react';
-import { Link as RouterLink, useNavigate } from 'react-router-dom';
+import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import {
   Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, IconButton, LinearProgress,
-  Link, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography,
+  Link, MenuItem, Paper, Stack, Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, TextField, Typography,
 } from '@mui/material';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import { ConfirmDialog } from '../../components/Actions';
 import { PageContainer, PageHeader } from '../../components/Page';
+import { StatCard } from '../../components/Data';
 import UserSearchAutocomplete from '../../components/UserSearchAutocomplete';
 import type { UserDTO } from '../../types/users/userModel';
 import {
-  ACCESS_MODE_LABEL, musicError, musicService, type AccessMode, type MusicAccessState,
+  ACCESS_MODE_LABEL, musicError, musicService, type AccessMode, type MusicAccessState, type PilotMember,
 } from '../../services/musicService';
 import { useMusicCaps, fmtDateTime } from './musicUi';
 
 /**
- * NartMusic › Kapalı Deneme: uygulamada NartMusic'i kim görür ve dinler.
- * "Kapalı Deneme" kipinde yalnız buradaki liste ve müzik ekibi; "Herkese Açık" kipinde giriş yapan herkes.
- * Genel anahtar ayrıca Özellik Açma / Kapama sayfasındaki `music.enabled`; kapalıyken kimse görmez.
- * Altta son günlerin dinleme sayıları (kimin dinlediği saklanmaz).
+ * NartMusic › Erişim & Dinleme Analitiği:
+ * Sekme 1: Kapalı Deneme / Herkese Açık erişim kipi ve deneme listesi.
+ * Sekme 2: Dinleme sayıları, tamamlama oranı ve söz açık dinleme istatistikleri.
  */
 const userName = (u: UserDTO) => u.displayName?.trim() || [u.firstName, u.lastName].filter(Boolean).join(' ') || u.email;
 
@@ -28,10 +29,14 @@ export default function NartMusicAccess() {
   const { enqueueSnackbar } = useSnackbar();
   const { canManage } = useMusicCaps();
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('sekme') === 'istatistik' ? 'istatistik' : 'erisim';
+
   const [days, setDays] = useState(30);
   const [picked, setPicked] = useState<UserDTO | null>(null);
   const [note, setNote] = useState('');
   const [confirmMode, setConfirmMode] = useState<AccessMode | null>(null);
+  const [removingMember, setRemovingMember] = useState<PilotMember | null>(null);
 
   const accessQ = useQuery({ queryKey: ['music', 'access'], queryFn: musicService.access });
   const playsQ = useQuery({ queryKey: ['music', 'plays', days], queryFn: () => musicService.plays(days) });
@@ -60,13 +65,16 @@ export default function NartMusicAccess() {
   });
   const remove = useMutation({
     mutationFn: musicService.removePilotMember,
-    onSuccess: (members) => patch({ members }),
+    onSuccess: (members) => {
+      patch({ members });
+      setRemovingMember(null);
+      enqueueSnackbar('Kişi listeden çıkarıldı', { variant: 'success' });
+    },
     onError: (e) => enqueueSnackbar(musicError(e), { variant: 'error' }),
   });
 
   const submit = () => {
     if (!picked) return;
-    // Sunucu oturumdaki giriş kimliğine bakar; NartGo kullanıcı numarası değil.
     const loginId = (picked as UserDTO & { keycloakUserId?: string }).keycloakUserId;
     if (!loginId) {
       enqueueSnackbar('Bu hesabın giriş kimliği bulunamadı; listeye eklenemez.', { variant: 'error' });
@@ -78,156 +86,190 @@ export default function NartMusicAccess() {
   const access = accessQ.data;
   const members = access?.members ?? [];
   const plays = playsQ.data ?? [];
-  const total = plays.reduce((a, p) => ({ plays: a.plays + p.plays, completes: a.completes + p.completes, lyrics: a.lyrics + p.lyricsOnPlays }), { plays: 0, completes: 0, lyrics: 0 });
+  const total = plays.reduce(
+    (a, p) => ({ plays: a.plays + p.plays, completes: a.completes + p.completes, lyrics: a.lyrics + p.lyricsOnPlays }),
+    { plays: 0, completes: 0, lyrics: 0 },
+  );
+  const completeRate = total.plays ? Math.round((total.completes / total.plays) * 100) : 0;
+  const lyricsRate = total.plays ? Math.round((total.lyrics / total.plays) * 100) : 0;
 
   return (
     <PageContainer>
-      <PageHeader title="Kapalı Deneme" subtitle="Uygulamada NartMusic'i kimin göreceği ve son günlerin dinleme sayıları." />
-      {accessQ.isLoading ? <LinearProgress /> : null}
-      {accessQ.error ? <Alert severity="error">{musicError(accessQ.error, 'Erişim bilgisi alınamadı')}</Alert> : null}
+      <PageHeader
+        title="Kapalı Deneme & Dinleme Analitiği"
+        subtitle="Uygulamada NartMusic erişim kipi, deneme listesi ve son günlerin dinleme performansı."
+        breadcrumbs={[{ label: 'NartMusic', href: '/music' }, { label: 'Erişim & Analitik' }]}
+      />
 
-      {access ? (
-        <Stack spacing={2}>
-          <Paper variant="outlined" sx={{ p: 2 }}>
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ sm: 'center' }} justifyContent="space-between">
-              <Box>
-                <Stack direction="row" spacing={1.5} alignItems="center">
-                  <Typography variant="subtitle1" fontWeight={600}>Kim dinleyebilir</Typography>
-                  <Chip size="small" variant="outlined" color={access.mode === 'open' ? 'success' : 'warning'} label={ACCESS_MODE_LABEL[access.mode]} />
+      <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 3 }}>
+        <Tabs value={tab} onChange={(_, v) => setParams({ sekme: v }, { replace: true })}>
+          <Tab value="erisim" label={`Erişim & Deneme Listesi (${members.length})`} />
+          <Tab value="istatistik" label="Dinleme İstatistikleri" />
+        </Tabs>
+      </Box>
+
+      {tab === 'erisim' ? (
+        <>
+          {accessQ.isLoading ? <LinearProgress /> : null}
+          {accessQ.error ? <Alert severity="error">{musicError(accessQ.error, 'Erişim bilgisi alınamadı')}</Alert> : null}
+
+          {access ? (
+            <Stack spacing={2}>
+              <Paper variant="outlined" sx={{ p: 2.5 }}>
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ sm: 'center' }} justifyContent="space-between">
+                  <Box>
+                    <Stack direction="row" spacing={1.5} alignItems="center">
+                      <Typography variant="subtitle1" fontWeight={700}>Kim dinleyebilir</Typography>
+                      <Chip size="small" variant="outlined" color={access.mode === 'open' ? 'success' : 'warning'} label={ACCESS_MODE_LABEL[access.mode]} />
+                    </Stack>
+                    <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                      {access.mode === 'pilot'
+                        ? `Yalnız aşağıdaki ${members.length} kişi ve müzik ekibi görür.`
+                        : 'Giriş yapan herkes görür ve dinler.'}
+                      {' '}NartMusic, <Link component={RouterLink} to="/feature-flags">Özellik Açma / Kapama</Link> sayfasında kapalıysa kimse görmez.
+                    </Typography>
+                  </Box>
+                  {canManage ? (
+                    <Button
+                      variant="outlined"
+                      sx={{ flexShrink: 0, whiteSpace: 'nowrap' }}
+                      onClick={() => setConfirmMode(access.mode === 'pilot' ? 'open' : 'pilot')}
+                      disabled={setMode.isPending}
+                    >
+                      {access.mode === 'pilot' ? 'Herkese Aç' : 'Kapalı Denemeye Dön'}
+                    </Button>
+                  ) : null}
                 </Stack>
-                <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-                  {access.mode === 'pilot'
-                    ? `Yalnız aşağıdaki ${members.length} kişi ve müzik ekibi görür.`
-                    : 'Giriş yapan herkes görür ve dinler.'}
-                  {' '}NartMusic, <Link component={RouterLink} to="/feature-flags">Özellik Açma / Kapama</Link> sayfasında kapalıysa kimse görmez.
+              </Paper>
+
+              <Paper variant="outlined" sx={{ p: 2.5 }}>
+                <Stack direction="row" spacing={1} alignItems="baseline" sx={{ mb: 1.5 }}>
+                  <Typography variant="subtitle1" fontWeight={700}>Deneme listesi</Typography>
+                  <Typography color="text.secondary">{members.length}</Typography>
+                </Stack>
+                {canManage ? (
+                  <Stack direction={{ xs: 'column', md: 'row' }} spacing={1} sx={{ mb: 2 }} alignItems={{ md: 'flex-start' }}>
+                    <Box sx={{ flex: 2, minWidth: 260 }}>
+                      <UserSearchAutocomplete value={picked} onChange={setPicked} label="Kullanıcı" />
+                    </Box>
+                    <TextField
+                      size="small"
+                      label="Not (isteğe bağlı)"
+                      value={note}
+                      onChange={(e) => setNote(e.target.value)}
+                      inputProps={{ maxLength: 200 }}
+                      sx={{ flex: 1 }}
+                    />
+                    <Button variant="contained" onClick={submit} disabled={!picked || add.isPending}>Listeye Ekle</Button>
+                  </Stack>
+                ) : (
+                  <Alert severity="info" sx={{ mb: 2 }}>Listeyi yalnız müzik yöneticisi değiştirebilir.</Alert>
+                )}
+                {members.length === 0 ? (
+                  <Typography variant="body2" color="text.secondary">Listede kimse yok.</Typography>
+                ) : (
+                  <Table size="small">
+                    <TableHead>
+                      <TableRow>
+                        <TableCell>Kişi</TableCell>
+                        <TableCell>Not</TableCell>
+                        <TableCell>Ekleyen</TableCell>
+                        <TableCell>Eklenme</TableCell>
+                        {canManage ? <TableCell /> : null}
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {members.map((m) => (
+                        <TableRow key={m.userId}>
+                          <TableCell>{m.displayName || m.userId}</TableCell>
+                          <TableCell>{m.note ?? ''}</TableCell>
+                          <TableCell>{m.addedBy ?? ''}</TableCell>
+                          <TableCell>{fmtDateTime(m.addedAt)}</TableCell>
+                          {canManage ? (
+                            <TableCell align="right">
+                              <IconButton
+                                size="small"
+                                aria-label={`${m.displayName || m.userId} listeden çıkar`}
+                                onClick={() => setRemovingMember(m)}
+                                disabled={remove.isPending}
+                              >
+                                <DeleteOutlineIcon fontSize="small" />
+                              </IconButton>
+                            </TableCell>
+                          ) : null}
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </Paper>
+            </Stack>
+          ) : null}
+        </>
+      ) : (
+        <Stack spacing={2.5}>
+          <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' } }}>
+            <StatCard title="Toplam Dinleme" value={total.plays} subtitle={`Son ${days} gün`} loading={playsQ.isLoading} />
+            <StatCard title="Sonuna Kadar Dinleme" value={`%${completeRate}`} subtitle={`${total.completes} tamamlanan`} color="success" loading={playsQ.isLoading} />
+            <StatCard title="Sözle Birlikte Dinleme" value={`%${lyricsRate}`} subtitle={`${total.lyrics} dinlemede söz açıktı`} color="info" loading={playsQ.isLoading} />
+          </Box>
+
+          <Paper variant="outlined" sx={{ p: 2.5 }}>
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ sm: 'center' }} justifyContent="space-between" sx={{ mb: 2 }}>
+              <Box>
+                <Typography variant="subtitle1" fontWeight={700}>Şarkı Bazında Dinleme Sayıları</Typography>
+                <Typography variant="body2" color="text.secondary">
+                  10 saniyeden uzun dinleme sayılır; aynı kişinin aynı kaydı 10 dakika içinde yeniden açması bir kez sayılır. Kimin dinlediği saklanmaz.
                 </Typography>
               </Box>
-              {canManage ? (
-                <Button
-                  variant="outlined"
-                  sx={{ flexShrink: 0, whiteSpace: 'nowrap' }}
-                  onClick={() => setConfirmMode(access.mode === 'pilot' ? 'open' : 'pilot')}
-                  disabled={setMode.isPending}
-                >
-                  {access.mode === 'pilot' ? 'Herkese Aç' : 'Kapalı Denemeye Dön'}
-                </Button>
-              ) : null}
+              <TextField select size="small" label="Dönem" value={days} onChange={(e) => setDays(Number(e.target.value))} sx={{ minWidth: 140 }}>
+                <MenuItem value={7}>Son 7 Gün</MenuItem>
+                <MenuItem value={30}>Son 30 Gün</MenuItem>
+                <MenuItem value={90}>Son 90 Gün</MenuItem>
+              </TextField>
             </Stack>
-          </Paper>
 
-          <Paper variant="outlined" sx={{ p: 2 }}>
-            <Stack direction="row" spacing={1} alignItems="baseline" sx={{ mb: 1.5 }}>
-              <Typography variant="subtitle1" fontWeight={600}>Deneme listesi</Typography>
-              <Typography color="text.secondary">{members.length}</Typography>
-            </Stack>
-            {canManage ? (
-              <Stack direction={{ xs: 'column', md: 'row' }} spacing={1} sx={{ mb: 2 }} alignItems={{ md: 'flex-start' }}>
-                <Box sx={{ flex: 2, minWidth: 260 }}>
-                  <UserSearchAutocomplete value={picked} onChange={setPicked} label="Kullanıcı" />
-                </Box>
-                <TextField
-                  size="small"
-                  label="Not (isteğe bağlı)"
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  inputProps={{ maxLength: 200 }}
-                  sx={{ flex: 1 }}
-                />
-                <Button variant="contained" onClick={submit} disabled={!picked || add.isPending}>Listeye Ekle</Button>
-              </Stack>
-            ) : (
-              <Alert severity="info" sx={{ mb: 2 }}>Listeyi yalnız müzik yöneticisi değiştirebilir.</Alert>
-            )}
-            {members.length === 0 ? (
-              <Typography variant="body2" color="text.secondary">Listede kimse yok.</Typography>
-            ) : (
+            {playsQ.isLoading ? <LinearProgress /> : null}
+            {playsQ.error ? <Alert severity="error">{musicError(playsQ.error, 'Dinleme sayıları alınamadı')}</Alert> : null}
+            {!playsQ.isLoading && !playsQ.error ? (
               <Table size="small">
                 <TableHead>
                   <TableRow>
-                    <TableCell>Kişi</TableCell>
-                    <TableCell>Not</TableCell>
-                    <TableCell>Ekleyen</TableCell>
-                    <TableCell>Eklenme</TableCell>
-                    {canManage ? <TableCell /> : null}
+                    <TableCell>Şarkı</TableCell>
+                    <TableCell align="right">Dinleme</TableCell>
+                    <TableCell align="right">Sonuna Kadar</TableCell>
+                    <TableCell align="right">Sözle Birlikte</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {members.map((m) => (
-                    <TableRow key={m.userId}>
-                      <TableCell>{m.displayName || m.userId}</TableCell>
-                      <TableCell>{m.note ?? ''}</TableCell>
-                      <TableCell>{m.addedBy ?? ''}</TableCell>
-                      <TableCell>{fmtDateTime(m.addedAt)}</TableCell>
-                      {canManage ? (
-                        <TableCell align="right">
-                          <IconButton
-                            size="small"
-                            aria-label={`${m.displayName || m.userId} listeden çıkar`}
-                            onClick={() => { if (window.confirm(`${m.displayName || 'Bu kişi'} deneme listesinden çıkarılsın mı? NartMusic'i artık göremez.`)) remove.mutate(m.userId); }}
-                            disabled={remove.isPending}
-                          >
-                            <DeleteOutlineIcon fontSize="small" />
-                          </IconButton>
-                        </TableCell>
-                      ) : null}
+                  {plays.length === 0 ? (
+                    <TableRow><TableCell colSpan={4}>Bu dönemde dinleme yok.</TableCell></TableRow>
+                  ) : [...plays].sort((a, b) => b.plays - a.plays).map((p) => {
+                    const compPct = p.plays ? Math.round((p.completes / p.plays) * 100) : 0;
+                    const lyrPct = p.plays ? Math.round((p.lyricsOnPlays / p.plays) * 100) : 0;
+                    return (
+                      <TableRow key={p.workId} hover sx={{ cursor: 'pointer' }} onClick={() => navigate(`/music/works/${p.workId}`)}>
+                        <TableCell sx={{ fontWeight: 600 }}>{p.title}</TableCell>
+                        <TableCell align="right">{p.plays}</TableCell>
+                        <TableCell align="right">{p.completes} (%{compPct})</TableCell>
+                        <TableCell align="right">{p.lyricsOnPlays} (%{lyrPct})</TableCell>
+                      </TableRow>
+                    );
+                  })}
+                  {plays.length > 0 ? (
+                    <TableRow>
+                      <TableCell><strong>Toplam</strong></TableCell>
+                      <TableCell align="right"><strong>{total.plays}</strong></TableCell>
+                      <TableCell align="right"><strong>{total.completes} (%{completeRate})</strong></TableCell>
+                      <TableCell align="right"><strong>{total.lyrics} (%{lyricsRate})</strong></TableCell>
                     </TableRow>
-                  ))}
+                  ) : null}
                 </TableBody>
               </Table>
-            )}
+            ) : null}
           </Paper>
         </Stack>
-      ) : null}
-
-      <Paper variant="outlined" sx={{ p: 2, mt: 2 }}>
-        <Stack direction="row" spacing={2} alignItems="center" justifyContent="space-between" sx={{ mb: 1 }}>
-          <Box>
-            <Typography variant="subtitle1" fontWeight={600}>Dinleme Sayıları</Typography>
-            <Typography variant="body2" color="text.secondary">
-              10 saniyeden uzun dinleme sayılır; aynı kişinin aynı kaydı 10 dakika içinde yeniden açması bir kez sayılır. Kimin dinlediği saklanmaz.
-            </Typography>
-          </Box>
-          <TextField select size="small" label="Dönem" value={days} onChange={(e) => setDays(Number(e.target.value))} sx={{ minWidth: 140 }}>
-            <MenuItem value={7}>Son 7 Gün</MenuItem>
-            <MenuItem value={30}>Son 30 Gün</MenuItem>
-            <MenuItem value={90}>Son 90 Gün</MenuItem>
-          </TextField>
-        </Stack>
-        {playsQ.isLoading ? <LinearProgress /> : null}
-        {playsQ.error ? <Alert severity="error">{musicError(playsQ.error, 'Dinleme sayıları alınamadı')}</Alert> : null}
-        {!playsQ.isLoading && !playsQ.error ? (
-          <Table size="small">
-            <TableHead>
-              <TableRow>
-                <TableCell>Şarkı</TableCell>
-                <TableCell align="right">Dinleme</TableCell>
-                <TableCell align="right">Sonuna Kadar</TableCell>
-                <TableCell align="right">Sözle Birlikte</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {plays.length === 0 ? (
-                <TableRow><TableCell colSpan={4}>Bu dönemde dinleme yok.</TableCell></TableRow>
-              ) : plays.map((p) => (
-                <TableRow key={p.workId} hover sx={{ cursor: 'pointer' }} onClick={() => navigate(`/music/works/${p.workId}`)}>
-                  <TableCell>{p.title}</TableCell>
-                  <TableCell align="right">{p.plays}</TableCell>
-                  <TableCell align="right">{p.completes}</TableCell>
-                  <TableCell align="right">{p.lyricsOnPlays}</TableCell>
-                </TableRow>
-              ))}
-              {plays.length > 0 ? (
-                <TableRow>
-                  <TableCell><strong>Toplam</strong></TableCell>
-                  <TableCell align="right"><strong>{total.plays}</strong></TableCell>
-                  <TableCell align="right"><strong>{total.completes}</strong></TableCell>
-                  <TableCell align="right"><strong>{total.lyrics}</strong></TableCell>
-                </TableRow>
-              ) : null}
-            </TableBody>
-          </Table>
-        ) : null}
-      </Paper>
+      )}
 
       <Dialog open={confirmMode !== null} onClose={() => setConfirmMode(null)}>
         <DialogTitle>{confirmMode === 'open' ? 'NartMusic Herkese Açılsın mı?' : 'Kapalı Denemeye Dönülsün mü?'}</DialogTitle>
@@ -245,6 +287,17 @@ export default function NartMusicAccess() {
           </Button>
         </DialogActions>
       </Dialog>
+
+      <ConfirmDialog
+        open={!!removingMember}
+        onClose={() => setRemovingMember(null)}
+        onConfirm={() => removingMember && remove.mutate(removingMember.userId)}
+        title="Deneme Listesinden Çıkar"
+        message={`"${removingMember?.displayName || removingMember?.userId || ''}" deneme listesinden çıkarılsın mı? NartMusic'i artık göremez.`}
+        confirmText="Listeden Çıkar"
+        severity="warning"
+        loading={remove.isPending}
+      />
     </PageContainer>
   );
 }

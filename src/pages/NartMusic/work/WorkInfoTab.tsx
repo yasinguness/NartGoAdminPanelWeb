@@ -1,10 +1,13 @@
 import { useMemo, useState } from 'react';
+import { Link as RouterLink } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import {
-  Autocomplete, Box, Button, Checkbox, FormControlLabel, IconButton, MenuItem, Paper, Stack, TextField, Typography,
+  Autocomplete, Box, Button, Checkbox, Chip, FormControlLabel, IconButton, Link, MenuItem, Paper, Stack, TextField, Typography,
 } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/DeleteOutline';
+import UpIcon from '@mui/icons-material/KeyboardArrowUp';
+import DownIcon from '@mui/icons-material/KeyboardArrowDown';
 import {
   CERTAINTY_LABEL, CREDIT_ROLE_LABEL, musicError, musicService,
   type CreditRole, type Person, type Title, type Work, type WorkInput,
@@ -47,7 +50,12 @@ export default function WorkInfoTab({ work }: { work: Work }) {
       };
       return musicService.updateWork(work.id, input);
     },
-    onSuccess: (w) => { setSaved(f); qc.setQueryData(['music', 'work', work.id], w); qc.invalidateQueries({ queryKey: ['music', 'works'] }); enqueueSnackbar('Kaydedildi', { variant: 'success' }); },
+    onSuccess: (w) => {
+      setSaved(f);
+      qc.setQueryData(['music', 'work', work.id], w);
+      qc.invalidateQueries({ queryKey: ['music', 'works'] });
+      enqueueSnackbar('Şarkı bilgileri kaydedildi', { variant: 'success' });
+    },
     onError: (e) => enqueueSnackbar(musicError(e), { variant: 'error' }),
   });
 
@@ -55,10 +63,11 @@ export default function WorkInfoTab({ work }: { work: Work }) {
   const dirty = JSON.stringify(f) !== JSON.stringify(saved);
   const grid3 = { display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: 'repeat(3, 1fr)' } } as const;
   const grid2 = { display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' } } as const;
+
   return (
     <Stack spacing={3}>
       <Paper variant="outlined" sx={{ p: 3 }}>
-        <Typography variant="subtitle1" fontWeight={600} sx={{ mb: 2 }}>Başlık</Typography>
+        <Typography variant="subtitle1" fontWeight={700} sx={{ mb: 2 }}>Başlıklar</Typography>
         <Box sx={grid3}>
           <TextField label="Kiril" value={f.titleCyrl} onChange={(e) => set('titleCyrl', e.target.value)} required disabled={ro} />
           <TextField label="Latin harfle" helperText="Aramada ve bağlantı adresinde kullanılır" value={f.titleLatn} onChange={(e) => set('titleLatn', e.target.value)} disabled={ro} />
@@ -71,8 +80,9 @@ export default function WorkInfoTab({ work }: { work: Work }) {
             value={f.altLatn} onChange={(e) => set('altLatn', e.target.value)} disabled={ro} />
         </Box>
       </Paper>
+
       <Paper variant="outlined" sx={{ p: 3 }}>
-        <Typography variant="subtitle1" fontWeight={600} sx={{ mb: 2 }}>Köken</Typography>
+        <Typography variant="subtitle1" fontWeight={700} sx={{ mb: 2 }}>Köken, Tür ve Bağlam</Typography>
         <Box sx={grid3}>
           <TextField select label="Halk" value={f.ethnosCode} disabled={ro}
             onChange={(e) => setF((p) => ({ ...p, ethnosCode: e.target.value, dialectCode: '' }))}>
@@ -97,25 +107,28 @@ export default function WorkInfoTab({ work }: { work: Work }) {
             label="Geleneksel (anonim halk şarkısı)" />
         </Box>
       </Paper>
+
       <Paper variant="outlined" sx={{ p: 3 }}>
-        <Typography variant="subtitle1" fontWeight={600} sx={{ mb: 2 }}>Hikâye</Typography>
+        <Typography variant="subtitle1" fontWeight={700} sx={{ mb: 2 }}>Şarkının Hikâyesi</Typography>
         <Box sx={grid2}>
           <TextField label="Türkçe" multiline minRows={4} value={f.storyTr} onChange={(e) => set('storyTr', e.target.value)} disabled={ro} />
           <TextField label="İngilizce" multiline minRows={4} value={f.storyEn} onChange={(e) => set('storyEn', e.target.value)} disabled={ro} />
         </Box>
       </Paper>
+
       {canEdit ? (
         <Stack direction="row" spacing={2} alignItems="center"
-          sx={dirty ? { position: 'sticky', bottom: 0, zIndex: 2, bgcolor: 'background.default', py: 1.5, borderTop: 1, borderColor: 'divider' } : undefined}>
+          sx={dirty ? { position: 'sticky', bottom: 0, zIndex: 2, bgcolor: 'background.default', py: 1.5, px: 1, borderTop: 1, borderColor: 'divider' } : undefined}>
           <Button variant="contained" disabled={!dirty || !f.titleCyrl.trim() || save.isPending} onClick={() => save.mutate()}>Bilgileri Kaydet</Button>
           {dirty ? (
             <>
-              <Typography variant="body2" color="text.secondary">Kaydedilmemiş değişiklik var</Typography>
+              <Chip size="small" color="warning" variant="outlined" label="Kaydedilmemiş bilgi değişikliği" />
               <Button onClick={() => setF(saved)}>Geri Al</Button>
             </>
           ) : null}
         </Stack>
       ) : null}
+
       <CreditsEditor subject="work" subjectId={work.id} credits={work.credits} />
     </Stack>
   );
@@ -128,11 +141,13 @@ export function CreditsEditor({ subject, subjectId, credits }: {
   const qc = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
   const { canEdit } = useMusicCaps();
-  const [rows, setRows] = useState(() => credits.map((c) => ({ personId: c.personId, displayName: c.displayName, role: c.role })));
+  const initialRows = useMemo(() => credits.map((c) => ({ personId: c.personId, displayName: c.displayName, role: c.role })), [credits]);
+  const [rows, setRows] = useState(initialRows);
   const [search, setSearch] = useState('');
   const [role, setRole] = useState<CreditRole>('icraci');
   const { data: people } = useQuery({ queryKey: ['music', 'persons', search], queryFn: () => musicService.persons(search || undefined) });
   const options = useMemo(() => people?.items ?? [], [people]);
+  const dirty = JSON.stringify(rows) !== JSON.stringify(initialRows);
 
   const save = useMutation({
     mutationFn: () => {
@@ -141,12 +156,16 @@ export function CreditsEditor({ subject, subjectId, credits }: {
         ? musicService.setWorkCredits(subjectId, body)
         : musicService.updateRecordingCredits(subjectId, body);
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['music'] }); enqueueSnackbar('Emek verenler kaydedildi', { variant: 'success' }); },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['music'] });
+      enqueueSnackbar('Emek verenler kaydedildi', { variant: 'success' });
+    },
     onError: (e) => enqueueSnackbar(musicError(e), { variant: 'error' }),
   });
 
   const add = async (p: Person | string | null) => {
     if (!p) return;
+    if (typeof p === 'string' && !p.trim()) return;
     try {
       const person = typeof p === 'string' ? await musicService.createPerson({ displayName: p.trim() }) : p;
       setRows((r) => [...r, { personId: person.id, displayName: person.displayName, role }]);
@@ -156,32 +175,67 @@ export function CreditsEditor({ subject, subjectId, credits }: {
     }
   };
 
+  const move = (i: number, d: -1 | 1) => {
+    const j = i + d;
+    if (j < 0 || j >= rows.length) return;
+    setRows((all) => {
+      const next = [...all];
+      [next[i], next[j]] = [next[j], next[i]];
+      return next;
+    });
+  };
+
   return (
     <Paper variant="outlined" sx={{ p: 3 }}>
-      <Typography variant="subtitle1" fontWeight={600} sx={{ mb: 2 }}>Emek Verenler</Typography>
+      <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }} flexWrap="wrap" gap={1}>
+        <Box>
+          <Typography variant="subtitle1" fontWeight={700}>Emek Verenler</Typography>
+          <Typography variant="caption" color="text.secondary">
+            Biyografi veya Kiril/Latin ad eklemek için{' '}
+            <Link component={RouterLink} to="/music/persons">Sanatçılar</Link> sayfasını kullanabilirsiniz.
+          </Typography>
+        </Box>
+        {dirty ? <Chip size="small" color="warning" variant="outlined" label="Kaydedilmemiş değişiklik" /> : null}
+      </Stack>
+
       <Stack spacing={1} sx={{ mb: 2 }}>
         {rows.length === 0 ? <Typography variant="body2" color="text.secondary">Henüz kimse eklenmedi.</Typography> : null}
         {rows.map((r, i) => (
-          <Stack key={`${r.personId}-${r.role}-${i}`} direction="row" spacing={2} alignItems="center">
-            <Typography sx={{ minWidth: 220 }}>{r.displayName}</Typography>
-            <TextField select size="small" value={r.role} disabled={!canEdit} sx={{ minWidth: 200 }}
+          <Stack key={`${r.personId}-${r.role}-${i}`} direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ sm: 'center' }}
+            sx={{ p: 1, borderRadius: 1, bgcolor: 'action.hover' }}>
+            <Typography sx={{ minWidth: 200, fontWeight: 500, flex: 1 }}>{r.displayName}</Typography>
+            <TextField select size="small" value={r.role} disabled={!canEdit} sx={{ minWidth: 200, bgcolor: 'background.paper' }}
               onChange={(e) => setRows((all) => all.map((x, j) => (j === i ? { ...x, role: e.target.value as CreditRole } : x)))}>
               {Object.entries(CREDIT_ROLE_LABEL).map(([k, v]) => <MenuItem key={k} value={k}>{v}</MenuItem>)}
             </TextField>
-            {canEdit ? <IconButton size="small" onClick={() => setRows((all) => all.filter((_, j) => j !== i))}><DeleteIcon fontSize="small" /></IconButton> : null}
+            {canEdit ? (
+              <Stack direction="row" spacing={0.25}>
+                <IconButton size="small" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Yukarı"><UpIcon fontSize="small" /></IconButton>
+                <IconButton size="small" disabled={i === rows.length - 1} onClick={() => move(i, 1)} aria-label="Aşağı"><DownIcon fontSize="small" /></IconButton>
+                <IconButton size="small" color="error" onClick={() => setRows((all) => all.filter((_, j) => j !== i))} aria-label="Kaldır">
+                  <DeleteIcon fontSize="small" />
+                </IconButton>
+              </Stack>
+            ) : null}
           </Stack>
         ))}
       </Stack>
+
       {canEdit ? (
-        <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems={{ md: 'center' }}>
-          <Autocomplete<Person, false, false, true> freeSolo sx={{ minWidth: 280 }} options={options}
+        <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} alignItems={{ md: 'center' }}>
+          <Autocomplete<Person, false, false, true> freeSolo sx={{ minWidth: 280, flex: 1 }} options={options}
             getOptionLabel={(p) => (typeof p === 'string' ? p : p.displayName)}
             inputValue={search} onInputChange={(_, v) => setSearch(v)} onChange={(_, v) => add(v)}
             renderInput={(p) => <TextField {...p} size="small" label="Kişi ekle" helperText="Listede yoksa adı yazıp Enter'a basın" />} />
           <TextField select size="small" label="Emek türü" value={role} onChange={(e) => setRole(e.target.value as CreditRole)} sx={{ minWidth: 200 }}>
             {Object.entries(CREDIT_ROLE_LABEL).map(([k, v]) => <MenuItem key={k} value={k}>{v}</MenuItem>)}
           </TextField>
-          <Button variant="outlined" disabled={save.isPending} onClick={() => save.mutate()}>Emek Verenleri Kaydet</Button>
+          <Stack direction="row" spacing={1}>
+            <Button variant={dirty ? 'contained' : 'outlined'} disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
+              Emek Verenleri Kaydet
+            </Button>
+            {dirty ? <Button onClick={() => setRows(initialRows)}>Geri Al</Button> : null}
+          </Stack>
         </Stack>
       ) : null}
     </Paper>
