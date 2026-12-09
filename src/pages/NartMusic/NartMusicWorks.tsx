@@ -8,6 +8,7 @@ import {
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import PlaylistAddIcon from '@mui/icons-material/PlaylistAdd';
+import UploadIcon from '@mui/icons-material/CloudUpload';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import RadioButtonUncheckedIcon from '@mui/icons-material/RadioButtonUnchecked';
@@ -19,6 +20,7 @@ import {
   musicError, musicService, WORK_STATUS_LABEL, type Title, type WorkStatus, type WorkSummary,
 } from '../../services/musicService';
 import { fmtDate, useDictionaries, useMusicCaps, WorkStatusChip } from './musicUi';
+import UploadSongDialog from './UploadSongDialog';
 
 type ReadinessFilter = '' | 'ready' | 'missing_audio' | 'missing_rights' | 'lyrics_unpub';
 
@@ -32,12 +34,19 @@ export default function NartMusicWorks() {
   const [ethnos, setEthnos] = useState('');
   const [status, setStatus] = useState(() => params.get('durum') ?? '');
   const [readiness, setReadiness] = useState<ReadinessFilter>('');
+  const [lyrics, setLyrics] = useState<'' | 'with' | 'without'>(() => {
+    const v = params.get('soz');
+    return v === 'var' ? 'with' : v === 'yok' ? 'without' : '';
+  });
+  const [uploading, setUploading] = useState(() => params.get('yukle') === '1');
   const [page, setPage] = useState(1);
   const [creating, setCreating] = useState(() => params.get('yeni') === '1');
 
   const { data, isLoading } = useQuery({
-    queryKey: ['music', 'works', q, ethnos, status, page],
-    queryFn: () => musicService.works({ q: q || undefined, ethnos: ethnos || undefined, status: status || undefined, page: page - 1, size: 20 }),
+    queryKey: ['music', 'works', q, ethnos, status, lyrics, page],
+    queryFn: () => musicService.works({
+      q: q || undefined, ethnos: ethnos || undefined, status: status || undefined, lyrics: lyrics || undefined, page: page - 1, size: 20,
+    }),
   });
 
   const ethnosName = (code: string) => dict?.ethnos.find((e) => e.code === code)?.name_tr ?? code;
@@ -47,20 +56,21 @@ export default function NartMusicWorks() {
     const items = data?.items ?? [];
     if (!readiness) return items;
     return items.filter((w) => {
-      if (readiness === 'ready') return w.hasAudio && w.lyricsPublished;
+      if (readiness === 'ready') return w.hasAudio && (w.lyricsPublished || w.hasLyrics === false);
       if (readiness === 'missing_audio') return !w.hasAudio;
       if (readiness === 'missing_rights') return w.hasAudio && !w.audioRightsOk;
-      if (readiness === 'lyrics_unpub') return !w.lyricsPublished;
+      if (readiness === 'lyrics_unpub') return w.hasLyrics !== false && !w.lyricsPublished;
       return true;
     });
   }, [data?.items, readiness]);
 
-  const hasFilters = !!(q || ethnos || status || readiness);
+  const hasFilters = !!(q || ethnos || status || readiness || lyrics);
   const clearFilters = () => {
     setQ('');
     setEthnos('');
     setStatus('');
     setReadiness('');
+    setLyrics('');
     setPage(1);
   };
 
@@ -73,6 +83,15 @@ export default function NartMusicWorks() {
     }
   };
 
+  const closeUpload = () => {
+    setUploading(false);
+    if (params.get('yukle')) {
+      const next = new URLSearchParams(params);
+      next.delete('yukle');
+      setParams(next, { replace: true });
+    }
+  };
+
   return (
     <PageContainer>
       <PageHeader
@@ -80,12 +99,15 @@ export default function NartMusicWorks() {
         subtitle="Şarkıları, söz katmanlarını, ses kayıtlarını, hak durumunu ve yayını tek yerden yönetin."
         breadcrumbs={[{ label: 'NartMusic', href: '/music' }, { label: 'Şarkılar' }]}
         actions={canEdit ? (
-          <Stack direction="row" spacing={1}>
+          <Stack direction="row" spacing={1} sx={{ '& .MuiButton-root': { whiteSpace: 'nowrap' } }}>
             <Button variant="outlined" startIcon={<PlaylistAddIcon />} onClick={() => navigate('/music/works/aktar')}>
               Toplu Aktar
             </Button>
-            <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreating(true)}>
-              Yeni Şarkı
+            <Button variant="outlined" startIcon={<AddIcon />} onClick={() => setCreating(true)}>
+              Sözlü Şarkı Ekle
+            </Button>
+            <Button variant="contained" startIcon={<UploadIcon />} onClick={() => setUploading(true)}>
+              Müzik Yükle
             </Button>
           </Stack>
         ) : undefined}
@@ -123,6 +145,18 @@ export default function NartMusicWorks() {
           {(Object.keys(WORK_STATUS_LABEL) as WorkStatus[]).map((s) => (
             <MenuItem key={s} value={s}>{WORK_STATUS_LABEL[s]}</MenuItem>
           ))}
+        </TextField>
+        <TextField
+          size="small"
+          select
+          label="Söz"
+          value={lyrics}
+          onChange={(e) => { setLyrics(e.target.value as '' | 'with' | 'without'); setPage(1); }}
+          sx={{ minWidth: 150 }}
+        >
+          <MenuItem value="">Hepsi</MenuItem>
+          <MenuItem value="with">Sözlü</MenuItem>
+          <MenuItem value="without">Sözsüz (Yalnız Müzik)</MenuItem>
         </TextField>
         <TextField
           size="small"
@@ -195,7 +229,13 @@ export default function NartMusicWorks() {
                   label="İzin"
                   tip={w.audioRightsOk ? 'Ses izni kayıtlı' : 'İzin bilgisi girilmemiş (isteğe bağlı, yayını durdurmaz)'}
                 />
-                <ReadinessPill ok={w.lyricsPublished} label="Söz" tip={w.lyricsPublished ? 'Söz yayında' : 'Söz henüz yayında değil'} />
+                {w.hasLyrics === false ? (
+                  <Tooltip title="Sözü yok; yalnız müzik olarak yayınlanır">
+                    <Chip size="small" variant="outlined" label="Sözsüz" sx={{ height: 24 }} />
+                  </Tooltip>
+                ) : (
+                  <ReadinessPill ok={w.lyricsPublished} label="Söz" tip={w.lyricsPublished ? 'Söz yayında' : 'Söz henüz yayında değil'} />
+                )}
               </Stack>
             ),
           },
@@ -224,6 +264,10 @@ export default function NartMusicWorks() {
           description: hasFilters ? 'Bu süzgece uyan şarkı yok.' : 'İlk şarkıyı ekleyerek başlayın.',
         }}
       />
+
+      {uploading ? (
+        <UploadSongDialog onClose={closeUpload} onCreated={(id) => navigate(`/music/works/${id}?sekme=kayitlar`)} />
+      ) : null}
 
       {creating ? (
         <CreateWorkDialog onClose={closeCreate} onCreated={(id) => navigate(`/music/works/${id}`)} />
@@ -284,7 +328,7 @@ function CreateWorkDialog({ onClose, onCreated }: { onClose: () => void; onCreat
 
   return (
     <Dialog open onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle>Yeni Şarkı</DialogTitle>
+      <DialogTitle>Sözlü Şarkı Ekle</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ mt: 1 }}>
           <Typography variant="body2" color="text.secondary">

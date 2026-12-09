@@ -4,6 +4,7 @@ import {
   Alert, Box, Button, Chip, LinearProgress, Paper, Skeleton, Stack, Typography, alpha,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
+import UploadIcon from '@mui/icons-material/CloudUpload';
 import QueueMusicIcon from '@mui/icons-material/QueueMusic';
 import RecordVoiceOverIcon from '@mui/icons-material/RecordVoiceOver';
 import RuleIcon from '@mui/icons-material/Rule';
@@ -34,7 +35,7 @@ const WORKFLOW_STEPS = [
   {
     step: '1',
     title: 'Şarkıyı Ekleyin',
-    desc: 'Latin ya da Kiril başlık ve halk yeter. Kapak, arka plan ve kişiler sonra eklenebilir.',
+    desc: 'Latin ya da Kiril başlık ve halk yeter. Sözü olmayan şarkı için Müzik Yükle ile ses dosyasını doğrudan yükleyin.',
     to: '/music/works?yeni=1',
   },
   {
@@ -141,9 +142,14 @@ export default function NartMusicOverview() {
         actions={(
           <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
             {canEdit ? (
-              <Button variant="contained" startIcon={<AddIcon />} onClick={() => navigate('/music/works?yeni=1')}>
-                Yeni Şarkı
-              </Button>
+              <>
+                <Button variant="contained" startIcon={<UploadIcon />} onClick={() => navigate('/music/works?yukle=1')}>
+                  Müzik Yükle
+                </Button>
+                <Button variant="outlined" startIcon={<AddIcon />} onClick={() => navigate('/music/works?yeni=1')}>
+                  Sözlü Şarkı Ekle
+                </Button>
+              </>
             ) : null}
             <Button variant="outlined" startIcon={<QueueMusicIcon />} onClick={() => navigate('/music/works')}>
               Şarkılar

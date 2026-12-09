@@ -34,7 +34,7 @@ export const SCRIPT_LABEL: Record<Script, string> = { latn: 'Latin', cyrl: 'Kiri
 export interface WorkSummary {
   id: string; slug: string; title: string; titleCyrl?: string; titleLatn?: string; ethnosCode: string; status: WorkStatus;
   genres: string[]; recordings: number; publishedRecordings: number; hasAudio: boolean; audioRightsOk: boolean;
-  lyricsPublished: boolean; coverId?: string; coverUrl?: string; updatedAt: string;
+  lyricsPublished: boolean; hasLyrics?: boolean; coverId?: string; coverUrl?: string; updatedAt: string;
 }
 
 /** Şarkı kapağı (liste ve oynatıcı) ve arka plan (oynatıcı ve söz ekranı); bağlantılar süreli imzalı. */
@@ -259,7 +259,7 @@ export const musicService = {
   },
 
   // ── şarkı ──
-  async works(params: { q?: string; ethnos?: string; status?: string; page?: number; size?: number }): Promise<PageOf<WorkSummary>> {
+  async works(params: { q?: string; ethnos?: string; status?: string; lyrics?: 'with' | 'without'; page?: number; size?: number }): Promise<PageOf<WorkSummary>> {
     return unwrap(await api.get(`${A}/works`, { params }));
   },
   async work(id: string): Promise<Work> {

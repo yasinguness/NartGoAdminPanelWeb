@@ -319,13 +319,13 @@ function RecordingDialog({ work, recording, all, onClose }: { work: Work; record
       <DialogContent>
         <Stack spacing={2} sx={{ mt: 1 }}>
           <TextField select label="Tür" value={kind} onChange={(e) => setKind(e.target.value as 'original' | 'instrumental')}>
-            <MenuItem value="original">Sözlü kayıt</MenuItem>
+            <MenuItem value="original">Şarkı kaydı (sözlü ya da sözsüz)</MenuItem>
             <MenuItem value="instrumental" disabled={!originals.length}>Altyapı (karaoke için, sözsüz)</MenuItem>
           </TextField>
 
           {kind === 'instrumental' ? (
-            <TextField select label="Altyapısı olduğu sözlü kayıt" value={instrumentalOfId} onChange={(e) => setInstrumentalOfId(e.target.value)} required>
-              {originals.map((o) => <MenuItem key={o.id} value={o.id}>{o.titleNote || 'Sözlü kayıt'}{o.year ? ` (${o.year})` : ''}</MenuItem>)}
+            <TextField select label="Altyapısı olduğu şarkı kaydı" value={instrumentalOfId} onChange={(e) => setInstrumentalOfId(e.target.value)} required>
+              {originals.map((o) => <MenuItem key={o.id} value={o.id}>{o.titleNote || 'Şarkı kaydı'}{o.year ? ` (${o.year})` : ''}</MenuItem>)}
             </TextField>
           ) : null}
 
