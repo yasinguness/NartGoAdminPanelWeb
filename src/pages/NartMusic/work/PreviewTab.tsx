@@ -10,6 +10,7 @@ import Replay10Icon from '@mui/icons-material/Replay10Rounded';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeftRounded';
 import MusicNoteIcon from '@mui/icons-material/MusicNoteRounded';
+import SubjectIcon from '@mui/icons-material/SubjectRounded';
 import {
   musicError, musicService, type PreviewLine, type Script, type Work, type WorkPreview,
 } from '../../../services/musicService';
@@ -18,11 +19,13 @@ import { useDictionaries } from '../musicUi';
 /**
  * Telefon önizlemesi: şarkının uygulamada nasıl görüneceğini taslak hâliyle gösterir (yayın gerekmez).
  * Şarkı sayfası ve oynatıcı; ses çalar, sözler satır ya da kelime kelime vurgulanır, Latin/Kiril değiştirilebilir.
- * Renkler mobil NartMusic temasından (parşömen zemin, mürekkep metin, orman yeşili vurgu); arka plan görseli varsa
- * oynatıcı karartılmış görselin üstünde açık renk metinle çizilir.
+ * Renkler mobil NartMusic'in koyu orman yeşili temasından; arka plan görseli varsa oynatıcı karartılmış görselin üstünde.
+ * Söylenen kelime altın tonuyla dolar, alt çizgi yok.
  */
+// Mobil NartMusic koyu orman yeşili temada (NartPalette.dark): zemin, yüzey, metin, vurgu, söylenen kelime rengi.
 const C = {
-  parchment: '#F6F3EA', linen: '#FFFFFF', ink: '#0E1C15', stone: '#6E736C', line: '#E4DFD2', forest: '#14452F', brassSoft: '#E8DCB8',
+  bg: '#1A2A22', surface: '#13201A', ink: '#EEEADF', stone: '#A6B0A8', line: '#2A3C32', forest: '#1E5A3E', onAccent: '#F6F3EA',
+  accentInk: '#82CCA2', brassSoft: '#E8DCB8',
 };
 const FONT = '"Inter Tight", Inter, system-ui, -apple-system, sans-serif';
 
@@ -96,18 +99,18 @@ export default function PreviewTab({ work }: { work: Work }) {
                 </TextField>
               </Row>
             ) : null}
-            <Row label="Söz yazısı">
+            <Row label="Sözün harfleri">
               <ToggleButtonGroup size="small" exclusive value={shownScript} onChange={(_, v: Script | null) => v && setScript(v)}>
-                <ToggleButton value="latn" disabled={!hasLatn && hasCyrl}>Latin</ToggleButton>
-                <ToggleButton value="cyrl" disabled={!hasCyrl && hasLatn}>Kiril</ToggleButton>
+                <ToggleButton value="latn" disabled={!hasLatn && hasCyrl}>Latin Harfleri</ToggleButton>
+                <ToggleButton value="cyrl" disabled={!hasCyrl && hasLatn}>Kiril Harfleri</ToggleButton>
               </ToggleButtonGroup>
             </Row>
-            <Row label="Altında">
+            <Row label="Sözün altında">
               <ToggleButtonGroup size="small" exclusive value={extra} onChange={(_, v: Extra | null) => v && setExtra(v)}>
-                <ToggleButton value="none">Yok</ToggleButton>
-                <ToggleButton value="pron" disabled={!lyrics?.lines.some((l) => l.pron)}>Okunuş</ToggleButton>
-                <ToggleButton value="tr" disabled={!lyrics?.translations.includes('tr')}>Türkçe</ToggleButton>
-                <ToggleButton value="en" disabled={!lyrics?.translations.includes('en')}>İngilizce</ToggleButton>
+                <ToggleButton value="none">Hiçbiri</ToggleButton>
+                <ToggleButton value="pron" disabled={!lyrics?.lines.some((l) => l.pron)}>Türkçe Okunuş</ToggleButton>
+                <ToggleButton value="tr" disabled={!lyrics?.translations.includes('tr')}>Türkçe Çeviri</ToggleButton>
+                <ToggleButton value="en" disabled={!lyrics?.translations.includes('en')}>İngilizce Çeviri</ToggleButton>
               </ToggleButtonGroup>
             </Row>
           </Stack>
@@ -142,7 +145,7 @@ function Phone({ children }: { children: ReactNode }) {
       width: 360, height: 740, mx: { xs: 'auto', lg: 0 }, borderRadius: '44px', p: '10px', bgcolor: '#111',
       boxShadow: '0 20px 50px rgba(0,0,0,.18)', position: 'relative', flexShrink: 0,
     }}>
-      <Box sx={{ width: '100%', height: '100%', borderRadius: '36px', overflow: 'hidden', position: 'relative', bgcolor: C.parchment, fontFamily: FONT }}>
+      <Box sx={{ width: '100%', height: '100%', borderRadius: '36px', overflow: 'hidden', position: 'relative', bgcolor: C.bg, fontFamily: FONT }}>
         <Box sx={{ position: 'absolute', top: 10, left: '50%', transform: 'translateX(-50%)', width: 96, height: 26, borderRadius: 13, bgcolor: '#111', zIndex: 5 }} />
         {children}
       </Box>
@@ -192,7 +195,7 @@ function SongScreen({ data, script, onPlay }: { data: WorkPreview; script: Scrip
           {[ethnos, performers.join(', ')].filter(Boolean).join(' · ')}
         </Typography>
         <Box component="button" type="button" onClick={onPlay} sx={{
-          mt: 2, width: '100%', height: 48, border: 0, borderRadius: '12px', bgcolor: C.forest, color: C.linen, cursor: 'pointer',
+          mt: 2, width: '100%', height: 48, border: 0, borderRadius: '12px', bgcolor: C.forest, color: C.onAccent, cursor: 'pointer',
           fontFamily: FONT, fontSize: 15, fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.75,
           opacity: data.audioUrl ? 1 : 0.9,
         }}>
@@ -205,12 +208,12 @@ function SongScreen({ data, script, onPlay }: { data: WorkPreview; script: Scrip
           <Typography sx={{ fontFamily: FONT, fontSize: 13, color: C.stone, mt: 2 }}>Söz: {poets.join(', ')}</Typography>
         ) : null}
         {data.lyrics?.lines.length ? (
-          <Box sx={{ mt: 2.5, p: 2, bgcolor: C.linen, borderRadius: '14px', border: `1px solid ${C.line}` }}>
+          <Box sx={{ mt: 2.5, p: 2, bgcolor: C.surface, borderRadius: '14px', border: `1px solid ${C.line}` }}>
             <Typography sx={{ fontFamily: FONT, fontSize: 13, fontWeight: 600, color: C.stone, mb: 1 }}>Sözler</Typography>
             {data.lyrics.lines.slice(0, 6).map((l) => (
               <Typography key={l.id} sx={{ fontFamily: FONT, fontSize: 15, lineHeight: 1.5 }}>{lineText(l, script)}</Typography>
             ))}
-            {data.lyrics.lines.length > 6 ? <Typography sx={{ fontFamily: FONT, fontSize: 13, color: C.forest, mt: 1 }}>Tümünü gör</Typography> : null}
+            {data.lyrics.lines.length > 6 ? <Typography sx={{ fontFamily: FONT, fontSize: 13, color: C.accentInk, mt: 1 }}>Tümünü gör</Typography> : null}
           </Box>
         ) : null}
       </Box>
@@ -251,9 +254,8 @@ function PlayerScreen({ data, script, extra, onBack }: { data: WorkPreview; scri
   const lines = useMemo(() => data.lyrics?.lines ?? [], [data.lyrics]);
   const synced = data.lyrics?.sync === 'line' || data.lyrics?.sync === 'word';
   const bg = data.work.visuals?.backgroundUrl;
-  const dark = !!bg;
-  const fg = dark ? '#FFFFFF' : C.ink;
-  const muted = dark ? 'rgba(255,255,255,.62)' : C.stone;
+  const fg = bg ? '#FFFFFF' : C.ink;
+  const muted = bg ? 'rgba(255,255,255,.62)' : C.stone;
   const t = otherTitle(data.work, script);
   const performers = data.work.credits.filter((c) => c.role === 'icraci').map((c) => c.displayName).join(', ');
 
@@ -265,6 +267,7 @@ function PlayerScreen({ data, script, extra, onBack }: { data: WorkPreview; scri
   }, [lines, ms, synced]);
 
   const list = useRef<HTMLDivElement>(null);
+  const [lyricsOn, setLyricsOn] = useState(true);
   useEffect(() => {
     if (active < 0 || !list.current) return;
     const el = list.current.querySelector<HTMLElement>(`[data-i="${active}"]`);
@@ -308,7 +311,21 @@ function PlayerScreen({ data, script, extra, onBack }: { data: WorkPreview; scri
         </Box>
       </Stack>
 
+      {!lyricsOn ? (
+        <Stack alignItems="center" justifyContent="center" spacing={2} sx={{ position: 'relative', zIndex: 1, flex: 1, px: 3 }}>
+          <Cover url={data.work.visuals?.coverUrl} size={260} radius={16} />
+          {lines.length ? (
+            <Box component="button" type="button" onClick={() => setLyricsOn(true)} sx={{
+              display: 'flex', alignItems: 'center', gap: 0.75, px: 2, height: 38, borderRadius: 99, cursor: 'pointer',
+              border: `1px solid ${C.line}`, bgcolor: 'transparent', color: fg, fontFamily: FONT, fontSize: 14, fontWeight: 600,
+            }}>
+              <SubjectIcon sx={{ fontSize: 18 }} /> Sözleri Göster
+            </Box>
+          ) : null}
+        </Stack>
+      ) : null}
       <Box ref={list} sx={{
+        display: lyricsOn ? 'block' : 'none',
         position: 'relative', zIndex: 1, flex: 1, overflowY: 'auto', px: 3, pb: 4, '&::-webkit-scrollbar': { display: 'none' },
         maskImage: 'linear-gradient(180deg, transparent 0, #000 24px, #000 calc(100% - 40px), transparent 100%)',
       }}>
@@ -317,7 +334,7 @@ function PlayerScreen({ data, script, extra, onBack }: { data: WorkPreview; scri
         ) : lines.map((l, i) => (
           <LyricLine key={l.id} i={i} line={l} script={script} extra={extra} ms={ms} synced={synced}
             state={!synced ? 'plain' : i === active ? 'active' : i < active ? 'past' : 'future'}
-            dark={dark} onSeek={l.startMs != null ? () => seek(l.startMs!) : undefined} />
+            onSeek={l.startMs != null ? () => seek(l.startMs!) : undefined} />
         ))}
       </Box>
 
@@ -326,7 +343,9 @@ function PlayerScreen({ data, script, extra, onBack }: { data: WorkPreview; scri
           <>
             <Slider size="small" value={Math.min(ms, duration || ms)} max={duration || 1}
               onChange={(_, v) => { if (audio.current) audio.current.currentTime = (v as number) / 1000; }}
-              sx={{ color: dark ? '#FFFFFF' : C.forest, py: 1, '& .MuiSlider-rail': { bgcolor: dark ? 'rgba(255,255,255,.4)' : C.line, opacity: 1 } }} />
+              sx={{ color: C.accentInk, py: 1, '& .MuiSlider-rail': { bgcolor: bg ? 'rgba(255,255,255,.4)' : C.line, opacity: 1 },
+                // Değer her karede değişir; MUI'nin konum geçişi noktayı geride bırakıyordu.
+                '& .MuiSlider-thumb, & .MuiSlider-track': { transition: 'none' } }} />
             <Stack direction="row" justifyContent="space-between" sx={{ mt: -0.5 }}>
               <Typography sx={{ fontFamily: FONT, fontSize: 12, color: muted }}>{fmtClock(ms)}</Typography>
               <Typography sx={{ fontFamily: FONT, fontSize: 12, color: muted }}>{fmtClock(duration)}</Typography>
@@ -334,12 +353,21 @@ function PlayerScreen({ data, script, extra, onBack }: { data: WorkPreview; scri
             <Stack direction="row" justifyContent="center" alignItems="center" spacing={3} sx={{ mt: 1 }}>
               <IconButton onClick={() => seek(Math.max(0, ms - 10_000))} sx={{ color: fg }}><Replay10Icon /></IconButton>
               <IconButton onClick={toggle} sx={{
-                width: 64, height: 64, borderRadius: '50%', bgcolor: dark ? '#FFFFFF' : C.forest, color: dark ? C.ink : C.linen,
-                '&:hover': { bgcolor: dark ? '#F0F0F0' : '#0F3725' },
+                width: 64, height: 64, borderRadius: '50%', bgcolor: C.forest, color: C.onAccent,
+                '&:hover': { bgcolor: '#246B4A' },
               }}>
                 {playing ? <PauseIcon fontSize="large" /> : <PlayIcon fontSize="large" />}
               </IconButton>
-              <Box sx={{ width: 40 }} />
+              <Box component="button" type="button" onClick={() => setLyricsOn((v) => !v)}
+                aria-label={lyricsOn ? 'Sözleri Gizle' : 'Sözleri Göster'} aria-pressed={lyricsOn}
+                sx={{
+                  display: 'flex', alignItems: 'center', gap: 0.5, px: 1.25, height: 30, borderRadius: 99, cursor: 'pointer',
+                  fontFamily: FONT, fontSize: 13, fontWeight: 600,
+                  border: `1px solid ${lyricsOn ? C.forest : C.line}`, bgcolor: lyricsOn ? C.forest : 'transparent',
+                  color: lyricsOn ? C.onAccent : fg,
+                }}>
+                <SubjectIcon sx={{ fontSize: 16 }} /> Söz
+              </Box>
             </Stack>
           </>
         ) : (
@@ -355,12 +383,12 @@ const fmtClock = (ms: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
-function LyricLine({ i, line, script, extra, ms, synced, state, dark, onSeek }: {
+function LyricLine({ i, line, script, extra, ms, synced, state, onSeek }: {
   i: number; line: PreviewLine; script: Script; extra: Extra; ms: number; synced: boolean;
-  state: 'plain' | 'active' | 'past' | 'future'; dark: boolean; onSeek?: () => void;
+  state: 'plain' | 'active' | 'past' | 'future'; onSeek?: () => void;
 }) {
-  const fg = dark ? '#FFFFFF' : C.ink;
-  const dim = dark ? 'rgba(255,255,255,.42)' : 'rgba(14,28,21,.36)';
+  const fg = '#FFFFFF';
+  const dim = 'rgba(255,255,255,.42)';
   const key = script === 'cyrl' ? 'orig' : 'latn';
   // Kelime vurgusu yalnız seçili yazının kelimeleri zamanlıysa; yoksa satır bütün vurgulanır.
   const words = line.words?.every((w) => w[key] != null) ? line.words : undefined;
@@ -373,13 +401,13 @@ function LyricLine({ i, line, script, extra, ms, synced, state, dark, onSeek }: 
     }}>
       <Typography component="div" sx={{ fontFamily: FONT, fontSize: synced ? 22 : 18, fontWeight: synced ? 700 : 500, lineHeight: 1.3, color }}>
         {state === 'active' && words ? words.map((w, k) => (
-          <Box component="span" key={k} sx={{ color: w.s <= ms ? fg : dim, transition: 'color .12s' }}>
+          <Box component="span" key={k} sx={{ color: w.s <= ms ? C.brassSoft : dim, transition: 'color .12s' }}>
             {w[key]}{k < words.length - 1 ? ' ' : ''}
           </Box>
         )) : lineText(line, script)}
       </Typography>
       {sub ? (
-        <Typography sx={{ fontFamily: FONT, fontSize: 14, color: state === 'active' || state === 'plain' ? (dark ? 'rgba(255,255,255,.7)' : C.stone) : dim, mt: 0.25 }}>
+        <Typography sx={{ fontFamily: FONT, fontSize: 14, color: state === 'active' || state === 'plain' ? 'rgba(255,255,255,.7)' : dim, mt: 0.25 }}>
           {sub}
         </Typography>
       ) : null}
