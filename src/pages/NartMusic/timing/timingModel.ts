@@ -149,12 +149,14 @@ export function distributeWordsEvenly(
   const totalWeight = weights.reduce((a, b) => a + b, 0);
   if (totalSpan < m.words.length) return [...marks];
 
-  let cursor = m.start;
+  // Kapanış içinde daralma kaybolmasın diye sayı olarak tutulur.
+  const lineStart: number = m.start;
+  let cursor = lineStart;
   const nextWords: WordMark[] = m.words.map((_, k) => {
     const start = Math.round(cursor);
     cursor += (weights[k] / totalWeight) * totalSpan;
     // Ardışık kelimeler arasında en az 1 ms boşluk kalsın ki doğrulama sıfır süre hatası vermesin.
-    const clamped = k === 0 ? m.start : Math.min(end - (m.words.length - k), Math.max(start, m.start + k));
+    const clamped = k === 0 ? lineStart : Math.min(end - (m.words.length - k), Math.max(start, lineStart + k));
     return { s: clamped, e: null };
   });
   // Monotonik artan olduğundan emin ol.

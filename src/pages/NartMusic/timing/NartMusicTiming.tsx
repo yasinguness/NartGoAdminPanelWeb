@@ -625,8 +625,8 @@ function LinesPanel({ marks, timing, duration, sel, activePlaybackLine, canEdit,
   marks: Marks; timing: Timing; duration?: number | null; sel: Target; activePlaybackLine: number | null; canEdit: boolean;
   onSelect: (t: Target) => void; onClear: (i: number, wordsOnly: boolean) => void;
 }) {
-  const selRef = useRef<HTMLDivElement>(null);
-  const playRef = useRef<HTMLDivElement>(null);
+  const selRef = useRef<HTMLDivElement | null>(null);
+  const playRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => { selRef.current?.scrollIntoView({ block: 'nearest' }); }, [sel.line]);
   useEffect(() => {
     if (activePlaybackLine != null) playRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
