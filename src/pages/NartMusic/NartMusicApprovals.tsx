@@ -18,6 +18,7 @@ import { useMusicCaps } from './musicUi';
 /** NartMusic › Onay Bekleyenler: onaylanmamış söz katmanlarını yerinde inceleme ve onaylama kuyruğu. */
 const FILTERS = [
   { key: '', label: 'Tümü', kind: undefined, lang: undefined },
+  { key: 'latn', label: LAYER_LABEL.latn, kind: 'latn', lang: undefined },
   { key: 'orig', label: LAYER_LABEL.orig, kind: 'orig', lang: undefined },
   { key: 'pron', label: LAYER_LABEL.pron, kind: 'pron', lang: undefined },
   { key: 'tr', label: LAYER_LABEL.tr, kind: 'trans', lang: 'tr' },
@@ -162,6 +163,7 @@ function InlineVersionApproval({ versionId, pendingRows, canEdit }: {
   if (!version) return null;
 
   const getLayer = (line: LyricLine, r: PendingLayers) => {
+    if (r.kind === 'latn') return line.latn;
     if (r.kind === 'orig') return line.orig;
     if (r.kind === 'pron') return line.pron;
     return r.lang === 'en' ? line.en : line.tr;
@@ -193,7 +195,7 @@ function InlineVersionApproval({ versionId, pendingRows, canEdit }: {
           <Stack key={line.id} direction={{ xs: 'column', md: 'row' }} spacing={1.5} alignItems={{ md: 'center' }} sx={{ py: 1 }}>
             <Typography variant="caption" color="text.secondary" sx={{ minWidth: 26 }}>#{idx + 1}</Typography>
             <Box sx={{ flex: 1, minWidth: 0 }}>
-              <Typography variant="body2" fontWeight={600}>{line.orig?.text || '—'}</Typography>
+              <Typography variant="body2" fontWeight={600}>{line.latn?.text || line.orig?.text || '—'}</Typography>
               {line.pron?.text ? <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>{line.pron.text}</Typography> : null}
               {line.tr?.text ? <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>TR: {line.tr.text}</Typography> : null}
             </Box>

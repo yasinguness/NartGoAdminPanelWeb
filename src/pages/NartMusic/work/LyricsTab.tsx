@@ -22,21 +22,25 @@ import ViewAgendaIcon from '@mui/icons-material/ViewAgendaOutlined';
 import TableRowsIcon from '@mui/icons-material/TableRowsOutlined';
 import { ConfirmDialog } from '../../../components/Actions';
 import {
-  LAYER_LABEL, layerKey, musicError, musicService, SECTION_LABEL,
-  type LayerKind, type LineInput, type LyricLine, type LyricVersion, type Work,
+  LAYER_LABEL, layerKey, musicError, musicService, SCRIPT_LABEL, SECTION_LABEL,
+  type LayerKind, type LineInput, type LyricLine, type LyricVersion, type Script, type Work,
 } from '../../../services/musicService';
 import { fmtDateTime, recordingLabel, useMusicCaps } from '../musicUi';
 import { downloadTextFile, exportLyricsCsv } from '../timing/subtitleExport';
 import ImportDialog from './ImportDialog';
 
 /**
- * Sözler Stüdyosu: ses referans oynatıcısı, çok katmanlı paralel düzenleme (Kiril, Türkçe okunuş, TR/EN çeviri),
- * satır bölme/birleştirme/çoğaltma, LRC/TTML/CSV içe ve dışa aktarma, katman onayı.
+ * Sözler: ses referans oynatıcısı, katmanlı düzenleme (Latin, Kiril, Türkçe okunuş, TR/EN çeviri), satır
+ * bölme/birleştirme/çoğaltma, LRC/TTML/CSV içe ve dışa aktarma. Satırda Latin ya da Kiril metinden biri yeter.
+ * Sürümün ana yazısı kelime zamanlamasının dayandığı yazıdır (varsayılan Latin). Katman onayı isteğe bağlı bir
+ * gözden geçirme işaretidir, yayını durdurmaz (Teslimat 7).
  */
-const FIELDS = ['orig', 'pron', 'tr', 'en'] as const;
+const FIELDS = ['latn', 'orig', 'pron', 'tr', 'en'] as const;
 type Field = (typeof FIELDS)[number];
+const fieldOf = (s: Script): Field => (s === 'cyrl' ? 'orig' : 'latn');
 
-interface Row { key: string; id?: string; section: string; orig: string; pron: string; tr: string; en: string }
+interface Row { key: string; id?: string; section: string; latn: string; orig: string; pron: string; tr: string; en: string }
+const emptyRow = (section = 'verse'): Row => ({ key: newKey(), section, latn: '', orig: '', pron: '', tr: '', en: '' });
 
 const words = (t: string) => t.trim().split(/\s+/).filter(Boolean).length;
 const splitMid = (t: string): [string, string] => {
@@ -50,7 +54,7 @@ let rowSeq = 0;
 const newKey = () => `r${++rowSeq}`;
 const toRows = (lines: LyricLine[]): Row[] => lines.map((l) => ({
   key: l.id, id: l.id, section: l.section ?? 'verse',
-  orig: l.orig?.text ?? '', pron: l.pron?.text ?? '', tr: l.tr?.text ?? '', en: l.en?.text ?? '',
+  latn: l.latn?.text ?? '', orig: l.orig?.text ?? '', pron: l.pron?.text ?? '', tr: l.tr?.text ?? '', en: l.en?.text ?? '',
 }));
 
 export default function LyricsTab({ work }: { work: Work }) {
@@ -110,7 +114,7 @@ export default function LyricsTab({ work }: { work: Work }) {
 
       {versions.length === 0 ? (
         <Alert severity="info" action={canEdit ? <Button color="inherit" onClick={() => setNewOpen(true)}>Söz Ekle</Button> : undefined}>
-          Bu şarkının sözü henüz girilmedi. İlk söz sürümünü oluşturarak başlayın.
+          Bu şarkının sözü henüz girilmedi. Söz ekleyip dizeleri Latin ya da Kiril olarak yapıştırabilirsiniz.
         </Alert>
       ) : (
         <Paper variant="outlined" sx={{ p: 2 }}>
@@ -125,7 +129,8 @@ export default function LyricsTab({ work }: { work: Work }) {
             >
               {versions.map((v) => (
                 <MenuItem key={v.id} value={v.id}>
-                  {v.label}{v.workDefault ? ' (esas)' : ''} · {v.lines} satır{v.recordings ? ` · ${v.recordings} kayıt` : ''}
+                  {v.label}{v.workDefault ? ' (esas)' : ''} · {v.lines} satır · {SCRIPT_LABEL[v.baseScript] ?? v.baseScript}
+                  {v.recordings ? ` · ${v.recordings} kayıt` : ''}
                 </MenuItem>
               ))}
             </TextField>
@@ -240,6 +245,12 @@ function VersionEditor({ work, version, onSaved }: { work: Work; version: LyricV
   const { canEdit } = useMusicCaps();
   const [rows, setRows] = useState<Row[]>(() => toRows(version.lines));
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
+  const baseField = fieldOf(version.baseScript);
+  const otherField: Field = baseField === 'latn' ? 'orig' : 'latn';
+  // Görünen katmanlar: iki yazı hep açık; okunuş ve çeviriler doluysa ya da editör açarsa.
+  const [shown, setShown] = useState<Field[]>(() => FIELDS.filter((f) => f === 'latn' || f === 'orig'
+    || version.lines.some((l) => !!(f === 'tr' || f === 'en' ? l[f]?.text : l[f]?.text))));
+  const visible = FIELDS.filter((f) => shown.includes(f)).sort((a, b) => (a === baseField ? -1 : b === baseField ? 1 : 0));
   const [pasteOpen, setPasteOpen] = useState(false);
   const [exportAnchor, setExportAnchor] = useState<HTMLElement | null>(null);
   const original = useMemo(() => JSON.stringify(toRows(version.lines).map(({ key: _k, ...r }) => r)), [version.lines]);
@@ -255,7 +266,7 @@ function VersionEditor({ work, version, onSaved }: { work: Work; version: LyricV
 
   const save = useMutation({
     mutationFn: () => musicService.saveLyricLines(version.id, rows.map<LineInput>((r) => ({
-      id: r.id, section: r.section, orig: r.orig.trim() || null, pron: r.pron.trim() || null, tr: r.tr.trim() || null, en: r.en.trim() || null,
+      id: r.id, section: r.section, latn: r.latn.trim() || null, orig: r.orig.trim() || null, pron: r.pron.trim() || null, tr: r.tr.trim() || null, en: r.en.trim() || null,
     }))),
     onSuccess: (v) => { onSaved(v); enqueueSnackbar('Sözler kaydedildi', { variant: 'success' }); },
     onError: (e) => enqueueSnackbar(musicError(e), { variant: 'error' }),
@@ -263,6 +274,11 @@ function VersionEditor({ work, version, onSaved }: { work: Work; version: LyricV
   const approve = useMutation({
     mutationFn: ({ kind, lang, ok }: { kind: LayerKind; lang?: string; ok: boolean }) => musicService.approveLayerKind(version.id, kind, lang, ok),
     onSuccess: (v) => { onSaved(v); enqueueSnackbar('Onay durumu güncellendi', { variant: 'success' }); },
+    onError: (e) => enqueueSnackbar(musicError(e), { variant: 'error' }),
+  });
+  const setBase = useMutation({
+    mutationFn: (s: Script) => musicService.setLyricBaseScript(version.id, s),
+    onSuccess: (v) => { onSaved(v); enqueueSnackbar('Ana yazı değişti', { variant: 'success' }); },
     onError: (e) => enqueueSnackbar(musicError(e), { variant: 'error' }),
   });
   const approveOne = useMutation({
@@ -281,20 +297,21 @@ function VersionEditor({ work, version, onSaved }: { work: Work; version: LyricV
   });
   const add = (at: number, section?: string) => setRows((rs) => [
     ...rs.slice(0, at),
-    { key: newKey(), section: section ?? rs[at - 1]?.section ?? 'verse', orig: '', pron: '', tr: '', en: '' },
+    emptyRow(section ?? rs[at - 1]?.section ?? 'verse'),
     ...rs.slice(at),
   ]);
   const duplicateRow = (i: number) => setRows((rs) => {
     const src = rs[i];
-    const copy: Row = { key: newKey(), section: src.section, orig: src.orig, pron: src.pron, tr: src.tr, en: src.en };
+    const copy: Row = { ...src, key: newKey(), id: undefined };
     return [...rs.slice(0, i + 1), copy, ...rs.slice(i + 1)];
   });
   const splitRow = (i: number) => setRows((rs) => {
     const src = rs[i];
+    const [l1, l2] = splitMid(src.latn);
     const [o1, o2] = splitMid(src.orig);
     const [p1, p2] = splitMid(src.pron);
-    const first: Row = { ...src, orig: o1, pron: p1 };
-    const second: Row = { key: newKey(), section: src.section, orig: o2, pron: p2, tr: '', en: '' };
+    const first: Row = { ...src, latn: l1, orig: o1, pron: p1 };
+    const second: Row = { ...emptyRow(src.section), latn: l2, orig: o2, pron: p2 };
     return [...rs.slice(0, i), first, second, ...rs.slice(i + 1)];
   });
   const mergeWithNext = (i: number) => setRows((rs) => {
@@ -304,6 +321,7 @@ function VersionEditor({ work, version, onSaved }: { work: Work; version: LyricV
     const join = (x: string, y: string) => [x.trim(), y.trim()].filter(Boolean).join(' ');
     const merged: Row = {
       ...a,
+      latn: join(a.latn, b.latn),
       orig: join(a.orig, b.orig),
       pron: join(a.pron, b.pron),
       tr: join(a.tr, b.tr),
@@ -317,7 +335,7 @@ function VersionEditor({ work, version, onSaved }: { work: Work; version: LyricV
       const next = [...rs];
       lines.forEach((t, i) => {
         if (i < next.length) next[i] = { ...next[i], [field]: t };
-        else next.push({ key: newKey(), section: 'verse', orig: '', pron: '', tr: '', en: '', [field]: t });
+        else next.push({ ...emptyRow(), [field]: t });
       });
       return next;
     });
@@ -325,8 +343,11 @@ function VersionEditor({ work, version, onSaved }: { work: Work; version: LyricV
 
   const summary = (k: string) => version.layers.find((l) => layerKey(l.kind, l.lang) === k);
   const kindOf = (f: Field): { kind: LayerKind; lang?: string } => (f === 'tr' || f === 'en' ? { kind: 'trans', lang: f } : { kind: f });
-  const mismatches = rows.filter((r) => r.orig.trim() && r.pron.trim() && words(r.orig) !== words(r.pron)).length;
-  const baseSlug = work.slug || work.titleCyrl;
+  // Ana yazıyla kelime sayısı tutmayan öbür yazı ya da okunuş: o satırda kelime vurgusu satır vurgusuna düşer.
+  const mismatchOf = (r: Row) => ([otherField, 'pron'] as Field[])
+    .filter((f) => r[baseField].trim() && r[f].trim() && words(r[f]) !== words(r[baseField]));
+  const mismatches = rows.filter((r) => mismatchOf(r).length > 0).length;
+  const baseSlug = work.slug || work.title;
 
   return (
     <Stack spacing={2}>
@@ -337,12 +358,17 @@ function VersionEditor({ work, version, onSaved }: { work: Work; version: LyricV
             <Typography fontWeight={700}>{version.label}{version.workDefault ? ' (esas sürüm)' : ''}</Typography>
             <Typography variant="body2" color="text.secondary">
               Son değişiklik {fmtDateTime(version.updatedAt)}
-              {version.usedByRecordings.length
-                ? ` · ${version.usedByRecordings.length} kayıt bu sürümü kullanıyor; metin değişirse zamanlama yeniden önizleme ister.`
-                : ''}
+              {version.usedByRecordings.length ? ` · ${version.usedByRecordings.length} kayıt bu sürümü kullanıyor` : ''}
             </Typography>
           </Box>
-          <Stack direction="row" spacing={1} alignItems="center">
+          <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+            <Tooltip title="Kelime kelime zamanlama bu yazının kelimelerine göre yapılır. Değişirse zamanlama yeniden gözden geçirilmeli.">
+              <ToggleButtonGroup size="small" exclusive value={version.baseScript} disabled={!canEdit || dirty || setBase.isPending}
+                onChange={(_, v: Script | null) => v && v !== version.baseScript && setBase.mutate(v)}>
+                <ToggleButton value="latn">Ana Yazı: Latin</ToggleButton>
+                <ToggleButton value="cyrl">Kiril</ToggleButton>
+              </ToggleButtonGroup>
+            </Tooltip>
             <ToggleButtonGroup size="small" exclusive value={viewMode} onChange={(_, v) => v && setViewMode(v)}>
               <ToggleButton value="cards" aria-label="Stüdyo kartları"><ViewAgendaIcon fontSize="small" sx={{ mr: 0.5 }} />Stüdyo</ToggleButton>
               <ToggleButton value="table" aria-label="Tablo görünümü"><TableRowsIcon fontSize="small" sx={{ mr: 0.5 }} />Tablo</ToggleButton>
@@ -354,6 +380,9 @@ function VersionEditor({ work, version, onSaved }: { work: Work; version: LyricV
               <MenuItem onClick={() => { setExportAnchor(null); downloadTextFile(`${baseSlug}.csv`, exportLyricsCsv(version), 'text/csv;charset=utf-8'); }}>
                 CSV (Tüm katmanlar)
               </MenuItem>
+              <MenuItem onClick={() => { setExportAnchor(null); downloadTextFile(`${baseSlug}-latin.txt`, rows.map((r) => r.latn).filter(Boolean).join('\n')); }}>
+                Düz Metin (Latin)
+              </MenuItem>
               <MenuItem onClick={() => { setExportAnchor(null); downloadTextFile(`${baseSlug}-kiril.txt`, rows.map((r) => r.orig).filter(Boolean).join('\n')); }}>
                 Düz Metin (Kiril)
               </MenuItem>
@@ -364,7 +393,16 @@ function VersionEditor({ work, version, onSaved }: { work: Work; version: LyricV
           </Stack>
         </Stack>
 
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(4, 1fr)' }, gap: 1.5, mt: 2 }}>
+        <Stack direction={{ xs: 'column', md: 'row' }} spacing={1} alignItems={{ md: 'center' }} sx={{ mt: 2 }}>
+          <Typography variant="caption" color="text.secondary" sx={{ flexShrink: 0 }}>Gösterilen katmanlar:</Typography>
+          <ToggleButtonGroup size="small" value={shown} onChange={(_, v: Field[]) => setShown(v.length ? v : [baseField])}>
+            {FIELDS.map((f) => <ToggleButton key={f} value={f}>{LAYER_LABEL[f]}</ToggleButton>)}
+          </ToggleButtonGroup>
+        </Stack>
+        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 2 }}>
+          Gözden geçirme (isteğe bağlı, yayını durdurmaz)
+        </Typography>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(5, 1fr)' }, gap: 1.5, mt: 1 }}>
           {FIELDS.map((f) => {
             const s = summary(f);
             const { kind, lang } = kindOf(f);
@@ -374,7 +412,7 @@ function VersionEditor({ work, version, onSaved }: { work: Work; version: LyricV
                 <Stack direction="row" justifyContent="space-between" alignItems="baseline">
                   <Typography variant="body2" color="text.secondary">{LAYER_LABEL[f]}</Typography>
                   <Typography variant="body2" fontWeight={700} color={all ? 'success.main' : 'text.primary'}>
-                    {s?.filled ? `${s.approved}/${s.filled} onaylı` : 'Boş'}
+                    {s?.filled ? `${s.approved}/${s.filled}` : 'Boş'}
                   </Typography>
                 </Stack>
                 <LinearProgress variant="determinate" color={all ? 'success' : 'primary'}
@@ -382,20 +420,20 @@ function VersionEditor({ work, version, onSaved }: { work: Work; version: LyricV
                 {canEdit && s?.filled ? (
                   <Button size="small" sx={{ px: 0, minWidth: 0, mt: 0.5 }} disabled={approve.isPending || dirty}
                     onClick={() => approve.mutate({ kind, lang, ok: !all })}>
-                    {all ? 'Onayı Geri Al' : 'Tümünü Onayla'}
+                    {all ? 'İşareti Kaldır' : 'Tümünü İşaretle'}
                   </Button>
                 ) : null}
               </Box>
             );
           })}
         </Box>
-        {dirty ? <Typography variant="caption" color="warning.main" sx={{ display: 'block', mt: 1 }}>Onaylamadan önce değişiklikleri kaydedin.</Typography> : null}
+        {dirty ? <Typography variant="caption" color="warning.main" sx={{ display: 'block', mt: 1 }}>İşaretlemeden önce değişiklikleri kaydedin.</Typography> : null}
       </Paper>
 
-      {version.warnings.map((w) => <Alert key={w} severity="warning">{w}</Alert>)}
       {mismatches ? (
-        <Alert severity="warning">
-          {mismatches} satırda Türkçe okunuşun kelime sayısı Kiril metinle tutmuyor. Kelime bazlı karaoke zamanlama ve yayın için eşit olmalı.
+        <Alert severity="info">
+          {mismatches} satırda {LAYER_LABEL[otherField]} ya da okunuşun kelime sayısı ana yazıyla ({SCRIPT_LABEL[version.baseScript]}) aynı değil.
+          Yayını durdurmaz; o satırlarda {LAYER_LABEL[otherField]} metin kelime kelime değil satır satır vurgulanır.
         </Alert>
       ) : null}
 
@@ -403,12 +441,12 @@ function VersionEditor({ work, version, onSaved }: { work: Work; version: LyricV
       {rows.length === 0 ? (
         <Paper variant="outlined" sx={{ p: 4, textAlign: 'center' }}>
           <Typography color="text.secondary" sx={{ mb: 2 }}>
-            Henüz satır yok. Tek tek satır ekleyin, dizeleri toplu yapıştırın ya da LRC/TTML/CSV dosyasından aktarın.
+            Henüz satır yok. Dizeleri toplu yapıştırın (Latin ya da Kiril), tek tek satır ekleyin ya da LRC/TTML/CSV dosyasından aktarın.
           </Typography>
           {canEdit ? (
             <Stack direction="row" spacing={1} justifyContent="center">
-              <Button variant="contained" startIcon={<AddIcon />} onClick={() => add(0)}>İlk Satırı Ekle</Button>
-              <Button variant="outlined" onClick={() => setPasteOpen(true)}>Toplu Yapıştır</Button>
+              <Button variant="contained" onClick={() => setPasteOpen(true)}>Toplu Yapıştır</Button>
+              <Button variant="outlined" startIcon={<AddIcon />} onClick={() => add(0)}>İlk Satırı Ekle</Button>
             </Stack>
           ) : null}
         </Paper>
@@ -416,16 +454,16 @@ function VersionEditor({ work, version, onSaved }: { work: Work; version: LyricV
         <Stack spacing={1.5}>
           {rows.map((r, i) => {
             const server = r.id ? byId.get(r.id) : undefined;
-            const origCount = words(r.orig);
-            const pronCount = words(r.pron);
-            const bad = r.orig.trim() && r.pron.trim() && origCount !== pronCount;
-            const match = r.orig.trim() && r.pron.trim() && origCount === pronCount;
+            const baseCount = words(r[baseField]);
+            const off = mismatchOf(r);
+            const bad = off.length > 0;
+            const empty = !r.latn.trim() && !r.orig.trim();
 
             return (
               <Paper key={r.key} variant="outlined" sx={(t) => ({
                 p: 2,
                 borderLeft: 3,
-                borderLeftColor: bad ? 'error.main' : r.section === 'chorus' ? 'primary.main' : 'divider',
+                borderLeftColor: empty ? 'error.main' : bad ? 'warning.main' : r.section === 'chorus' ? 'primary.main' : 'divider',
                 bgcolor: r.section === 'chorus' ? alpha(t.palette.primary.main, 0.02) : 'background.paper',
               })}>
                 <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1.5 }} flexWrap="wrap" useFlexGap>
@@ -434,18 +472,20 @@ function VersionEditor({ work, version, onSaved }: { work: Work; version: LyricV
                     onChange={(e) => set(i, { section: e.target.value })} sx={{ minWidth: 130 }}>
                     {Object.entries(SECTION_LABEL).map(([k, v]) => <MenuItem key={k} value={k}>{v}</MenuItem>)}
                   </TextField>
-                  {r.orig.trim() ? (
+                  {r[baseField].trim() ? (
                     <Chip
                       size="small"
                       variant="outlined"
-                      color={bad ? 'error' : match ? 'success' : 'default'}
-                      label={bad ? `Kelime: Kiril ${origCount} ≠ Okunuş ${pronCount}` : `${origCount} kelime`}
+                      color={bad ? 'warning' : 'default'}
+                      label={bad
+                        ? `${SCRIPT_LABEL[version.baseScript]} ${baseCount} kelime, ${off.map((f) => `${LAYER_LABEL[f]} ${words(r[f])}`).join(', ')}`
+                        : `${baseCount} kelime`}
                     />
-                  ) : null}
+                  ) : empty ? <Chip size="small" color="error" variant="outlined" label="Latin ya da Kiril metin yazın" /> : null}
                   <Box sx={{ flex: 1 }} />
                   {canEdit ? (
                     <Stack direction="row" spacing={0.25}>
-                      <Tooltip title="Satırı ikiye böl"><IconButton size="small" disabled={origCount < 2} onClick={() => splitRow(i)}><CallSplitIcon fontSize="small" /></IconButton></Tooltip>
+                      <Tooltip title="Satırı ikiye böl"><IconButton size="small" disabled={baseCount < 2} onClick={() => splitRow(i)}><CallSplitIcon fontSize="small" /></IconButton></Tooltip>
                       <Tooltip title="Sonraki satırla birleştir"><IconButton size="small" disabled={i >= rows.length - 1} onClick={() => mergeWithNext(i)}><MergeIcon fontSize="small" /></IconButton></Tooltip>
                       <Tooltip title="Satırı çoğalt (nakarat vb.)"><IconButton size="small" onClick={() => duplicateRow(i)}><ContentCopyIcon fontSize="small" /></IconButton></Tooltip>
                       <Tooltip title="Yukarı taşı"><IconButton size="small" onClick={() => move(i, -1)} disabled={i === 0}><UpIcon fontSize="small" /></IconButton></Tooltip>
@@ -456,7 +496,7 @@ function VersionEditor({ work, version, onSaved }: { work: Work; version: LyricV
                 </Stack>
 
                 <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' } }}>
-                  {FIELDS.map((f) => {
+                  {visible.map((f) => {
                     const layer = server?.[f];
                     const unchanged = layer && layer.text === r[f];
                     const approved = unchanged && layer.status === 'approved';
@@ -467,16 +507,15 @@ function VersionEditor({ work, version, onSaved }: { work: Work; version: LyricV
                         fullWidth
                         multiline
                         minRows={1}
-                        label={LAYER_LABEL[f]}
+                        label={f === baseField ? `${LAYER_LABEL[f]} (ana yazı)` : LAYER_LABEL[f]}
                         value={r[f]}
                         disabled={!canEdit}
                         onChange={(e) => set(i, { [f]: e.target.value })}
-                        error={f === 'pron' && !!bad}
-                        helperText={f === 'pron' && bad ? `${pronCount} kelime, Kiril ${origCount}` : undefined}
-                        inputProps={{ style: f === 'orig' ? { fontSize: 16, fontWeight: 500 } : undefined }}
+                        helperText={off.includes(f) ? `${words(r[f])} kelime, ana yazı ${baseCount}` : undefined}
+                        inputProps={{ style: f === baseField ? { fontSize: 16, fontWeight: 500 } : undefined }}
                         InputProps={{
                           endAdornment: unchanged && canEdit ? (
-                            <Tooltip title={approved ? 'Onaylı; geri almak için tıklayın' : 'Bu katmanı onayla'}>
+                            <Tooltip title={approved ? 'Gözden geçirildi; kaldırmak için tıklayın' : 'Gözden geçirildi olarak işaretle (isteğe bağlı)'}>
                               <IconButton size="small" onClick={() => approveOne.mutate({ id: layer.id, ok: !approved })} disabled={dirty}>
                                 {approved ? <CheckIcon fontSize="small" color="success" /> : <PendingIcon fontSize="small" color="disabled" />}
                               </IconButton>
@@ -493,35 +532,34 @@ function VersionEditor({ work, version, onSaved }: { work: Work; version: LyricV
         </Stack>
       ) : (
         <Paper variant="outlined">
-          <Box sx={{ display: { xs: 'none', md: 'grid' }, gridTemplateColumns: '110px repeat(4, 1fr) 96px', gap: 1, px: 2, py: 1, borderBottom: 1, borderColor: 'divider' }}>
+          <Box sx={{ display: { xs: 'none', md: 'grid' }, gridTemplateColumns: `110px repeat(${visible.length}, 1fr) 96px`, gap: 1, px: 2, py: 1, borderBottom: 1, borderColor: 'divider' }}>
             <Typography variant="caption" color="text.secondary">Bölüm</Typography>
-            {FIELDS.map((f) => <Typography key={f} variant="caption" color="text.secondary">{LAYER_LABEL[f]}</Typography>)}
+            {visible.map((f) => <Typography key={f} variant="caption" color="text.secondary">{LAYER_LABEL[f]}</Typography>)}
             <span />
           </Box>
           {rows.map((r, i) => {
             const server = r.id ? byId.get(r.id) : undefined;
-            const bad = r.orig.trim() && r.pron.trim() && words(r.orig) !== words(r.pron);
+            const off = mismatchOf(r);
             return (
               <Box key={r.key} sx={{
-                display: 'grid', gridTemplateColumns: { xs: '1fr', md: '110px repeat(4, 1fr) 96px' }, gap: 1, px: 2, py: 1,
+                display: 'grid', gridTemplateColumns: { xs: '1fr', md: `110px repeat(${visible.length}, 1fr) 96px` }, gap: 1, px: 2, py: 1,
                 borderBottom: 1, borderColor: 'divider', alignItems: 'start',
               }}>
                 <TextField select size="small" value={r.section} disabled={!canEdit} onChange={(e) => set(i, { section: e.target.value })}>
                   {Object.entries(SECTION_LABEL).map(([k, v]) => <MenuItem key={k} value={k}>{v}</MenuItem>)}
                 </TextField>
-                {FIELDS.map((f) => {
+                {visible.map((f) => {
                   const layer = server?.[f];
                   const unchanged = layer && layer.text === r[f];
                   const approved = unchanged && layer.status === 'approved';
                   return (
                     <TextField key={f} size="small" multiline minRows={1} value={r[f]} disabled={!canEdit}
                       placeholder={LAYER_LABEL[f]} onChange={(e) => set(i, { [f]: e.target.value })}
-                      error={f === 'pron' && !!bad}
-                      helperText={f === 'pron' && bad ? `${words(r.pron)} kelime, Kiril ${words(r.orig)}` : undefined}
-                      inputProps={{ style: f === 'orig' ? { fontSize: 15 } : undefined }}
+                      helperText={off.includes(f) ? `${words(r[f])} kelime, ana yazı ${words(r[baseField])}` : undefined}
+                      inputProps={{ style: f === baseField ? { fontSize: 15 } : undefined }}
                       InputProps={{
                         endAdornment: unchanged && canEdit ? (
-                          <Tooltip title={approved ? 'Onaylı; geri almak için tıklayın' : 'Bu satırı onayla'}>
+                          <Tooltip title={approved ? 'Gözden geçirildi; kaldırmak için tıklayın' : 'Gözden geçirildi olarak işaretle (isteğe bağlı)'}>
                             <IconButton size="small" onClick={() => approveOne.mutate({ id: layer.id, ok: !approved })} disabled={dirty}>
                               {approved ? <CheckIcon fontSize="small" color="success" /> : <PendingIcon fontSize="small" color="disabled" />}
                             </IconButton>
@@ -557,7 +595,10 @@ function VersionEditor({ work, version, onSaved }: { work: Work; version: LyricV
       ) : null}
 
       <RecordingsUsing version={version} />
-      {pasteOpen ? <PasteDialog onClose={() => setPasteOpen(false)} onPaste={(f, t) => { paste(f, t); setPasteOpen(false); }} /> : null}
+      {pasteOpen ? (
+        <PasteDialog initial={baseField} onClose={() => setPasteOpen(false)}
+          onPaste={(f, t) => { paste(f, t); setShown((s) => (s.includes(f) ? s : [...s, f])); setPasteOpen(false); }} />
+      ) : null}
     </Stack>
   );
 }
@@ -570,7 +611,7 @@ function RecordingsUsing({ version }: { version: LyricVersion }) {
   if (!using.length) {
     return (
       <Alert severity="info">
-        Zamanlama Stüdyosunu açmak için <b>Kayıtlar & Ses</b> sekmesinden bir kayda bu söz sürümünü bağlayın.
+        Sözün sesle birlikte akması için (isteğe bağlı) <b>Kayıt & Ses</b> sekmesinden bir kayda bu söz sürümünü bağlayıp zamanlayın.
       </Alert>
     );
   }
@@ -593,8 +634,8 @@ function RecordingsUsing({ version }: { version: LyricVersion }) {
   );
 }
 
-function PasteDialog({ onClose, onPaste }: { onClose: () => void; onPaste: (f: Field, text: string) => void }) {
-  const [field, setField] = useState<Field>('orig');
+function PasteDialog({ initial, onClose, onPaste }: { initial: Field; onClose: () => void; onPaste: (f: Field, text: string) => void }) {
+  const [field, setField] = useState<Field>(initial);
   const [text, setText] = useState('');
   const count = text.split('\n').filter((l) => l.trim()).length;
   return (
@@ -623,8 +664,13 @@ function NewVersionDialog({ workId, basedOn, onClose, onCreated }: {
   const { enqueueSnackbar } = useSnackbar();
   const [label, setLabel] = useState(basedOn ? '' : 'Ana sürüm');
   const [copy, setCopy] = useState(!!basedOn);
+  const { data: settings } = useQuery({ queryKey: ['music', 'settings'], queryFn: musicService.settings, staleTime: 60_000 });
+  const [script, setScript] = useState<Script | null>(null);
+  const baseScript: Script = script ?? (copy && basedOn ? basedOn.baseScript : settings?.primaryScript ?? 'latn');
   const create = useMutation({
-    mutationFn: () => musicService.createLyricVersion(workId, { label: label.trim(), basedOnId: copy && basedOn ? basedOn.id : null }),
+    mutationFn: () => musicService.createLyricVersion(workId, {
+      label: label.trim(), basedOnId: copy && basedOn ? basedOn.id : null, baseScript,
+    }),
     onSuccess: onCreated,
     onError: (e) => enqueueSnackbar(musicError(e), { variant: 'error' }),
   });
@@ -635,6 +681,11 @@ function NewVersionDialog({ workId, basedOn, onClose, onCreated }: {
         <Stack spacing={2} sx={{ mt: 1 }}>
           <TextField autoFocus label="Sürüm adı" value={label} onChange={(e) => setLabel(e.target.value)}
             helperText="Örnek: Ana sürüm, Kabardey derlemesi, 1974 kaydı" />
+          <TextField select label="Ana yazı" value={baseScript} onChange={(e) => setScript(e.target.value as Script)}
+            helperText="Kelime kelime zamanlama bu yazıya göre yapılır. Öbür yazı da eklenebilir.">
+            <MenuItem value="latn">Latin</MenuItem>
+            <MenuItem value="cyrl">Kiril</MenuItem>
+          </TextField>
           {basedOn ? (
             <TextField select label="Başlangıç" value={copy ? 'copy' : 'empty'} onChange={(e) => setCopy(e.target.value === 'copy')}>
               <MenuItem value="copy">"{basedOn.label}" sürümünden kopyala</MenuItem>

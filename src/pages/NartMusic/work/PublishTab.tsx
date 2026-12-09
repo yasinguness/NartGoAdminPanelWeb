@@ -7,6 +7,7 @@ import {
   MenuItem, Paper, Stack, TextField, Typography,
 } from '@mui/material';
 import MissingIcon from '@mui/icons-material/RadioButtonUnchecked';
+import BlockIcon from '@mui/icons-material/Block';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import { ConfirmDialog } from '../../../components/Actions';
 import {
@@ -16,7 +17,8 @@ import { fmtDateTime, recordingLabel, RecordingStatusChip, useMusicCaps } from '
 
 /**
  * Yayın: her kaydın yayın şartları, yayına alma, tek tık kaldırma, önceki yayına dönüş; ayrıca yalnız söz yayını.
- * Karar hak sorumlusunda; şartları herkes görür.
+ * Yalnız gerçek engeller (ses yok, izin reddedildi, açık itiraz) yayını durdurur; kaynak, izin ve zamanlama
+ * isteğe bağlı eksik olarak altta listelenir.
  */
 export default function PublishTab({ work }: { work: Work }) {
   const { data: recordings = [] } = useQuery({ queryKey: ['music', 'recordings', work.id], queryFn: () => musicService.recordings(work.id) });
@@ -30,7 +32,10 @@ export default function PublishTab({ work }: { work: Work }) {
 
 /** Eksik şartın düzeltileceği yer: sekme ya da zamanlama editörü. */
 function fixTarget(code: string, recordingId?: string): { label: string; to: string } | null {
-  if (code === 'timing_not_previewed' && recordingId) return { label: 'Zamanlamayı Aç', to: `/music/recordings/${recordingId}/timing` };
+  if ((code === 'timing_not_previewed' || code === 'timing_missing') && recordingId) {
+    return { label: 'Zamanlamayı Aç', to: `/music/recordings/${recordingId}/timing` };
+  }
+  if (code === 'base_script_empty') return { label: 'Sözler', to: '?sekme=sozler' };
   if (code === 'audio_missing' || (code === 'lyrics_missing' && recordingId)) return { label: 'Kayıtlar', to: '?sekme=kayitlar' };
   if (code.startsWith('lyrics_') || code === 'pron_word_count') return { label: 'Sözler', to: '?sekme=sozler' };
   if (code.includes('rights') || code.endsWith('_scope') || code === 'lyric_source' || code === 'dispute_open') {
@@ -39,28 +44,49 @@ function fixTarget(code: string, recordingId?: string): { label: string; to: str
   return null;
 }
 
+function GateItems({ items, recordingId, blocking }: { items: GateCheck['missing']; recordingId?: string; blocking: boolean }) {
+  return (
+    <List dense disablePadding>
+      {items.map((m) => {
+        const fix = fixTarget(m.code, recordingId);
+        return (
+          <ListItem key={m.code + m.message} disableGutters
+            secondaryAction={fix ? (
+              <Button size="small" variant={blocking ? 'outlined' : 'text'} endIcon={<ArrowForwardIcon />} component={RouterLink} to={fix.to}>
+                {fix.label}
+              </Button>
+            ) : undefined}>
+            <ListItemIcon sx={{ minWidth: 28 }}>
+              {blocking ? <BlockIcon fontSize="small" color="error" /> : <MissingIcon fontSize="small" color="disabled" />}
+            </ListItemIcon>
+            <ListItemText primary={m.message} primaryTypographyProps={{ color: blocking ? 'text.primary' : 'text.secondary' }}
+              sx={{ pr: fix ? 14 : 0 }} />
+          </ListItem>
+        );
+      })}
+    </List>
+  );
+}
+
 function GateList({ check, recordingId }: { check?: GateCheck; recordingId?: string }) {
   if (!check) return null;
-  if (check.ok) return <Alert severity="success" sx={{ mt: 2 }}>Bütün yayın şartları tamam.</Alert>;
+  const warnings = check.warnings ?? [];
   return (
     <Box sx={{ mt: 2 }}>
-      <Typography variant="body2" fontWeight={600} sx={{ mb: 0.5 }}>Yayın için eksikler ({check.missing.length})</Typography>
-      <List dense disablePadding>
-        {check.missing.map((m) => {
-          const fix = fixTarget(m.code, recordingId);
-          return (
-            <ListItem key={m.code + m.message} disableGutters
-              secondaryAction={fix ? (
-                <Button size="small" variant="outlined" endIcon={<ArrowForwardIcon />} component={RouterLink} to={fix.to}>
-                  {fix.label}
-                </Button>
-              ) : undefined}>
-              <ListItemIcon sx={{ minWidth: 28 }}><MissingIcon fontSize="small" color="warning" /></ListItemIcon>
-              <ListItemText primary={m.message} sx={{ pr: fix ? 14 : 0 }} />
-            </ListItem>
-          );
-        })}
-      </List>
+      {check.ok ? (
+        <Alert severity="success">Yayına alınabilir.</Alert>
+      ) : (
+        <>
+          <Typography variant="body2" fontWeight={600} sx={{ mb: 0.5 }}>Yayını durduran ({check.missing.length})</Typography>
+          <GateItems items={check.missing} recordingId={recordingId} blocking />
+        </>
+      )}
+      {warnings.length ? (
+        <Box sx={{ mt: 1.5 }}>
+          <Typography variant="caption" color="text.secondary" fontWeight={600}>İsteğe bağlı, yayını durdurmaz</Typography>
+          <GateItems items={warnings} recordingId={recordingId} blocking={false} />
+        </Box>
+      ) : null}
     </Box>
   );
 }
@@ -193,7 +219,7 @@ function LyricsOnlyPublish({ work }: { work: Work }) {
         <Box>
           <Typography fontWeight={700}>Yalnız Söz Yayını</Typography>
           <Typography variant="body2" color="text.secondary">
-            Kaydı olmayan ya da sesi henüz izinli olmayan şarkının sözü okunabilir. Ses hakkı ve zamanlama aranmaz.
+            Sesi olmayan şarkının sözü de uygulamada okunabilir.
           </Typography>
         </Box>
         {canRights ? (

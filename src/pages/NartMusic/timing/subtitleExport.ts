@@ -33,7 +33,7 @@ export function exportTimingLrc(timing: Timing, marks: Marks, durationMs?: numbe
       const body = l.words.map((w, k) => `<${fmtLrcTime(m.words[k].s!)}>${w}`).join(' ');
       out.push(`${head}${body}`);
     } else {
-      out.push(`${head}${l.orig}`);
+      out.push(`${head}${l.text}`);
     }
     const end = lineEnd(marks, i, durationMs);
     const nextStart = marks.slice(i + 1).find((x) => x.start != null)?.start;
@@ -53,7 +53,7 @@ export function exportTimingSrt(timing: Timing, marks: Marks, durationMs?: numbe
     if (!m || m.start == null) return;
     const end = lineEnd(marks, i, durationMs);
     if (end == null || end <= m.start) return;
-    const text = includePron && l.pron ? `${l.orig}\n${l.pron}` : l.orig;
+    const text = includePron && l.pron ? `${l.text}\n${l.pron}` : l.text;
     blocks.push(`${seq++}\n${fmtSrtTime(m.start)} --> ${fmtSrtTime(end)}\n${text}`);
   });
   return blocks.join('\n\n');
@@ -80,14 +80,16 @@ export function exportTimingJson(
       section: l.section ?? 'verse',
       startMs,
       endMs,
-      orig: l.orig,
+      text: l.text,
+      latn: l.latn ?? null,
+      orig: l.orig ?? null,
       pron: l.pron ?? null,
       tr: vLine?.tr?.text ?? null,
       en: vLine?.en?.text ?? null,
       words: allWords
         ? l.words.map((w, k) => ({
           i: k,
-          orig: w,
+          text: w,
           pron: l.pronWords[k] ?? null,
           s: m.words[k].s!,
           e: wordEnd(marks, i, k, durationMs)!,
@@ -117,10 +119,13 @@ export function exportLyricsCsv(version: LyricVersion): string {
     const s = (v ?? '').replace(/"/g, '""');
     return /[;"\n\r]/.test(s) ? `"${s}"` : s;
   };
-  const header = 'kiril;okunus;tr;en;bolum';
-  const rows = version.lines.map((l) =>
-    [esc(l.orig?.text), esc(l.pron?.text), esc(l.tr?.text), esc(l.en?.text), esc(l.section ?? 'verse')].join(';'),
-  );
+  // "metin" sürümün ana yazısıdır; içe aktarmada bu sütun okunur, öbür yazı bilgi içindir.
+  const cyrl = version.baseScript === 'cyrl';
+  const header = `metin;${cyrl ? 'latin' : 'kiril'};okunus;tr;en;bolum`;
+  const rows = version.lines.map((l) => {
+    const [base, other] = cyrl ? [l.orig, l.latn] : [l.latn, l.orig];
+    return [esc(base?.text), esc(other?.text), esc(l.pron?.text), esc(l.tr?.text), esc(l.en?.text), esc(l.section ?? 'verse')].join(';');
+  });
   return [header, ...rows].join('\n');
 }
 

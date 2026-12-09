@@ -431,9 +431,9 @@ function CollectionSongs({ collection, canEdit }: { collection: MusicCollection;
       {canEdit ? (
         <Autocomplete<WorkSummary>
           size="small" sx={{ mb: 1.5 }} options={options} filterOptions={(x) => x}
-          getOptionLabel={(w) => w.titleCyrl} inputValue={q} onInputChange={(_, v) => setQ(v)} value={null}
+          getOptionLabel={(w) => w.title} inputValue={q} onInputChange={(_, v) => setQ(v)} value={null}
           onChange={(_, w) => {
-            if (w) setItems([...shown, { workId: w.id, title: w.titleCyrl, status: w.status, sort: shown.length }]);
+            if (w) setItems([...shown, { workId: w.id, title: w.title, status: w.status, sort: shown.length }]);
             setQ('');
           }}
           renderInput={(p) => <TextField {...p} label="Şarkı ekle" placeholder="Şarkı adı yazın" />}

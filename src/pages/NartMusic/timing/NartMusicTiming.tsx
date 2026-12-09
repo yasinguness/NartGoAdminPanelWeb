@@ -345,7 +345,7 @@ export default function NartMusicTiming() {
   };
 
   const previewLines: PreviewLine[] = useMemo(() => (timing?.lines ?? []).map((l) => ({
-    orig: l.orig, pron: l.pron, words: l.words, pronWords: l.pronWords,
+    orig: l.text, pron: l.pron, words: l.words, pronWords: l.pronWords,
     tr: version?.lines.find((v) => v.id === l.lineId)?.tr?.text,
   })), [timing, version]);
 
@@ -353,7 +353,7 @@ export default function NartMusicTiming() {
     return <PageContainer><Alert severity="error">{musicError(timingError, 'Zamanlama açılamadı')}</Alert></PageContainer>;
   }
 
-  const title = work?.titleCyrl ?? '';
+  const title = work?.title ?? '';
   const baseFile = work?.slug || id;
   const activeTimedLine = timing?.lines[safeLine];
   const activeMark = marks[safeLine];
@@ -504,7 +504,7 @@ export default function NartMusicTiming() {
                   <Typography variant="caption" color="text.secondary">
                     Seçili satır #{safeLine + 1}{sel.word != null ? ` · Kelime #${sel.word + 1}: "${activeTimedLine.words[sel.word] ?? ''}"` : ''}
                   </Typography>
-                  <Typography variant="h6" sx={{ fontWeight: 700, lineHeight: 1.3 }}>{activeTimedLine.orig}</Typography>
+                  <Typography variant="h6" sx={{ fontWeight: 700, lineHeight: 1.3 }}>{activeTimedLine.text}</Typography>
                   {activeTimedLine.pron ? (
                     <Typography variant="body2" color="text.secondary">{activeTimedLine.pron}</Typography>
                   ) : null}

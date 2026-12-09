@@ -13,12 +13,13 @@ import {
   type CreditRole, type Person, type Title, type Work, type WorkInput,
 } from '../../../services/musicService';
 import { useDictionaries, useMusicCaps } from '../musicUi';
+import WorkVisualsCard from './WorkVisualsCard';
 
 const titleOf = (titles: Title[], script: Title['script']) => titles.find((t) => t.script === script && t.canonical)?.text ?? '';
 const alternates = (titles: Title[], script: Title['script']) =>
   titles.filter((t) => t.script === script && !t.canonical).map((t) => t.text).join('\n');
 
-/** Bilgi: halk, lehçe, başlıklar, tür, bağlam, hikâye ve emek verenler. */
+/** Bilgi: başlıklar, görseller, halk, lehçe, tür, bağlam, hikâye ve emek verenler. Yalnız başlık ve halk zorunlu. */
 export default function WorkInfoTab({ work }: { work: Work }) {
   const qc = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
@@ -26,7 +27,7 @@ export default function WorkInfoTab({ work }: { work: Work }) {
   const { data: dict } = useDictionaries();
 
   const [f, setF] = useState(() => ({
-    titleCyrl: work.titleCyrl, titleLatn: titleOf(work.titles, 'latn'), titlePron: titleOf(work.titles, 'pron_tr'),
+    titleCyrl: work.titleCyrl ?? '', titleLatn: titleOf(work.titles, 'latn'), titlePron: titleOf(work.titles, 'pron_tr'),
     altCyrl: alternates(work.titles, 'cyrl'), altLatn: alternates(work.titles, 'latn'),
     ethnosCode: work.ethnosCode, dialectCode: work.dialectCode ?? '', subdialect: work.subdialect ?? '',
     genres: work.genres, region: work.region ?? '', era: work.era ?? '', context: work.context ?? '',
@@ -44,7 +45,7 @@ export default function WorkInfoTab({ work }: { work: Work }) {
       f.altCyrl.split('\n').map((s) => s.trim()).filter(Boolean).forEach((text) => titles.push({ script: 'cyrl', text, canonical: false }));
       f.altLatn.split('\n').map((s) => s.trim()).filter(Boolean).forEach((text) => titles.push({ script: 'latn', text, canonical: false }));
       const input: WorkInput = {
-        titleCyrl: f.titleCyrl.trim(), ethnosCode: f.ethnosCode, dialectCode: f.dialectCode || null, subdialect: f.subdialect || null,
+        titleCyrl: f.titleCyrl.trim() || null, ethnosCode: f.ethnosCode, dialectCode: f.dialectCode || null, subdialect: f.subdialect || null,
         genres: f.genres, region: f.region || null, era: f.era || null, context: f.context || null, isTraditional: f.isTraditional,
         infoCertainty: f.infoCertainty, storyTr: f.storyTr || null, storyEn: f.storyEn || null, titles,
       };
@@ -67,11 +68,14 @@ export default function WorkInfoTab({ work }: { work: Work }) {
   return (
     <Stack spacing={3}>
       <Paper variant="outlined" sx={{ p: 3 }}>
-        <Typography variant="subtitle1" fontWeight={700} sx={{ mb: 2 }}>Başlıklar</Typography>
+        <Typography variant="subtitle1" fontWeight={700}>Başlıklar</Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+          Latin ya da Kiril başlıktan biri yeter. Uygulamada hangisinin önce görüneceği Erişim ve Ayarlar sayfasından seçilir.
+        </Typography>
         <Box sx={grid3}>
-          <TextField label="Kiril" value={f.titleCyrl} onChange={(e) => set('titleCyrl', e.target.value)} required disabled={ro} />
-          <TextField label="Latin harfle" helperText="Aramada ve bağlantı adresinde kullanılır" value={f.titleLatn} onChange={(e) => set('titleLatn', e.target.value)} disabled={ro} />
-          <TextField label="Türkçe okunuşu" value={f.titlePron} onChange={(e) => set('titlePron', e.target.value)} disabled={ro} />
+          <TextField label="Latin harfle" helperText="Aramada ve bağlantı adresinde de kullanılır" value={f.titleLatn} onChange={(e) => set('titleLatn', e.target.value)} disabled={ro} />
+          <TextField label="Kiril" value={f.titleCyrl} onChange={(e) => set('titleCyrl', e.target.value)} disabled={ro} />
+          <TextField label="Türkçe okunuşu (isteğe bağlı)" value={f.titlePron} onChange={(e) => set('titlePron', e.target.value)} disabled={ro} />
         </Box>
         <Box sx={{ ...grid2, mt: 2 }}>
           <TextField label="Başka Kiril yazımları" helperText="Her satıra bir yazım; aramada bulunur" multiline minRows={2}
@@ -80,6 +84,8 @@ export default function WorkInfoTab({ work }: { work: Work }) {
             value={f.altLatn} onChange={(e) => set('altLatn', e.target.value)} disabled={ro} />
         </Box>
       </Paper>
+
+      <WorkVisualsCard work={work} />
 
       <Paper variant="outlined" sx={{ p: 3 }}>
         <Typography variant="subtitle1" fontWeight={700} sx={{ mb: 2 }}>Köken, Tür ve Bağlam</Typography>
@@ -119,7 +125,7 @@ export default function WorkInfoTab({ work }: { work: Work }) {
       {canEdit ? (
         <Stack direction="row" spacing={2} alignItems="center"
           sx={dirty ? { position: 'sticky', bottom: 0, zIndex: 2, bgcolor: 'background.default', py: 1.5, px: 1, borderTop: 1, borderColor: 'divider' } : undefined}>
-          <Button variant="contained" disabled={!dirty || !f.titleCyrl.trim() || save.isPending} onClick={() => save.mutate()}>Bilgileri Kaydet</Button>
+          <Button variant="contained" disabled={!dirty || (!f.titleCyrl.trim() && !f.titleLatn.trim()) || save.isPending} onClick={() => save.mutate()}>Bilgileri Kaydet</Button>
           {dirty ? (
             <>
               <Chip size="small" color="warning" variant="outlined" label="Kaydedilmemiş bilgi değişikliği" />
@@ -189,7 +195,7 @@ export function CreditsEditor({ subject, subjectId, credits }: {
     <Paper variant="outlined" sx={{ p: 3 }}>
       <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }} flexWrap="wrap" gap={1}>
         <Box>
-          <Typography variant="subtitle1" fontWeight={700}>Emek Verenler</Typography>
+          <Typography variant="subtitle1" fontWeight={700}>Emek Verenler (İsteğe Bağlı)</Typography>
           <Typography variant="caption" color="text.secondary">
             Biyografi veya Kiril/Latin ad eklemek için{' '}
             <Link component={RouterLink} to="/music/persons">Sanatçılar</Link> sayfasını kullanabilirsiniz.

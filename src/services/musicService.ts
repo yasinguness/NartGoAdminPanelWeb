@@ -26,26 +26,35 @@ export interface Dictionaries { ethnos: DictItem[]; dialects: DictItem[]; genres
 export type WorkStatus = 'draft' | 'published' | 'unpublished' | 'archived';
 export type TitleScript = 'cyrl' | 'latn' | 'pron_tr';
 
+/** Uygulamada ve panelde önce gösterilen yazı (söz ve başlık). */
+export type Script = 'latn' | 'cyrl';
+export const SCRIPT_LABEL: Record<Script, string> = { latn: 'Latin', cyrl: 'Kiril' };
+
+/** `title`: ayardaki yazıya göre gösterilen başlık (Latin önce, yoksa Kiril). */
 export interface WorkSummary {
-  id: string; slug: string; titleCyrl: string; ethnosCode: string; status: WorkStatus; genres: string[];
-  recordings: number; publishedRecordings: number; hasAudio: boolean; audioRightsOk: boolean; lyricsPublished: boolean;
-  updatedAt: string;
+  id: string; slug: string; title: string; titleCyrl?: string; titleLatn?: string; ethnosCode: string; status: WorkStatus;
+  genres: string[]; recordings: number; publishedRecordings: number; hasAudio: boolean; audioRightsOk: boolean;
+  lyricsPublished: boolean; coverId?: string; coverUrl?: string; updatedAt: string;
 }
+
+/** Şarkı kapağı (liste ve oynatıcı) ve arka plan (oynatıcı ve söz ekranı); bağlantılar süreli imzalı. */
+export interface WorkVisuals { coverId?: string; coverUrl?: string; backgroundId?: string; backgroundUrl?: string }
 
 export interface Title { script: TitleScript; text: string; canonical: boolean }
 export interface Credit { personId: string; displayName: string; role: CreditRole; sort: number }
 export type CreditRole = 'ozan' | 'derleyen' | 'icraci' | 'cevirmen' | 'danisman' | 'zamanlayici' | 'duzenleyen';
 
 export interface Work {
-  id: string; slug: string; titleCyrl: string; ethnosCode: string; languageCode: string; dialectCode?: string;
+  id: string; slug: string; title: string; titleCyrl?: string; titleLatn?: string; visuals?: WorkVisuals; ethnosCode: string; languageCode: string; dialectCode?: string;
   subdialect?: string; storyTr?: string; storyEn?: string; heritageVillageId?: string; region?: string; era?: string;
   context?: string; isTraditional: boolean; infoCertainty: 'certain' | 'probable' | 'uncertain'; status: WorkStatus;
   lyricVersionId?: string; lyricsContentVersion: number; lyricsPublishedAt?: string; genres: string[]; titles: Title[];
   credits: Credit[]; createdAt: string; updatedAt: string;
 }
 
+/** Başlık: Kiril (`titleCyrl`) ya da `titles` içindeki esas Latin başlıktan en az biri. */
 export interface WorkInput {
-  titleCyrl: string; ethnosCode: string; dialectCode?: string | null; subdialect?: string | null;
+  titleCyrl?: string | null; ethnosCode: string; dialectCode?: string | null; subdialect?: string | null;
   storyTr?: string | null; storyEn?: string | null; region?: string | null; era?: string | null; context?: string | null;
   isTraditional?: boolean; infoCertainty?: string; genres?: string[]; titles?: Title[];
 }
@@ -113,7 +122,8 @@ export interface RightsAttention {
 }
 
 export interface GateMissing { code: string; message: string }
-export interface GateCheck { ok: boolean; missing: GateMissing[] }
+/** `missing` yayını durdurur; `warnings` isteğe bağlı eksiklerdir, yayını durdurmaz. */
+export interface GateCheck { ok: boolean; missing: GateMissing[]; warnings?: GateMissing[] }
 export interface Publication {
   subjectType: 'recording' | 'work'; subjectId: string; status: string; version: number;
   history: { version: number; publishedBy: string; publishedAt: string; current: boolean }[];
@@ -124,30 +134,40 @@ export interface AuditEntry {
 }
 
 // ── söz ve zamanlama (Teslimat 3) ──
-export type LayerKind = 'orig' | 'pron' | 'trans';
+/** `latn` Latin harfli söz, `orig` Kiril, `pron` Türkçe okunuş, `trans` çeviri. */
+export type LayerKind = 'latn' | 'orig' | 'pron' | 'trans';
 export type LayerStatus = 'draft' | 'approved';
 export interface LyricLayer {
   id: string; kind: LayerKind; lang?: string; text: string; wordCount: number; status: LayerStatus; approvedBy?: string; approvedAt?: string;
 }
-export interface LyricLine { id: string; seq: number; section?: string; orig?: LyricLayer; pron?: LyricLayer; tr?: LyricLayer; en?: LyricLayer }
+export interface LyricLine {
+  id: string; seq: number; section?: string; latn?: LyricLayer; orig?: LyricLayer; pron?: LyricLayer; tr?: LyricLayer; en?: LyricLayer;
+}
 export interface LayerSummary { kind: LayerKind; lang?: string; filled: number; approved: number }
 export interface LyricVersion {
   id: string; workId: string; label: string; status: string; basedOnId?: string; workDefault: boolean;
   usedByRecordings: string[]; lines: LyricLine[]; layers: LayerSummary[]; warnings: string[]; updatedAt: string;
+  /** Ana yazı: kelime zamanlaması bu yazının kelimelerine bağlı. */
+  baseScript: Script;
 }
-export interface LyricVersionSummary { id: string; label: string; status: string; lines: number; workDefault: boolean; recordings: number; updatedAt: string }
-export interface LineInput { id?: string; section?: string | null; orig?: string | null; pron?: string | null; tr?: string | null; en?: string | null }
+export interface LyricVersionSummary {
+  id: string; label: string; status: string; lines: number; workDefault: boolean; recordings: number; updatedAt: string; baseScript: Script;
+}
+export interface LineInput {
+  id?: string; section?: string | null; latn?: string | null; orig?: string | null; pron?: string | null; tr?: string | null; en?: string | null;
+}
 export interface PendingLayers { workId: string; workTitle: string; versionId: string; versionLabel: string; kind: LayerKind; lang?: string; pending: number; total: number }
 
 export interface WordTime { i: number; s: number; e: number }
+/** `text` ve `words`: ana yazının metni ve kelimeleri; `orig` Kiril, `latn` Latin metin. */
 export interface TimedLine {
-  lineId: string; seq: number; section?: string; orig: string; pron?: string; words: string[]; pronWords: string[];
-  startMs?: number; endMs?: number; wordTimes?: WordTime[];
+  lineId: string; seq: number; section?: string; text: string; orig?: string; latn?: string; pron?: string; words: string[];
+  pronWords: string[]; startMs?: number; endMs?: number; wordTimes?: WordTime[];
 }
 export type SyncLevel = 'none' | 'line' | 'word';
 export interface Timing {
   recordingId: string; lyricVersionId: string; durationMs?: number; sync: SyncLevel; status: 'draft' | 'previewed';
-  lockVersion: number; previewedBy?: string; previewedAt?: string; lines: TimedLine[]; warnings: string[];
+  lockVersion: number; previewedBy?: string; previewedAt?: string; lines: TimedLine[]; warnings: string[]; baseScript: Script;
 }
 export interface LineTimingInput { lineId: string; startMs: number; endMs: number; words: WordTime[] }
 
@@ -256,6 +276,12 @@ export const musicService = {
   },
   async archiveWork(id: string, archived: boolean): Promise<Work> {
     return unwrap(await api.post(`${A}/works/${id}/archive`, null, { params: { archived } }));
+  },
+  async setWorkVisuals(id: string, input: { coverAssetId: string | null; backgroundAssetId: string | null }): Promise<Work> {
+    return unwrap(await api.put(`${A}/works/${id}/visuals`, input));
+  },
+  async workPreview(id: string, recordingId?: string): Promise<WorkPreview> {
+    return unwrap(await api.get(`${A}/works/${id}/preview`, { params: recordingId ? { recordingId } : undefined }));
   },
   async setWorkCredits(id: string, credits: { personId: string; role: CreditRole }[]): Promise<Credit[]> {
     return unwrap(await api.put(`${A}/works/${id}/credits`, credits));
@@ -371,8 +397,11 @@ export const musicService = {
   async lyricVersion(id: string): Promise<LyricVersion> {
     return unwrap(await api.get(`${A}/lyric-versions/${id}`));
   },
-  async createLyricVersion(workId: string, input: { label: string; basedOnId?: string | null }): Promise<LyricVersion> {
+  async createLyricVersion(workId: string, input: { label: string; basedOnId?: string | null; baseScript?: Script }): Promise<LyricVersion> {
     return unwrap(await api.post(`${A}/works/${workId}/lyric-versions`, input));
+  },
+  async setLyricBaseScript(id: string, baseScript: Script): Promise<LyricVersion> {
+    return unwrap(await api.put(`${A}/lyric-versions/${id}/base-script`, { baseScript }));
   },
   async renameLyricVersion(id: string, label: string): Promise<LyricVersion> {
     return unwrap(await api.put(`${A}/lyric-versions/${id}`, { label }));
@@ -470,6 +499,12 @@ export const musicService = {
   async access(): Promise<MusicAccessState> {
     return unwrap(await api.get(`${A}/access`));
   },
+  async settings(): Promise<MusicSettings> {
+    return unwrap(await api.get(`${A}/settings`));
+  },
+  async setSettings(input: MusicSettings): Promise<MusicSettings> {
+    return unwrap(await api.put(`${A}/settings`, input));
+  },
   async setAccessMode(mode: AccessMode): Promise<{ mode: AccessMode }> {
     return unwrap(await api.put(`${A}/access`, { mode }));
   },
@@ -483,6 +518,20 @@ export const musicService = {
     return unwrap(await api.get(`${A}/plays`, { params: { days } }));
   },
 };
+
+/** Telefon önizlemesi: taslaktan derlenmiş söz (yayındakiyle aynı biçim) ve kısa süreli imzalı ses. */
+export interface PreviewWord { s: number; e: number; latn?: string; orig?: string; pron?: string }
+export interface PreviewLine {
+  id: string; section?: string; startMs?: number; endMs?: number; latn?: string; orig?: string; pron?: string; tr?: string; en?: string;
+  words?: PreviewWord[];
+}
+export interface PreviewLyrics { sync: SyncLevel; baseScript: Script; scripts: string[]; translations: string[]; lines: PreviewLine[]; durationMs?: number }
+export interface WorkPreview {
+  work: { id: string; title: string; titleCyrl?: string; titleLatn?: string; ethnosCode: string; storyTr?: string; credits: Credit[]; visuals: WorkVisuals };
+  recordings: { id: string; kind: 'original' | 'instrumental'; titleNote?: string; year?: number; hasAudio: boolean }[];
+  recordingId?: string; audioUrl?: string; lyrics?: PreviewLyrics;
+}
+export interface MusicSettings { primaryScript: Script }
 
 export type AccessMode = 'pilot' | 'open';
 export interface PilotMember { userId: string; displayName?: string; note?: string; addedBy?: string; addedAt?: string }
@@ -536,7 +585,9 @@ export const fmtDuration = (ms?: number) => {
 };
 
 export const SECTION_LABEL: Record<string, string> = { verse: 'Kıta', chorus: 'Nakarat', bridge: 'Köprü', spoken: 'Konuşma' };
-export const LAYER_LABEL: Record<string, string> = { orig: 'Kiril (asıl)', pron: 'Türkçe okunuş', tr: 'Türkçe çeviri', en: 'İngilizce çeviri' };
+export const LAYER_LABEL: Record<string, string> = {
+  latn: 'Latin harfle', orig: 'Kiril', pron: 'Türkçe okunuş', tr: 'Türkçe çeviri', en: 'İngilizce çeviri',
+};
 export const layerKey = (kind: LayerKind, lang?: string) => (kind === 'trans' ? (lang ?? 'tr') : kind);
 /** 83450 → "1:23.45" (dakika:saniye.salise). Boşsa boş metin. */
 export const fmtMs = (ms?: number | null) => {

@@ -1,12 +1,12 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import {
-  Alert, Box, Button, Paper, Skeleton, Stack, Tab, Tabs, Tooltip, Typography, alpha,
+  Alert, Box, Button, Chip, Paper, Skeleton, Stack, Tab, Tabs, Tooltip, Typography, alpha,
 } from '@mui/material';
+import PhoneIphoneIcon from '@mui/icons-material/PhoneIphone';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
-import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import RadioButtonUncheckedIcon from '@mui/icons-material/RadioButtonUnchecked';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import { PageContainer, PageHeader } from '../../components/Page';
@@ -19,14 +19,19 @@ import LyricsTab from './work/LyricsTab';
 import SourcesRightsTab from './work/SourcesRightsTab';
 import PublishTab from './work/PublishTab';
 import HistoryTab from './work/HistoryTab';
+import PreviewTab from './work/PreviewTab';
 
-/** NartMusic › Şarkı düzenleme. Sekmeler + üstte Yayın Hazırlık Çubuğu (adım adım yönlendirme). */
+/**
+ * NartMusic › Şarkı düzenleme. Üstte yayın hazırlığı: üç zorunlu adım (söz ya da ses, önizleme, yayın) ve
+ * isteğe bağlı eksikler. Kaynak, izin, kişiler, zamanlama ve görseller yayını durdurmaz (Teslimat 7).
+ */
 const TABS = [
-  { key: 'bilgi', label: 'Bilgi & Kişiler' },
-  { key: 'sozler', label: 'Sözler Stüdyosu' },
-  { key: 'kayitlar', label: 'Kayıtlar & Ses' },
-  { key: 'kaynak', label: 'Kaynak ve Hak' },
+  { key: 'bilgi', label: 'Bilgi & Görseller' },
+  { key: 'sozler', label: 'Sözler' },
+  { key: 'kayitlar', label: 'Kayıt & Ses' },
+  { key: 'onizleme', label: 'Telefon Önizlemesi' },
   { key: 'yayin', label: 'Yayın' },
+  { key: 'kaynak', label: 'Kaynak ve İzin' },
   { key: 'gecmis', label: 'Geçmiş' },
 ] as const;
 
@@ -65,18 +70,21 @@ export default function NartMusicWorkEdit() {
   return (
     <PageContainer>
       <PageHeader
-        title={work?.titleCyrl ?? ''}
+        title={work?.title ?? ''}
         subtitle={work ? [
-          work.titles.find((t) => t.script === 'latn' && t.canonical)?.text,
+          work.title === work.titleLatn ? work.titleCyrl : work.titleLatn,
           work.titles.find((t) => t.script === 'pron_tr' && t.canonical)?.text,
           dict?.ethnos.find((e) => e.code === work.ethnosCode)?.name_tr,
           dict?.dialects.find((d) => d.code === work.dialectCode)?.name_tr,
         ].filter(Boolean).join(' · ') : undefined}
         loading={isLoading}
-        breadcrumbs={[{ label: 'NartMusic', href: '/music' }, { label: 'Şarkılar', href: '/music/works' }, { label: work?.titleCyrl ?? '' }]}
+        breadcrumbs={[{ label: 'NartMusic', href: '/music' }, { label: 'Şarkılar', href: '/music/works' }, { label: work?.title ?? '' }]}
         actions={work ? (
           <Stack direction="row" spacing={1} alignItems="center">
             <WorkStatusChip status={work.status} />
+            <Button startIcon={<PhoneIphoneIcon />} onClick={() => setParams({ sekme: 'onizleme' }, { replace: true })}>
+              Önizle
+            </Button>
             {canEdit && work.status === 'draft' ? (
               <Button color="error" disabled={remove.isPending} onClick={() => setConfirmDelete(true)}>
                 Sil
@@ -113,6 +121,7 @@ export default function NartMusicWorkEdit() {
           {tab === 'sozler' && <LyricsTab work={work} />}
           {tab === 'kayitlar' && <RecordingsTab work={work} />}
           {tab === 'kaynak' && <SourcesRightsTab work={work} />}
+          {tab === 'onizleme' && <PreviewTab work={work} />}
           {tab === 'yayin' && <PublishTab work={work} />}
           {tab === 'gecmis' && <HistoryTab workId={work.id} />}
         </>
@@ -133,8 +142,8 @@ export default function NartMusicWorkEdit() {
 }
 
 /**
- * Yayın Hazırlık Çubuğu: şarkıyı yayına almak için hangi adımın tamamlandığını,
- * hangisinin eksik olduğunu ve nereden yapılacağını tek bakışta gösterir.
+ * Yayın hazırlığı: zorunlu adımlar (söz ya da ses, önizleme, yayın) numaralı; isteğe bağlı olanlar altta küçük
+ * çiplerle. İsteğe bağlı eksik yayını durdurmaz, yalnız tamamlanınca işaretlenir.
  */
 function WorkReadinessBar({ work, activeTab, onSelectTab, onOpenTiming }: {
   work: Work;
@@ -173,87 +182,67 @@ function WorkReadinessBar({ work, activeTab, onSelectTab, onOpenTiming }: {
   const defaultVersion = versions.find((v) => v.workDefault) ?? versions[0];
   const hasLyrics = !!defaultVersion && defaultVersion.lines > 0;
   const readyAudioCount = recordings.filter((r) => r.originalStatus === 'ready').length;
-  const usableRightsCount = rights.filter((r) => r.usable).length;
   const publishedRecs = recordings.filter((r) => r.status === 'published').length;
+  const live = publishedRecs > 0 || !!work.lyricsPublishedAt;
+  const timed = !!timing && timing.lines.some((l) => l.startMs != null);
 
-  const steps = [
-    {
-      key: 'bilgi',
-      num: 1,
-      label: 'Bilgi & Kişiler',
-      detail: work.credits.length ? `${work.credits.length} emek veren` : 'Kişi eklenmedi',
-      state: work.credits.length > 0 ? 'done' : 'warn',
-      onClick: () => onSelectTab('bilgi'),
-      tip: 'Başlık, halk, hikâye ve emek verenleri düzenleyin',
-    },
+  const steps: { key: string; num: number; label: string; detail: string; state: 'done' | 'todo'; onClick: () => void; tip: string }[] = [
     {
       key: 'sozler',
-      num: 2,
-      label: 'Sözler',
+      num: 1,
+      label: 'Söz',
       detail: hasLyrics ? `${defaultVersion.lines} satır` : 'Söz girilmedi',
       state: hasLyrics ? 'done' : 'todo',
       onClick: () => onSelectTab('sozler'),
-      tip: 'Söz sürümü ekleyin, katmanları yazın ve onaylayın',
+      tip: 'Sözleri yapıştırın: Latin, Kiril ya da ikisi',
     },
     {
       key: 'kayitlar',
-      num: 3,
-      label: 'Kayıt & Ses',
-      detail: readyAudioCount ? `${readyAudioCount} ses hazır` : recordings.length ? `${recordings.length} kayıt (ses bekliyor)` : 'Kayıt yok',
-      state: readyAudioCount > 0 ? 'done' : recordings.length > 0 ? 'warn' : 'todo',
+      num: 2,
+      label: 'Ses',
+      detail: readyAudioCount ? `${readyAudioCount} ses hazır` : recordings.length ? 'Ses işleniyor ya da bekliyor' : 'Yalnız söz de yayınlanabilir',
+      state: readyAudioCount > 0 ? 'done' : 'todo',
       onClick: () => onSelectTab('kayitlar'),
-      tip: 'Ses kaydı ekleyin ve ses dosyasını yükleyin',
+      tip: 'Ses dosyasını yükleyin; sessiz şarkının yalnız sözü de yayınlanabilir',
     },
     {
-      key: 'timing',
-      num: 4,
-      label: 'Zamanlama',
-      detail: !canCheckTiming
-        ? 'Ses + söz bekleniyor'
-        : timing?.status === 'previewed'
-          ? `Önizlendi (${timing.sync === 'word' ? 'kelime' : 'satır'})`
-          : 'Senkron bekliyor',
-      state: !canCheckTiming ? 'todo' : timing?.status === 'previewed' ? 'done' : 'warn',
-      onClick: () => (canCheckTiming && primaryRec ? onOpenTiming(primaryRec.id) : onSelectTab('kayitlar')),
-      tip: canCheckTiming ? 'Zamanlama Stüdyosunu aç' : 'Önce bir kayda ses yükleyip söz sürümü bağlayın',
-    },
-    {
-      key: 'kaynak',
-      num: 5,
-      label: 'Kaynak & Hak',
-      detail: `${sources.length} kaynak · ${usableRightsCount} geçerli hak`,
-      state: sources.length > 0 && usableRightsCount > 0 ? 'done' : (sources.length > 0 || usableRightsCount > 0) ? 'warn' : 'todo',
-      onClick: () => onSelectTab('kaynak'),
-      tip: 'Kaynak bağlayın ve ses/söz hak kayıtlarını girin',
+      key: 'onizleme',
+      num: 3,
+      label: 'Önizle',
+      detail: 'Telefonda nasıl görünür',
+      state: hasLyrics || readyAudioCount > 0 ? 'done' : 'todo',
+      onClick: () => onSelectTab('onizleme'),
+      tip: 'Yayından önce uygulamadaki görünümü deneyin',
     },
     {
       key: 'yayin',
-      num: 6,
+      num: 4,
       label: 'Yayın',
-      detail: publishedRecs > 0 ? `${publishedRecs} kayıt yayında` : work.lyricsPublishedAt ? 'Yalnız söz yayında' : 'Yayında değil',
-      state: publishedRecs > 0 || work.lyricsPublishedAt ? 'done' : 'todo',
+      detail: publishedRecs > 0 ? `${publishedRecs} kayıt yayında` : work.lyricsPublishedAt ? 'Söz yayında' : 'Yayında değil',
+      state: live ? 'done' : 'todo',
       onClick: () => onSelectTab('yayin'),
-      tip: 'Yayın şartlarını kontrol edip yayına alın',
+      tip: 'Yayına alın',
     },
-  ] as const;
+  ];
 
-  const doneCount = steps.filter((s) => s.state === 'done').length;
+  const optional: { key: string; label: string; done: boolean; onClick: () => void }[] = [
+    { key: 'gorsel', label: 'Kapak', done: !!work.visuals?.coverId, onClick: () => onSelectTab('bilgi') },
+    {
+      key: 'timing',
+      label: 'Zamanlama',
+      done: timed,
+      onClick: () => (canCheckTiming && primaryRec ? onOpenTiming(primaryRec.id) : onSelectTab('kayitlar')),
+    },
+    { key: 'kisi', label: 'Kişiler', done: work.credits.length > 0, onClick: () => onSelectTab('bilgi') },
+    { key: 'kaynak', label: 'Kaynak ve İzin', done: sources.length > 0 || rights.some((r) => r.usable), onClick: () => onSelectTab('kaynak') },
+  ];
 
   return (
     <Paper variant="outlined" sx={{ p: 2, mb: 2.5 }}>
-      <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1.5 }} flexWrap="wrap" gap={1}>
-        <Typography variant="body2" fontWeight={700}>
-          Yayın Hazırlık Durumu ({doneCount}/{steps.length} adım tamam)
-        </Typography>
-        <Typography variant="caption" color="text.secondary">
-          Herhangi bir adıma tıklayarak doğrudan o aşamaya geçebilirsiniz.
-        </Typography>
-      </Stack>
-      <Box sx={{ display: 'grid', gap: 1, gridTemplateColumns: { xs: 'repeat(2, 1fr)', sm: 'repeat(3, 1fr)', lg: 'repeat(6, 1fr)' } }}>
+      <Box sx={{ display: 'grid', gap: 1, gridTemplateColumns: { xs: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' } }}>
         {steps.map((s) => {
           const selected = activeTab === s.key;
-          const color = s.state === 'done' ? 'success' : s.state === 'warn' ? 'warning' : 'inherit';
-          const Icon = s.state === 'done' ? CheckCircleIcon : s.state === 'warn' ? WarningAmberIcon : RadioButtonUncheckedIcon;
+          const Icon = s.state === 'done' ? CheckCircleIcon : RadioButtonUncheckedIcon;
           return (
             <Tooltip key={s.key} title={s.tip}>
               <Box
@@ -273,20 +262,36 @@ function WorkReadinessBar({ work, activeTab, onSelectTab, onOpenTiming }: {
                 })}
               >
                 <Stack direction="row" alignItems="center" spacing={0.75} sx={{ mb: 0.35 }}>
-                  <Icon fontSize="small" color={color === 'inherit' ? 'disabled' : color} sx={{ fontSize: 16 }} />
-                  <Typography variant="caption" fontWeight={700} noWrap sx={{ flex: 1 }}>
-                    {s.num}. {s.label}
-                  </Typography>
-                  {s.key === 'timing' && canCheckTiming ? <ArrowForwardIcon sx={{ fontSize: 13, color: 'text.secondary' }} /> : null}
+                  <Icon fontSize="small" color={s.state === 'done' ? 'success' : 'disabled'} sx={{ fontSize: 16 }} />
+                  <Typography variant="caption" fontWeight={700} noWrap sx={{ flex: 1 }}>{s.num}. {s.label}</Typography>
+                  {s.key === 'onizleme' ? <ArrowForwardIcon sx={{ fontSize: 13, color: 'text.secondary' }} /> : null}
                 </Stack>
-                <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block' }}>
-                  {s.detail}
-                </Typography>
+                <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block' }}>{s.detail}</Typography>
               </Box>
             </Tooltip>
           );
         })}
       </Box>
+      <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mt: 1.5 }}>
+        <Typography variant="caption" color="text.secondary" sx={{ mr: 0.5 }}>İsteğe bağlı:</Typography>
+        {optional.map((o) => (
+          <OptionalChip key={o.key} done={o.done} onClick={o.onClick}>{o.label}</OptionalChip>
+        ))}
+      </Stack>
     </Paper>
+  );
+}
+
+function OptionalChip({ done, onClick, children }: { done: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <Chip
+      size="small"
+      variant="outlined"
+      color={done ? 'success' : 'default'}
+      icon={done ? <CheckCircleIcon /> : undefined}
+      label={children}
+      onClick={onClick}
+      sx={{ height: 24 }}
+    />
   );
 }

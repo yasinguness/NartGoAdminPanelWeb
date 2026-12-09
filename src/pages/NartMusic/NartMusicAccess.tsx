@@ -4,7 +4,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import {
   Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, IconButton, LinearProgress,
-  Link, MenuItem, Paper, Stack, Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, TextField, Typography,
+  Link, MenuItem, Paper, Stack, Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, TextField, ToggleButton,
+  ToggleButtonGroup, Typography,
 } from '@mui/material';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import { ConfirmDialog } from '../../components/Actions';
@@ -13,13 +14,13 @@ import { StatCard } from '../../components/Data';
 import UserSearchAutocomplete from '../../components/UserSearchAutocomplete';
 import type { UserDTO } from '../../types/users/userModel';
 import {
-  ACCESS_MODE_LABEL, musicError, musicService, type AccessMode, type MusicAccessState, type PilotMember,
+  ACCESS_MODE_LABEL, musicError, musicService, type AccessMode, type MusicAccessState, type PilotMember, type Script,
 } from '../../services/musicService';
 import { useMusicCaps, fmtDateTime } from './musicUi';
 
 /**
  * NartMusic › Erişim & Dinleme Analitiği:
- * Sekme 1: Kapalı Deneme / Herkese Açık erişim kipi ve deneme listesi.
+ * Sekme 1: Kapalı Deneme / Herkese Açık erişim kipi, uygulamada önce görünen yazı (Latin/Kiril) ve deneme listesi.
  * Sekme 2: Dinleme sayıları, tamamlama oranı ve söz açık dinleme istatistikleri.
  */
 const userName = (u: UserDTO) => u.displayName?.trim() || [u.firstName, u.lastName].filter(Boolean).join(' ') || u.email;
@@ -27,7 +28,7 @@ const userName = (u: UserDTO) => u.displayName?.trim() || [u.firstName, u.lastNa
 export default function NartMusicAccess() {
   const qc = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
-  const { canManage } = useMusicCaps();
+  const { canManage, canEdit } = useMusicCaps();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const tab = params.get('sekme') === 'istatistik' ? 'istatistik' : 'erisim';
@@ -39,6 +40,15 @@ export default function NartMusicAccess() {
   const [removingMember, setRemovingMember] = useState<PilotMember | null>(null);
 
   const accessQ = useQuery({ queryKey: ['music', 'access'], queryFn: musicService.access });
+  const settingsQ = useQuery({ queryKey: ['music', 'settings'], queryFn: musicService.settings });
+  const setScript = useMutation({
+    mutationFn: (primaryScript: Script) => musicService.setSettings({ primaryScript }),
+    onSuccess: (r) => {
+      qc.setQueryData(['music', 'settings'], r);
+      enqueueSnackbar(r.primaryScript === 'latn' ? 'Uygulamada önce Latin yazı görünecek' : 'Uygulamada önce Kiril yazı görünecek', { variant: 'success' });
+    },
+    onError: (e) => enqueueSnackbar(musicError(e), { variant: 'error' }),
+  });
   const playsQ = useQuery({ queryKey: ['music', 'plays', days], queryFn: () => musicService.plays(days) });
 
   const patch = (p: Partial<MusicAccessState>) =>
@@ -96,8 +106,8 @@ export default function NartMusicAccess() {
   return (
     <PageContainer>
       <PageHeader
-        title="Kapalı Deneme & Dinleme Analitiği"
-        subtitle="Uygulamada NartMusic erişim kipi, deneme listesi ve son günlerin dinleme performansı."
+        title="Erişim, Ayarlar & Dinleme"
+        subtitle="Uygulamada NartMusic erişim kipi, önce görünen yazı, deneme listesi ve son günlerin dinleme performansı."
         breadcrumbs={[{ label: 'NartMusic', href: '/music' }, { label: 'Erişim & Analitik' }]}
       />
 
@@ -139,6 +149,25 @@ export default function NartMusicAccess() {
                       {access.mode === 'pilot' ? 'Herkese Aç' : 'Kapalı Denemeye Dön'}
                     </Button>
                   ) : null}
+                </Stack>
+              </Paper>
+
+              <Paper variant="outlined" sx={{ p: 2.5 }}>
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ sm: 'center' }} justifyContent="space-between">
+                  <Box>
+                    <Typography variant="subtitle1" fontWeight={700}>Önce görünen yazı</Typography>
+                    <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                      Şarkı adları ve sözler uygulamada önce bu yazıyla görünür; dinleyici sözlerde öbürüne geçebilir.
+                      Yalnız bir yazısı girilmiş şarkı o yazıyla görünür.
+                    </Typography>
+                  </Box>
+                  <ToggleButtonGroup size="small" exclusive value={settingsQ.data?.primaryScript ?? null}
+                    disabled={!canEdit || !settingsQ.data || setScript.isPending}
+                    onChange={(_, v: Script | null) => v && v !== settingsQ.data?.primaryScript && setScript.mutate(v)}
+                    sx={{ flexShrink: 0 }}>
+                    <ToggleButton value="latn">Latin</ToggleButton>
+                    <ToggleButton value="cyrl">Kiril</ToggleButton>
+                  </ToggleButtonGroup>
                 </Stack>
               </Paper>
 

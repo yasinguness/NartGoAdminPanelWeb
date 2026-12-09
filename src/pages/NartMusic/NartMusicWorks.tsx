@@ -3,13 +3,14 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import {
-  Autocomplete, Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, MenuItem,
+  Autocomplete, Avatar, Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, MenuItem,
   Stack, TextField, Tooltip, Typography,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import RadioButtonUncheckedIcon from '@mui/icons-material/RadioButtonUnchecked';
+import MusicNoteIcon from '@mui/icons-material/MusicNote';
 import ClearIcon from '@mui/icons-material/Close';
 import { PageContainer, PageHeader } from '../../components/Page';
 import { DataTable } from '../../components/Data';
@@ -45,7 +46,7 @@ export default function NartMusicWorks() {
     const items = data?.items ?? [];
     if (!readiness) return items;
     return items.filter((w) => {
-      if (readiness === 'ready') return w.hasAudio && w.audioRightsOk && w.lyricsPublished;
+      if (readiness === 'ready') return w.hasAudio && w.lyricsPublished;
       if (readiness === 'missing_audio') return !w.hasAudio;
       if (readiness === 'missing_rights') return w.hasAudio && !w.audioRightsOk;
       if (readiness === 'lyrics_unpub') return !w.lyricsPublished;
@@ -126,9 +127,9 @@ export default function NartMusicWorks() {
           sx={{ minWidth: 195 }}
         >
           <MenuItem value="">Tümü</MenuItem>
-          <MenuItem value="ready">Tamam (Ses + Hak + Söz)</MenuItem>
+          <MenuItem value="ready">Tamam (Ses + Söz)</MenuItem>
           <MenuItem value="missing_audio">Sesi Eksik</MenuItem>
-          <MenuItem value="missing_rights">Ses Var, İzni Eksik</MenuItem>
+          <MenuItem value="missing_rights">İzin Bilgisi Girilmemiş</MenuItem>
           <MenuItem value="lyrics_unpub">Sözü Yayında Değil</MenuItem>
         </TextField>
         {hasFilters ? (
@@ -142,8 +143,15 @@ export default function NartMusicWorks() {
             id: 'title',
             label: 'Şarkı',
             render: (w) => (
+              <Stack direction="row" spacing={1.5} alignItems="center" sx={{ minWidth: 0 }}>
+              <Avatar variant="rounded" src={w.coverUrl} alt="" sx={{ width: 40, height: 40, bgcolor: 'action.hover', color: 'text.secondary' }}>
+                <MusicNoteIcon fontSize="small" />
+              </Avatar>
               <Box sx={{ minWidth: 0 }}>
-                <Typography fontWeight={600} noWrap>{w.titleCyrl}</Typography>
+                <Typography fontWeight={600} noWrap>{w.title}</Typography>
+                {otherTitle(w) ? (
+                  <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block' }}>{otherTitle(w)}</Typography>
+                ) : null}
                 <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mt: 0.35 }}>
                   <Typography variant="caption" color="text.secondary">{ethnosName(w.ethnosCode)}</Typography>
                   {w.genres.slice(0, 2).map((g) => (
@@ -154,6 +162,7 @@ export default function NartMusicWorks() {
                   ) : null}
                 </Stack>
               </Box>
+              </Stack>
             ),
           },
           { id: 'status', label: 'Durum', render: (w) => <WorkStatusChip status={w.status} /> },
@@ -177,9 +186,8 @@ export default function NartMusicWorks() {
                 <ReadinessPill ok={w.hasAudio} label="Ses" tip={w.hasAudio ? 'Hazır ses dosyası var' : 'Henüz hazır ses yok'} />
                 <ReadinessPill
                   ok={w.hasAudio && w.audioRightsOk}
-                  warn={w.hasAudio && !w.audioRightsOk}
-                  label="Hak"
-                  tip={!w.hasAudio ? 'Ses bekleniyor' : w.audioRightsOk ? 'Ses izni geçerli' : 'Ses var ama hak kaydı eksik/geçersiz'}
+                  label="İzin"
+                  tip={w.audioRightsOk ? 'Ses izni kayıtlı' : 'İzin bilgisi girilmemiş (isteğe bağlı, yayını durdurmaz)'}
                 />
                 <ReadinessPill ok={w.lyricsPublished} label="Söz" tip={w.lyricsPublished ? 'Söz yayında' : 'Söz henüz yayında değil'} />
               </Stack>
@@ -193,7 +201,7 @@ export default function NartMusicWorks() {
               <Stack direction="row" spacing={0.5} onClick={(e) => e.stopPropagation()}>
                 <Button size="small" sx={{ minWidth: 0, px: 1 }} onClick={() => navigate(`/music/works/${w.id}?sekme=sozler`)}>Söz</Button>
                 <Button size="small" sx={{ minWidth: 0, px: 1 }} onClick={() => navigate(`/music/works/${w.id}?sekme=kayitlar`)}>Kayıt</Button>
-                <Button size="small" sx={{ minWidth: 0, px: 1 }} onClick={() => navigate(`/music/works/${w.id}?sekme=kaynak`)}>Hak</Button>
+                <Button size="small" sx={{ minWidth: 0, px: 1 }} onClick={() => navigate(`/music/works/${w.id}?sekme=kaynak`)}>İzin</Button>
                 <Button size="small" sx={{ minWidth: 0, px: 1 }} onClick={() => navigate(`/music/works/${w.id}?sekme=yayin`)}>Yayın</Button>
               </Stack>
             ),
@@ -217,6 +225,9 @@ export default function NartMusicWorks() {
     </PageContainer>
   );
 }
+
+/** Gösterilen başlığın öbür yazısı (Latin gösteriliyorsa Kiril, tersi). */
+const otherTitle = (w: WorkSummary) => (w.title === w.titleLatn ? w.titleCyrl : w.titleLatn) || undefined;
 
 function ReadinessPill({ ok, warn, label, tip }: { ok: boolean; warn?: boolean; label: string; tip: string }) {
   const color = ok ? 'success' : warn ? 'warning' : 'default';
@@ -250,7 +261,7 @@ function CreateWorkDialog({ onClose, onCreated }: { onClose: () => void; onCreat
       if (titleLatn.trim()) titles.push({ script: 'latn', text: titleLatn.trim(), canonical: true });
       if (titlePron.trim()) titles.push({ script: 'pron_tr', text: titlePron.trim(), canonical: true });
       return musicService.createWork({
-        titleCyrl: titleCyrl.trim(),
+        titleCyrl: titleCyrl.trim() || null,
         ethnosCode,
         dialectCode: dialectCode || null,
         genres,
@@ -259,7 +270,7 @@ function CreateWorkDialog({ onClose, onCreated }: { onClose: () => void; onCreat
       });
     },
     onSuccess: (w) => {
-      enqueueSnackbar('Şarkı eklendi. Şimdi söz, kayıt ve hak adımlarını tamamlayabilirsiniz.', { variant: 'success' });
+      enqueueSnackbar('Şarkı eklendi. Şimdi söz ve kayıt ekleyebilirsiniz.', { variant: 'success' });
       onCreated(w.id);
     },
     onError: (e) => enqueueSnackbar(musicError(e), { variant: 'error' }),
@@ -270,23 +281,25 @@ function CreateWorkDialog({ onClose, onCreated }: { onClose: () => void; onCreat
       <DialogTitle>Yeni Şarkı</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ mt: 1 }}>
-          <TextField label="Başlık (Kiril)" value={titleCyrl} onChange={(e) => setTitleCyrl(e.target.value)} required autoFocus />
+          <Typography variant="body2" color="text.secondary">
+            Latin ya da Kiril başlıktan biri yeter; öbürünü sonra ekleyebilirsiniz. Söz, kayıt, görsel ve izin bilgileri şarkı sayfasında.
+          </Typography>
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
             <TextField
               fullWidth
+              autoFocus
               label="Başlık (Latin harfle)"
-              helperText="Arama ve bağlantı adresinde kullanılır"
+              helperText="Uygulamada önce bu gösterilir"
               value={titleLatn}
               onChange={(e) => setTitleLatn(e.target.value)}
             />
-            <TextField
-              fullWidth
-              label="Türkçe Okunuşu"
-              helperText="Dinleyiciye gösterilen okunuş"
-              value={titlePron}
-              onChange={(e) => setTitlePron(e.target.value)}
-            />
+            <TextField fullWidth label="Başlık (Kiril)" value={titleCyrl} onChange={(e) => setTitleCyrl(e.target.value)} />
           </Stack>
+          <TextField
+            label="Türkçe Okunuşu (isteğe bağlı)"
+            value={titlePron}
+            onChange={(e) => setTitlePron(e.target.value)}
+          />
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
             <TextField
               fullWidth
@@ -326,7 +339,7 @@ function CreateWorkDialog({ onClose, onCreated }: { onClose: () => void; onCreat
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>Vazgeç</Button>
-        <Button variant="contained" disabled={!titleCyrl.trim() || create.isPending} onClick={() => create.mutate()}>
+        <Button variant="contained" disabled={(!titleCyrl.trim() && !titleLatn.trim()) || create.isPending} onClick={() => create.mutate()}>
           Oluştur ve Düzenlemeye Geç
         </Button>
       </DialogActions>

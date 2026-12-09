@@ -33,33 +33,27 @@ interface Todo { count: number; text: string; action: string; to: string; tone?:
 const WORKFLOW_STEPS = [
   {
     step: '1',
-    title: 'Şarkı & Sanatçılar',
-    desc: 'Şarkıyı ekleyin, Kiril/Latin/okunuş başlıklarını ve ozan–seslendiren bilgilerini girin.',
-    to: '/music/works',
+    title: 'Şarkıyı Ekleyin',
+    desc: 'Latin ya da Kiril başlık ve halk yeter. Kapak, arka plan ve kişiler sonra eklenebilir.',
+    to: '/music/works?yeni=1',
   },
   {
     step: '2',
-    title: 'Sözler & Katman Onayı',
-    desc: 'Kiril, Türkçe okunuş ve çeviri satırlarını girin veya LRC/TTML/CSV’den aktarıp onaylayın.',
-    to: '/music/approvals',
+    title: 'Sözleri Yapıştırın',
+    desc: 'Latin, Kiril ya da ikisi. Okunuş ve çeviri isteğe bağlı; LRC/TTML/CSV de aktarılabilir.',
+    to: '/music/works',
   },
   {
     step: '3',
-    title: 'Kayıt & Ses Yükleme',
-    desc: 'Şarkı içindeki Kayıtlar sekmesinden sözlü kayıt veya altyapı (karaoke) ses dosyasını yükleyin.',
+    title: 'Sesi Yükleyin',
+    desc: 'Şarkının Kayıt & Ses sekmesinden. Sesi olmayan şarkının yalnız sözü de yayınlanabilir.',
     to: '/music/works',
   },
   {
     step: '4',
-    title: 'Karaoke Zamanlama',
-    desc: 'Dalga formu üzerinde Space/Enter/K veya dokunmatik çubukla satır ve kelime zamanlarını işaretleyip onaylayın.',
+    title: 'Önizleyip Yayına Alın',
+    desc: 'Telefon Önizlemesi ile uygulamadaki görünümü deneyin, sonra Yayın sekmesinden yayına alın. Zamanlama, kaynak ve izin isteğe bağlı.',
     to: '/music/works',
-  },
-  {
-    step: '5',
-    title: 'Kaynak, Hak & Yayın',
-    desc: 'Her ses ve söz için kaynak ve hak kaydını tamamlayıp Yayın sekmesinden yayına alın.',
-    to: '/music/rights',
   },
 ];
 

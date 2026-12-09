@@ -18,7 +18,7 @@ import {
 const FORMAT_HINT: Record<ImportFormat, string> = {
   lrc: '[00:12.40]Satır metni. Kelime zamanı için <00:12.40>kelime biçimi.',
   ttml: '<p begin="00:00:12.400" end="00:00:15.100"> ve içinde <span> kelimeleri.',
-  csv: 'Başlık satırı zorunlu: kiril; okunus; tr; en; bolum; baslangic; bitis',
+  csv: 'Başlık satırı zorunlu: metin (ya da latin, kiril); okunus; tr; en; bolum; baslangic; bitis. Metin sürümün ana yazısına yazılır.',
 };
 
 const guessFormat = (name: string): ImportFormat | null => {
