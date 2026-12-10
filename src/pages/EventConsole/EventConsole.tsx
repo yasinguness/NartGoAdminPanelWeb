@@ -24,6 +24,7 @@ import {
   FileDownload as ExportIcon,
   Settings as SettingsIcon,
   AccountBalance as BankIcon,
+  Storefront as MarketplaceIcon,
   Menu as MenuIcon,
   Circle as DotIcon,
   MoreVert as MoreIcon,
@@ -51,15 +52,18 @@ import NotificationsSection from './sections/NotificationsSection';
 import ExportSection from './sections/ExportSection';
 import SettingsSection from './sections/SettingsSection';
 import BankTransferSection from './sections/BankTransferSection';
+import MarketplaceSection from './sections/MarketplaceSection';
 import { SectionErrorBoundary } from './SectionErrorBoundary';
 
-type SectionKey = 'overview' | 'tickets' | 'seat-map' | 'sales' | 'orders' | 'bank-transfer' | 'check-in' | 'staff' | 'notifications' | 'export' | 'settings';
+type SectionKey = 'overview' | 'tickets' | 'seat-map' | 'sales' | 'orders' | 'bank-transfer' | 'marketplace' | 'check-in' | 'staff' | 'notifications' | 'export' | 'settings';
 
 interface NavItem {
   key: SectionKey;
   label: string;
   icon: React.ReactNode;
   group: 'ETKİNLİK' | 'KAPIDA' | 'DİĞER';
+  /** Yalnız yöneticiye görünür (pazar yeri tahsilatı). */
+  adminOnly?: boolean;
 }
 
 const NAV_ITEMS: NavItem[] = [
@@ -68,7 +72,8 @@ const NAV_ITEMS: NavItem[] = [
   { key: 'seat-map', label: 'Koltuk Haritası', icon: <SeatIcon fontSize="small" />, group: 'ETKİNLİK' },
   { key: 'sales', label: 'Satış Raporu', icon: <SalesIcon fontSize="small" />, group: 'ETKİNLİK' },
   { key: 'orders', label: 'Siparişler & Katılımcılar', icon: <OrdersIcon fontSize="small" />, group: 'ETKİNLİK' },
-  { key: 'bank-transfer', label: 'Havale/EFT', icon: <BankIcon fontSize="small" />, group: 'ETKİNLİK' },
+  { key: 'bank-transfer', label: 'Ödeme Yöntemi', icon: <BankIcon fontSize="small" />, group: 'ETKİNLİK' },
+  { key: 'marketplace', label: 'Pazar Yeri', icon: <MarketplaceIcon fontSize="small" />, group: 'ETKİNLİK', adminOnly: true },
   { key: 'check-in', label: 'Giriş Kayıtları', icon: <CheckInIcon fontSize="small" />, group: 'KAPIDA' },
   { key: 'staff', label: 'Kapı Görevlileri', icon: <StaffIcon fontSize="small" />, group: 'KAPIDA' },
   { key: 'notifications', label: 'Bildirimler', icon: <NotifIcon fontSize="small" />, group: 'DİĞER' },
@@ -90,7 +95,7 @@ export default function EventConsole() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   // URL query param'dan aktif section'ı oku
-  const validSections: SectionKey[] = ['overview', 'tickets', 'seat-map', 'sales', 'orders', 'bank-transfer', 'check-in', 'staff', 'notifications', 'export', 'settings'];
+  const validSections: SectionKey[] = ['overview', 'tickets', 'seat-map', 'sales', 'orders', 'bank-transfer', 'marketplace', 'check-in', 'staff', 'notifications', 'export', 'settings'];
   const sectionFromUrl = searchParams.get('section') as SectionKey | null;
   const initialSection: SectionKey = sectionFromUrl && validSections.includes(sectionFromUrl) ? sectionFromUrl : 'overview';
 
@@ -158,9 +163,9 @@ export default function EventConsole() {
 
   const sectionsByGroup = useMemo(() => {
     const groups: Record<string, NavItem[]> = { 'ETKİNLİK': [], 'KAPIDA': [], 'DİĞER': [] };
-    NAV_ITEMS.forEach(item => groups[item.group].push(item));
+    NAV_ITEMS.filter(item => !item.adminOnly || isAdmin).forEach(item => groups[item.group].push(item));
     return groups;
-  }, []);
+  }, [isAdmin]);
 
   const activeItem = NAV_ITEMS.find(i => i.key === activeSection)!;
 
@@ -316,7 +321,8 @@ export default function EventConsole() {
       'seat-map': { component: <SeatMapSection event={event} />, name: 'Koltuk Haritası' },
       'sales': { component: <SalesSection event={event} />, name: 'Satış Raporu' },
       'orders': { component: <OrdersSection event={event} />, name: 'Siparişler & Katılımcılar' },
-      'bank-transfer': { component: <BankTransferSection event={event} />, name: 'Havale/EFT' },
+      'bank-transfer': { component: <BankTransferSection event={event} />, name: 'Ödeme Yöntemi' },
+      'marketplace': { component: isAdmin ? <MarketplaceSection event={event} /> : null, name: 'Pazar Yeri' },
       'check-in': { component: <CheckInSection event={event} />, name: 'Giriş Kayıtları' },
       'staff': { component: <StaffSection event={event} />, name: 'Kapı Görevlileri' },
       'notifications': { component: <NotificationsSection event={event} />, name: 'Bildirimler' },

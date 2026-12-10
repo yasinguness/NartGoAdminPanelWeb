@@ -1,6 +1,6 @@
 import { api } from '../api';
 import type { SeatPlan, SeatPlanApplyResult } from '../../types/tickets/seatPlan';
-import type { BankTransferAdminSummary, EventPaymentMethod, EventPaymentSettings, TransferOrder } from '../../types/tickets/bankTransfer';
+import type { BankTransferAdminSummary, CardFeeType, EventPaymentMethod, EventPaymentMethodView, EventPaymentSettings, MarketplaceSettings, MarketplaceSummary, TransferOrder } from '../../types/tickets/bankTransfer';
 import {
   TicketTypeResponse,
   CreateTicketTypeRequest,
@@ -142,9 +142,37 @@ export const ticketService = {
   updateBankTransferSettings: async (eventId: string, body: {
     paymentMethod: EventPaymentMethod; iban?: string | null; accountHolder?: string | null;
     bankName?: string | null; note?: string | null;
+    cardAlsoEnabled?: boolean; cardFeeType?: CardFeeType; cardFeeValue?: number | null;
   }) => {
     const response = await api.put<ApiResponse<EventPaymentSettings>>(`/tickets/bank-transfer/events/${eventId}/settings`, body);
     return response.data;
+  },
+
+  /** Alıcının gördüğü yöntemler ve sunucuda hesaplanmış havale/kart fiyatları. */
+  getEventPaymentMethod: async (eventId: string) => {
+    const response = await api.get<ApiResponse<EventPaymentMethodView>>(`/tickets/bank-transfer/events/${eventId}/payment-method`);
+    return response.data?.data ?? null;
+  },
+
+  // Pazar yeri tahsilatı (docs/plan/nartgo-bilet-pazar-yeri-ve-cift-fiyat.md), yalnız yönetici
+  getMarketplaceSettings: async (eventId: string) => {
+    const response = await api.get<ApiResponse<MarketplaceSettings>>(`/tickets/bank-transfer/events/${eventId}/marketplace`);
+    return response.data?.data ?? null;
+  },
+
+  updateMarketplaceSettings: async (eventId: string, body: { enabled: boolean; subMerchantId?: string | null; commissionRate?: number | null }) => {
+    const response = await api.put<ApiResponse<MarketplaceSettings>>(`/tickets/bank-transfer/events/${eventId}/marketplace`, body);
+    return response.data?.data ?? null;
+  },
+
+  getMarketplaceSummary: async (eventId: string) => {
+    const response = await api.get<ApiResponse<MarketplaceSummary>>(`/payment/admin/marketplace/events/${eventId}/summary`);
+    return response.data?.data ?? null;
+  },
+
+  approveMarketplaceNow: async (eventId: string) => {
+    const response = await api.post<ApiResponse<{ approved: number; failed: number }>>(`/payment/admin/marketplace/events/${eventId}/approve`, {});
+    return response.data?.data ?? null;
   },
 
   /** query: kod, ad soyad, e-posta ya da banka açıklamasının tamamı; sunucuda süzülür. */

@@ -14,7 +14,7 @@ import { format } from 'date-fns';
 import { tr } from 'date-fns/locale';
 import { EventResponseDTO } from '../../../types/events/eventModel';
 import { ticketService } from '../../../services/ticket/ticketService';
-import type { EventPaymentMethod, EventPaymentSettings, TransferOrder } from '../../../types/tickets/bankTransfer';
+import type { CardFeeType, EventPaymentMethodView, EventPaymentSettings, TransferOrder } from '../../../types/tickets/bankTransfer';
 import { formatIban } from '../../../types/tickets/bankTransfer';
 import { SectionEmpty, SectionListSkeleton } from './_shared';
 
@@ -25,6 +25,9 @@ const money = (amount?: number, currency?: string) =>
 
 const errorText = (err: any, fallback: string) => err?.response?.data?.message || fallback;
 
+/** Ekrandaki seçim; sunucuda "Kart ve Havale" = BANK_TRANSFER + cardAlsoEnabled. */
+type MethodChoice = 'IYZICO' | 'BANK_TRANSFER' | 'CARD_AND_TRANSFER';
+
 export default function BankTransferSection({ event }: { event: EventResponseDTO }) {
   const { enqueueSnackbar } = useSnackbar();
   const [settings, setSettings] = useState<EventPaymentSettings | null>(null);
@@ -32,7 +35,10 @@ export default function BankTransferSection({ event }: { event: EventResponseDTO
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const [method, setMethod] = useState<EventPaymentMethod>('IYZICO');
+  const [method, setMethod] = useState<MethodChoice>('IYZICO');
+  const [feeType, setFeeType] = useState<CardFeeType>('NONE');
+  const [feeValue, setFeeValue] = useState('');
+  const [prices, setPrices] = useState<EventPaymentMethodView | null>(null);
   const [iban, setIban] = useState('');
   const [holder, setHolder] = useState('');
   const [bank, setBank] = useState('');
@@ -76,12 +82,15 @@ export default function BankTransferSection({ event }: { event: EventResponseDTO
       const s = (await ticketService.getBankTransferSettings(event.id)).data ?? null;
       setSettings(s);
       if (s) {
-        setMethod(s.paymentMethod);
+        setMethod(s.paymentMethod === 'BANK_TRANSFER' && s.cardAlsoEnabled ? 'CARD_AND_TRANSFER' : s.paymentMethod);
+        setFeeType(s.cardFeeType ?? 'NONE');
+        setFeeValue(s.cardFeeValue != null ? String(s.cardFeeValue) : '');
         setIban(formatIban(s.iban));
         setHolder(s.accountHolder ?? '');
         setBank(s.bankName ?? '');
         setNote(s.note ?? '');
       }
+      setPrices(await ticketService.getEventPaymentMethod(event.id).catch(() => null));
       if (s?.paymentMethod === 'BANK_TRANSFER') {
         setOrders((await ticketService.getPendingTransferOrders(event.id)).data ?? []);
       } else {
@@ -97,15 +106,23 @@ export default function BankTransferSection({ event }: { event: EventResponseDTO
   useEffect(() => { load(); }, [load]);
 
   const compactIban = iban.replace(/[\s-]/g, '').toUpperCase();
-  const ibanError = method === 'BANK_TRANSFER' && iban !== '' && !TR_IBAN.test(compactIban)
+  const needsBank = method !== 'IYZICO';
+  const feeNumber = Number(feeValue.replace(',', '.'));
+  const feeValid = feeType === 'NONE' || (feeValue !== '' && Number.isFinite(feeNumber) && feeNumber > 0
+    && (feeType === 'FIXED' || feeNumber <= 20));
+  const ibanError = needsBank && iban !== '' && !TR_IBAN.test(compactIban)
     ? 'IBAN TR ile başlamalı ve 26 karakter olmalı.' : null;
-  const canSave = method === 'IYZICO' || (TR_IBAN.test(compactIban) && holder.trim().length >= 3);
+  const canSave = method === 'IYZICO'
+    || (TR_IBAN.test(compactIban) && holder.trim().length >= 3 && (method !== 'CARD_AND_TRANSFER' || feeValid));
 
   const save = async () => {
     setSaving(true);
     try {
       const res = await ticketService.updateBankTransferSettings(event.id, {
-        paymentMethod: method,
+        paymentMethod: method === 'IYZICO' ? 'IYZICO' : 'BANK_TRANSFER',
+        cardAlsoEnabled: method === 'CARD_AND_TRANSFER',
+        cardFeeType: method === 'CARD_AND_TRANSFER' ? feeType : 'NONE',
+        cardFeeValue: method === 'CARD_AND_TRANSFER' && feeType !== 'NONE' ? feeNumber : null,
         iban: compactIban || null,
         accountHolder: holder.trim() || null,
         bankName: bank.trim() || null,
@@ -174,22 +191,56 @@ export default function BankTransferSection({ event }: { event: EventResponseDTO
       <Paper variant="outlined" sx={{ p: 3, borderRadius: 2 }}>
         <Typography variant="h6" sx={{ mb: 0.5 }}>Ödeme Yöntemi</Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-          Havale/EFT seçilince kartla ödeme kapanır. Bilet ve QR, ödeme onaylanınca gönderilir.
-          Onaylanmayan sipariş {settings?.holdHours ?? 48} saat sonra iptal olur.
+          Havale/EFT'de bilet ve QR, ödeme onaylanınca gönderilir; onaylanmayan sipariş {settings?.holdHours ?? 48} saat
+          sonra iptal olur. "Kart ve Havale" seçilirse alıcı ikisinden birini seçer; bilet fiyatı havale fiyatıdır,
+          kartla ödemeye aşağıdaki fark eklenir ve alıcıya ödeme kuruluşu bedeli olarak gösterilir.
         </Typography>
 
         <ToggleButtonGroup
           exclusive
           size="small"
           value={method}
-          onChange={(_, v: EventPaymentMethod | null) => v && setMethod(v)}
+          onChange={(_, v: MethodChoice | null) => v && setMethod(v)}
           sx={{ mb: 2 }}
         >
           <ToggleButton value="IYZICO">Kartla Ödeme</ToggleButton>
           <ToggleButton value="BANK_TRANSFER">Havale/EFT</ToggleButton>
+          <ToggleButton value="CARD_AND_TRANSFER">Kart ve Havale</ToggleButton>
         </ToggleButtonGroup>
 
-        {method === 'BANK_TRANSFER' && (
+        {settings?.marketplace && method !== 'BANK_TRANSFER' && (
+          <Alert severity="info" sx={{ mb: 2, maxWidth: 520 }}>
+            Bu etkinlikte kartla ödenen para pazar yeri ile düzenleyenin iyzico hesabına geçer.
+          </Alert>
+        )}
+
+        {method === 'CARD_AND_TRANSFER' && (
+          <Stack spacing={2} sx={{ maxWidth: 520, mb: 2 }}>
+            <Typography variant="subtitle2">Kartla Ödeme Farkı</Typography>
+            <ToggleButtonGroup exclusive size="small" value={feeType}
+              onChange={(_, v: CardFeeType | null) => v && setFeeType(v)}>
+              <ToggleButton value="NONE">Fark Yok</ToggleButton>
+              <ToggleButton value="FIXED">Bilet Başına TL</ToggleButton>
+              <ToggleButton value="PERCENT">Yüzde</ToggleButton>
+            </ToggleButtonGroup>
+            {feeType !== 'NONE' && (
+              <TextField
+                label={feeType === 'FIXED' ? 'Bilet başına fark (TL)' : 'Fark (%)'}
+                value={feeValue}
+                onChange={e => setFeeValue(e.target.value)}
+                error={feeValue !== '' && !feeValid}
+                helperText={feeValue !== '' && !feeValid
+                  ? (feeType === 'PERCENT' ? 'En çok %20 olabilir.' : 'Sıfırdan büyük bir tutar yazın.')
+                  : feeValid && feeValue !== ''
+                    ? `Örnek: havale 1.000 TL ise kart ${money(feeType === 'FIXED' ? 1000 + feeNumber : 1000 * (1 + feeNumber / 100))}.`
+                    : ' '}
+                inputProps={{ inputMode: 'decimal' }}
+              />
+            )}
+          </Stack>
+        )}
+
+        {needsBank && (
           <Stack spacing={2} sx={{ maxWidth: 520 }}>
             <TextField
               label="IBAN"
@@ -231,6 +282,32 @@ export default function BankTransferSection({ event }: { event: EventResponseDTO
             {saving ? 'Kaydediliyor' : 'Kaydet'}
           </Button>
         </Box>
+
+        {prices && prices.cardEnabled && prices.transferEnabled && prices.prices.length > 0 && (
+          <Box sx={{ mt: 3, maxWidth: 640 }}>
+            <Typography variant="subtitle2" sx={{ mb: 1 }}>Alıcının Gördüğü Fiyatlar</Typography>
+            <Table size="small">
+              <TableHead>
+                <TableRow>
+                  <TableCell>Bilet</TableCell>
+                  <TableCell align="right">Havale</TableCell>
+                  <TableCell align="right">Kart</TableCell>
+                  <TableCell align="right">Fark</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {prices.prices.map(p => (
+                  <TableRow key={p.ticketTypeId}>
+                    <TableCell>{p.name}</TableCell>
+                    <TableCell align="right">{money(p.transferPrice, p.currency)}</TableCell>
+                    <TableCell align="right">{money(p.cardPrice, p.currency)}</TableCell>
+                    <TableCell align="right">{money(p.cardFee, p.currency)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </Box>
+        )}
       </Paper>
 
       {isTransfer && (
