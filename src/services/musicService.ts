@@ -337,6 +337,12 @@ export const musicService = {
     await putWithProgress(ticket.uploadUrl, file, contentType, onProgress);
     return unwrap(await api.post(`${A}/media/${ticket.assetId}/complete`));
   },
+  /** YouTube bağlantısından ses: hak durumu zorunlu; indirme arka planda, durum media(id) ile izlenir. */
+  async fromLink(input: {
+    url: string; rightsStatus: 'granted' | 'own_production' | 'public_domain'; rightsHolder?: string | null; publicDomainReason?: string | null;
+  }): Promise<MediaAsset> {
+    return unwrap(await api.post(`${A}/media/from-link`, input));
+  },
   async media(id: string): Promise<MediaAsset> {
     return unwrap(await api.get(`${A}/media/${id}`));
   },

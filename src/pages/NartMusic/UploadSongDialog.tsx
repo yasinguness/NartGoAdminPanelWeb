@@ -1,16 +1,19 @@
-import { useRef, useState, type DragEvent } from 'react';
+import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import {
   Alert, Autocomplete, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel,
-  LinearProgress, MenuItem, Stack, TextField, Typography,
+  LinearProgress, MenuItem, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material';
+import LinkIcon from '@mui/icons-material/Link';
 import { alpha } from '@mui/material/styles';
 import UploadIcon from '@mui/icons-material/CloudUpload';
 import { musicError, musicService, type MediaAsset, type Person, type Title } from '../../services/musicService';
 import { useDictionaries } from './musicUi';
 
 /** Dosya adından başlık önerisi: uzantı, baştaki sıra numarası ve alt çizgiler atılır. */
+type LinkRights = '' | 'granted' | 'own_production' | 'public_domain';
+
 const titleFromFile = (name: string) =>
   name.replace(/\.[^.]+$/, '').replace(/^\d+[\s._-]+/, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim();
 
@@ -23,7 +26,14 @@ export default function UploadSongDialog({ onClose, onCreated }: { onClose: () =
   const { enqueueSnackbar } = useSnackbar();
   const { data: dict } = useDictionaries();
 
+  const [source, setSource] = useState<'file' | 'link'>('file');
   const [asset, setAsset] = useState<MediaAsset | null>(null);
+  const [link, setLink] = useState('');
+  const [linkRights, setLinkRights] = useState<LinkRights>('');
+  const [rightsHolder, setRightsHolder] = useState('');
+  const [pdReason, setPdReason] = useState('');
+  const [fetchingId, setFetchingId] = useState<string | null>(null);
+  const [fetching, setFetching] = useState(false);
   const [audioPct, setAudioPct] = useState<number | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [titleLatn, setTitleLatn] = useState('');
@@ -44,6 +54,57 @@ export default function UploadSongDialog({ onClose, onCreated }: { onClose: () =
     queryKey: ['music', 'persons', performerSearch],
     queryFn: () => musicService.persons(performerSearch || undefined),
   });
+
+  // Bağlantıdan ses: dosya depoya inene kadar (pending) izlenir; inince başlık videonun adından önerilir.
+  useEffect(() => {
+    if (!fetchingId) return undefined;
+    let stop = false;
+    const tick = async () => {
+      try {
+        const a = await musicService.media(fetchingId);
+        if (stop) return;
+        if (a.status === 'failed') {
+          enqueueSnackbar(a.processingError || 'Ses alınamadı', { variant: 'error', autoHideDuration: 12000 });
+          setFetchingId(null);
+          return;
+        }
+        if (a.status !== 'pending') {
+          setAsset(a);
+          setFetchingId(null);
+          if (!titleLatn.trim() && !titleCyrl.trim() && a.originalFilename) setTitleLatn(titleFromFile(a.originalFilename));
+          return;
+        }
+      } catch {
+        // geçici ağ hatası: bir sonraki turda yeniden sorulur
+      }
+      if (!stop) window.setTimeout(() => void tick(), 3000);
+    };
+    void tick();
+    return () => { stop = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fetchingId]);
+
+  const linkReady = !!link.trim() && !!linkRights
+    && (linkRights !== 'granted' || !!rightsHolder.trim())
+    && (linkRights !== 'public_domain' || !!pdReason.trim());
+
+  const fetchLink = async () => {
+    setFetching(true);
+    try {
+      const a = await musicService.fromLink({
+        url: link.trim(),
+        rightsStatus: linkRights as Exclude<LinkRights, ''>,
+        rightsHolder: rightsHolder.trim() || null,
+        publicDomainReason: pdReason.trim() || null,
+      });
+      setAsset(null);
+      setFetchingId(a.id);
+    } catch (e) {
+      enqueueSnackbar(musicError(e, 'Bağlantı kabul edilmedi'), { variant: 'error' });
+    } finally {
+      setFetching(false);
+    }
+  };
 
   const pickAudio = async (file?: File) => {
     if (!file) return;
@@ -129,7 +190,7 @@ export default function UploadSongDialog({ onClose, onCreated }: { onClose: () =
     }
   };
 
-  const busy = saving || audioPct !== null || coverPct !== null;
+  const busy = saving || audioPct !== null || coverPct !== null || fetching || fetchingId !== null;
   const hasTitle = !!(titleLatn.trim() || titleCyrl.trim());
 
   return (
@@ -141,6 +202,13 @@ export default function UploadSongDialog({ onClose, onCreated }: { onClose: () =
             Sözü olmayan şarkıyı doğrudan yükleyin. Söz gerekmez; isterseniz sonra şarkı sayfasından eklersiniz.
           </Typography>
 
+          <ToggleButtonGroup exclusive size="small" color="primary" value={source} disabled={busy}
+            onChange={(_, v) => { if (v) { setSource(v); setAsset(null); } }}>
+            <ToggleButton value="file"><UploadIcon fontSize="small" sx={{ mr: 0.75 }} />Dosyadan</ToggleButton>
+            <ToggleButton value="link"><LinkIcon fontSize="small" sx={{ mr: 0.75 }} />YouTube Linkinden</ToggleButton>
+          </ToggleButtonGroup>
+
+          {source === 'file' ? (
           <Box
             onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
             onDragLeave={() => setDragOver(false)}
@@ -168,6 +236,40 @@ export default function UploadSongDialog({ onClose, onCreated }: { onClose: () =
             </Stack>
             {audioPct !== null ? <LinearProgress variant="determinate" value={audioPct} sx={{ mt: 1.5 }} /> : null}
           </Box>
+          ) : (
+            <Stack spacing={1.5} sx={{ p: 2, borderRadius: 1.5, border: '1.5px dashed', borderColor: asset ? 'success.main' : 'divider', bgcolor: 'action.hover' }}>
+              <Alert severity="warning" variant="outlined">
+                Yalnız hakkı olan içeriği alın. YouTube'daki bir şarkıyı izinsiz yayınlamak telif ihlalidir; seçtiğiniz hak durumu kayda yazılır.
+              </Alert>
+              <TextField label="YouTube bağlantısı" placeholder="https://www.youtube.com/watch?v=…" value={link}
+                onChange={(e) => setLink(e.target.value)} disabled={busy} />
+              <TextField select label="Hak durumu" value={linkRights} disabled={busy}
+                onChange={(e) => setLinkRights(e.target.value as LinkRights)}
+                helperText="Seçmeden ses alınmaz">
+                <MenuItem value="granted">Hak sahibinin izni var</MenuItem>
+                <MenuItem value="own_production">Kendi yapımımız</MenuItem>
+                <MenuItem value="public_domain">Kamu malı</MenuItem>
+              </TextField>
+              {linkRights === 'granted' ? (
+                <TextField label="İzni veren hak sahibi" placeholder="Sanatçı, yapımcı ya da kurum" value={rightsHolder}
+                  onChange={(e) => setRightsHolder(e.target.value)} disabled={busy} />
+              ) : null}
+              {linkRights === 'public_domain' ? (
+                <TextField label="Kamu malı gerekçesi" placeholder="Örnek: anonim halk ezgisi, kayıt 1950 öncesi" value={pdReason}
+                  onChange={(e) => setPdReason(e.target.value)} disabled={busy} multiline minRows={2} />
+              ) : null}
+              <Stack direction="row" spacing={1.5} alignItems="center">
+                <Button variant="outlined" startIcon={<LinkIcon />} disabled={!linkReady || busy} onClick={() => void fetchLink()}>
+                  {asset ? 'Yeniden Al' : 'Sesi Al'}
+                </Button>
+                {fetchingId ? <Typography variant="body2" color="text.secondary">Ses indiriliyor, bu bir iki dakika sürebilir…</Typography> : null}
+                {asset && !fetchingId ? (
+                  <Typography variant="body2" color="success.main" noWrap>Alındı: {asset.originalFilename}</Typography>
+                ) : null}
+              </Stack>
+              {fetchingId ? <LinearProgress /> : null}
+            </Stack>
+          )}
 
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
             <TextField fullWidth label="Başlık (Latin harfle)" helperText="Uygulamada önce bu gösterilir"
