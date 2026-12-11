@@ -8,7 +8,7 @@ import {
 import UploadIcon from '@mui/icons-material/UploadFile';
 import { recordingLabel } from '../musicUi';
 import {
-  fmtMs, musicError, musicService, type ImportFormat, type ImportPreview, type LyricVersion,
+  fmtMs, musicError, musicService, type ImportFormat, type ImportPreview, SCRIPT_LABEL, type LyricVersion, type Script,
 } from '../../../services/musicService';
 
 /**
@@ -34,22 +34,40 @@ export default function ImportDialog({ workId, version, onClose, onApplied }: {
 }) {
   const { enqueueSnackbar } = useSnackbar();
   const [format, setFormat] = useState<ImportFormat>('lrc');
+  const otherScript = version.baseScript === 'cyrl' ? 'latn' : 'cyrl';
+  const [mode, setMode] = useState<Script | 'timing'>(() =>
+    version.lines.some(l => l[version.baseScript === 'cyrl' ? 'latn' : 'orig']?.text) ? 'timing' : otherScript);
+  const layer = format === 'lrc' && version.lines.length && mode !== 'timing' ? mode : null;
+  const target = layer === 'latn' ? 'latn' : 'orig';
   const [content, setContent] = useState('');
-  const [recordingId, setRecordingId] = useState('');
+  const [recordingId, setRecordingId] = useState(version.usedByRecordings.length === 1 ? version.usedByRecordings[0] : '');
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const { data: recordings = [] } = useQuery({ queryKey: ['music', 'recordings', workId], queryFn: () => musicService.recordings(workId) });
   const using = recordings.filter((r) => r.lyricVersionId === version.id);
 
-  const input = () => ({ format, content, lyricVersionId: version.id, recordingId: recordingId || null });
+  const input = () => ({ format, content, lyricVersionId: version.id, recordingId: layer ? null : recordingId || null });
   const dry = useMutation({
     mutationFn: () => musicService.importLyrics(input(), true),
     onSuccess: (p) => { setPreview(p); setError(null); },
     onError: (e) => { setPreview(null); setError(musicError(e)); },
   });
   const apply = useMutation({
-    mutationFn: () => musicService.importLyrics(input(), false),
+    mutationFn: async () => {
+      if (!layer) return musicService.importLyrics(input(), false);
+      if (!preview) throw new Error('Önce eşleşmeleri kontrol edin.');
+      const latest = await musicService.lyricVersion(version.id);
+      if (latest.updatedAt !== version.updatedAt || latest.lines.length !== preview.lines.length
+          || latest.lines.some((l, i) => l.id !== version.lines[i]?.id)) {
+        throw new Error('Söz satırları değişti. Güncel sürümü açıp eşleşmeleri tekrar kontrol edin.');
+      }
+      await musicService.saveStudio(latest.id, latest.updatedAt, latest.lines.map((line, i) => ({
+        id: line.id, section: line.section, orig: line.orig?.text, latn: line.latn?.text,
+        pron: line.pron?.text, tr: line.tr?.text, en: line.en?.text, [target]: preview.lines[i].orig,
+      })));
+      return preview;
+    },
     onSuccess: () => { enqueueSnackbar('Aktarıldı', { variant: 'success' }); onApplied(); onClose(); },
     onError: (e) => setError(musicError(e)),
   });
@@ -64,22 +82,30 @@ export default function ImportDialog({ workId, version, onClose, onApplied }: {
   const changed = (fn: () => void) => { fn(); setPreview(null); setError(null); };
 
   return (
-    <Dialog open onClose={onClose} maxWidth="md" fullWidth>
+    <Dialog open onClose={apply.isPending ? undefined : onClose} maxWidth="md" fullWidth>
       <DialogTitle>Dosyadan Aktar</DialogTitle>
       <DialogContent>
-        <Stack spacing={2} sx={{ mt: 1 }}>
+        <Stack component="fieldset" disabled={dry.isPending || apply.isPending} spacing={2} sx={{ mt: 1, p: 0, border: 0, minWidth: 0 }}>
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
             <TextField select label="Biçim" value={format} onChange={(e) => changed(() => setFormat(e.target.value as ImportFormat))} sx={{ minWidth: 140 }}>
               <MenuItem value="lrc">LRC</MenuItem>
               <MenuItem value="ttml">TTML</MenuItem>
               <MenuItem value="csv">CSV</MenuItem>
             </TextField>
-            <TextField select label="Zamanı hangi kayda yazalım" value={recordingId} sx={{ flex: 1 }}
+            {format === 'lrc' && version.lines.length > 0 && (
+              <TextField select label="LRC aktarımı" value={mode} sx={{ minWidth: 220 }}
+                onChange={(e) => changed(() => setMode(e.target.value as Script | 'timing'))}>
+                <MenuItem value="latn">Latin metni eşleştir</MenuItem>
+                <MenuItem value="cyrl">Kiril metni eşleştir</MenuItem>
+                <MenuItem value="timing">Yalnız zamanlama</MenuItem>
+              </TextField>
+            )}
+            {!layer && <TextField select label="Zamanı hangi kayda yazalım" value={recordingId} sx={{ flex: 1 }}
               onChange={(e) => changed(() => setRecordingId(e.target.value))}
               helperText={using.length ? 'Seçmezseniz yalnız metin aktarılır.' : 'Bu sürümü kullanan kayıt yok; yalnız metin aktarılır.'}>
               <MenuItem value="">Yalnız metin</MenuItem>
               {using.map((r) => <MenuItem key={r.id} value={r.id}>{recordingLabel(r, false)}</MenuItem>)}
-            </TextField>
+            </TextField>}
             <Box>
               <Button component="label" variant="outlined" startIcon={<UploadIcon />} sx={{ height: 56 }}>
                 Dosya Seç
@@ -90,11 +116,16 @@ export default function ImportDialog({ workId, version, onClose, onApplied }: {
           <TextField multiline minRows={8} maxRows={16} label="İçerik" value={content} helperText={FORMAT_HINT[format]}
             onChange={(e) => changed(() => setContent(e.target.value))} InputProps={{ sx: { fontFamily: 'monospace', fontSize: 13 } }} />
 
-          {version.lines.length ? (
+          {layer ? (
+            <Alert severity="info">
+              {SCRIPT_LABEL[layer]} metni, LRC zaman sırasına göre mevcut {version.lines.length} dizeyle eşleşir.
+              Aktarırken bu sütundaki metin güncellenir. Diğer yazılar ve kayıt zamanları korunur.
+            </Alert>
+          ) : version.lines.length ? (
             <Alert severity="info">
               Bu sürümde {version.lines.length} satır var. Dosyadaki satır sayısı aynı olmalı; metin değişmez, yalnız zaman alınır.
             </Alert>
-          ) : <Alert severity="info">Sürüm boş: dosyadaki satırlar sürüme eklenir.</Alert>}
+          ) : <Alert severity="info">Dosyadaki sözler sürümün ana yazısına ({SCRIPT_LABEL[version.baseScript]}) eklenir.</Alert>}
           {error ? <Alert severity="error" sx={{ whiteSpace: 'pre-line' }}>{error}</Alert> : null}
 
           {preview ? (
@@ -104,21 +135,25 @@ export default function ImportDialog({ workId, version, onClose, onApplied }: {
                 {preview.createsLines ? ' Satırlar oluşturulacak.' : ''}
                 {preview.appliesTiming ? (preview.hasWords ? ' Satır ve kelime zamanı yazılacak.' : ' Satır zamanı yazılacak.') : ' Zaman yazılmayacak.'}
               </Typography>
-              {preview.warnings.map((w) => <Alert key={w} severity="warning">{w}</Alert>)}
+              {preview.warnings.filter(w => !layer || (!w.includes('yalnız zaman alınır') && !w.startsWith('Kayıt seçilmedi;'))).map((w) => <Alert key={w} severity="warning">{w}</Alert>)}
               <Box sx={{ maxHeight: 280, overflow: 'auto', border: 1, borderColor: 'divider', borderRadius: 1 }}>
                 <Table size="small" stickyHeader>
                   <TableHead>
                     <TableRow>
                       <TableCell>Satır</TableCell><TableCell>Başlangıç</TableCell><TableCell>Bitiş</TableCell>
-                      <TableCell>Metin</TableCell><TableCell>Kelime</TableCell>
+                      {layer && <TableCell>{SCRIPT_LABEL[layer === 'latn' ? 'cyrl' : 'latn']} (mevcut)</TableCell>}
+                      {layer && <TableCell>{SCRIPT_LABEL[layer]} (mevcut)</TableCell>}
+                      <TableCell>{layer ? SCRIPT_LABEL[layer] + ' (dosya)' : 'Metin'}</TableCell><TableCell>Kelime</TableCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>
                     {preview.lines.map((l, i) => (
                       <TableRow key={i}>
-                        <TableCell>{l.sourceLine}</TableCell>
+                        <TableCell>{layer ? i + 1 : l.sourceLine}</TableCell>
                         <TableCell>{fmtMs(l.startMs)}</TableCell>
                         <TableCell>{fmtMs(l.endMs)}</TableCell>
+                        {layer && <TableCell>{version.lines[i]?.[layer === 'latn' ? 'orig' : 'latn']?.text}</TableCell>}
+                        {layer && <TableCell>{version.lines[i]?.[target]?.text}</TableCell>}
                         <TableCell>{l.orig}</TableCell>
                         <TableCell>{l.words?.length ?? ''}</TableCell>
                       </TableRow>
@@ -131,9 +166,9 @@ export default function ImportDialog({ workId, version, onClose, onApplied }: {
         </Stack>
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose}>Vazgeç</Button>
-        <Button disabled={!content.trim() || dry.isPending} onClick={() => dry.mutate()}>Önizle</Button>
-        <Button variant="contained" disabled={!preview || apply.isPending} onClick={() => apply.mutate()}>Aktar</Button>
+        <Button disabled={apply.isPending} onClick={onClose}>Vazgeç</Button>
+        <Button disabled={!content.trim() || dry.isPending || apply.isPending} onClick={() => dry.mutate()}>Önizle</Button>
+        <Button variant="contained" disabled={!preview || dry.isPending || apply.isPending || (!layer && !preview.createsLines && !preview.appliesTiming)} onClick={() => apply.mutate()}>Aktar</Button>
       </DialogActions>
     </Dialog>
   );

@@ -10,6 +10,10 @@ import {
   emptyMarks, findLine, historyOf, HISTORY_LIMIT, markLineEnd, markLineStart, marksFrom, markWord, nudge, push, redo, shift,
   toSaveLines, undo, validate, wordFills, type FinderLine,
 } from '../src/pages/NartMusic/timing/timingModel.ts';
+import {
+  buildTimes, lrcTime, needsTimingSync, parseTime, readStampedLyrics,
+} from '../src/pages/NartMusic/work/lyricTime.ts';
+import type { Timing } from '../src/services/musicService.ts';
 
 let passed = 0;
 const check = (name: string, fn: () => void) => {
@@ -137,6 +141,78 @@ check('doğrulama: sıra ve kelime dışı', () => {
   w = markWord(w, 0, 0, 1000);
   w = markWord(w, 0, 1, 3500);
   assert.ok(validate(w, 20000).some((i) => i.rule === 'word_duration' || i.rule === 'word_outside'));
+});
+
+// ── 3) söz editörü zaman yardımcıları (lyricTime) ──
+check('lrcTime ve parseTime dönüşümü', () => {
+  assert.equal(lrcTime(0), '[00:00.00]');
+  assert.equal(lrcTime(75420), '[01:15.42]');
+  assert.equal(lrcTime(75425), '[01:15.425]');
+  assert.equal(parseTime('[01:15.42]'), 75420);
+  assert.equal(parseTime('01:15,4'), 75400);
+  assert.ok(Number.isNaN(parseTime('01:75.00')));
+});
+
+check('readStampedLyrics düz LRC başlıkları atlar, çoklu etiketi ayırır ve sıralar', () => {
+  assert.equal(readStampedLyrics('Sadece düz satır\nİkinci satır'), null);
+  const parsed = readStampedLyrics('[ti:Şarkı]\n[ar:Sanatçı]\n[00:20.00][00:05.50]Nakarat\n[00:12.00]İlk kıta');
+  assert.deepEqual(parsed, [
+    { ms: 5500, text: 'Nakarat' },
+    { ms: 12000, text: 'İlk kıta' },
+    { ms: 20000, text: 'Nakarat' },
+  ]);
+  assert.throws(() => readStampedLyrics('[00:10.00]<00:10.50>Kelime'), /LRC \/ TTML \/ CSV Aktar/);
+});
+
+const sampleTiming: Timing = {
+  recordingId: 'rec-1',
+  lyricVersionId: 'ver-1',
+  durationMs: 30000,
+  sync: 'word',
+  status: 'previewed',
+  lockVersion: 2,
+  baseScript: 'latn',
+  warnings: [],
+  lines: [
+    {
+      lineId: 'l1', seq: 0, section: 'verse', text: 'Bir iki', latn: 'Bir iki', orig: 'Бир ики',
+      words: ['Bir', 'iki'], pronWords: [], startMs: 1000, endMs: 4000,
+      wordTimes: [{ i: 0, s: 1000, e: 2500 }, { i: 1, s: 2500, e: 4000 }],
+    },
+    {
+      lineId: 'l2', seq: 1, section: 'chorus', text: 'Üç dört', latn: 'Üç dört', orig: 'Уч дёрт',
+      words: ['Üç', 'dört'], pronWords: [], startMs: 5000, endMs: 9000,
+      wordTimes: [{ i: 0, s: 5000, e: 7000 }, { i: 1, s: 7000, e: 9000 }],
+    },
+  ],
+};
+
+check('buildTimes kelime zamanlarını metin aynıysa kaydırır, değiştiyse sıfırlar', () => {
+  const rows = [
+    { key: 'l1', id: 'l1', latn: 'Bir iki', orig: 'Бир ики' },
+    { key: 'l2', id: 'l2', latn: 'Üç dört beş', orig: 'Уч дёрт беш' },
+  ];
+  const saved = buildTimes(sampleTiming, rows, { l1: '[00:02.00]' });
+  assert.equal(saved.length, 2);
+  assert.deepEqual(saved[0], {
+    row: 0, startMs: 2000, endMs: 5000,
+    words: [{ i: 0, s: 2000, e: 3500 }, { i: 1, s: 3500, e: 5000 }],
+  });
+  // l2 metni değiştiği için eski kelime zamanları düşer, satır zamanı korunur
+  assert.deepEqual(saved[1], { row: 1, startMs: 5000, endMs: 9000, words: [] });
+});
+
+check('buildTimes sıralama hatasını yakalar ve needsTimingSync sıra/metin değişimini algılar', () => {
+  const unchanged = [
+    { key: 'l1', id: 'l1', latn: 'Bir iki', orig: 'Бир ики' },
+    { key: 'l2', id: 'l2', latn: 'Üç dört', orig: 'Уч дёрт' },
+  ];
+  assert.equal(needsTimingSync(sampleTiming, unchanged, {}), false);
+  const reordered = [unchanged[1], unchanged[0]];
+  assert.equal(needsTimingSync(sampleTiming, reordered, {}), true);
+  assert.throws(() => buildTimes(sampleTiming, reordered, {}), /önce başlıyor/);
+  const editedWords = [unchanged[0], { ...unchanged[1], latn: 'Yeni söz' }];
+  assert.equal(needsTimingSync(sampleTiming, editedWords, {}), true);
 });
 
 console.log(`NartMusic zamanlama: ${passed} kontrol geçti`);

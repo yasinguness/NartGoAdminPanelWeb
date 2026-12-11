@@ -23,7 +23,7 @@ import DownloadIcon from '@mui/icons-material/DownloadOutlined';
 import FlagIcon from '@mui/icons-material/OutlinedFlag';
 import { PageContainer, PageHeader } from '../../../components/Page';
 import {
-  fmtMs, musicError, musicErrorCode, musicService, SECTION_LABEL, type Timing,
+  fmtMs, musicError, musicErrorCode, musicService, SECTION_LABEL, type LyricVersion, type Timing,
 } from '../../../services/musicService';
 import { fmtDateTime, useMusicCaps } from '../musicUi';
 import {
@@ -31,6 +31,7 @@ import {
   marksFrom, markWord, nudge, push, redo, shift, toSaveLines, undo, validate, wordEnd,
   type History, type LineMark, type Marks, type Target,
 } from './timingModel';
+import { VersionEditor } from '../work/LyricsTab';
 import TimingPreview, { createClock, useClock, type PreviewLine } from './TimingPreview';
 import { downloadTextFile, exportTimingJson, exportTimingLrc, exportTimingSrt } from './subtitleExport';
 
@@ -93,6 +94,10 @@ export default function NartMusicTiming() {
   const [loopLine, setLoopLine] = useState(false);
   const [autoFollow, setAutoFollow] = useState(true);
   const [exportAnchor, setExportAnchor] = useState<HTMLElement | null>(null);
+  const [editLyrics, setEditLyrics] = useState<LyricVersion | null>(null);
+  const [lyricsDirty, setLyricsDirty] = useState(false);
+  const [refreshLyrics, setRefreshLyrics] = useState(false);
+  const [refreshFailed, setRefreshFailed] = useState(false);
   const clock = useMemo(createClock, []);
 
   const duration = timing?.durationMs ?? recording?.durationMs ?? null;
@@ -268,13 +273,13 @@ export default function NartMusicTiming() {
   const keyRef = useRef<(e: KeyboardEvent) => void>(() => undefined);
   keyRef.current = (e: KeyboardEvent) => {
     const el = e.target as HTMLElement;
-    if (el.closest('input, textarea, [contenteditable="true"], [role="dialog"], [role="slider"]')) return;
+    if (editLyrics || refreshLyrics || el.closest('input, textarea, [contenteditable="true"], [role="dialog"], [role="slider"]')) return;
     const mod = e.metaKey || e.ctrlKey;
     const key = e.key.toLowerCase();
     if (mod && key === 'z') { e.preventDefault(); setHistory((h) => (e.shiftKey ? redo(h) : undo(h))); return; }
     if (mod && key === 'y') { e.preventDefault(); setHistory(redo); return; }
     if (mod || e.altKey) return;
-    if (!nLines) return;
+    if (!nLines || !ready || e.repeat || el.closest('button, a, [role="button"]')) return;
     switch (e.key) {
       case ' ': e.preventDefault(); wsRef.current?.playPause(); return;
       case 'Tab': {
@@ -344,6 +349,46 @@ export default function NartMusicTiming() {
     setConflict(null);
   };
 
+  const closeLyrics = () => {
+    if (!lyricsDirty || window.confirm('Kaydedilmemiş söz değişiklikleri kapatılsın mı?')) setEditLyrics(null);
+  };
+  const reloadLyrics = async () => {
+    setRefreshFailed(false);
+    setRefreshLyrics(true);
+    try {
+      const next = await musicService.timing(id);
+      const server = marksFrom(next.lines.map((l) => ({ ...l, wordCount: l.words.length })));
+      const oldIndices = new Map(timing?.lines.map((l, i) => [l.lineId, i]));
+      // Satır eklenip silinse bile yerel işaretler kendi satırında kalır.
+      const merged = server.map((line, i) => {
+        const old = oldIndices.get(line.lineId);
+        if (old == null || !marks[old]) return line;
+        const sameWords = JSON.stringify(next.lines[i].words) === JSON.stringify(timing?.lines[old].words);
+        const changed = JSON.stringify(marks[old]) !== JSON.stringify(base[old]);
+        const mark = changed ? marks[old] : line;
+        return sameWords ? mark : { ...mark, words: line.words.map(() => ({ s: null, e: null })) };
+      });
+      if (next.lockVersion !== loadedLock && JSON.stringify(marks) !== JSON.stringify(base)) {
+        // Başka bir zamanlama kaydı varsa sonraki kayıtta normal çakışma çözümünü kullan.
+        setConflict(next);
+      }
+      qc.setQueryData(['music', 'timing', id], next);
+      setLoadedLock(next.lockVersion);
+      setBase(server);
+      setHistory(historyOf(merged));
+      setDraft(null);
+      const key = draftKey(id, next.lockVersion);
+      if (JSON.stringify(merged) === JSON.stringify(server)) localStorage.removeItem(key);
+      else localStorage.setItem(key, JSON.stringify({ at: new Date().toISOString(), marks: merged }));
+      const selected = next.lines.findIndex((l) => l.lineId === timing?.lines[sel.line]?.lineId);
+      setSel({ line: selected >= 0 ? selected : Math.min(sel.line, Math.max(0, next.lines.length - 1)), word: null, edge: 'start' });
+      setRefreshLyrics(false);
+    } catch (err) {
+      setRefreshFailed(true);
+      enqueueSnackbar(musicError(err), { variant: 'error' });
+    }
+  };
+
   const previewLines: PreviewLine[] = useMemo(() => (timing?.lines ?? []).map((l) => ({
     orig: l.text, pron: l.pron, words: l.words, pronWords: l.pronWords,
     tr: version?.lines.find((v) => v.id === l.lineId)?.tr?.text,
@@ -378,6 +423,8 @@ export default function NartMusicTiming() {
               label={timing.status === 'previewed' && !dirty ? 'Önizlendi' : dirty ? 'Kaydedilmemiş Değişiklik' : 'Taslak'}
             />
             <Chip size="small" variant="outlined" label={`${timedCount}/${marks.length} satır zamanlı`} />
+            {canEdit && <Button variant="outlined" disabled={!work || !version || save.isPending || previewed.isPending || !!draft}
+              onClick={() => { wsRef.current?.pause(); setLyricsDirty(false); setEditLyrics(version ?? null); }}>Sözleri düzenle</Button>}
             <Button size="small" variant="outlined" startIcon={<DownloadIcon />} onClick={(e) => setExportAnchor(e.currentTarget)}>
               Dışa Aktar
             </Button>
@@ -511,7 +558,7 @@ export default function NartMusicTiming() {
                 </Box>
                 <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
                   <Button variant="contained" size="small" startIcon={<FlagIcon />} disabled={!ready} onClick={actionLineStartAdvance}>
-                    Satır Başı (Enter)
+                    Başlangıcı işaretle ve ilerle (Enter)
                   </Button>
                   <Button variant="outlined" size="small" disabled={!ready || activeTimedLine.words.length === 0} onClick={actionWordAdvance}>
                     Kelime İşaretle (K)
@@ -581,6 +628,28 @@ export default function NartMusicTiming() {
         </Stack>
       )}
 
+      <Dialog open={refreshLyrics}>
+        <DialogTitle>Sözler kaydedildi</DialogTitle>
+        <DialogContent>{refreshFailed ? 'Zamanlama yenilenemedi.' : 'Zamanlama güncelleniyor…'}</DialogContent>
+        {refreshFailed && <DialogActions><Button onClick={() => void reloadLyrics()}>Tekrar dene</Button></DialogActions>}
+      </Dialog>
+      {editLyrics && work && (
+        <Dialog open maxWidth="lg" fullWidth onClose={closeLyrics}>
+          <DialogTitle>Sözleri düzenle · {work.title}</DialogTitle>
+          <DialogContent dividers>
+            <VersionEditor studio recordingId={id} work={work} version={editLyrics} initialLineId={activeTimedLine?.lineId}
+              onDirty={setLyricsDirty} onSaved={(updated) => {
+                qc.setQueryData(['music', 'lyric-version', updated.id], updated);
+                void qc.invalidateQueries({ queryKey: ['music', 'lyric-versions', updated.workId] });
+                void qc.invalidateQueries({ queryKey: ['music', 'recordings', updated.workId], refetchType: 'none' });
+                void qc.invalidateQueries({ queryKey: ['music', 'timing'], refetchType: 'none' });
+                setEditLyrics(null);
+                void reloadLyrics();
+              }} />
+          </DialogContent>
+          <DialogActions><Button onClick={closeLyrics}>Kapat</Button></DialogActions>
+        </Dialog>
+      )}
       {conflict ? (
         <Dialog open onClose={() => setConflict(null)} maxWidth="sm" fullWidth>
           <DialogTitle>Zamanlama Başka Biri Tarafından Kaydedildi</DialogTitle>

@@ -418,6 +418,11 @@ export const musicService = {
   async makeDefaultLyricVersion(id: string): Promise<LyricVersion> {
     return unwrap(await api.post(`${A}/lyric-versions/${id}/default`));
   },
+  async saveStudio(id: string, expectedUpdate: string, lines: LineInput[] | null, timing?: {
+    recordingId: string; lockVersion: number; rows: { row: number; startMs: number; endMs: number; words: WordTime[] }[];
+  }): Promise<LyricVersion> {
+    return unwrap(await api.put(`${A}/lyric-versions/${id}/studio`, { expectedUpdate, lines, timing }));
+  },
   async saveLyricLines(id: string, lines: LineInput[]): Promise<LyricVersion> {
     return unwrap(await api.put(`${A}/lyric-versions/${id}/lines`, { lines }));
   },
@@ -590,7 +595,7 @@ export const fmtDuration = (ms?: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
-export const SECTION_LABEL: Record<string, string> = { verse: 'Kıta', chorus: 'Nakarat', bridge: 'Köprü', spoken: 'Konuşma' };
+export const SECTION_LABEL: Record<string, string> = { intro: 'Başlık / Giriş', verse: 'Kıta', chorus: 'Nakarat', bridge: 'Köprü', spoken: 'Konuşma' };
 export const LAYER_LABEL: Record<string, string> = {
   latn: 'Latin harfle', orig: 'Kiril', pron: 'Türkçe okunuş', tr: 'Türkçe çeviri', en: 'İngilizce çeviri',
 };

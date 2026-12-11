@@ -19,6 +19,8 @@ import { ticketService } from '../../services/ticket/ticketService';
 import { api } from '../../services/api';
 import { jobMonitorService } from '../../services/jobMonitor/jobMonitorService';
 import { musicService } from '../../services/musicService';
+import { deskInstagramService } from '../../services/content/deskInstagramService';
+import { instagramInsightsService } from '../../services/events/instagramInsightsService';
 
 /**
  * "Dikkat isteyenler" — panelin açılışta cevapladığı tek soru: bugün neye
@@ -80,7 +82,7 @@ export default function AttentionPanel() {
           hint: 'yanıtı okuyup durumunu güncelleyin', urgency: 'today', to: '/nartstore/outreach' });
       }),
 
-      api.get<any>('/content/admin/nartlive/message-requests/stats', { params: { days: 30 }, ...PANEL_REQ })
+      api.get<{ data?: { frequentlyDeclined?: unknown[] } }>('/content/admin/nartlive/message-requests/stats', { params: { days: 30 }, ...PANEL_REQ })
         .then((r) => push({
           key: 'msgreq', n: r.data?.data?.frequentlyDeclined?.length ?? 0,
           title: 'İstekleri sık silinen hesap',
@@ -88,7 +90,7 @@ export default function AttentionPanel() {
           urgency: 'critical', to: '/nartlive/users',
         })),
 
-      api.get<any>('/businesses/admin/promotions', PANEL_REQ).then((r) => {
+      api.get<{ data?: { refundNeeded?: number } }>('/businesses/admin/promotions', PANEL_REQ).then((r) => {
         const d = r.data?.data;
         push({ key: 'promo-refund', n: d?.refundNeeded ?? 0,
           title: 'Öne çıkarma ödemesi iade bekliyor',
@@ -196,6 +198,22 @@ export default function AttentionPanel() {
           hint: 'karar verin', urgency: 'today', to: '/music/rights' });
         push({ key: 'music-expiring', n: m.expiringSoon.length, title: 'İzni 30 gün içinde dolan kayıt',
           hint: 'izni yenileyin', urgency: 'week', to: '/music/rights' });
+      }),
+
+      // Editör Masası (docs/plan/nartgo-editor-masasi.md): kuyrukta takılan/bekleyen paketler ve eşleşmemiş gönderiler.
+      deskInstagramService.packages(PANEL_REQ).then((pkgs) => {
+        const failed = pkgs.filter((p) => p.state === 'FAILED').length;
+        const staleMs = Date.now() - 24 * 60 * 60 * 1000;
+        const readyOld = pkgs.filter((p) => p.state === 'READY' && new Date(p.updatedAt).getTime() <= staleMs).length;
+        push({ key: 'desk-ig-failed', n: failed, title: 'Instagram paylaşımı hata verdi',
+          hint: 'kuyruğu açıp hatayı inceleyin', urgency: 'critical', to: '/editor-masasi?tab=paylasim' });
+        push({ key: 'desk-ig-ready', n: readyOld, title: 'Desk gönderisi paylaşılmaya hazır',
+          hint: '24 saatten uzun süredir kuyrukta', urgency: 'today', to: '/editor-masasi?tab=paylasim' });
+      }),
+
+      instagramInsightsService.performance(90, PANEL_REQ).then((perf) => {
+        push({ key: 'desk-ig-unmatched', n: perf.unmatched, title: 'Desk ile eşleşmemiş Instagram gönderisi',
+          hint: 'elle paylaşılmış; Performans sekmesinden eşleştirin', urgency: 'week', to: '/editor-masasi?tab=performans' });
       }),
 
       // Köy editörlüğü başvuruları: yalnız yönetici karar verir (docs/plan/nartgo-koy-editoru-koy-bazli.md).

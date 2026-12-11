@@ -103,8 +103,8 @@ export const instagramInsightsService = {
   async insights(refresh = false): Promise<IgInsights> {
     return unwrap<IgInsights>(await api.get(`${ROOT}/insights`, { params: { refresh } }));
   },
-  async performance(days = 90): Promise<Performance> {
-    return unwrap<Performance>(await api.get(`${ROOT}/performance`, { params: { days } }));
+  async performance(days = 90, config?: Record<string, unknown>): Promise<Performance> {
+    return unwrap<Performance>(await api.get(`${ROOT}/performance`, { params: { days }, ...config }));
   },
   /** date: "YYYY-MM-DD" (İstanbul günü). */
   async suggestedTimes(date: string): Promise<SuggestedTime[]> {

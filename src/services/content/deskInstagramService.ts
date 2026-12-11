@@ -43,8 +43,8 @@ export const deskInstagramService = {
   async config(): Promise<IgQueueConfig> {
     return (await api.get(`${ROOT}/config`)).data;
   },
-  async packages(): Promise<IgPackage[]> {
-    return (await api.get(`${ROOT}/packages`)).data;
+  async packages(config?: Record<string, unknown>): Promise<IgPackage[]> {
+    return (await api.get(`${ROOT}/packages`, config)).data;
   },
   async publish(postId: string): Promise<void> {
     await api.post(`${ROOT}/packages/${encodeURIComponent(postId)}/publish`);
