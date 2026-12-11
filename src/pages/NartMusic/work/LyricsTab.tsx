@@ -470,29 +470,31 @@ export function VersionEditor({ work, version, onSaved, studio, initialLineId, o
     }} disabled={save.isPending} spacing={2} sx={{ border: 0, p: 0, m: 0, minWidth: 0 }}>
       <Paper variant="outlined" sx={{ position: 'sticky', top: studio ? 0 : { xs: 56, sm: 64 }, zIndex: 3, px: 1.5, py: 1 }}>
         <Stack spacing={1}>
-          <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
-            <TextField select size="small" label="Referans kayıt" value={audioId} disabled={!!recordingId || dirty}
-              onChange={e => { setAudioId(e.target.value); setStream(false); pendingPlay.current = null; }}
-              sx={{ minWidth: 160 }}>
-              {!version.usedByRecordings.length && <MenuItem value="">Bağlı kayıt yok</MenuItem>}
-              {version.usedByRecordings.map((id, i) => {
-                const rec = recordings.find(r => r.id === id);
-                return <MenuItem key={id} value={id}>{rec ? recordingLabel(rec) : `Kayıt ${i + 1}`}</MenuItem>;
-              })}
-            </TextField>
-            {stream && url.data ? <audio key={audioId} ref={audio} src={url.data} controls preload="auto"
-              style={{ height: 36, maxWidth: '100%' }} onLoadedMetadata={() => {
-                if (pendingPlay.current != null) playFrom(pendingPlay.current);
-              }} /> : <Button disabled={!audioId || url.isFetching} onClick={() => { setStream(true); if (url.isError) void url.refetch(); }}>
-              {url.isError ? 'Sesi yeniden yükle' : 'Dinleyerek kontrol et'}
-            </Button>}
-          </Stack>
+          {!studio && (
+            <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+              <TextField select size="small" label="Referans kayıt" value={audioId} disabled={!!recordingId || dirty}
+                onChange={e => { setAudioId(e.target.value); setStream(false); pendingPlay.current = null; }}
+                sx={{ minWidth: 160 }}>
+                {!version.usedByRecordings.length && <MenuItem value="">Bağlı kayıt yok</MenuItem>}
+                {version.usedByRecordings.map((id, i) => {
+                  const rec = recordings.find(r => r.id === id);
+                  return <MenuItem key={id} value={id}>{rec ? recordingLabel(rec) : `Kayıt ${i + 1}`}</MenuItem>;
+                })}
+              </TextField>
+              {stream && url.data ? <audio key={audioId} ref={audio} src={url.data} controls preload="auto"
+                style={{ height: 36, maxWidth: '100%' }} onLoadedMetadata={() => {
+                  if (pendingPlay.current != null) playFrom(pendingPlay.current);
+                }} /> : <Button disabled={!audioId || url.isFetching} onClick={() => { setStream(true); if (url.isError) void url.refetch(); }}>
+                {url.isError ? 'Sesi yeniden yükle' : 'Dinleyerek kontrol et'}
+              </Button>}
+            </Stack>
+          )}
           <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
             <Typography variant="caption">Gösterilen katmanlar</Typography>
             <ToggleButtonGroup size="small" value={shown} onChange={(_, v: Field[]) => setShown(v.length ? v : [baseField])}>
               {FIELDS.map(f => <ToggleButton key={f} value={f}>{LAYER_LABEL[f]}</ToggleButton>)}
             </ToggleButtonGroup>
-            {studio && <Button disabled={dirty} onClick={() => setStudioImport(true)}>LRC / TTML / CSV Aktar</Button>}
+            {studio && <Button size="small" variant="outlined" disabled={dirty} onClick={() => setStudioImport(true)}>LRC / TTML / CSV Aktar</Button>}
           </Stack>
           {selectedRows.length > 0 && canEdit && <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap" useFlexGap>
             <Typography variant="caption">{selectedRows.length} satır seçili</Typography>

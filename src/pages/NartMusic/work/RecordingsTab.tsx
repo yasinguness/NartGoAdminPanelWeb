@@ -70,7 +70,7 @@ function RecordingCard({ r, all, onEdit }: { r: Recording; all: Recording[]; onE
   const [menu, setMenu] = useState<HTMLElement | null>(null);
 
   const parent = r.instrumentalOfId ? all.find((x) => x.id === r.instrumentalOfId) : undefined;
-  const canTime = !!r.lyricVersionId && r.originalStatus === 'ready';
+  const canTime = r.originalStatus === 'ready';
 
   const { data: coverUrl } = useQuery({
     queryKey: ['music', 'media-url', r.coverAssetId],
@@ -179,12 +179,12 @@ function RecordingCard({ r, all, onEdit }: { r: Recording; all: Recording[]; onE
           {canTime ? (
             <Button
               size="small"
-              variant={timing?.status === 'previewed' ? 'outlined' : 'contained'}
+              variant={r.lyricVersionId && timing?.status === 'previewed' ? 'outlined' : 'contained'}
               startIcon={<TimerIcon />}
               component={RouterLink}
               to={`/music/recordings/${r.id}/timing`}
             >
-              Zamanlama Stüdyosu
+              {r.lyricVersionId ? 'Zamanlama Stüdyosu' : 'Söz & Zamanlama'}
             </Button>
           ) : null}
           {canEdit ? <Button size="small" variant="outlined" onClick={onEdit}>Düzenle</Button> : null}

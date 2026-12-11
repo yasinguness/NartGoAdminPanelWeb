@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link as RouterLink, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import WaveSurfer from 'wavesurfer.js';
 import RegionsPlugin, { type Region } from 'wavesurfer.js/dist/plugins/regions.esm.js';
 import TimelinePlugin from 'wavesurfer.js/dist/plugins/timeline.esm.js';
 import {
-  Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, FormControlLabel,
+  Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Divider, FormControlLabel,
   IconButton, LinearProgress, Menu, MenuItem, Paper, Slider, Stack, Switch, TextField, ToggleButton, ToggleButtonGroup,
   Tooltip, Typography, useTheme,
 } from '@mui/material';
@@ -21,9 +21,15 @@ import RepeatIcon from '@mui/icons-material/RepeatOne';
 import AutoFixIcon from '@mui/icons-material/AutoFixHigh';
 import DownloadIcon from '@mui/icons-material/DownloadOutlined';
 import FlagIcon from '@mui/icons-material/OutlinedFlag';
+import EditIcon from '@mui/icons-material/EditOutlined';
+import AddIcon from '@mui/icons-material/Add';
+import MoreIcon from '@mui/icons-material/MoreVert';
+import LinkOffIcon from '@mui/icons-material/LinkOff';
+import { ConfirmDialog } from '../../../components/Actions';
 import { PageContainer, PageHeader } from '../../../components/Page';
 import {
-  fmtMs, musicError, musicErrorCode, musicService, SECTION_LABEL, type LyricVersion, type Timing,
+  fmtMs, musicError, musicErrorCode, musicService, SCRIPT_LABEL, SECTION_LABEL,
+  type LineInput, type LyricVersion, type Recording, type Timing,
 } from '../../../services/musicService';
 import { fmtDateTime, useMusicCaps } from '../musicUi';
 import {
@@ -65,16 +71,26 @@ export default function NartMusicTiming() {
   const { canEdit } = useMusicCaps();
   const theme = useTheme();
 
-  const { data: recording } = useQuery({ queryKey: ['music', 'recording', id], queryFn: () => musicService.recording(id) });
+  const { data: recording, isLoading: recordingLoading, error: recordingError } = useQuery({
+    queryKey: ['music', 'recording', id], queryFn: () => musicService.recording(id),
+  });
   const { data: work } = useQuery({
     queryKey: ['music', 'work', recording?.workId], queryFn: () => musicService.work(recording!.workId), enabled: !!recording?.workId,
   });
-  const { data: timing, error: timingError } = useQuery({
-    queryKey: ['music', 'timing', id], queryFn: () => musicService.timing(id), refetchOnWindowFocus: false,
+  const { data: versions = [] } = useQuery({
+    queryKey: ['music', 'lyric-versions', recording?.workId],
+    queryFn: () => musicService.lyricVersions(recording!.workId),
+    enabled: !!recording?.workId,
   });
+  const hasLyrics = !!recording?.lyricVersionId;
+  const { data: timing, error: timingError } = useQuery({
+    queryKey: ['music', 'timing', id], queryFn: () => musicService.timing(id),
+    enabled: hasLyrics, refetchOnWindowFocus: false,
+  });
+  const lyricId = timing?.lyricVersionId ?? recording?.lyricVersionId;
   const { data: version } = useQuery({
-    queryKey: ['music', 'lyric-version', timing?.lyricVersionId], queryFn: () => musicService.lyricVersion(timing!.lyricVersionId),
-    enabled: !!timing?.lyricVersionId,
+    queryKey: ['music', 'lyric-version', lyricId], queryFn: () => musicService.lyricVersion(lyricId!),
+    enabled: !!lyricId,
   });
   const { data: audioUrl, error: audioError } = useQuery({
     queryKey: ['music', 'audio-url', id], queryFn: () => musicService.recordingAudioUrl(id), staleTime: 10 * 60_000, refetchOnWindowFocus: false,
@@ -98,6 +114,10 @@ export default function NartMusicTiming() {
   const [lyricsDirty, setLyricsDirty] = useState(false);
   const [refreshLyrics, setRefreshLyrics] = useState(false);
   const [refreshFailed, setRefreshFailed] = useState(false);
+  const [pickedVersion, setPickedVersion] = useState('');
+  const [pendingLyricTarget, setPendingLyricTarget] = useState<string | null | undefined>(undefined);
+  const [pendingDeleteLine, setPendingDeleteLine] = useState<number | null>(null);
+  const [showShift, setShowShift] = useState(false);
   const clock = useMemo(createClock, []);
 
   const duration = timing?.durationMs ?? recording?.durationMs ?? null;
@@ -273,7 +293,8 @@ export default function NartMusicTiming() {
   const keyRef = useRef<(e: KeyboardEvent) => void>(() => undefined);
   keyRef.current = (e: KeyboardEvent) => {
     const el = e.target as HTMLElement;
-    if (editLyrics || refreshLyrics || el.closest('input, textarea, [contenteditable="true"], [role="dialog"], [role="slider"]')) return;
+    if (editLyrics || refreshLyrics || pendingLyricTarget !== undefined || pendingDeleteLine !== null
+        || el.closest('input, textarea, [contenteditable="true"], [role="dialog"], [role="slider"]')) return;
     const mod = e.metaKey || e.ctrlKey;
     const key = e.key.toLowerCase();
     if (mod && key === 'z') { e.preventDefault(); setHistory((h) => (e.shiftKey ? redo(h) : undo(h))); return; }
@@ -352,9 +373,9 @@ export default function NartMusicTiming() {
   const closeLyrics = () => {
     if (!lyricsDirty || window.confirm('Kaydedilmemiş söz değişiklikleri kapatılsın mı?')) setEditLyrics(null);
   };
-  const reloadLyrics = async () => {
+  const reloadLyrics = async (silent = false) => {
     setRefreshFailed(false);
-    setRefreshLyrics(true);
+    if (!silent) setRefreshLyrics(true);
     try {
       const next = await musicService.timing(id);
       const server = marksFrom(next.lines.map((l) => ({ ...l, wordCount: l.words.length })));
@@ -384,9 +405,139 @@ export default function NartMusicTiming() {
       setSel({ line: selected >= 0 ? selected : Math.min(sel.line, Math.max(0, next.lines.length - 1)), word: null, edge: 'start' });
       setRefreshLyrics(false);
     } catch (err) {
+      setRefreshLyrics(true);
       setRefreshFailed(true);
       enqueueSnackbar(musicError(err), { variant: 'error' });
     }
+  };
+
+  const linkLyrics = useMutation({
+    mutationFn: (nextVersionId: string | null) => {
+      if (!recording) throw new Error('Kayıt yüklenmedi.');
+      return musicService.updateRecording(recording.id, {
+        kind: recording.kind,
+        instrumentalOfId: recording.instrumentalOfId ?? null,
+        titleNote: recording.titleNote ?? null,
+        year: recording.year ?? null,
+        originalAssetId: recording.originalAssetId ?? null,
+        coverAssetId: recording.coverAssetId ?? null,
+        lyricVersionId: nextVersionId,
+        downloadable: recording.downloadable,
+      });
+    },
+    onSuccess: (updated: Recording) => {
+      if (loadedLock != null) localStorage.removeItem(draftKey(id, loadedLock));
+      setLoadedLock(null);
+      setBase([]);
+      setHistory(historyOf([]));
+      setDraft(null);
+      setConflict(null);
+      setPendingLyricTarget(undefined);
+      qc.setQueryData(['music', 'recording', id], updated);
+      void qc.invalidateQueries({ queryKey: ['music', 'recordings', updated.workId] });
+      void qc.invalidateQueries({ queryKey: ['music', 'work', updated.workId] });
+      if (updated.lyricVersionId) {
+        void qc.invalidateQueries({ queryKey: ['music', 'timing', id] });
+        enqueueSnackbar('Söz sürümü kayda bağlandı', { variant: 'success' });
+      } else {
+        qc.removeQueries({ queryKey: ['music', 'timing', id] });
+        enqueueSnackbar('Kayıttan söz kaldırıldı', { variant: 'success' });
+      }
+    },
+    onError: (e) => enqueueSnackbar(musicError(e), { variant: 'error' }),
+  });
+
+  const createAndLinkLyrics = useMutation({
+    mutationFn: async () => {
+      if (!recording) throw new Error('Kayıt yüklenmedi.');
+      const created = await musicService.createLyricVersion(recording.workId, {
+        label: `Sürüm ${versions.length + 1}`,
+        baseScript: 'latn',
+      });
+      const updated = await musicService.updateRecording(recording.id, {
+        kind: recording.kind,
+        instrumentalOfId: recording.instrumentalOfId ?? null,
+        titleNote: recording.titleNote ?? null,
+        year: recording.year ?? null,
+        originalAssetId: recording.originalAssetId ?? null,
+        coverAssetId: recording.coverAssetId ?? null,
+        lyricVersionId: created.id,
+        downloadable: recording.downloadable,
+      });
+      return { created, updated };
+    },
+    onSuccess: ({ created, updated }) => {
+      setLoadedLock(null);
+      setBase([]);
+      setHistory(historyOf([]));
+      setDraft(null);
+      qc.setQueryData(['music', 'recording', id], updated);
+      qc.setQueryData(['music', 'lyric-version', created.id], created);
+      void qc.invalidateQueries({ queryKey: ['music', 'lyric-versions', updated.workId] });
+      void qc.invalidateQueries({ queryKey: ['music', 'recordings', updated.workId] });
+      void qc.invalidateQueries({ queryKey: ['music', 'timing', id] });
+      setEditLyrics(created);
+      enqueueSnackbar('Yeni söz sürümü oluşturuldu ve bağlandı', { variant: 'success' });
+    },
+    onError: (e) => enqueueSnackbar(musicError(e), { variant: 'error' }),
+  });
+
+  const saveLinesMut = useMutation({
+    mutationFn: ({ lines, msg }: { lines: LineInput[]; msg: string }) => {
+      if (!version) throw new Error('Söz sürümü henüz yüklenmedi.');
+      return musicService.saveStudio(version.id, version.updatedAt, lines).then((v) => ({ v, msg }));
+    },
+    onSuccess: async ({ v, msg }) => {
+      qc.setQueryData(['music', 'lyric-version', v.id], v);
+      void qc.invalidateQueries({ queryKey: ['music', 'lyric-versions', v.workId] });
+      void qc.invalidateQueries({ queryKey: ['music', 'recordings', v.workId], refetchType: 'none' });
+      setPendingDeleteLine(null);
+      enqueueSnackbar(msg, { variant: 'success' });
+      await reloadLyrics(true);
+    },
+    onError: (e) => enqueueSnackbar(musicError(e), { variant: 'error' }),
+  });
+
+  const requestSwitchLyrics = (nextVersionId: string | null) => {
+    if (nextVersionId === (recording?.lyricVersionId ?? null)) return;
+    if (nextVersionId === null || timedCount > 0 || dirty) {
+      setPendingLyricTarget(nextVersionId);
+      return;
+    }
+    linkLyrics.mutate(nextVersionId);
+  };
+
+  const handleEditLine = (index: number, patch: { text: string; other: string; pron: string; section: string }) => {
+    if (!version) return;
+    const isCyrl = version.baseScript === 'cyrl';
+    const next = toLineInputs(version).map((l, i) => (i !== index ? l : {
+      ...l,
+      section: patch.section,
+      latn: (isCyrl ? patch.other : patch.text).trim() || null,
+      orig: (isCyrl ? patch.text : patch.other).trim() || null,
+      pron: patch.pron.trim() || null,
+    }));
+    saveLinesMut.mutate({ lines: next, msg: 'Satır güncellendi' });
+  };
+
+  const handleInsertLine = (afterIndex: number, patch: { text: string; section: string }) => {
+    if (!version) return;
+    const isCyrl = version.baseScript === 'cyrl';
+    const added: LineInput = {
+      section: patch.section,
+      latn: isCyrl ? null : patch.text.trim(),
+      orig: isCyrl ? patch.text.trim() : null,
+      pron: null, tr: null, en: null,
+    };
+    const all = toLineInputs(version);
+    const next = [...all.slice(0, afterIndex + 1), added, ...all.slice(afterIndex + 1)];
+    saveLinesMut.mutate({ lines: next, msg: 'Satır eklendi' });
+  };
+
+  const handleDeleteLine = (index: number) => {
+    if (!version) return;
+    const next = toLineInputs(version).filter((_, i) => i !== index);
+    saveLinesMut.mutate({ lines: next, msg: 'Söz satırı kaldırıldı' });
   };
 
   const previewLines: PreviewLine[] = useMemo(() => (timing?.lines ?? []).map((l) => ({
@@ -394,25 +545,26 @@ export default function NartMusicTiming() {
     tr: version?.lines.find((v) => v.id === l.lineId)?.tr?.text,
   })), [timing, version]);
 
-  if (timingError) {
-    return <PageContainer><Alert severity="error">{musicError(timingError, 'Zamanlama açılamadı')}</Alert></PageContainer>;
+  if (recordingError || timingError) {
+    return <PageContainer><Alert severity="error">{musicError(recordingError ?? timingError, 'Zamanlama açılamadı')}</Alert></PageContainer>;
   }
 
   const title = work?.title ?? '';
   const baseFile = work?.slug || id;
   const activeTimedLine = timing?.lines[safeLine];
   const activeMark = marks[safeLine];
+  const defaultPick = pickedVersion || work?.lyricVersionId || versions[0]?.id || '';
 
   return (
     <PageContainer>
       <PageHeader
-        title={title ? `${title}: Karaoke & Altyazı Stüdyosu` : 'Karaoke & Altyazı Stüdyosu'}
-        loading={!timing}
+        title={title ? `${title}: Kayıt & Söz Zamanlama` : 'Kayıt & Söz Zamanlama'}
+        loading={recordingLoading || (hasLyrics && !timing)}
         breadcrumbs={[
           { label: 'NartMusic', href: '/music' },
           { label: 'Şarkılar', href: '/music/works' },
           { label: title || 'Şarkı', href: recording ? `/music/works/${recording.workId}?sekme=kayitlar` : undefined },
-          { label: 'Zamanlama' },
+          { label: 'Kayıt Stüdyosu' },
         ]}
         actions={timing ? (
           <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
@@ -422,9 +574,6 @@ export default function NartMusicTiming() {
               color={timing.status === 'previewed' && !dirty ? 'success' : dirty ? 'warning' : 'default'}
               label={timing.status === 'previewed' && !dirty ? 'Önizlendi' : dirty ? 'Kaydedilmemiş Değişiklik' : 'Taslak'}
             />
-            <Chip size="small" variant="outlined" label={`${timedCount}/${marks.length} satır zamanlı`} />
-            {canEdit && <Button variant="outlined" disabled={!work || !version || save.isPending || previewed.isPending || !!draft}
-              onClick={() => { wsRef.current?.pause(); setLyricsDirty(false); setEditLyrics(version ?? null); }}>Sözleri düzenle</Button>}
             <Button size="small" variant="outlined" startIcon={<DownloadIcon />} onClick={(e) => setExportAnchor(e.currentTarget)}>
               Dışa Aktar
             </Button>
@@ -457,8 +606,84 @@ export default function NartMusicTiming() {
         ) : undefined}
       />
 
-      {!timing ? <LinearProgress /> : (
+      {recording && !hasLyrics ? (
+        <Paper variant="outlined" sx={{ p: 3 }}>
+          <Stack spacing={2}>
+            <Box>
+              <Typography variant="h6" fontWeight={700}>Bu kayda bağlı söz yok</Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                Kayıt sözsüz olarak kalabilir ya da şarkının bir söz sürümünü bağlayıp satırları düzenleyip zamanlayabilirsiniz.
+              </Typography>
+            </Box>
+            {canEdit ? (
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ sm: 'center' }} flexWrap="wrap" useFlexGap>
+                {versions.length > 0 ? (
+                  <>
+                    <TextField select size="small" label="Söz sürümü seçin" value={defaultPick}
+                      onChange={(e) => setPickedVersion(e.target.value)} sx={{ minWidth: 260 }}>
+                      {versions.map((v) => (
+                        <MenuItem key={v.id} value={v.id}>
+                          {v.label}{v.workDefault ? ' (esas)' : ''} · {v.lines} satır · {SCRIPT_LABEL[v.baseScript] ?? v.baseScript}
+                        </MenuItem>
+                      ))}
+                    </TextField>
+                    <Button variant="contained" disabled={!defaultPick || linkLyrics.isPending}
+                      onClick={() => linkLyrics.mutate(defaultPick)}>
+                      Sözü Bağla
+                    </Button>
+                  </>
+                ) : null}
+                <Button variant={versions.length ? 'outlined' : 'contained'} startIcon={<AddIcon />}
+                  disabled={createAndLinkLyrics.isPending} onClick={() => createAndLinkLyrics.mutate()}>
+                  Yeni Söz Oluştur ve Bağla
+                </Button>
+                <Button component={RouterLink} to={`/music/works/${recording.workId}?sekme=kayitlar`}>
+                  Şarkıya Dön
+                </Button>
+              </Stack>
+            ) : null}
+          </Stack>
+        </Paper>
+      ) : !timing ? <LinearProgress /> : (
         <Stack spacing={2}>
+          {/* Söz Sürümü Bağlantı ve Hızlı İşlem Çubuğu */}
+          <Paper variant="outlined" sx={{ px: 2, py: 1.25 }}>
+            <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} alignItems={{ md: 'center' }} justifyContent="space-between">
+              <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" useFlexGap>
+                {canEdit && versions.length > 0 ? (
+                  <TextField select size="small" label="Bağlı söz sürümü" value={recording?.lyricVersionId ?? ''}
+                    disabled={linkLyrics.isPending || save.isPending || previewed.isPending}
+                    onChange={(e) => requestSwitchLyrics(e.target.value || null)} sx={{ minWidth: 250 }}>
+                    {versions.map((v) => (
+                      <MenuItem key={v.id} value={v.id}>
+                        {v.label}{v.workDefault ? ' (esas)' : ''} · {v.lines} satır · {SCRIPT_LABEL[v.baseScript] ?? v.baseScript}
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                ) : (
+                  <Typography variant="body2" fontWeight={600}>
+                    Söz: {version?.label ?? '—'}{version ? ` · ${SCRIPT_LABEL[version.baseScript] ?? version.baseScript}` : ''}
+                  </Typography>
+                )}
+                <Chip size="small" variant="outlined" label={`${timedCount}/${marks.length} satır zamanlı`} />
+              </Stack>
+              {canEdit ? (
+                <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+                  <Button size="small" variant="outlined" startIcon={<EditIcon />}
+                    disabled={!work || !version || save.isPending || previewed.isPending || !!draft}
+                    onClick={() => { wsRef.current?.pause(); setLyricsDirty(false); setEditLyrics(version ?? null); }}>
+                    Toplu Düzenle / İçe Aktar
+                  </Button>
+                  <Button size="small" color="error" startIcon={<LinkOffIcon />}
+                    disabled={linkLyrics.isPending || save.isPending || previewed.isPending}
+                    onClick={() => requestSwitchLyrics(null)}>
+                    Sözü Kaldır
+                  </Button>
+                </Stack>
+              ) : null}
+            </Stack>
+          </Paper>
+
           {canEdit ? (
             <Typography variant="body2" color="text.secondary">
               {timing.status === 'previewed' && !dirty
@@ -588,16 +813,24 @@ export default function NartMusicTiming() {
             <LinesPanel
               marks={marks}
               timing={timing}
+              version={version ?? null}
               duration={duration}
               sel={sel}
               activePlaybackLine={activePlaybackLine}
-              canEdit={canEdit}
+              canEdit={canEdit && !!version}
+              busy={saveLinesMut.isPending}
               onSelect={(t) => {
                 setSel(t);
                 const s = t.word != null ? marks[t.line].words[t.word].s : marks[t.line].start;
                 if (s != null && !playing) seek(s);
               }}
               onClear={(i, wordsOnly) => apply((m) => (wordsOnly ? clearWords(m, i) : clearLine(m, i)))}
+              onEditLine={handleEditLine}
+              onInsertLine={handleInsertLine}
+              onDeleteLine={(i) => {
+                if (marks[i]?.start != null) setPendingDeleteLine(i);
+                else handleDeleteLine(i);
+              }}
             />
             <Stack spacing={2}>
               <TimingPreview clock={clock} marks={marks} lines={previewLines} durationMs={duration} />
@@ -610,7 +843,15 @@ export default function NartMusicTiming() {
                   ))}
                 </Paper>
               ) : null}
-              {canEdit ? <BulkShift selected={sel.line} count={marks.length} onShift={(d, lines) => apply((m) => shift(m, d, lines))} /> : null}
+              {canEdit ? (
+                <Paper variant="outlined" sx={{ p: 2 }}>
+                  <Stack direction="row" alignItems="center" sx={{ cursor: 'pointer' }} onClick={() => setShowShift((v) => !v)}>
+                    <Typography fontWeight={600} sx={{ flex: 1 }}>Toplu Zaman Kaydırma</Typography>
+                    <ExpandIcon sx={{ transform: showShift ? 'rotate(180deg)' : 'none', transition: 'transform .2s', color: 'text.secondary' }} />
+                  </Stack>
+                  {showShift ? <BulkShift selected={sel.line} count={marks.length} onShift={(d, lines) => apply((m) => shift(m, d, lines))} /> : null}
+                </Paper>
+              ) : null}
               <Paper variant="outlined" sx={{ p: 2 }}>
                 <Stack direction="row" alignItems="center" sx={{ cursor: 'pointer' }} onClick={() => setShowKeys((v) => !v)}>
                   <Typography fontWeight={600} sx={{ flex: 1 }}>Klavye Kısayolları</Typography>
@@ -627,6 +868,32 @@ export default function NartMusicTiming() {
           </Box>
         </Stack>
       )}
+
+      <ConfirmDialog
+        open={pendingLyricTarget !== undefined}
+        onClose={() => setPendingLyricTarget(undefined)}
+        onConfirm={() => { if (pendingLyricTarget !== undefined) linkLyrics.mutate(pendingLyricTarget); }}
+        title={pendingLyricTarget === null ? 'Kayıttan Sözü Kaldır' : 'Söz Sürümünü Değiştir'}
+        message={pendingLyricTarget === null
+          ? 'Bu kayıttan söz bağlantısı kaldırılacak ve kaydın zamanlaması silinecek. Söz sürümü şarkıda kalmaya devam eder.'
+          : 'Söz sürümü değiştirildiğinde bu kaydın mevcut zamanlaması sıfırlanır. Devam edilsin mi?'}
+        confirmText={pendingLyricTarget === null ? 'Sözü Kaldır' : 'Değiştir'}
+        severity={pendingLyricTarget === null ? 'error' : 'warning'}
+        loading={linkLyrics.isPending}
+      />
+
+      <ConfirmDialog
+        open={pendingDeleteLine !== null}
+        onClose={() => setPendingDeleteLine(null)}
+        onConfirm={() => { if (pendingDeleteLine !== null) handleDeleteLine(pendingDeleteLine); }}
+        title="Söz Satırını Sil"
+        message={pendingDeleteLine !== null
+          ? `${pendingDeleteLine + 1}. satır (“${timing?.lines[pendingDeleteLine]?.text ?? ''}”) ve zamanlaması söz sürümünden silinecek.`
+          : ''}
+        confirmText="Satırı Sil"
+        severity="error"
+        loading={saveLinesMut.isPending}
+      />
 
       <Dialog open={refreshLyrics}>
         <DialogTitle>Sözler kaydedildi</DialogTitle>
@@ -690,77 +957,239 @@ function TimeReadout({ clock, durationMs }: { clock: ReturnType<typeof createClo
   return <Typography sx={{ fontVariantNumeric: 'tabular-nums', minWidth: 135, fontSize: 13, fontWeight: 600 }}>{fmtMs(t)} / {fmtMs(durationMs ?? 0)}</Typography>;
 }
 
-function LinesPanel({ marks, timing, duration, sel, activePlaybackLine, canEdit, onSelect, onClear }: {
-  marks: Marks; timing: Timing; duration?: number | null; sel: Target; activePlaybackLine: number | null; canEdit: boolean;
-  onSelect: (t: Target) => void; onClear: (i: number, wordsOnly: boolean) => void;
+const toLineInputs = (v: LyricVersion): LineInput[] => v.lines.map((l) => ({
+  id: l.id,
+  section: l.section,
+  orig: l.orig?.text ?? null,
+  latn: l.latn?.text ?? null,
+  pron: l.pron?.text ?? null,
+  tr: l.tr?.text ?? null,
+  en: l.en?.text ?? null,
+}));
+
+function LinesPanel({
+  marks, timing, version, duration, sel, activePlaybackLine, canEdit, busy,
+  onSelect, onClear, onEditLine, onInsertLine, onDeleteLine,
+}: {
+  marks: Marks; timing: Timing; version: LyricVersion | null; duration?: number | null;
+  sel: Target; activePlaybackLine: number | null; canEdit: boolean; busy: boolean;
+  onSelect: (t: Target) => void;
+  onClear: (i: number, wordsOnly: boolean) => void;
+  onEditLine: (i: number, patch: { text: string; other: string; pron: string; section: string }) => void;
+  onInsertLine: (afterIndex: number, patch: { text: string; section: string }) => void;
+  onDeleteLine: (i: number) => void;
 }) {
   const selRef = useRef<HTMLDivElement | null>(null);
   const playRef = useRef<HTMLDivElement | null>(null);
+  const [editing, setEditing] = useState<{ index: number; text: string; other: string; pron: string; section: string } | null>(null);
+  const [insertingAfter, setInsertingAfter] = useState<{ after: number; text: string; section: string } | null>(null);
+  const [rowMenu, setRowMenu] = useState<{ index: number; anchor: HTMLElement } | null>(null);
+
   useEffect(() => { selRef.current?.scrollIntoView({ block: 'nearest' }); }, [sel.line]);
   useEffect(() => {
     if (activePlaybackLine != null) playRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [activePlaybackLine]);
+  useEffect(() => {
+    if (!busy) { setEditing(null); setInsertingAfter(null); }
+  }, [version?.updatedAt, busy]);
+
+  const isCyrl = timing.baseScript === 'cyrl';
+  const startEdit = (i: number) => {
+    const l = timing.lines[i];
+    const vl = version?.lines[i];
+    setInsertingAfter(null);
+    setEditing({
+      index: i,
+      text: l.text,
+      other: (isCyrl ? vl?.latn?.text : vl?.orig?.text) ?? '',
+      pron: vl?.pron?.text ?? l.pron ?? '',
+      section: l.section ?? 'verse',
+    });
+  };
+  const submitEdit = () => {
+    if (!editing || (!editing.text.trim() && !editing.other.trim())) return;
+    onEditLine(editing.index, editing);
+  };
+  const submitInsert = () => {
+    if (!insertingAfter || !insertingAfter.text.trim()) return;
+    onInsertLine(insertingAfter.after, insertingAfter);
+  };
+
+  const renderInsertBox = (after: number) => (
+    <Box onClick={(e) => e.stopPropagation()} sx={{ px: 2, py: 1.5, bgcolor: 'action.hover', borderBottom: 1, borderColor: 'divider' }}>
+      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ sm: 'center' }}>
+        <TextField select size="small" value={insertingAfter!.section}
+          onChange={(e) => setInsertingAfter((cur) => cur && { ...cur, section: e.target.value })} sx={{ minWidth: 130 }}>
+          {Object.entries(SECTION_LABEL).map(([k, v]) => <MenuItem key={k} value={k}>{v}</MenuItem>)}
+        </TextField>
+        <TextField size="small" fullWidth autoFocus placeholder={`${isCyrl ? 'Kiril' : 'Latin'} yeni dize yazın…`}
+          value={insertingAfter!.text}
+          onChange={(e) => setInsertingAfter((cur) => cur && { ...cur, text: e.target.value })}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submitInsert(); }
+            else if (e.key === 'Escape') setInsertingAfter(null);
+          }} />
+        <Button size="small" variant="contained" disabled={busy || !insertingAfter!.text.trim()} onClick={submitInsert}>Ekle</Button>
+        <Button size="small" disabled={busy} onClick={() => setInsertingAfter(null)}>Vazgeç</Button>
+      </Stack>
+    </Box>
+  );
 
   return (
     <Paper variant="outlined" sx={{ maxHeight: '62vh', overflow: 'auto' }}>
+      {timing.lines.length === 0 && !insertingAfter ? (
+        <Box sx={{ p: 3, textAlign: 'center' }}>
+          <Typography color="text.secondary" sx={{ mb: 1.5 }}>Bu söz sürümünde henüz satır yok.</Typography>
+          {canEdit ? (
+            <Button variant="outlined" startIcon={<AddIcon />} onClick={() => setInsertingAfter({ after: -1, text: '', section: 'verse' })}>
+              İlk Satırı Ekle
+            </Button>
+          ) : null}
+        </Box>
+      ) : null}
+
+      {insertingAfter?.after === -1 ? renderInsertBox(-1) : null}
+
       {timing.lines.map((l, i) => {
         const m = marks[i];
         if (!m) return null;
         const active = i === sel.line;
         const singing = i === activePlaybackLine;
         const end = lineEnd(marks, i, duration);
+        const isEditing = editing?.index === i;
+
         return (
-          <Box key={l.lineId}
-            ref={(el: HTMLDivElement | null) => {
-              if (active) selRef.current = el;
-              if (singing) playRef.current = el;
-            }}
-            onClick={() => onSelect({ line: i, word: null, edge: 'start' })}
-            sx={{
-              px: 2, py: 1.25, borderBottom: 1, borderColor: 'divider', cursor: 'pointer',
-              bgcolor: active ? 'action.selected' : singing ? 'action.hover' : undefined,
-              borderLeft: 3, borderLeftColor: active ? 'primary.main' : singing ? 'success.main' : 'transparent',
-            }}>
-            <Stack direction="row" spacing={1} alignItems="center">
-              <Typography variant="caption" color="text.secondary" sx={{ minWidth: 22 }}>{i + 1}</Typography>
-              {l.section && l.section !== 'verse' ? <Chip size="small" label={SECTION_LABEL[l.section] ?? l.section} /> : null}
-              <MarkChip label={m.start != null ? fmtMs(m.start) : 'başlangıç yok'} on={active && sel.word == null && sel.edge === 'start'}
-                onClick={(e) => { e.stopPropagation(); onSelect({ line: i, word: null, edge: 'start' }); }} />
-              <Typography variant="caption" color="text.secondary">→</Typography>
-              <MarkChip label={end != null ? `${fmtMs(end)}${m.end == null ? ' (otomatik)' : ''}` : ''} on={active && sel.word == null && sel.edge === 'end'}
-                onClick={(e) => { e.stopPropagation(); onSelect({ line: i, word: null, edge: 'end' }); }} />
-              <Box sx={{ flex: 1 }} />
-              {canEdit && active && m.start != null ? (
+          <Box key={l.lineId}>
+            <Box
+              ref={(el: HTMLDivElement | null) => {
+                if (active) selRef.current = el;
+                if (singing) playRef.current = el;
+              }}
+              onClick={() => !isEditing && onSelect({ line: i, word: null, edge: 'start' })}
+              sx={{
+                px: 2, py: 1.25, borderBottom: 1, borderColor: 'divider', cursor: isEditing ? 'default' : 'pointer',
+                bgcolor: active ? 'action.selected' : singing ? 'action.hover' : undefined,
+                borderLeft: 3, borderLeftColor: active ? 'primary.main' : singing ? 'success.main' : 'transparent',
+              }}>
+              <Stack direction="row" spacing={1} alignItems="center">
+                <Typography variant="caption" color="text.secondary" sx={{ minWidth: 22 }}>{i + 1}</Typography>
+                {!isEditing && l.section && l.section !== 'verse' ? <Chip size="small" label={SECTION_LABEL[l.section] ?? l.section} /> : null}
+                <MarkChip label={m.start != null ? fmtMs(m.start) : 'başlangıç yok'} on={active && sel.word == null && sel.edge === 'start'}
+                  onClick={(e) => { e.stopPropagation(); onSelect({ line: i, word: null, edge: 'start' }); }} />
+                <Typography variant="caption" color="text.secondary">→</Typography>
+                <MarkChip label={end != null ? `${fmtMs(end)}${m.end == null ? ' (otomatik)' : ''}` : ''} on={active && sel.word == null && sel.edge === 'end'}
+                  onClick={(e) => { e.stopPropagation(); onSelect({ line: i, word: null, edge: 'end' }); }} />
+                <Box sx={{ flex: 1 }} />
+                {canEdit && !isEditing ? (
+                  <Stack direction="row" spacing={0.25} alignItems="center" onClick={(e) => e.stopPropagation()}>
+                    <Tooltip title="Satır sözünü düzenle">
+                      <IconButton size="small" disabled={busy} onClick={() => startEdit(i)} aria-label={`${i + 1}. satırı düzenle`}>
+                        <EditIcon fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
+                    <Tooltip title="Satır işlemleri">
+                      <IconButton size="small" disabled={busy} onClick={(e) => setRowMenu({ index: i, anchor: e.currentTarget })} aria-label={`${i + 1}. satır menüsü`}>
+                        <MoreIcon fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
+                  </Stack>
+                ) : null}
+              </Stack>
+
+              {isEditing ? (
+                <Stack spacing={1.25} sx={{ mt: 1.25 }} onClick={(e) => e.stopPropagation()}>
+                  <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
+                    <TextField select size="small" label="Bölüm" value={editing.section}
+                      onChange={(e) => setEditing((cur) => cur && { ...cur, section: e.target.value })} sx={{ minWidth: 140 }}>
+                      {Object.entries(SECTION_LABEL).map(([k, v]) => <MenuItem key={k} value={k}>{v}</MenuItem>)}
+                    </TextField>
+                    <TextField size="small" fullWidth autoFocus label={`${isCyrl ? 'Kiril' : 'Latin'} (ana yazı)`}
+                      value={editing.text}
+                      onChange={(e) => setEditing((cur) => cur && { ...cur, text: e.target.value })}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submitEdit(); }
+                        else if (e.key === 'Escape') setEditing(null);
+                      }} />
+                  </Stack>
+                  <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
+                    <TextField size="small" fullWidth label={isCyrl ? 'Latin harfle (isteğe bağlı)' : 'Kiril (isteğe bağlı)'}
+                      value={editing.other}
+                      onChange={(e) => setEditing((cur) => cur && { ...cur, other: e.target.value })}
+                      onKeyDown={(e) => { if (e.key === 'Escape') setEditing(null); }} />
+                    <TextField size="small" fullWidth label="Türkçe okunuş (isteğe bağlı)"
+                      value={editing.pron}
+                      onChange={(e) => setEditing((cur) => cur && { ...cur, pron: e.target.value })}
+                      onKeyDown={(e) => { if (e.key === 'Escape') setEditing(null); }} />
+                  </Stack>
+                  <Stack direction="row" spacing={1}>
+                    <Button size="small" variant="contained" disabled={busy || (!editing.text.trim() && !editing.other.trim())} onClick={submitEdit}>
+                      Kaydet
+                    </Button>
+                    <Button size="small" disabled={busy} onClick={() => setEditing(null)}>Vazgeç</Button>
+                  </Stack>
+                </Stack>
+              ) : (
                 <>
-                  <Button size="small" onClick={(e) => { e.stopPropagation(); onClear(i, true); }}>Kelimeleri Temizle</Button>
-                  <Button size="small" color="error" onClick={(e) => { e.stopPropagation(); onClear(i, false); }}>Satırı Temizle</Button>
+                  <Stack direction="row" flexWrap="wrap" useFlexGap spacing={0.75} sx={{ mt: 0.75 }}>
+                    {l.words.map((w, k) => {
+                      const s = m.words[k]?.s;
+                      const on = active && sel.word === k;
+                      return (
+                        <Box key={k} onClick={(e) => { e.stopPropagation(); onSelect({ line: i, word: k, edge: 'start' }); }}
+                          sx={{
+                            px: 0.75, py: 0.25, borderRadius: 1, border: 1, cursor: 'pointer',
+                            borderColor: on ? 'primary.main' : s != null ? 'success.light' : 'divider',
+                            borderStyle: s != null || on ? 'solid' : 'dashed',
+                            bgcolor: on ? 'action.hover' : undefined,
+                          }}>
+                          <Typography sx={{ fontSize: 16, lineHeight: 1.3 }}>{w}</Typography>
+                          <Typography variant="caption" color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>
+                            {s != null ? `${fmtMs(s)}–${fmtMs(wordEnd(marks, i, k, duration))}` : '\u00a0'}
+                          </Typography>
+                        </Box>
+                      );
+                    })}
+                  </Stack>
+                  {l.pron ? <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{l.pron}</Typography> : null}
                 </>
-              ) : null}
-            </Stack>
-            <Stack direction="row" flexWrap="wrap" useFlexGap spacing={0.75} sx={{ mt: 0.75 }}>
-              {l.words.map((w, k) => {
-                const s = m.words[k]?.s;
-                const on = active && sel.word === k;
-                return (
-                  <Box key={k} onClick={(e) => { e.stopPropagation(); onSelect({ line: i, word: k, edge: 'start' }); }}
-                    sx={{
-                      px: 0.75, py: 0.25, borderRadius: 1, border: 1, cursor: 'pointer',
-                      borderColor: on ? 'primary.main' : s != null ? 'success.light' : 'divider',
-                      borderStyle: s != null || on ? 'solid' : 'dashed',
-                      bgcolor: on ? 'action.hover' : undefined,
-                    }}>
-                    <Typography sx={{ fontSize: 16, lineHeight: 1.3 }}>{w}</Typography>
-                    <Typography variant="caption" color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>
-                      {s != null ? `${fmtMs(s)}–${fmtMs(wordEnd(marks, i, k, duration))}` : '\u00a0'}
-                    </Typography>
-                  </Box>
-                );
-              })}
-            </Stack>
-            {l.pron ? <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{l.pron}</Typography> : null}
+              )}
+            </Box>
+            {insertingAfter?.after === i ? renderInsertBox(i) : null}
           </Box>
         );
       })}
+
+      {canEdit && timing.lines.length > 0 && insertingAfter?.after !== timing.lines.length - 1 ? (
+        <Box sx={{ p: 1.25, textAlign: 'center' }}>
+          <Button size="small" startIcon={<AddIcon />} disabled={busy}
+            onClick={() => { setEditing(null); setInsertingAfter({ after: timing.lines.length - 1, text: '', section: 'verse' }); }}>
+            Sona yeni satır ekle
+          </Button>
+        </Box>
+      ) : null}
+
+      <Menu open={!!rowMenu} anchorEl={rowMenu?.anchor} onClose={() => setRowMenu(null)}>
+        <MenuItem onClick={() => {
+          const idx = rowMenu!.index;
+          setRowMenu(null);
+          setEditing(null);
+          setInsertingAfter({ after: idx, text: '', section: timing.lines[idx]?.section ?? 'verse' });
+        }}>
+          Altına yeni satır ekle
+        </MenuItem>
+        <MenuItem disabled={!rowMenu || marks[rowMenu.index]?.start == null || !marks[rowMenu.index]?.words.some((w) => w.s != null)}
+          onClick={() => { onClear(rowMenu!.index, true); setRowMenu(null); }}>
+          Kelime zamanlarını temizle
+        </MenuItem>
+        <MenuItem disabled={!rowMenu || marks[rowMenu.index]?.start == null}
+          onClick={() => { onClear(rowMenu!.index, false); setRowMenu(null); }}>
+          Satır zamanını temizle
+        </MenuItem>
+        <Divider />
+        <MenuItem sx={{ color: 'error.main' }} onClick={() => { const idx = rowMenu!.index; setRowMenu(null); onDeleteLine(idx); }}>
+          Söz satırını sil
+        </MenuItem>
+      </Menu>
     </Paper>
   );
 }
@@ -778,18 +1207,15 @@ function BulkShift({ selected, count, onShift }: { selected: number; count: numb
   const lines = scope === 'all' ? null : scope === 'from'
     ? Array.from({ length: count - selected }, (_, k) => selected + k) : [selected];
   return (
-    <Paper variant="outlined" sx={{ p: 2 }}>
-      <Typography fontWeight={600} gutterBottom>Toplu Kaydırma</Typography>
-      <Stack direction="row" spacing={1} alignItems="flex-start">
-        <TextField size="small" label="Milisaniye" value={ms} onChange={(e) => setMs(e.target.value.replace(/[^\d-]/g, ''))} sx={{ width: 150 }}
-          helperText="Eksi: erkene alır" />
-        <TextField size="small" select value={scope} onChange={(e) => setScope(e.target.value as 'all' | 'from' | 'one')} sx={{ flex: 1 }}>
-          <MenuItem value="all">Bütün şarkı</MenuItem>
-          <MenuItem value="from">{selected + 1}. satırdan sona</MenuItem>
-          <MenuItem value="one">Yalnız {selected + 1}. satır</MenuItem>
-        </TextField>
-        <Button variant="outlined" disabled={!delta} onClick={() => { onShift(delta, lines); setMs(''); }}>Kaydır</Button>
-      </Stack>
-    </Paper>
+    <Stack direction="row" spacing={1} alignItems="flex-start" sx={{ mt: 1.5 }}>
+      <TextField size="small" label="Milisaniye" value={ms} onChange={(e) => setMs(e.target.value.replace(/[^\d-]/g, ''))} sx={{ width: 140 }}
+        helperText="Eksi: erkene alır" />
+      <TextField size="small" select value={scope} onChange={(e) => setScope(e.target.value as 'all' | 'from' | 'one')} sx={{ flex: 1 }}>
+        <MenuItem value="all">Bütün şarkı</MenuItem>
+        <MenuItem value="from">{selected + 1}. satırdan sona</MenuItem>
+        <MenuItem value="one">Yalnız {selected + 1}. satır</MenuItem>
+      </TextField>
+      <Button variant="outlined" disabled={!delta} onClick={() => { onShift(delta, lines); setMs(''); }}>Kaydır</Button>
+    </Stack>
   );
 }
