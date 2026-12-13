@@ -172,6 +172,7 @@ export const ROLE_ROUTE_MAP: RouteAccess[] = [
   { path: '/music/access', roles: MUSIC, description: 'NartMusic kapalı deneme: kim dinleyebilir, deneme listesi (yalnız müzik yöneticisi değiştirir), dinleme sayıları' },
   { path: '/music/persons', roles: MUSIC, description: 'NartMusic sanatçılar ve emeği geçenler: ozan, derleyen, seslendiren, çevirmen, biyografi' },
   { path: '/music/approvals', roles: MUSIC, description: 'NartMusic onay bekleyen söz katmanları: Kiril, okunuş, çeviri' },
+  { path: '/music/contributions', roles: MUSIC, description: 'NartMusic topluluk katkıları: dinleyicinin gönderdiği söz, zamanlama, bilgi ve müzik' },
   { path: '/music/recordings', roles: MUSIC, description: 'NartMusic zamanlama editörü: satır ve kelime zamanı, önizleme' },
   { path: '/music/rights', roles: MUSIC, description: 'NartMusic hak kontrolü: eksik hak, süresi dolan izin, itiraz kararı' },
   { path: '/users/360', roles: ADMIN_ONLY, description: 'User 360\u00b0 destek g\u00f6r\u00fcn\u00fcm\u00fc' },

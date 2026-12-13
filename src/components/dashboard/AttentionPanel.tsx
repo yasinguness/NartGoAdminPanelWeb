@@ -19,6 +19,7 @@ import { ticketService } from '../../services/ticket/ticketService';
 import { api } from '../../services/api';
 import { jobMonitorService } from '../../services/jobMonitor/jobMonitorService';
 import { musicService } from '../../services/musicService';
+import { musicContributionService } from '../../services/musicContributionService';
 import { deskInstagramService } from '../../services/content/deskInstagramService';
 import { instagramInsightsService } from '../../services/events/instagramInsightsService';
 
@@ -199,6 +200,11 @@ export default function AttentionPanel() {
         push({ key: 'music-expiring', n: m.expiringSoon.length, title: 'İzni 30 gün içinde dolan kayıt',
           hint: 'izni yenileyin', urgency: 'week', to: '/music/rights' });
       }),
+
+      // NartMusic topluluk katkıları (docs/plan/nartmusic-topluluk-katki.md).
+      musicContributionService.count(PANEL_REQ).then((m) =>
+        push({ key: 'music-contributions', n: m.pending, title: 'İnceleme bekleyen topluluk katkısı',
+          hint: 'söz, zamanlama, bilgi ya da müzik; kabul edin ya da geri çevirin', urgency: 'today', to: '/music/contributions' })),
 
       // Editör Masası (docs/plan/nartgo-editor-masasi.md): kuyrukta takılan/bekleyen paketler ve eşleşmemiş gönderiler.
       deskInstagramService.packages(PANEL_REQ).then((pkgs) => {
