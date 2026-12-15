@@ -3,7 +3,7 @@
  *
  * Açıkken kartla ödenen bilet parası iyzico pazar yeri ile alınır: NartGo komisyonu kesilir, kalan tutar
  * düzenleyenin alt üye işyerine geçer. Kart bedeli (kart ve havale birlikte açıksa) NartGo'da kalır.
- * Para etkinlikten 24 saat sonra iyzico onayıyla düzenleyene aktarılır; "Şimdi Onayla" beklemeden aktarır.
+ * Pay, ödemeden en geç 15 dakika sonra iyzico'da onaylanır; hesaba iyzico'nun ödeme takvimine göre geçer.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -117,7 +117,7 @@ export default function MarketplaceSection({ event }: { event: EventResponseDTO 
   }
 
   return (
-    <Stack spacing={3}>
+    <Stack spacing={3} useFlexGap>
       {!event.isPaid && <Alert severity="info">Bu etkinlik ücretsiz. Pazar yeri yalnız kartla ödenen biletlerde kullanılır.</Alert>}
 
       <Paper variant="outlined" sx={{ p: 3, borderRadius: 2 }}>
@@ -153,7 +153,7 @@ export default function MarketplaceSection({ event }: { event: EventResponseDTO 
               ))}
             </TextField>
             <Box>
-              <Button size="small" component={RouterLink} to={`/sub-merchants/new?${new URLSearchParams({ organizerId: event.organizerId ?? '', returnTo: `/event-console/${event.id}?section=marketplace` })}`}>Yeni Alt Üye İşyeri</Button>
+              <Button size="small" component={RouterLink} to={`/sub-merchants/new?${new URLSearchParams({ organizerId: event.organizerId ?? '', returnTo: `/events/${event.id}?section=marketplace` })}`}>Yeni Alt Üye İşyeri</Button>
             </Box>
             <TextField
               label="Komisyon (%)"
@@ -195,8 +195,8 @@ export default function MarketplaceSection({ event }: { event: EventResponseDTO 
               ['Düzenleyen Payı', money(summary.subMerchantAmount)],
               ['NartGo Payı', money(summary.platformAmount)],
               ['İade Edilen', money(summary.refundedAmount)],
-              ['Aktarıldı', `${summary.approvedItems} kalem, ${money(summary.approvedSubMerchantAmount)}`],
-              ['Aktarım Bekliyor', `${summary.pendingItems} kalem, ${money(summary.pendingSubMerchantAmount)}`],
+              ["iyzico'da Onaylandı", `${summary.approvedItems} kalem, ${money(summary.approvedSubMerchantAmount)}`],
+              ['Onay Bekliyor', `${summary.pendingItems} kalem, ${money(summary.pendingSubMerchantAmount)}`],
             ].map(([label, value]) => (
               <Grid item xs={6} md={3} key={label}>
                 <Typography variant="caption" color="text.secondary">{label}</Typography>
@@ -212,9 +212,7 @@ export default function MarketplaceSection({ event }: { event: EventResponseDTO 
           {summary.pendingItems > 0 && (
             <Stack direction="row" alignItems="center" spacing={2} sx={{ mt: 2 }}>
               <Typography variant="body2" color="text.secondary">
-                {summary.nextApprovalAt
-                  ? `Otomatik aktarım: ${format(new Date(summary.nextApprovalAt), 'd MMMM yyyy HH:mm', { locale: tr })}`
-                  : 'Otomatik aktarım etkinlikten 24 saat sonra.'}
+                En geç 15 dakika içinde kendiliğinden onaylanır. Para, düzenleyenin hesabına iyzico'nun ödeme takvimine göre geçer.
               </Typography>
               <Button variant="outlined" size="small" onClick={() => setConfirmApprove(true)} disabled={approving}>
                 Şimdi Onayla
@@ -225,12 +223,11 @@ export default function MarketplaceSection({ event }: { event: EventResponseDTO 
       )}
 
       <Dialog open={confirmApprove} onClose={() => setConfirmApprove(false)}>
-        <DialogTitle>Bekleyen tutar şimdi aktarılsın mı?</DialogTitle>
+        <DialogTitle>Bekleyen tutar şimdi onaylansın mı?</DialogTitle>
         <DialogContent>
           <Typography variant="body2">
-            {summary?.pendingItems} kalem için iyzico onayı istenir ve {money(summary?.pendingSubMerchantAmount)} düzenleyenin
-            hesabına aktarılır. Aktarımdan sonra yapılacak iadelerin nasıl karşılanacağı iyzico'ya göre değişir; etkinlik
-            gerçekleşmeden onaylamayın.
+            {summary?.pendingItems} kalem için iyzico onayı istenir ve {money(summary?.pendingSubMerchantAmount)} düzenleyene
+            ödenmek üzere serbest bırakılır. Bu işlem panelden geri alınamaz.
           </Typography>
         </DialogContent>
         <DialogActions>

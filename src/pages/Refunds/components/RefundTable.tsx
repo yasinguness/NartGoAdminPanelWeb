@@ -179,7 +179,7 @@ export default function RefundTable({ rows, loading, onAction, statusFilter, onS
                     <Stack direction="row" justifyContent="center">
                       {r.eventId && (
                         <Tooltip title="Etkinliği aç" arrow>
-                          <IconButton size="small" onClick={() => navigate(`/event-console/${r.eventId}`)} sx={{ color: 'rgba(201,162,39,0.7)' }}>
+                          <IconButton size="small" onClick={() => navigate(`/events/${r.eventId}`)} sx={{ color: 'rgba(201,162,39,0.7)' }}>
                             <OpenIcon sx={{ fontSize: 14 }} />
                           </IconButton>
                         </Tooltip>

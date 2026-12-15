@@ -3,24 +3,23 @@ import { Paper, Typography, Button, Grid, Box } from '@mui/material';
 import { FileDownload as ExportIcon } from '@mui/icons-material';
 import { useSnackbar } from 'notistack';
 import { api } from '../../../services/api';
-import { EventResponseDTO } from '../../../types/events/eventModel';
-
-interface Props { event: EventResponseDTO; }
+import { apiErrorMessage } from '../../../utils/apiError';
+import { SectionProps } from '../sections';
 
 const EXPORTS: { key: string; label: string; desc: string; endpoint: string; filename: string }[] = [
-  { key: 'participants', label: 'Katılımcılar', desc: 'Tüm biletler, kullanıcı e-posta, koltuk bilgisi',
+  { key: 'participants', label: 'Katılımcılar', desc: 'Bilet sahipleri, e-posta adresleri ve koltukları',
     endpoint: 'participants', filename: 'katilimcilar' },
-  { key: 'orders', label: 'Siparişler', desc: 'Sipariş detayları, ödeme durumu, tutarlar',
+  { key: 'orders', label: 'Siparişler', desc: 'Her siparişin ödeme durumu ve tutarı',
     endpoint: 'orders', filename: 'siparisler' },
-  { key: 'checkins', label: 'Check-in Kayıtları', desc: 'Kim, ne zaman, hangi görevli tarafından giriş yaptı',
+  { key: 'checkins', label: 'Giriş Kayıtları', desc: 'Kim, ne zaman, hangi görevliyle giriş yaptı',
     endpoint: 'checkins', filename: 'check_in' },
-  { key: 'sales', label: 'Satış Raporu', desc: 'Günlük satış ve gelir verileri',
+  { key: 'sales', label: 'Satış Raporu', desc: 'Gün gün satış ve tutar',
     endpoint: 'sales', filename: 'satis_raporu' },
-  { key: 'seats', label: 'Koltuk Durumu', desc: 'Satılan, boş, bloklu koltuklar snapshot',
+  { key: 'seats', label: 'Koltuk Durumu', desc: 'Satılan, boş ve kapatılmış koltuklar',
     endpoint: 'seats', filename: 'koltuk_durumu' },
 ];
 
-export default function ExportSection({ event }: Props) {
+export default function ExportSection({ event }: SectionProps) {
   const { enqueueSnackbar } = useSnackbar();
   const [downloading, setDownloading] = useState<string | null>(null);
 
@@ -47,11 +46,8 @@ export default function ExportSection({ event }: Props) {
       URL.revokeObjectURL(url);
 
       enqueueSnackbar(`${label} indirildi`, { variant: 'success' });
-    } catch (e: any) {
-      const msg = e?.response?.status === 403
-        ? 'Bu etkinliğe erişim yetkiniz yok'
-        : 'İndirme hatası';
-      enqueueSnackbar(msg, { variant: 'error' });
+    } catch (error) {
+      enqueueSnackbar(apiErrorMessage(error, `${label} indirilemedi`), { variant: 'error' });
     } finally {
       setDownloading(null);
     }
@@ -59,11 +55,8 @@ export default function ExportSection({ event }: Props) {
 
   return (
     <Box>
-      <Typography variant="caption" sx={{ letterSpacing: 1.5, fontSize: 10, fontWeight: 700, color: 'text.secondary' }}>
-        CSV DIŞA AKTARIM
-      </Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, mb: 3 }}>
-        Etkinlik verilerini CSV formatında indir. Excel ile uyumlu UTF-8 BOM formatında.
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+        Dosyalar CSV biçimindedir, Excel ile açılır.
       </Typography>
 
       <Grid container spacing={2}>
@@ -82,7 +75,7 @@ export default function ExportSection({ event }: Props) {
                 disabled={downloading === ex.key}
                 fullWidth
               >
-                {downloading === ex.key ? 'İndiriliyor...' : 'İndir'}
+                {downloading === ex.key ? 'İndiriliyor' : 'İndir'}
               </Button>
             </Paper>
           </Grid>

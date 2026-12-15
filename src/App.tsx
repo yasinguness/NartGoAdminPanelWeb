@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { ThemeProvider, CssBaseline } from '@mui/material';
 import { SnackbarProvider } from 'notistack';
 import { theme } from './theme/index';
@@ -83,8 +83,6 @@ const RaffleCampaigns = lazy(() => import('./pages/Raffle/RaffleCampaigns'));
 const SubMerchants = lazy(() => import('./pages/SubMerchants/SubMerchants'));
 const SubMerchantForm = lazy(() => import('./pages/SubMerchants/SubMerchantForm'));
 const SubMerchantDetails = lazy(() => import('./pages/SubMerchants/SubMerchantDetails'));
-// NOT: EventDetail dosyası duplikasyon temizliği sonrası route'tan kaldırıldı (2026-04-20).
-// /events/:id artık /event-console/:id'ye redirect ediliyor. Dosya gelecekte read-only preview için tutulur.
 const SalesCommandCenter = lazy(() => import('./pages/SalesCommandCenter/SalesCommandCenter'));
 const VenueInventoryManager = lazy(() => import('./pages/VenueInventoryManager/VenueInventoryManager'));
 const BoxOffice = lazy(() => import('./pages/BoxOffice/BoxOffice'));
@@ -97,7 +95,6 @@ const NotificationCalendar = lazy(() => import('./pages/NotificationCalendar/Not
 const EventConsole = lazy(() => import('./pages/EventConsole/EventConsole'));
 const SeatTemplateList = lazy(() => import('./pages/SeatTemplates/SeatTemplateList'));
 const SeatTemplateWizard = lazy(() => import('./pages/SeatTemplates/SeatTemplateWizard'));
-const EventOperations = lazy(() => import('./pages/AdminOperations/EventOperations'));
 const Settings = lazy(() => import('./pages/Settings'));
 const AuditLog = lazy(() => import('./pages/AuditLog/AuditLog'));
 const TicketManagement = lazy(() => import('./pages/Tickets/TicketManagement'));
@@ -189,10 +186,7 @@ function App() {
               {/* Panel seçimi — Layout dışında, kendi tam ekran kabuğu var */}
               <Route path="/workspace" element={<PrivateRoute><WorkspaceSelect /></PrivateRoute>} />
 
-              {/* EventConsole — tam ekran, kendi sidebar'ı var */}
-              <Route path="/event-console/:eventId" element={<PrivateRoute><EventConsole /></PrivateRoute>} />
-
-              {/* SeatMap standalone — Layout'suz, EventConsole iframe'inden çağrılır */}
+              {/* SeatMap standalone — Layout'suz, etkinlik sayfasındaki Koltuk Planı bölümünden çağrılır */}
               <Route path="/events/:eventId/seat-map/embed" element={<PrivateRoute><SeatMapLive /></PrivateRoute>} />
 
               <Route path="/" element={<PrivateRoute><Layout /></PrivateRoute>}>
@@ -279,7 +273,9 @@ function App() {
                 <Route path="nartstore/campaigns" element={<StoreCampaigns />} />
                 <Route path="feature-flags" element={<FeatureFlags />} />
                 <Route path="events" element={<Events />} />
-                <Route path="events/:id" element={<EventDetailRedirect />} />
+                <Route path="events/:eventId" element={<EventConsole />} />
+                {/* Eski adresler: e-posta, Telegram ve yer imi bağlantıları */}
+                <Route path="event-console/:eventId" element={<EventRedirect />} />
                 <Route path="sales-command" element={<SalesCommandCenter />} />
                 <Route path="venue-inventory" element={<VenueInventoryManager />} />
                 <Route path="box-office" element={<BoxOffice />} />
@@ -289,8 +285,8 @@ function App() {
                 <Route path="campaign-engine" element={<CampaignPromoEngine />} />
                 <Route path="associations" element={<Associations />} />
                 <Route path="associations/new" element={<AssociationCreatePage />} />
-                <Route path="event-operations" element={<EventOperations />} />
-                <Route path="event-operations/:eventId" element={<EventOperations />} />
+                <Route path="event-operations" element={<Navigate to="/events" replace />} />
+                <Route path="event-operations/:eventId" element={<EventRedirect />} />
                 <Route path="event-categories" element={<EventCategories />} />
                 <Route path="events/instagram-candidates" element={<InstagramCandidates />} />
                 <Route path="editor-masasi" element={<EditorMasasi />} />
@@ -300,7 +296,7 @@ function App() {
                 <Route path="instagram-analytics" element={<Navigate to="/editor-masasi?tab=hesap" replace />} />
                 <Route path="event/raffle-live" element={<RaffleLivePage />} />
                 <Route path="event-creation" element={<TicketCreationPage />} />
-                <Route path="event-creation/:eventId" element={<TicketCreationPage />} />
+                <Route path="event-creation/:eventId" element={<EventSetupRoute />} />
                 <Route path="tickets" element={<TicketManagement />} />
                 <Route path="notification-calendar" element={<NotificationCalendar />} />
                 <Route path="seat-templates" element={<SeatTemplateList />} />
@@ -375,12 +371,20 @@ function App() {
   );
 }
 
-// Eski /events/:id URL'ini koruma amaçlı redirect.
-// Tek doğruluk kaynağı EventConsole; bookmark/external link'ler kırılmasın diye.
-function EventDetailRedirect() {
-  const { id } = useParams<{ id: string }>();
-  if (!id) return <Navigate to="/events" replace />;
-  return <Navigate to={`/event-console/${id}`} replace />;
+/** Eski etkinlik konsolu adreslerini `/events/:id` sayfasına taşır; `?section=` korunur. */
+function EventRedirect() {
+  const { eventId } = useParams<{ eventId: string }>();
+  const { search } = useLocation();
+  return <Navigate to={`/events/${eventId}${search}`} replace />;
+}
+
+/** Sihirbaz yalnız ücretsiz etkinliği biletliye çevirirken kayıtlı etkinlikle açılır; düzenleme etkinlik sayfasındadır. */
+function EventSetupRoute() {
+  const { eventId } = useParams<{ eventId: string }>();
+  const [params] = useSearchParams();
+  return params.get('convert') === 'true'
+    ? <TicketCreationPage />
+    : <Navigate to={`/events/${eventId}?section=edit`} replace />;
 }
 
 /** Eski 360° adresini kullanıcı detayına taşır. */

@@ -1,391 +1,223 @@
-import { useState } from 'react';
-import {
-  Paper, Typography, Stack, Switch, Button, Box, alpha, useTheme,
-  Dialog, DialogTitle, DialogContent, DialogActions, Chip, CircularProgress,
-  TextField,
-} from '@mui/material';
-import {
-  PauseCircle as PauseIcon, PlayCircle as PlayIcon,
-  Cancel as CancelIcon, CheckCircle as CompleteIcon,
-  Visibility as PublicIcon,
-  ShoppingCart as SalesIcon,
-  TrendingUp as CapacityIcon,
-  Edit as EditIcon,
-  DeleteForever as DeleteIcon,
-} from '@mui/icons-material';
+import { ReactNode, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import {
+  Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Paper,
+  Stack, Switch, TextField, Typography,
+} from '@mui/material';
 import { useSnackbar } from 'notistack';
-import { EventResponseDTO, EventStatus } from '../../../types/events/eventModel';
-import { api } from '../../../services/api';
+import EventStatusChip from '../../../components/event/EventStatusChip';
+import { ConfirmDialog } from '../../../components/Feedback';
+import { useEventCache, useEventOrders } from '../../../hooks/useEventData';
 import { adminOperationsService } from '../../../services/admin/adminOperationsService';
 import { eventService } from '../../../services/event/eventService';
 import { useAuthStore } from '../../../store/authStore';
-import EventLinksPanel from './EventLinksPanel';
+import { EventResponseDTO, EventStatus } from '../../../types/events/eventModel';
+import { apiErrorMessage } from '../../../utils/apiError';
+import { eventSaleKind } from '../../../utils/eventStatus';
+import { summarizeOrders } from '../orders';
+import { SectionProps } from '../sections';
 
-export default function SettingsSection({ event }: { event: EventResponseDTO }) {
-  const theme = useTheme();
+type Action = 'pause' | 'resume' | 'complete' | 'private' | 'registration';
+
+const STATUS_TEXT: Record<EventStatus, string> = {
+  [EventStatus.ACTIVE]: 'Etkinlik uygulamada ve web sitesinde görünüyor.',
+  [EventStatus.PASSIVE]: 'Etkinlik yayından kaldırılmış, kayıt ve satış kapalı.',
+  [EventStatus.COMPLETED]: 'Etkinlik tamamlandı olarak işaretlenmiş.',
+  [EventStatus.CANCELLED]: 'Etkinlik iptal edilmiş. Bu durum geri alınamaz.',
+};
+
+export default function SettingsSection({ event }: SectionProps) {
   const navigate = useNavigate();
   const { enqueueSnackbar } = useSnackbar();
-  const currentUser = useAuthStore(s => s.user);
-  const [status, setStatus] = useState<EventStatus>(event.status);
-  const [isPublic, setIsPublic] = useState(event.isPrivate === false);
-  const [salesOpen, setSalesOpen] = useState(event.isRegistrationOpen !== false);
-  const [loading, setLoading] = useState<string | null>(null);
-  const [confirmDialog, setConfirmDialog] = useState<{ action: string; title: string; body: string } | null>(null);
-  const [capacityOpen, setCapacityOpen] = useState(false);
-  const [capacityValue, setCapacityValue] = useState(event.maxParticipants || 0);
-  const [deleteOpen, setDeleteOpen] = useState(false);
-  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const cache = useEventCache(event.id);
+  const userId = useAuthStore(s => s.user?.id);
+  const orders = useEventOrders(event.id);
 
-  const handleCapacitySave = async () => {
-    if (!event.id || capacityValue < 1) return;
-    setLoading('capacity');
-    try {
-      await adminOperationsService.updateEventCapacity(event.id, { capacity: capacityValue, reason: 'Konsol üzerinden güncellendi' });
-      enqueueSnackbar('Kapasite güncellendi', { variant: 'success' });
-      setCapacityOpen(false);
-    } catch {
-      enqueueSnackbar('Kapasite güncellenemedi', { variant: 'error' });
-    } finally { setLoading(null); }
-  };
+  const [busy, setBusy] = useState<Action | null>(null);
+  const [confirm, setConfirm] = useState<'pause' | 'complete' | null>(null);
+  const [dialog, setDialog] = useState<'cancel' | 'delete' | null>(null);
 
-  const handleDelete = async () => {
-    if (!event.id || !currentUser?.id) return;
-    setLoading('delete');
-    try {
-      await eventService.deleteEvent(currentUser.id, event.id);
-      enqueueSnackbar('Etkinlik silindi', { variant: 'success' });
-      setDeleteOpen(false);
-      navigate('/events');
-    } catch (err: any) {
-      enqueueSnackbar(err?.response?.data?.message || 'Silinemedi', { variant: 'error' });
-    } finally { setLoading(null); }
-  };
+  const cancelled = event.status === EventStatus.CANCELLED;
+  const active = event.status === EventStatus.ACTIVE;
+  const sellsHere = eventSaleKind(event) === 'nartgo';
+  // Silmek iade başlatmaz: ödenmiş siparişi olan etkinlik önce iptal edilir.
+  const paidOrders = orders.data ? summarizeOrders(orders.data).byGroup.paid : 0;
 
-  const handleVisibilityToggle = async (newValue: boolean) => {
-    setIsPublic(newValue);
-    setLoading('visibility');
+  const run = async (action: Action, request: () => Promise<unknown>, change: Partial<EventResponseDTO>, message: string) => {
+    setBusy(action);
     try {
-      await api.put(`/events/${event.id}`, { isPrivate: !newValue });
-      enqueueSnackbar(newValue ? 'Etkinlik herkese açık' : 'Etkinlik gizlendi', { variant: 'success' });
-    } catch {
-      setIsPublic(!newValue);
-      enqueueSnackbar('Değişiklik kaydedilemedi', { variant: 'error' });
-    } finally { setLoading(null); }
-  };
-
-  const handleSalesToggle = async (newValue: boolean) => {
-    setSalesOpen(newValue);
-    setLoading('sales');
-    try {
-      await api.put(`/events/${event.id}`, { isRegistrationOpen: newValue });
-      enqueueSnackbar(newValue ? 'Satış açıldı' : 'Satış kapatıldı', { variant: 'success' });
-    } catch {
-      setSalesOpen(!newValue);
-      enqueueSnackbar('Değişiklik kaydedilemedi', { variant: 'error' });
-    } finally { setLoading(null); }
-  };
-
-  const handleStatusChange = async (newStatus: EventStatus, actionLabel: string) => {
-    setLoading('status');
-    try {
-      await eventService.updateEventStatus(event.id, newStatus);
-      setStatus(newStatus);
-      enqueueSnackbar(`Etkinlik ${actionLabel}`, { variant: 'success' });
-    } catch {
-      enqueueSnackbar('Durum değiştirilemedi', { variant: 'error' });
+      await request();
+      cache.apply(change);
+      enqueueSnackbar(message, { variant: 'success' });
+      setConfirm(null);
+    } catch (error) {
+      enqueueSnackbar(apiErrorMessage(error, 'Değişiklik kaydedilemedi'), { variant: 'error' });
     } finally {
-      setLoading(null);
-      setConfirmDialog(null);
+      setBusy(null);
     }
   };
 
-  const statusColor: Record<string, 'success' | 'warning' | 'default' | 'error'> = {
-    ACTIVE: 'success',
-    PASSIVE: 'warning',
-    COMPLETED: 'default',
-    CANCELLED: 'error',
-  };
+  const pause = () => run('pause', () => adminOperationsService.pauseEvent(event.id),
+    { status: EventStatus.PASSIVE, isRegistrationOpen: false }, 'Etkinlik yayından kaldırıldı');
+  const resume = () => run('resume', () => adminOperationsService.resumeEvent(event.id),
+    { status: EventStatus.ACTIVE, isRegistrationOpen: true }, 'Etkinlik yayına alındı');
+  const complete = () => run('complete', () => eventService.updateEventStatus(event.id, EventStatus.COMPLETED),
+    { status: EventStatus.COMPLETED }, 'Etkinlik tamamlandı olarak işaretlendi');
 
   return (
     <Stack spacing={2}>
-      {/* Mevcut Durum */}
-      <Paper variant="outlined" sx={{ p: 3, borderRadius: 2 }}>
-        <Typography variant="caption" sx={{ letterSpacing: 1.5, fontSize: 10, fontWeight: 700, color: 'text.secondary' }}>
-          ETKİNLİK DURUMU
-        </Typography>
-        <Stack direction="row" alignItems="center" spacing={2} sx={{ mt: 1.5 }}>
-          <Chip
-            label={status === EventStatus.ACTIVE ? 'Aktif' : status === EventStatus.PASSIVE ? 'Pasif' : status === EventStatus.COMPLETED ? 'Tamamlandı' : 'İptal Edildi'}
-            color={statusColor[status] || 'default'}
-            sx={{ fontWeight: 700 }}
-          />
-          <Box sx={{ flex: 1 }} />
-
-          {/* Aksiyonlar duruma göre */}
-          {status === EventStatus.ACTIVE && (
-            <>
-              <Button
-                variant="outlined"
-                size="small"
-                startIcon={<PauseIcon />}
-                disabled={loading === 'status'}
-                onClick={() => setConfirmDialog({
-                  action: 'pause',
-                  title: 'Etkinliği Duraklat',
-                  body: 'Etkinlik pasif duruma alınacak. Bilet satışı durdurulur. İstediğiniz zaman tekrar aktif edebilirsiniz.',
-                })}
-              >
-                Duraklat
-              </Button>
-              <Button
-                variant="outlined"
-                size="small"
-                color="warning"
-                startIcon={<CompleteIcon />}
-                disabled={loading === 'status'}
-                onClick={() => setConfirmDialog({
-                  action: 'complete',
-                  title: 'Etkinliği Tamamla',
-                  body: 'Etkinlik tamamlandı olarak işaretlenecek. Bu işlem geri alınabilir.',
-                })}
-              >
-                Tamamla
-              </Button>
-              <Button
-                variant="outlined"
-                size="small"
-                color="error"
-                startIcon={<CancelIcon />}
-                disabled={loading === 'status'}
-                onClick={() => setConfirmDialog({
-                  action: 'cancel',
-                  title: 'Etkinliği İptal Et',
-                  body: 'DİKKAT: Etkinlik iptal edilecek ve tüm satılan biletler iade edilecek. Bu işlem geri alınamaz.',
-                })}
-              >
-                İptal Et
-              </Button>
-            </>
+      <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
+        <Typography variant="subtitle1" component="h2" fontWeight={600} gutterBottom>Yayın durumu</Typography>
+        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ sm: 'center' }}>
+          <Box sx={{ flex: 1 }}>
+            <EventStatusChip event={event} />
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>{STATUS_TEXT[event.status]}</Typography>
+          </Box>
+          {active && (
+            <Stack direction="row" useFlexGap flexWrap="wrap" spacing={1}>
+              <Button variant="outlined" disabled={!!busy} onClick={() => setConfirm('complete')}>Tamamlandı İşaretle</Button>
+              <Button variant="outlined" disabled={!!busy} onClick={() => setConfirm('pause')}>Yayından Kaldır</Button>
+            </Stack>
           )}
-
-          {status === EventStatus.PASSIVE && (
-            <Button
-              variant="contained"
-              size="small"
-              color="success"
-              startIcon={<PlayIcon />}
-              disabled={loading === 'status'}
-              onClick={() => handleStatusChange(EventStatus.ACTIVE, 'aktif edildi')}
-            >
-              Aktif Et
-            </Button>
+          {(event.status === EventStatus.PASSIVE || event.status === EventStatus.COMPLETED) && (
+            <Button variant="contained" disabled={!!busy} onClick={() => { void resume(); }}>Yayına Al</Button>
           )}
         </Stack>
       </Paper>
 
-      {/* Görünürlük Toggles */}
-      <Paper variant="outlined" sx={{ p: 3, borderRadius: 2 }}>
-        <Typography variant="caption" sx={{ letterSpacing: 1.5, fontSize: 10, fontWeight: 700, color: 'text.secondary' }}>
-          GÖRÜNÜRLÜK & SATIŞ
-        </Typography>
+      <Paper variant="outlined" sx={{ px: { xs: 2, sm: 3 }, py: 1 }}>
+        <ToggleRow title="Herkese açık" checked={!event.isPrivate} disabled={cancelled || !!busy}
+          description="Kapatılırsa etkinlik arama ve keşfette görünmez, yalnız bağlantısı olanlar açar."
+          onChange={open => { void run('private', () => eventService.updateEventFields(event.id, { isPrivate: !open }), { isPrivate: !open }, open ? 'Etkinlik herkese açıldı' : 'Etkinlik gizlendi'); }} />
+        <ToggleRow divided title={sellsHere ? 'Bilet satışı açık' : 'Kayıt açık'} checked={event.isRegistrationOpen !== false} disabled={!active || !!busy}
+          description={sellsHere ? 'Kapatılırsa yeni bilet alınamaz, alınmış biletler geçerli kalır.' : 'Kapatılırsa yeni katılımcı eklenemez, kayıtlı olanlar kalır.'}
+          onChange={open => { void run('registration', () => eventService.updateEventFields(event.id, { isRegistrationOpen: open }), { isRegistrationOpen: open }, open ? 'Açıldı' : 'Kapatıldı'); }} />
+      </Paper>
 
-        <Stack spacing={0} sx={{ mt: 1 }}>
-          <ToggleRow
-            icon={<PublicIcon />}
-            title="Etkinliği yayında göster"
-            desc="Kapatırsanız etkinlik arama ve keşfet ekranlarında görünmez"
-            value={isPublic}
-            loading={loading === 'visibility'}
-            onChange={handleVisibilityToggle}
-          />
-          <Box sx={{ borderTop: '1px solid', borderColor: 'divider' }} />
-          <ToggleRow
-            icon={<SalesIcon />}
-            title="Bilet satışına izin ver"
-            desc="Kapatırsanız yeni satın alma yapılamaz, mevcut biletler korunur"
-            value={salesOpen}
-            loading={loading === 'sales'}
-            onChange={handleSalesToggle}
-          />
+      <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
+        <Typography variant="subtitle1" component="h2" fontWeight={600}>İptal ve silme</Typography>
+        <Stack spacing={2} sx={{ mt: 2 }}>
+          <DangerRow text="İptal edilen etkinliğin biletleri geçersiz olur ve kartla ödeyenler için iade başlatılır."
+            action={<Button variant="outlined" color="error" disabled={cancelled} onClick={() => setDialog('cancel')}>Etkinliği İptal Et</Button>} />
+          <DangerRow
+            text={paidOrders > 0
+              ? `${paidOrders} ödenmiş sipariş var. Silmek iade başlatmadığı için önce etkinliği iptal edin.`
+              : 'Deneme ya da yanlış açılmış kayıtlar için. Açıklama ve görseller de silinir.'}
+            action={<Button color="error" disabled={orders.isLoading || paidOrders > 0} onClick={() => setDialog('delete')}>Etkinliği Sil</Button>} />
         </Stack>
       </Paper>
 
-      <EventLinksPanel event={event} />
+      <ConfirmDialog open={confirm === 'pause'} onClose={() => setConfirm(null)} onConfirm={() => { void pause(); }} loading={busy === 'pause'}
+        title="Etkinliği Yayından Kaldır" cancelText="Vazgeç" confirmText="Yayından Kaldır"
+        message="Etkinlik uygulamada ve web sitesinde görünmez, kayıt ve satış kapanır. Alınmış biletler geçerli kalır. İstediğiniz zaman yeniden yayına alabilirsiniz." />
+      <ConfirmDialog open={confirm === 'complete'} onClose={() => setConfirm(null)} onConfirm={() => { void complete(); }} loading={busy === 'complete'}
+        title="Tamamlandı Olarak İşaretle" cancelText="Vazgeç" confirmText="İşaretle"
+        message="Etkinlik geçmiş etkinlikler arasına taşınır. Gerekirse yeniden yayına alabilirsiniz." />
 
-      {/* Kapasite & Temel Bilgiler */}
-      <Paper variant="outlined" sx={{ p: 3, borderRadius: 2 }}>
-        <Typography variant="caption" sx={{ letterSpacing: 1.5, fontSize: 10, fontWeight: 700, color: 'text.secondary' }}>
-          KAPASİTE & TEMEL BİLGİLER
-        </Typography>
-        <Stack spacing={2} sx={{ mt: 1.5 }}>
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ xs: 'flex-start', sm: 'center' }} justifyContent="space-between">
-            <Box sx={{ flex: 1 }}>
-              <Typography variant="body2" fontWeight={600}>Maksimum Katılımcı</Typography>
-              <Typography variant="caption" color="text.secondary">
-                Şu an: <strong>{event.maxParticipants || 0}</strong> · Satıldı: {event.currentParticipants || 0}
-              </Typography>
-            </Box>
-            <Button
-              variant="outlined" size="small" startIcon={<CapacityIcon sx={{ fontSize: 16 }} />}
-              onClick={() => { setCapacityValue(event.maxParticipants || 0); setCapacityOpen(true); }}
-            >
-              Kapasiteyi Güncelle
-            </Button>
-          </Stack>
-          <Box sx={{ borderTop: '1px solid', borderColor: 'divider' }} />
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ xs: 'flex-start', sm: 'center' }} justifyContent="space-between">
-            <Box sx={{ flex: 1 }}>
-              <Typography variant="body2" fontWeight={600}>Etkinlik Adı, Açıklama, Tarih, Medya</Typography>
-              <Typography variant="caption" color="text.secondary">
-                Detaylı düzenleme için oluşturma sihirbazını aç
-              </Typography>
-            </Box>
-            <Button
-              variant="outlined" size="small" startIcon={<EditIcon sx={{ fontSize: 16 }} />}
-              onClick={() => navigate(`/event-creation/${event.id}?edit=true`)}
-            >
-              Temel Bilgileri Düzenle
-            </Button>
-          </Stack>
-        </Stack>
-      </Paper>
-
-      {/* Danger Zone */}
-      <Paper variant="outlined" sx={{
-        p: 3, borderRadius: 2,
-        borderColor: alpha(theme.palette.error.main, 0.3),
-        bgcolor: alpha(theme.palette.error.main, 0.03),
-      }}>
-        <Typography variant="subtitle2" fontWeight={700} color="error.main" sx={{ mb: 0.5 }}>
-          ⚠ Tehlikeli Bölge
-        </Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-          Aşağıdaki işlemler geri alınamaz. Sadece gerektiğinde kullanın.
-        </Typography>
-        <Stack direction="row" spacing={1} flexWrap="wrap">
-          <Button
-            variant="outlined"
-            color="error"
-            size="small"
-            startIcon={<CancelIcon sx={{ fontSize: 16 }} />}
-            disabled={status === EventStatus.CANCELLED}
-            onClick={() => setConfirmDialog({
-              action: 'cancel',
-              title: 'Etkinliği Kalıcı İptal',
-              body: 'Etkinlik iptal edilecek ve tüm biletler iade edilecek. Bu işlem geri alınamaz.',
-            })}
-          >
-            Etkinliği İptal Et
-          </Button>
-          <Button
-            variant="contained"
-            color="error"
-            size="small"
-            startIcon={<DeleteIcon sx={{ fontSize: 16 }} />}
-            onClick={() => { setDeleteConfirmText(''); setDeleteOpen(true); }}
-          >
-            Etkinliği Sil
-          </Button>
-        </Stack>
-      </Paper>
-
-      {/* Kapasite Dialog */}
-      <Dialog open={capacityOpen} onClose={() => setCapacityOpen(false)} maxWidth="xs" fullWidth>
-        <DialogTitle>Kapasiteyi Güncelle</DialogTitle>
-        <DialogContent>
-          <TextField
-            fullWidth autoFocus type="number" size="small"
-            label="Maksimum Katılımcı" value={capacityValue}
-            onChange={e => setCapacityValue(Number(e.target.value))}
-            InputProps={{ inputProps: { min: 1 } }}
-            sx={{ mt: 1 }}
-          />
-          <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
-            Not: Bilet tiplerinin toplam kapasitesi ile senkron olması önerilir.
-          </Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setCapacityOpen(false)}>Vazgeç</Button>
-          <Button variant="contained" onClick={handleCapacitySave}
-            disabled={loading === 'capacity' || capacityValue < 1}
-            startIcon={loading === 'capacity' ? <CircularProgress size={16} /> : undefined}
-          >
-            Güncelle
-          </Button>
-        </DialogActions>
-      </Dialog>
-
-      {/* Delete Dialog (confirmation with text) */}
-      <Dialog open={deleteOpen} onClose={() => setDeleteOpen(false)} maxWidth="xs" fullWidth>
-        <DialogTitle sx={{ color: 'error.main' }}>Etkinliği Kalıcı Olarak Sil</DialogTitle>
-        <DialogContent>
-          <Typography variant="body2" sx={{ mb: 2 }}>
-            <strong>{event.name}</strong> etkinliği silinecek. Bu işlem <strong>geri alınamaz</strong>.
-            Onaylamak için etkinlik adını yazın:
-          </Typography>
-          <TextField
-            fullWidth size="small" autoFocus
-            placeholder={event.name}
-            value={deleteConfirmText}
-            onChange={e => setDeleteConfirmText(e.target.value)}
-          />
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setDeleteOpen(false)}>Vazgeç</Button>
-          <Button variant="contained" color="error" onClick={handleDelete}
-            disabled={loading === 'delete' || deleteConfirmText !== event.name}
-            startIcon={loading === 'delete' ? <CircularProgress size={16} /> : <DeleteIcon sx={{ fontSize: 16 }} />}
-          >
-            Kalıcı Sil
-          </Button>
-        </DialogActions>
-      </Dialog>
-
-      {/* Confirmation Dialog */}
-      <Dialog open={!!confirmDialog} onClose={() => setConfirmDialog(null)}>
-        <DialogTitle>{confirmDialog?.title}</DialogTitle>
-        <DialogContent>
-          <Typography variant="body2">{confirmDialog?.body}</Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setConfirmDialog(null)}>Vazgeç</Button>
-          <Button
-            variant="contained"
-            color={confirmDialog?.action === 'cancel' ? 'error' : 'primary'}
-            onClick={() => {
-              if (!confirmDialog) return;
-              const mapping: Record<string, { status: EventStatus; label: string }> = {
-                pause: { status: EventStatus.PASSIVE, label: 'duraklatıldı' },
-                complete: { status: EventStatus.COMPLETED, label: 'tamamlandı' },
-                cancel: { status: EventStatus.CANCELLED, label: 'iptal edildi' },
-              };
-              const m = mapping[confirmDialog.action];
-              if (m) handleStatusChange(m.status, m.label);
-            }}
-            disabled={loading === 'status'}
-            startIcon={loading === 'status' ? <CircularProgress size={16} /> : undefined}
-          >
-            Onayla
-          </Button>
-        </DialogActions>
-      </Dialog>
+      {dialog === 'cancel' && (
+        <CancelDialog event={event} onClose={() => setDialog(null)}
+          onDone={() => { setDialog(null); cache.apply({ status: EventStatus.CANCELLED, isRegistrationOpen: false }); enqueueSnackbar('Etkinlik iptal edildi', { variant: 'success' }); }} />
+      )}
+      {dialog === 'delete' && userId && (
+        <DeleteDialog event={event} userId={userId} onClose={() => setDialog(null)}
+          onDone={() => { cache.remove(); enqueueSnackbar('Etkinlik silindi', { variant: 'success' }); navigate('/events', { replace: true }); }} />
+      )}
     </Stack>
   );
 }
 
-function ToggleRow({ icon, title, desc, value, loading, onChange }: {
-  icon: React.ReactNode; title: string; desc: string;
-  value: boolean; loading: boolean; onChange: (v: boolean) => void;
+function ToggleRow({ title, description, checked, disabled, divided, onChange }: {
+  title: string; description: string; checked: boolean; disabled: boolean; divided?: boolean; onChange: (checked: boolean) => void;
 }) {
   return (
-    <Stack direction="row" spacing={2} alignItems="center" sx={{ py: 1.5 }}>
-      <Box sx={{ color: 'text.secondary' }}>{icon}</Box>
+    <Stack direction="row" spacing={2} alignItems="center" sx={{ py: 1.5, borderTop: divided ? 1 : 0, borderColor: 'divider' }}>
       <Box sx={{ flex: 1 }}>
-        <Typography variant="body2" fontWeight={600}>{title}</Typography>
-        <Typography variant="caption" color="text.secondary">{desc}</Typography>
+        <Typography variant="body1" fontWeight={500}>{title}</Typography>
+        <Typography variant="body2" color="text.secondary">{description}</Typography>
       </Box>
-      <Switch checked={value} onChange={e => onChange(e.target.checked)} disabled={loading} />
+      <Switch checked={checked} disabled={disabled} inputProps={{ 'aria-label': title }} onChange={e => onChange(e.target.checked)} />
     </Stack>
+  );
+}
+
+function DangerRow({ text, action }: { text: string; action: ReactNode }) {
+  return (
+    <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ sm: 'center' }} justifyContent="space-between">
+      <Typography variant="body2" color="text.secondary" sx={{ flex: 1 }}>{text}</Typography>
+      <Box sx={{ flexShrink: 0 }}>{action}</Box>
+    </Stack>
+  );
+}
+
+function CancelDialog({ event, onClose, onDone }: { event: EventResponseDTO; onClose: () => void; onDone: () => void }) {
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const submit = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      await adminOperationsService.cancelEvent(event.id, { reason: reason.trim() });
+      onDone();
+    } catch (e) {
+      setError(apiErrorMessage(e, 'Etkinlik iptal edilemedi. Tekrar deneyin.'));
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open onClose={saving ? undefined : onClose} maxWidth="sm" fullWidth>
+      <DialogTitle>Etkinliği İptal Et</DialogTitle>
+      <DialogContent>
+        <DialogContentText sx={{ mb: 2 }}>
+          "{event.name}" iptal edilecek. Bütün biletler geçersiz olur ve bilet sahiplerine haber verilir. Kartla ödeyenler
+          için iade başlatılır, havaleyle ödeyenlere iadeyi sizin yapmanız gerekir. Bu işlem geri alınamaz.
+        </DialogContentText>
+        {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+        <TextField fullWidth autoFocus multiline minRows={2} label="İptal nedeni" value={reason} disabled={saving} onChange={e => setReason(e.target.value)} />
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose} disabled={saving}>Vazgeç</Button>
+        <Button color="error" variant="contained" disabled={saving || !reason.trim()} onClick={() => { void submit(); }}
+          startIcon={saving ? <CircularProgress size={16} color="inherit" /> : undefined}>Etkinliği İptal Et</Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
+
+function DeleteDialog({ event, userId, onClose, onDone }: { event: EventResponseDTO; userId: string; onClose: () => void; onDone: () => void }) {
+  const [typed, setTyped] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const submit = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      await eventService.deleteEvent(userId, event.id);
+      onDone();
+    } catch (e) {
+      setError(apiErrorMessage(e, 'Etkinlik silinemedi. Tekrar deneyin.'));
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open onClose={saving ? undefined : onClose} maxWidth="sm" fullWidth>
+      <DialogTitle>Etkinliği Sil</DialogTitle>
+      <DialogContent>
+        <DialogContentText sx={{ mb: 2 }}>
+          Bu işlem geri alınamaz. Onaylamak için etkinliğin adını yazın: <strong>{event.name}</strong>
+        </DialogContentText>
+        {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+        <TextField fullWidth autoFocus label="Etkinlik adı" value={typed} disabled={saving} onChange={e => setTyped(e.target.value)} />
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose} disabled={saving}>Vazgeç</Button>
+        <Button color="error" variant="contained" disabled={saving || typed.trim() !== event.name.trim()} onClick={() => { void submit(); }}
+          startIcon={saving ? <CircularProgress size={16} color="inherit" /> : undefined}>Etkinliği Sil</Button>
+      </DialogActions>
+    </Dialog>
   );
 }

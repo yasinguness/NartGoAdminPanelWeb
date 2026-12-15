@@ -52,7 +52,7 @@ export default function TopEventsTable({ rows, currency = 'TRY', loading }: Prop
               <TableRow
                 key={r.eventId || idx}
                 hover
-                onClick={() => r.eventId && navigate(`/event-console/${r.eventId}`)}
+                onClick={() => r.eventId && navigate(`/events/${r.eventId}`)}
                 sx={{
                   cursor: r.eventId ? 'pointer' : 'default',
                   '&:hover': { bgcolor: 'rgba(201,162,39,0.05) !important' },

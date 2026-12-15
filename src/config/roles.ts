@@ -99,7 +99,7 @@ export const ROLE_ROUTE_MAP: RouteAccess[] = [
   { path: '/executive', roles: ADMIN_ONLY, description: 'Stratejik KPI kontrol paneli' },
 
   // ── Etkinlik Yönetimi (organizatör) ──
-  { path: '/events', roles: ORG, description: 'Etkinlik listesi' },
+  { path: '/events', roles: ORG, description: 'Etkinlik listesi ve etkinlik sayfası' },
   { path: '/event-categories', roles: ADMIN_ONLY, description: 'Etkinlik kategorileri' },
   { path: '/events/instagram-candidates', roles: ADMIN_ONLY, description: 'Instagram etkinlik adayları' },
   { path: '/editor-masasi', roles: CONTENT, description: 'Editör Masası: Desk, Instagram paylaşımı, performans, hesap analizi' },
@@ -109,8 +109,8 @@ export const ROLE_ROUTE_MAP: RouteAccess[] = [
   { path: '/instagram-queue', roles: CONTENT, description: '→ Editör Masası › Paylaşım' },
   { path: '/event-creation', roles: ORG, description: 'Etkinlik oluşturma sihirbazı' },
   { path: '/tickets', roles: ORG, description: 'Bilet yönetimi' },
-  { path: '/event-operations', roles: ORG, description: 'Etkinlik operasyon konsolu' },
-  { path: '/event-console', roles: ORG, description: 'Etkinlik operasyon konsolu (v2)' },
+  { path: '/event-operations', roles: ORG, description: '→ Etkinlik sayfası' },
+  { path: '/event-console', roles: ORG, description: '→ Etkinlik sayfası' },
   { path: '/seat-templates', roles: ORG, description: 'Salon planı şablonları' },
   { path: '/event/raffle-live', roles: RAFFLE, description: 'Çekiliş canlı yayın' },
 

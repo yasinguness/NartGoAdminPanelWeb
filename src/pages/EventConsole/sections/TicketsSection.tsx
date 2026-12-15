@@ -1,326 +1,254 @@
-/**
- * TicketsSection — Bilet tipi yönetimi (CRUD).
- * EventDetail'den migrate edildi — şimdi tek doğruluk kaynağı burası.
- */
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState } from 'react';
 import {
-  Box, Stack, Paper, Typography, Chip, Button, IconButton, TextField, CircularProgress,
-  LinearProgress, Tooltip, alpha, Grid,
+  Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Grid, IconButton,
+  InputAdornment, LinearProgress, Paper, Stack, TextField, Tooltip, Typography,
 } from '@mui/material';
-import {
-  Edit as EditIcon, Delete as DeleteIcon, Refresh as RefreshIcon, Add as AddIcon,
-} from '@mui/icons-material';
+import { Add as AddIcon, ConfirmationNumberOutlined as TicketIcon, DeleteOutline as DeleteIcon, EditOutlined as EditIcon } from '@mui/icons-material';
+import { DateTimePicker, LocalizationProvider } from '@mui/x-date-pickers';
+import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
+import { useQueryClient } from '@tanstack/react-query';
+import { tr } from 'date-fns/locale';
 import { useSnackbar } from 'notistack';
-import { EventResponseDTO } from '../../../types/events/eventModel';
-import { TicketTypeResponse, CreateTicketTypeRequest } from '../../../types/tickets/ticketTypes';
-import { ticketService } from '../../../services/ticket/ticketService';
+import { EmptyState } from '../../../components/Data';
+import { ConfirmDialog } from '../../../components/Feedback';
+import { eventKeys, useEventCache, useEventTicketTypes } from '../../../hooks/useEventData';
 import { adminOperationsService } from '../../../services/admin/adminOperationsService';
-import { SectionListSkeleton, SectionEmpty } from './_shared';
+import { ticketService } from '../../../services/ticket/ticketService';
+import { EventResponseDTO } from '../../../types/events/eventModel';
+import { TicketTypeResponse, TicketTypeStatus } from '../../../types/tickets/ticketTypes';
+import { apiErrorMessage } from '../../../utils/apiError';
+import { eventZoneLabel, formatEventDateTime, parseDate } from '../../../utils/dateUtils';
+import { eventPhase } from '../../../utils/eventStatus';
+import { fromPickerDate, toPickerDate } from '../../../utils/zonedTime';
+import { formatMoney } from '../../../utils/money';
+import { SectionProps } from '../sections';
+import { Metric, SectionError, SectionListSkeleton } from './_shared';
 
-const STATUS_COLOR_MAP: Record<string, 'default' | 'success' | 'warning' | 'error' | 'info'> = {
-  ACTIVE: 'success', SOLD_OUT: 'error', INACTIVE: 'default', ENDED: 'default',
-};
-const STATUS_LABEL_MAP: Record<string, string> = {
-  ACTIVE: 'Satışta', SOLD_OUT: 'Tükendi', INACTIVE: 'Pasif', ENDED: 'Sona Erdi',
-};
-
-interface Props {
-  event: EventResponseDTO;
+function ticketState(t: TicketTypeResponse): { label: string; color: 'success' | 'warning' | 'error' | 'default' } {
+  if (t.status === TicketTypeStatus.ARCHIVED) return { label: 'Arşivde', color: 'default' };
+  if (t.status === TicketTypeStatus.INACTIVE) return { label: 'Satışta Değil', color: 'default' };
+  if (t.capacityTotal > 0 && t.availableCapacity <= 0) return { label: 'Tükendi', color: 'error' };
+  const now = Date.now();
+  const start = parseDate(t.saleStartAt);
+  const end = parseDate(t.saleEndAt);
+  if (start && start.getTime() > now) return { label: 'Satış Başlamadı', color: 'warning' };
+  if (end && end.getTime() < now) return { label: 'Satış Bitti', color: 'default' };
+  return { label: 'Satışta', color: 'success' };
 }
 
-export default function TicketsSection({ event }: Props) {
+export default function TicketsSection({ event }: SectionProps) {
   const { enqueueSnackbar } = useSnackbar();
-  const [ticketTypes, setTicketTypes] = useState<TicketTypeResponse[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [showForm, setShowForm] = useState(false);
-  const [editing, setEditing] = useState<TicketTypeResponse | null>(null);
-  const [form, setForm] = useState({ name: '', basePrice: 0, capacityTotal: 100, currency: 'TRY', description: '' });
+  const queryClient = useQueryClient();
+  const cache = useEventCache(event.id);
+  const query = useEventTicketTypes(event.id);
+  const [editing, setEditing] = useState<TicketTypeResponse | 'new' | null>(null);
+  const [deleting, setDeleting] = useState<TicketTypeResponse | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  const fetch = useCallback(async () => {
-    if (!event.id) return;
-    setLoading(true);
+  const types = (query.data ?? []).filter(t => t.status !== TicketTypeStatus.ARCHIVED);
+  const currency = types[0]?.currency ?? event.currency;
+  const sum = (pick: (t: TicketTypeResponse) => number) => types.reduce((total, t) => total + (pick(t) || 0), 0);
+
+  /** Etkinlik kapasitesi bilet tiplerinin toplamıdır; her değişiklikten sonra eşitlenir. */
+  const syncCapacity = async () => {
+    const fresh = (await ticketService.getEventTicketTypes(event.id)).data ?? [];
+    queryClient.setQueryData(eventKeys.ticketTypes(event.id), fresh);
+    const total = fresh.filter(t => t.status !== TicketTypeStatus.ARCHIVED).reduce((s, t) => s + (t.capacityTotal || 0), 0);
+    if (total < 1 || total === event.maxParticipants) return;
+    await adminOperationsService.updateEventCapacity(event.id, { maxParticipants: total, reason: 'Bilet tiplerinin toplamı' });
+    cache.apply({ maxParticipants: total });
+  };
+
+  const afterChange = async (message: string) => {
+    enqueueSnackbar(message, { variant: 'success' });
     try {
-      const res = await adminOperationsService.getTicketTypes(event.id);
-      setTicketTypes((res.data ?? []) as unknown as TicketTypeResponse[]);
-    } catch (err: any) {
-      if (err?.response?.status !== 404) enqueueSnackbar('Bilet tipleri yüklenemedi', { variant: 'error' });
-    } finally { setLoading(false); }
-  }, [event.id, enqueueSnackbar]);
-
-  useEffect(() => { fetch(); }, [fetch]);
-
-  const resetForm = () => {
-    setForm({ name: '', basePrice: 0, capacityTotal: 100, currency: 'TRY', description: '' });
-    setEditing(null);
-    setShowForm(false);
+      await syncCapacity();
+    } catch (error) {
+      void query.refetch();
+      enqueueSnackbar(apiErrorMessage(error, 'Etkinlik kapasitesi bilet toplamına eşitlenemedi'), { variant: 'warning' });
+    }
   };
 
-  const handleEdit = (t: TicketTypeResponse) => {
-    setEditing(t);
-    setForm({
-      name: t.name,
-      basePrice: t.basePrice,
-      capacityTotal: t.capacityTotal,
-      currency: t.currency || 'TRY',
-      description: t.description || '',
-    });
-    setShowForm(true);
-  };
-
-  const handleSave = async () => {
-    if (!event.id || !form.name.trim()) return;
-    setSaving(true);
+  const remove = async () => {
+    if (!deleting) return;
+    setBusy(true);
     try {
-      const payload: CreateTicketTypeRequest = {
-        eventId: event.id,
-        name: form.name,
-        basePrice: form.basePrice,
-        capacityTotal: form.capacityTotal,
-        currency: form.currency,
-        description: form.description || undefined,
-        saleStartAt: new Date().toISOString(),
-        saleEndAt: event.eventTime ? new Date(event.eventTime).toISOString() : new Date().toISOString(),
-      };
-
-      if (editing) {
-        await ticketService.updateTicketType(editing.id, payload);
-        enqueueSnackbar('Bilet tipi güncellendi', { variant: 'success' });
-      } else {
-        await ticketService.createTicketType(payload);
-        enqueueSnackbar('Bilet tipi oluşturuldu', { variant: 'success' });
-      }
-
-      // Event kapasitesini toplam bilet kapasitesiyle senkronize et
-      try {
-        const refreshed = await ticketService.getEventTicketTypes(event.id);
-        const types: TicketTypeResponse[] = refreshed?.data ?? [];
-        if (types.length > 0) {
-          const totalCapacity = types.reduce((sum, t) => sum + (t.capacityTotal || 0), 0);
-          if (totalCapacity > 0 && totalCapacity !== event.maxParticipants) {
-            await adminOperationsService.updateEventCapacity(event.id, { capacity: totalCapacity, reason: 'Bilet kapasitesi senkronizasyonu' });
-          }
-        }
-      } catch { /* best-effort sync */ }
-
-      resetForm();
-      fetch();
-    } catch (err: any) {
-      enqueueSnackbar(err?.response?.data?.message || 'İşlem başarısız', { variant: 'error' });
-    } finally { setSaving(false); }
+      await ticketService.deleteTicketType(deleting.id);
+      setDeleting(null);
+      await afterChange('Bilet tipi silindi');
+    } catch (error) {
+      enqueueSnackbar(apiErrorMessage(error, 'Bilet tipi silinemedi'), { variant: 'error' });
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const handleDelete = async (ticketId: string) => {
-    if (!window.confirm('Bu bilet tipini silmek istediğinizden emin misiniz?')) return;
-    setDeletingId(ticketId);
-    try {
-      await ticketService.deleteTicketType(ticketId);
-      enqueueSnackbar('Bilet tipi silindi', { variant: 'success' });
-      fetch();
-    } catch (err: any) {
-      enqueueSnackbar(err?.response?.data?.message || 'Silinemedi', { variant: 'error' });
-    } finally { setDeletingId(null); }
-  };
+  if (query.isLoading) return <SectionListSkeleton rows={4} />;
+  if (query.isError) return <SectionError title="Bilet tipleri yüklenemedi" error={query.error} onRetry={() => { void query.refetch(); }} />;
 
-  const stats = useMemo(() => ({
-    total: ticketTypes.length,
-    sold: ticketTypes.reduce((s, t) => s + (t.capacitySold || 0), 0),
-    capacity: ticketTypes.reduce((s, t) => s + (t.capacityTotal || 0), 0),
-    revenue: ticketTypes.reduce((s, t) => s + (t.capacitySold || 0) * (t.basePrice || 0), 0),
-  }), [ticketTypes]);
-
-  const lowStockCount = ticketTypes.filter(t => t.capacityTotal > 0 && (t.availableCapacity / t.capacityTotal) <= 0.2 && t.availableCapacity > 0).length;
-  const soldOutCount = ticketTypes.filter(t => t.availableCapacity <= 0 && t.capacityTotal > 0).length;
+  const addButton = (
+    <Button variant="contained" startIcon={<AddIcon />} onClick={() => setEditing('new')}>Yeni Bilet Tipi</Button>
+  );
+  const saleDate = (iso: string) => formatEventDateTime(iso, event.eventTimeZone, {
+    day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+  });
 
   return (
-    <Stack spacing={2}>
-      {/* Özet kartlar */}
-      <Grid container spacing={2}>
-        {[
-          { label: 'Bilet Tipi', value: stats.total, color: 'text.primary' },
-          { label: 'Toplam Satış', value: stats.sold, color: 'success.main' },
-          { label: 'Toplam Kapasite', value: stats.capacity, color: 'primary.main' },
-          { label: 'Hesaplanan Gelir', value: `${stats.revenue.toLocaleString('tr-TR')} ₺`, color: 'warning.main' },
-        ].map(s => (
-          <Grid item xs={6} md={3} key={s.label}>
-            <Paper variant="outlined" sx={{ p: 2, borderRadius: 2 }}>
-              <Typography variant="caption" color="text.secondary" sx={{ fontSize: 10, letterSpacing: 1, textTransform: 'uppercase', fontWeight: 700 }}>
-                {s.label}
-              </Typography>
-              <Typography sx={{ fontFamily: 'serif', fontStyle: 'normal', fontSize: 24, fontWeight: 700, color: s.color, mt: 0.5 }}>
-                {s.value}
-              </Typography>
-            </Paper>
+    <Stack spacing={2} useFlexGap>
+      {types.length === 0 ? (
+        <Paper variant="outlined">
+          <EmptyState icon={<TicketIcon />} title="Henüz bilet tipi yok"
+            description="Tam, öğrenci ya da VIP gibi bilet tipleri ekleyin. Her tipin fiyatı ve kapasitesi ayrıdır." action={addButton} />
+        </Paper>
+      ) : (
+        <>
+          <Grid container spacing={2}>
+            <Metric md={4} label="Satılan" value={sum(t => t.capacitySold)} />
+            <Metric md={4} label="Toplam kapasite" value={sum(t => t.capacityTotal)} />
+            <Metric md={4} label="Kalan" value={sum(t => t.availableCapacity)} />
           </Grid>
-        ))}
-      </Grid>
-
-      {/* Uyarılar */}
-      {lowStockCount > 0 && (
-        <Paper variant="outlined" sx={{ p: 2, borderRadius: 2, bgcolor: alpha('#f59e0b', 0.08), borderColor: alpha('#f59e0b', 0.3) }}>
-          <Typography variant="body2" fontWeight={700} color="warning.dark">
-            ⚠️ {lowStockCount} bilet tipinde stok azalıyor (%20 veya altında)
-          </Typography>
-        </Paper>
+          <Stack direction="row" justifyContent="flex-end">{addButton}</Stack>
+          <Paper variant="outlined">
+            {types.map((t, i) => {
+              const state = ticketState(t);
+              return (
+                <Box key={t.id} sx={{
+                  display: 'flex', flexWrap: 'wrap', gap: 2, alignItems: 'center', p: 2,
+                  borderTop: i > 0 ? 1 : 0, borderColor: 'divider',
+                }}>
+                  <Box sx={{ flex: '1 1 260px', minWidth: 0 }}>
+                    <Stack direction="row" spacing={1} alignItems="center" useFlexGap flexWrap="wrap">
+                      <Typography fontWeight={600} sx={{ overflowWrap: 'anywhere' }}>{t.name}</Typography>
+                      <Chip size="small" variant="outlined" label={state.label} color={state.color} />
+                    </Stack>
+                    {t.description && <Typography variant="body2" color="text.secondary">{t.description}</Typography>}
+                    {t.saleStartAt && t.saleEndAt && (
+                      <Typography variant="caption" color="text.secondary">Satış: {saleDate(t.saleStartAt)} ile {saleDate(t.saleEndAt)} arası</Typography>
+                    )}
+                  </Box>
+                  <Box sx={{ width: 160 }}>
+                    <Typography variant="body2">{t.capacitySold} / {t.capacityTotal} satıldı</Typography>
+                    <LinearProgress variant="determinate" aria-label={`${t.name} satış oranı`} sx={{ mt: 0.5, height: 6, borderRadius: 1 }}
+                      value={t.capacityTotal > 0 ? Math.min(100, (t.capacitySold / t.capacityTotal) * 100) : 0} />
+                  </Box>
+                  <Typography fontWeight={600} sx={{ width: 90, textAlign: 'right' }}>
+                    {t.basePrice > 0 ? formatMoney(t.basePrice, t.currency) : 'Ücretsiz'}
+                  </Typography>
+                  <Stack direction="row">
+                    <IconButton aria-label={`${t.name} düzenle`} onClick={() => setEditing(t)}><EditIcon fontSize="small" /></IconButton>
+                    <Tooltip title={t.capacitySold > 0 ? 'Satışı olan bilet tipi silinemez' : ''}>
+                      <span>
+                        <IconButton aria-label={`${t.name} sil`} color="error" disabled={t.capacitySold > 0} onClick={() => setDeleting(t)}>
+                          <DeleteIcon fontSize="small" />
+                        </IconButton>
+                      </span>
+                    </Tooltip>
+                  </Stack>
+                </Box>
+              );
+            })}
+          </Paper>
+        </>
       )}
-      {soldOutCount > 0 && (
-        <Paper variant="outlined" sx={{ p: 2, borderRadius: 2, bgcolor: alpha('#ef4444', 0.06), borderColor: alpha('#ef4444', 0.2) }}>
-          <Typography variant="body2" fontWeight={700} color="error.main">
-            🚫 {soldOutCount} bilet tipi tükendi
-          </Typography>
-        </Paper>
+
+      {editing && (
+        <TicketTypeDialog event={event} ticket={editing === 'new' ? null : editing} currency={currency}
+          onClose={() => setEditing(null)}
+          onSaved={isNew => { setEditing(null); void afterChange(isNew ? 'Bilet tipi eklendi' : 'Bilet tipi güncellendi'); }} />
       )}
+      <ConfirmDialog open={!!deleting} onClose={() => setDeleting(null)} onConfirm={() => { void remove(); }} loading={busy} severity="error"
+        title="Bilet Tipini Sil" message={`"${deleting?.name ?? ''}" silinecek. Bu işlem geri alınamaz.`} confirmText="Sil" cancelText="Vazgeç" />
+    </Stack>
+  );
+}
 
-      {/* Ana liste */}
-      <Paper variant="outlined" sx={{ borderRadius: 2, overflow: 'hidden' }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: 2.5, py: 1.5, borderBottom: '1px solid', borderColor: 'divider' }}>
-          <Box>
-            <Typography variant="subtitle2" fontWeight={700}>Bilet Tipleri</Typography>
-            <Typography variant="caption" color="text.secondary">
-              {ticketTypes.length} tip · {stats.sold} satıldı
-            </Typography>
-          </Box>
-          <Stack direction="row" spacing={1}>
-            <Tooltip title="Yenile">
-              <IconButton size="small" onClick={fetch} disabled={loading}>
-                <RefreshIcon fontSize="small" />
-              </IconButton>
-            </Tooltip>
-            <Button
-              variant="contained" size="small" startIcon={<AddIcon />}
-              onClick={() => { setEditing(null); setForm({ name: '', basePrice: 0, capacityTotal: 100, currency: 'TRY', description: '' }); setShowForm(true); }}
-              sx={{ textTransform: 'none', borderRadius: 2 }}
-            >
-              Yeni Bilet
-            </Button>
-          </Stack>
-        </Box>
+function TicketTypeDialog({ event, ticket, currency, onClose, onSaved }: {
+  event: EventResponseDTO; ticket: TicketTypeResponse | null; currency?: string;
+  onClose: () => void; onSaved: (isNew: boolean) => void;
+}) {
+  const zone = event.eventTimeZone;
+  const [name, setName] = useState(ticket?.name ?? '');
+  const [description, setDescription] = useState(ticket?.description ?? '');
+  const [price, setPrice] = useState(ticket ? String(ticket.basePrice).replace('.', ',') : '');
+  const [capacity, setCapacity] = useState(ticket ? String(ticket.capacityTotal) : '');
+  const [saleStart, setSaleStart] = useState<Date | null>(() => toPickerDate(ticket?.saleStartAt ?? new Date().toISOString(), zone));
+  const [saleEnd, setSaleEnd] = useState<Date | null>(() => toPickerDate(
+    // Etkinlik başladıysa satış ancak bitişe kadar sürebilir.
+    ticket?.saleEndAt ?? (eventPhase(event) === 'ongoing' ? event.endTime ?? event.eventTime : event.eventTime), zone));
+  const [submitted, setSubmitted] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
-        {/* Inline form */}
-        {showForm && (
-          <Box sx={{ px: 2.5, py: 2, borderBottom: '1px solid', borderColor: 'divider', bgcolor: alpha('#3b82f6', 0.03) }}>
-            <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1.5 }}>
-              {editing ? `"${editing.name}" Düzenle` : 'Yeni Bilet Tipi'}
-            </Typography>
-            <Stack spacing={1.5}>
-              <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5}>
-                <TextField size="small" fullWidth label="Bilet Adı" required
-                  value={form.name}
-                  onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
-                />
-                <TextField size="small" label="Fiyat (₺)" type="number"
-                  value={form.basePrice}
-                  onChange={e => setForm(f => ({ ...f, basePrice: Number(e.target.value) }))}
-                  sx={{ width: { xs: '100%', md: 140 } }} InputProps={{ inputProps: { min: 0 } }}
-                />
-                <TextField size="small" label="Kapasite" type="number"
-                  value={form.capacityTotal}
-                  onChange={e => setForm(f => ({ ...f, capacityTotal: Number(e.target.value) }))}
-                  sx={{ width: { xs: '100%', md: 120 } }} InputProps={{ inputProps: { min: 1 } }}
-                />
+  const priceValue = price.trim() === '' ? NaN : Number(price.trim().replace(',', '.'));
+  const capacityValue = Number(capacity);
+  const taken = (ticket?.capacitySold ?? 0) + (ticket?.capacityReserved ?? 0);
+  const validDate = (d: Date | null): d is Date => !!d && !Number.isNaN(d.getTime());
+  const errors = {
+    name: name.trim() ? '' : 'Bilet adını yazın.',
+    price: priceValue >= 0 ? '' : 'Fiyat yazın. Ücretsiz bilet için 0 yazın.',
+    capacity: !Number.isInteger(capacityValue) || capacityValue < 1 ? 'En az 1 yazın.'
+      : capacityValue < taken ? `${taken} bilet satılmış ya da ayrılmış, kapasite bundan az olamaz.` : '',
+    saleStart: validDate(saleStart) ? '' : 'Satışın başlayacağı tarihi girin.',
+    saleEnd: !validDate(saleEnd) ? 'Satışın biteceği tarihi girin.'
+      : validDate(saleStart) && saleEnd <= saleStart ? 'Satış bitişi başlangıçtan sonra olmalı.' : '',
+  };
+  const show = (key: keyof typeof errors) => (submitted ? errors[key] : '');
+
+  const save = async () => {
+    setSubmitted(true);
+    if (Object.values(errors).some(Boolean) || !validDate(saleStart) || !validDate(saleEnd)) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const payload = {
+        eventId: event.id, name: name.trim(), description: description.trim(), basePrice: priceValue,
+        capacityTotal: capacityValue, currency: ticket?.currency ?? currency ?? 'TRY',
+        saleStartAt: fromPickerDate(saleStart, zone), saleEndAt: fromPickerDate(saleEnd, zone),
+      };
+      if (ticket) await ticketService.updateTicketType(ticket.id, payload);
+      else await ticketService.createTicketType(payload);
+      onSaved(!ticket);
+    } catch (error) {
+      setSaveError(apiErrorMessage(error, 'Bilet tipi kaydedilemedi. Tekrar deneyin.'));
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open onClose={saving ? undefined : onClose} maxWidth="sm" fullWidth>
+      <Box component="form" noValidate onSubmit={e => { e.preventDefault(); void save(); }}>
+        <DialogTitle>{ticket ? 'Bilet Tipini Düzenle' : 'Yeni Bilet Tipi'}</DialogTitle>
+        <DialogContent>
+          <LocalizationProvider dateAdapter={AdapterDateFns} adapterLocale={tr}>
+            <Stack spacing={2} sx={{ pt: 1 }}>
+              {saveError && <Alert severity="error">{saveError}</Alert>}
+              <TextField required autoFocus label="Bilet adı" value={name} disabled={saving} onChange={e => setName(e.target.value)}
+                error={!!show('name')} helperText={show('name')} />
+              <TextField label="Açıklama" value={description} disabled={saving} onChange={e => setDescription(e.target.value)} />
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+                <TextField required fullWidth label="Fiyat" value={price} disabled={saving} onChange={e => setPrice(e.target.value)}
+                  inputProps={{ inputMode: 'decimal' }} error={!!show('price')} helperText={show('price')}
+                  InputProps={{ endAdornment: <InputAdornment position="end">{(ticket?.currency ?? currency ?? 'TRY') === 'TRY' ? '₺' : ticket?.currency ?? currency}</InputAdornment> }} />
+                <TextField required fullWidth label="Kapasite" value={capacity} disabled={saving}
+                  onChange={e => setCapacity(e.target.value.replace(/\D/g, ''))}
+                  inputProps={{ inputMode: 'numeric' }} error={!!show('capacity')} helperText={show('capacity')} />
               </Stack>
-              <TextField size="small" fullWidth label="Açıklama (opsiyonel)"
-                value={form.description}
-                onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
-              />
-              <Stack direction="row" spacing={1} justifyContent="flex-end">
-                <Button size="small" onClick={resetForm} sx={{ textTransform: 'none' }}>İptal</Button>
-                <Button size="small" variant="contained" onClick={handleSave}
-                  disabled={saving || !form.name.trim()}
-                  sx={{ textTransform: 'none', borderRadius: 2 }}
-                >
-                  {saving ? <CircularProgress size={16} /> : editing ? 'Güncelle' : 'Oluştur'}
-                </Button>
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+                <DateTimePicker label="Satış başlangıcı" value={saleStart} onChange={setSaleStart} ampm={false} disabled={saving}
+                  slotProps={{ textField: { fullWidth: true, required: true, error: !!show('saleStart'), helperText: show('saleStart') || eventZoneLabel(zone) } }} />
+                <DateTimePicker label="Satış bitişi" value={saleEnd} onChange={setSaleEnd} ampm={false} disabled={saving}
+                  slotProps={{ textField: { fullWidth: true, required: true, error: !!show('saleEnd'), helperText: show('saleEnd') || eventZoneLabel(zone) } }} />
               </Stack>
             </Stack>
-          </Box>
-        )}
-
-        {loading ? (
-          <SectionListSkeleton rows={4} />
-        ) : ticketTypes.length === 0 ? (
-          <SectionEmpty icon={<span style={{ fontSize: 40 }}>🎫</span>} title="Henüz bilet tipi yok" message="İlk bilet tipini oluşturarak başlayın." />
-        ) : (
-          ticketTypes.map(ticket => {
-            const soldPct = ticket.capacityTotal > 0
-              ? Math.round((ticket.capacitySold / ticket.capacityTotal) * 100) : 0;
-            const lowStock = ticket.capacityTotal > 0 && (ticket.availableCapacity / ticket.capacityTotal) <= 0.2;
-            return (
-              <Box key={ticket.id} sx={{
-                display: 'grid',
-                gridTemplateColumns: { xs: '1fr', md: '1fr auto auto auto auto' },
-                gap: 2, alignItems: 'center', px: 2.5, py: 2,
-                borderBottom: '1px solid', borderColor: 'divider',
-                '&:last-child': { borderBottom: 'none' },
-                '&:hover': { bgcolor: 'grey.50' },
-              }}>
-                <Box>
-                  <Stack direction="row" spacing={1} alignItems="center">
-                    <Typography variant="body2" fontWeight={700}>{ticket.name}</Typography>
-                    {lowStock && ticket.availableCapacity > 0 && (
-                      <Chip label="Az Kaldı" size="small" color="warning" sx={{ height: 20, fontSize: 10, fontWeight: 700 }} />
-                    )}
-                    {ticket.availableCapacity <= 0 && ticket.capacityTotal > 0 && (
-                      <Chip label="Tükendi" size="small" color="error" sx={{ height: 20, fontSize: 10, fontWeight: 700 }} />
-                    )}
-                  </Stack>
-                  <Typography variant="caption" color="text.secondary">
-                    {ticket.description || `Kapasite: ${ticket.capacityTotal}`}
-                  </Typography>
-                  <Box sx={{ mt: 0.5 }}>
-                    <LinearProgress variant="determinate" value={soldPct}
-                      sx={{
-                        height: 4, borderRadius: 2, bgcolor: 'grey.200', width: { xs: '100%', md: 180 },
-                        '& .MuiLinearProgress-bar': {
-                          bgcolor: soldPct >= 100 ? 'error.main' : soldPct > 80 ? 'warning.main' : 'primary.main',
-                          borderRadius: 2,
-                        },
-                      }}
-                    />
-                    <Typography variant="caption" color="text.secondary" sx={{ mt: 0.3, display: 'block' }}>
-                      {ticket.capacitySold} / {ticket.capacityTotal} ({soldPct}%)
-                    </Typography>
-                  </Box>
-                </Box>
-                <Typography variant="subtitle1" fontWeight={800} fontFamily="JetBrains Mono, monospace" color="primary.main">
-                  {ticket.basePrice > 0 ? `₺${ticket.basePrice.toLocaleString('tr-TR')}` : 'Ücretsiz'}
-                </Typography>
-                <Box sx={{ textAlign: { xs: 'left', md: 'right' } }}>
-                  <Typography variant="body2"><strong>{ticket.capacitySold}</strong> satıldı</Typography>
-                  <Typography variant="caption" color="text.secondary">{ticket.availableCapacity} kaldı</Typography>
-                </Box>
-                <Chip
-                  label={STATUS_LABEL_MAP[ticket.status] ?? ticket.status}
-                  size="small"
-                  color={STATUS_COLOR_MAP[ticket.status] ?? 'default'}
-                  variant="outlined"
-                  sx={{ fontWeight: 600 }}
-                />
-                <Stack direction="row" spacing={0.5}>
-                  <Tooltip title="Düzenle">
-                    <IconButton size="small" onClick={() => handleEdit(ticket)}>
-                      <EditIcon fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                  <Tooltip title={ticket.capacitySold > 0 ? 'Satışı olan bilet tipi silinemez' : 'Sil'}>
-                    <span>
-                      <IconButton size="small" color="error"
-                        onClick={() => handleDelete(ticket.id)}
-                        disabled={deletingId === ticket.id || ticket.capacitySold > 0}
-                      >
-                        {deletingId === ticket.id
-                          ? <CircularProgress size={16} />
-                          : <DeleteIcon fontSize="small" />}
-                      </IconButton>
-                    </span>
-                  </Tooltip>
-                </Stack>
-              </Box>
-            );
-          })
-        )}
-      </Paper>
-    </Stack>
+          </LocalizationProvider>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={onClose} disabled={saving}>Vazgeç</Button>
+          <Button type="submit" variant="contained" disabled={saving} startIcon={saving ? <CircularProgress size={16} color="inherit" /> : undefined}>
+            Kaydet
+          </Button>
+        </DialogActions>
+      </Box>
+    </Dialog>
   );
 }

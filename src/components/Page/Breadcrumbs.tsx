@@ -30,7 +30,8 @@ export default function Breadcrumbs({ items }: BreadcrumbsProps) {
                 
                 if (isLast || item.active) {
                     return (
-                        <StyledBreadcrumb key={index} color="text.primary">
+                        <StyledBreadcrumb key={index} color="text.primary" noWrap title={item.label}
+                            sx={{ maxWidth: { xs: 'calc(100vw - 170px)', sm: 480 } }}>
                             {item.label}
                         </StyledBreadcrumb>
                     );

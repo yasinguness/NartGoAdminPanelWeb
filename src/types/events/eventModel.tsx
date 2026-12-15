@@ -66,6 +66,10 @@ export interface EventResponseDTO {
     ticketPrice: number;
     category: EventCategoryDto;
     organizerId: string;
+    organizerFirstName?: string;
+    organizerLastName?: string;
+    organizerEmail?: string;
+    currency?: string;
     isPaid: boolean;
     /**
      * Ücretli etkinliğin biletleri NartGo'dan mı satılıyor.

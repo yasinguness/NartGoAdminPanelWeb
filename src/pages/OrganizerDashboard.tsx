@@ -91,7 +91,7 @@ export default function OrganizerDashboard() {
 
       setEvents(relevantEvents);
 
-      // Tek aktif etkinlik varsa → direkt EventConsole'a yönlendir (sadece ilk yüklemede)
+      // Tek aktif etkinlik varsa → doğrudan etkinlik sayfasına git (sadece ilk yüklemede)
       const now = Date.now();
       const activeEvents = relevantEvents.filter(e => {
         if ((e as any).status === 'CANCELLED' || (e as any).status === 'COMPLETED') return false;
@@ -105,7 +105,7 @@ export default function OrganizerDashboard() {
       const redirectKey = 'organizer_auto_redirect_done';
       if (activeEvents.length === 1 && !sessionStorage.getItem(redirectKey)) {
         sessionStorage.setItem(redirectKey, '1');
-        navigate(`/event-console/${activeEvents[0].id}`, { replace: true });
+        navigate(`/events/${activeEvents[0].id}`, { replace: true });
         return;
       }
 
@@ -466,7 +466,7 @@ export default function OrganizerDashboard() {
                     key={event.id}
                     hover
                     sx={{ cursor: 'pointer' }}
-                    onClick={() => navigate(`/event-console/${event.id}`)}
+                    onClick={() => navigate(`/events/${event.id}`)}
                   >
                     <TableCell>
                       <Typography variant="body2" fontWeight={600} sx={{ maxWidth: 250 }} noWrap>

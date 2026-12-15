@@ -133,6 +133,12 @@ export const eventService = {
         return response.data;
     },
 
+    /** Kısmi güncelleme: yalnız gönderilen alanlar değişir. */
+    updateEventFields: async (id: string, changes: Record<string, unknown>) => {
+        const response = await api.put<ApiResponse<EventResponseDTO>>(`/events/${id}`, changes);
+        return response.data;
+    },
+
     deleteEvent: async (userId: string, eventId: string) => {
         const response = await api.delete<ApiResponse<void>>(`/events/users/${userId}/${eventId}/delete`);
         return response.data;

@@ -1,20 +1,14 @@
-import { Paper, Typography, Box } from '@mui/material';
-import { EventResponseDTO } from '../../../types/events/eventModel';
+import { Paper, Typography } from '@mui/material';
 import CheckInStaffPanel from '../../Events/components/CheckInStaffPanel';
+import { SectionProps } from '../sections';
 
-export default function StaffSection({ event }: { event: EventResponseDTO }) {
+export default function StaffSection({ event }: SectionProps) {
   return (
-    <Box>
-      <Paper variant="outlined" sx={{ p: 3, borderRadius: 2, mb: 2 }}>
-        <Typography variant="caption" sx={{ letterSpacing: 1.5, fontSize: 10, fontWeight: 700, color: 'text.secondary' }}>
-          KAPI GÖREVLİLERİ
-        </Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-          Etkinlik günü kapıda check-in yapacak kişileri yönet. Sadece atanan görevliler QR tarayabilir ve giriş kaydı oluşturabilir.
-        </Typography>
-      </Paper>
-
+    <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+        Kapıda bilet okutacak kişiler. Yalnız burada atanan görevliler giriş kaydı oluşturabilir.
+      </Typography>
       <CheckInStaffPanel eventId={event.id} />
-    </Box>
+    </Paper>
   );
 }

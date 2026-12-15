@@ -5,7 +5,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
   Box, Typography, Stack, TextField, Button, IconButton, Chip,
-  Avatar, Tooltip, CircularProgress, alpha, useTheme, Autocomplete,
+  Avatar, Tooltip, CircularProgress, alpha, useTheme, Autocomplete, Alert,
   InputAdornment,
 } from '@mui/material';
 import {
@@ -15,6 +15,7 @@ import {
 import { api } from '../../../services/api';
 import { userService } from '../../../services/user/userService';
 import { useSnackbar } from 'notistack';
+import { ConfirmDialog } from '../../../components/Feedback';
 
 interface Staff {
   id: string;
@@ -40,7 +41,9 @@ export default function CheckInStaffPanel({ eventId }: Props) {
   const theme = useTheme();
   const { enqueueSnackbar } = useSnackbar();
   const [staff, setStaff] = useState<Staff[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [removing, setRemoving] = useState<Staff | null>(null);
   const [adding, setAdding] = useState(false);
 
   // User search
@@ -54,7 +57,8 @@ export default function CheckInStaffPanel({ eventId }: Props) {
     try {
       const res = await api.get(`/tickets/admin/events/${eventId}/checkin-staff`);
       setStaff(res.data?.data || []);
-    } catch { /* ignore */ }
+      setLoadFailed(false);
+    } catch { setLoadFailed(true); }
     finally { setLoading(false); }
   }, [eventId]);
 
@@ -88,48 +92,54 @@ export default function CheckInStaffPanel({ eventId }: Props) {
       return;
     }
     if (staff.some(s => s.email === email)) {
-      enqueueSnackbar('Bu kullanıcı zaten atanmış', { variant: 'info' });
+      enqueueSnackbar('Bu kişi zaten görevli', { variant: 'info' });
       return;
     }
     setAdding(true);
     try {
       await api.post(`/tickets/admin/events/${eventId}/checkin-staff`, { email, displayName });
-      enqueueSnackbar(`${displayName || email} check-in personeli olarak atandı`, { variant: 'success' });
+      enqueueSnackbar(`${displayName || email} kapı görevlisi olarak atandı`, { variant: 'success' });
       setSelectedUser(null);
       setSearchQuery('');
       setSearchResults([]);
       fetchStaff();
     } catch {
-      enqueueSnackbar('Atama başarısız', { variant: 'error' });
+      enqueueSnackbar('Görevli atanamadı', { variant: 'error' });
     } finally { setAdding(false); }
   };
 
-  const handleRemove = async (email: string, name?: string) => {
-    if (!window.confirm(`${name || email} kaldırılsın mı?`)) return;
+  const handleRemove = async (email: string) => {
+    setRemoving(null);
     try {
       await api.delete(`/tickets/admin/events/${eventId}/checkin-staff/${encodeURIComponent(email)}`);
-      enqueueSnackbar('Personel kaldırıldı', { variant: 'success' });
+      enqueueSnackbar('Görevli kaldırıldı', { variant: 'success' });
       fetchStaff();
     } catch {
-      enqueueSnackbar('Kaldırma başarısız', { variant: 'error' });
+      enqueueSnackbar('Görevli kaldırılamadı', { variant: 'error' });
     }
   };
 
   return (
     <Box>
       <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1.5 }}>
-        <Typography variant="caption" fontWeight={700} color="text.secondary" textTransform="uppercase" letterSpacing={0.5}>
-          Check-in Personeli ({staff.length})
+        <Typography variant="subtitle1" component="h2" fontWeight={600}>
+          Kapı görevlileri ({staff.length})
         </Typography>
         <Tooltip title="Yenile">
-          <IconButton size="small" onClick={fetchStaff} disabled={loading}>
-            {loading ? <CircularProgress size={14} /> : <RefreshIcon sx={{ fontSize: 16 }} />}
-          </IconButton>
+          <span>
+            <IconButton size="small" aria-label="Görevli listesini yenile" onClick={fetchStaff} disabled={loading}>
+              {loading ? <CircularProgress size={14} /> : <RefreshIcon sx={{ fontSize: 16 }} />}
+            </IconButton>
+          </span>
         </Tooltip>
       </Stack>
 
       {/* Personel Listesi */}
-      {staff.length > 0 ? (
+      {loadFailed ? (
+        <Alert severity="error" sx={{ mb: 2 }} action={<Button color="inherit" size="small" onClick={fetchStaff}>Tekrar Dene</Button>}>
+          Görevliler yüklenemedi.
+        </Alert>
+      ) : staff.length > 0 ? (
         <Stack spacing={1} sx={{ mb: 2 }}>
           {staff.map(s => (
             <Box key={s.id} sx={{
@@ -146,7 +156,7 @@ export default function CheckInStaffPanel({ eventId }: Props) {
               </Box>
               <Chip label="Aktif" size="small" color="success" variant="outlined" sx={{ height: 20, fontSize: 10 }} />
               <Tooltip title="Kaldır">
-                <IconButton size="small" onClick={() => handleRemove(s.email, s.displayName)} sx={{ color: 'error.main' }}>
+                <IconButton size="small" aria-label={`${s.displayName || s.email} görevini kaldır`} onClick={() => setRemoving(s)} sx={{ color: 'error.main' }}>
                   <DeleteIcon sx={{ fontSize: 16 }} />
                 </IconButton>
               </Tooltip>
@@ -155,14 +165,14 @@ export default function CheckInStaffPanel({ eventId }: Props) {
         </Stack>
       ) : (
         <Box sx={{ p: 2, textAlign: 'center', bgcolor: 'grey.50', borderRadius: 2, mb: 2 }}>
-          <Typography variant="caption" color="text.secondary">Henüz personel atanmadı</Typography>
+          <Typography variant="caption" color="text.secondary">{loading ? 'Yükleniyor' : 'Henüz görevli atanmadı'}</Typography>
         </Box>
       )}
 
       {/* Kullanıcı Arama + Atama */}
       <Box sx={{ p: 2, borderRadius: 2, border: '1px dashed', borderColor: 'divider', bgcolor: 'grey.50' }}>
         <Typography variant="caption" fontWeight={600} color="text.secondary" sx={{ mb: 1, display: 'block' }}>
-          Personel Ekle
+          Görevli Ekle
         </Typography>
         <Stack spacing={1.5}>
           <Autocomplete
@@ -174,13 +184,13 @@ export default function CheckInStaffPanel({ eventId }: Props) {
             value={selectedUser}
             onChange={(_, v) => setSelectedUser(v)}
             onInputChange={(_, v) => setSearchQuery(v)}
-            noOptionsText={searchQuery.length < 2 ? 'En az 2 karakter yazın...' : 'Kullanıcı bulunamadı'}
-            loadingText="Aranıyor..."
+            noOptionsText={searchQuery.length < 2 ? 'En az 2 karakter yazın' : 'Kullanıcı bulunamadı'}
+            loadingText="Aranıyor"
             isOptionEqualToValue={(a, b) => a.id === b.id}
             renderInput={(params) => (
               <TextField
                 {...params}
-                placeholder="Ad, soyad veya e-posta ile ara..."
+                placeholder="Ad, soyad veya e-posta ile ara"
                 InputProps={{
                   ...params.InputProps,
                   startAdornment: (
@@ -212,10 +222,12 @@ export default function CheckInStaffPanel({ eventId }: Props) {
             onClick={handleAdd}
             sx={{ textTransform: 'none', borderRadius: 2, fontWeight: 600 }}
           >
-            {adding ? <CircularProgress size={16} /> : 'Personel Ata'}
+            {adding ? <CircularProgress size={16} /> : 'Görevli Ata'}
           </Button>
         </Stack>
       </Box>
+      <ConfirmDialog open={!!removing} onClose={() => setRemoving(null)} onConfirm={() => { if (removing) void handleRemove(removing.email); }}
+        title="Görevliyi Kaldır" message={`${removing?.displayName || removing?.email || ''} artık bilet okutamaz.`} confirmText="Kaldır" cancelText="Vazgeç" />
     </Box>
   );
 }

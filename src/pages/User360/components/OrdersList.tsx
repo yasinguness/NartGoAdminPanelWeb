@@ -83,7 +83,7 @@ export default function OrdersList({ rows, currency = 'TRY', loading }: Props) {
               <TableRow
                 key={o.id}
                 hover
-                onClick={() => o.eventId && navigate(`/event-console/${o.eventId}`)}
+                onClick={() => o.eventId && navigate(`/events/${o.eventId}`)}
                 sx={{
                   cursor: o.eventId ? 'pointer' : 'default',
                   '&:hover': { bgcolor: 'rgba(201,162,39,0.05) !important' },

@@ -1,92 +1,69 @@
 import { useState } from 'react';
-import {
-  Paper, Typography, Stack, Button, TextField, Box,
-  FormControl, InputLabel, Select, MenuItem, CircularProgress,
-} from '@mui/material';
-import { Send as SendIcon } from '@mui/icons-material';
+import { Box, Button, FormControl, FormControlLabel, FormLabel, Paper, Radio, RadioGroup, Stack, TextField } from '@mui/material';
 import { useSnackbar } from 'notistack';
+import { ConfirmDialog } from '../../../components/Feedback';
 import { api } from '../../../services/api';
-import { EventResponseDTO } from '../../../types/events/eventModel';
+import { useRole } from '../../../hooks/useRole';
+import { apiErrorMessage } from '../../../utils/apiError';
+import { SectionProps } from '../sections';
 
-export default function NotificationsSection({ event }: { event: EventResponseDTO }) {
+type Audience = 'attendees' | 'all';
+
+export default function NotificationsSection({ event }: SectionProps) {
   const { enqueueSnackbar } = useSnackbar();
+  const { isAdmin } = useRole();
+  const [audience, setAudience] = useState<Audience>('attendees');
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
-  const [target, setTarget] = useState('attendees');
+  const [submitted, setSubmitted] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [sending, setSending] = useState(false);
 
-  const handleSend = async () => {
-    if (!title.trim() || !body.trim()) {
-      enqueueSnackbar('Başlık ve metin zorunlu', { variant: 'warning' });
-      return;
-    }
+  const ready = !!title.trim() && !!body.trim();
+  const audienceText = audience === 'attendees' ? 'bu etkinliğin katılımcılarına' : "NartGo'daki bütün kullanıcılara";
+
+  const send = async () => {
     setSending(true);
     try {
-      const topic = target === 'attendees' ? `event_${event.id}` : 'all_users';
       await api.post('/notifications/admin/push/topic', {
-        topic,
-        title,
-        body,
+        topic: audience === 'attendees' ? `event_${event.id}` : 'all_users',
+        title: title.trim(),
+        body: body.trim(),
         deepLink: `nartgo://events/${event.id}`,
       });
       enqueueSnackbar('Bildirim gönderildi', { variant: 'success' });
       setTitle('');
       setBody('');
-    } catch (e: any) {
-      const msg = e?.response?.data?.message || 'Bildirim gönderilemedi';
-      enqueueSnackbar(msg, { variant: 'error' });
+      setSubmitted(false);
+    } catch (error) {
+      enqueueSnackbar(apiErrorMessage(error, 'Bildirim gönderilemedi, metniniz duruyor'), { variant: 'error' });
     } finally {
       setSending(false);
+      setConfirming(false);
     }
   };
 
   return (
-    <Paper variant="outlined" sx={{ p: 3, borderRadius: 2, maxWidth: 600 }}>
-      <Typography variant="caption" sx={{ letterSpacing: 1.5, fontSize: 10, fontWeight: 700, color: 'text.secondary' }}>
-        BİLDİRİM GÖNDER
-      </Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, mb: 3 }}>
-        Etkinlik katılımcılarına veya tüm kullanıcılara push bildirim gönder
-      </Typography>
-
-      <Stack spacing={2}>
-        <FormControl size="small">
-          <InputLabel>Hedef</InputLabel>
-          <Select value={target} label="Hedef" onChange={e => setTarget(e.target.value)}>
-            <MenuItem value="attendees">Bu Etkinliğin Katılımcıları</MenuItem>
-            <MenuItem value="all">Tüm Kullanıcılar</MenuItem>
-          </Select>
-        </FormControl>
-
-        <TextField
-          label="Başlık"
-          value={title}
-          onChange={e => setTitle(e.target.value)}
-          size="small"
-          fullWidth
-        />
-
-        <TextField
-          label="Bildirim Metni"
-          value={body}
-          onChange={e => setBody(e.target.value)}
-          multiline
-          rows={4}
-          fullWidth
-          placeholder="Etkinlik başlamadan 2 saat kala kapılarımız açılacak. Tüm katılımcılarımıza iyi eğlenceler!"
-        />
-
-        <Box>
-          <Button
-            variant="contained"
-            startIcon={sending ? <CircularProgress size={16} /> : <SendIcon />}
-            onClick={handleSend}
-            disabled={sending}
-          >
-            {sending ? 'Gönderiliyor...' : 'Gönder'}
-          </Button>
-        </Box>
+    <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, maxWidth: 720 }}>
+      <Stack component="form" noValidate spacing={2} onSubmit={e => { e.preventDefault(); setSubmitted(true); if (ready) setConfirming(true); }}>
+        {isAdmin && (
+          <FormControl>
+            <FormLabel id="push-audience">Kime gidecek</FormLabel>
+            <RadioGroup aria-labelledby="push-audience" value={audience} onChange={(_, v) => setAudience(v as Audience)}>
+              <FormControlLabel value="attendees" control={<Radio />} label="Bu etkinliğin katılımcıları" />
+              <FormControlLabel value="all" control={<Radio />} label="NartGo'daki bütün kullanıcılar" />
+            </RadioGroup>
+          </FormControl>
+        )}
+        <TextField required label="Başlık" value={title} onChange={e => setTitle(e.target.value)}
+          error={submitted && !title.trim()} helperText={submitted && !title.trim() ? 'Başlık yazın.' : undefined} />
+        <TextField required multiline minRows={4} label="Metin" value={body} onChange={e => setBody(e.target.value)}
+          placeholder="Kapılar 19.00'da açılıyor." error={submitted && !body.trim()} helperText={submitted && !body.trim() ? 'Bildirim metnini yazın.' : undefined} />
+        <Box><Button type="submit" variant="contained">Gönder</Button></Box>
       </Stack>
+      <ConfirmDialog open={confirming} onClose={() => setConfirming(false)} onConfirm={() => { void send(); }} loading={sending}
+        title="Bildirim Gönderilsin Mi?" message={`"${title.trim()}" bildirimi ${audienceText} gidecek. Gönderilen bildirim geri alınamaz.`}
+        confirmText="Gönder" cancelText="Vazgeç" />
     </Paper>
   );
 }

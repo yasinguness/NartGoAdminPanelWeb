@@ -129,8 +129,8 @@ const toPayload = (values: FormValues) => {
   };
 };
 
-/** Yalnız etkinlik konsoluna dönülür; adres çubuğundan gelen başka bir yol dikkate alınmaz. */
-const safeReturnPath = (value: string | null) => (value && /^\/event-console\/[\w-]+(\?[\w=&-]*)?$/.test(value) ? value : null);
+/** Yalnız etkinlik sayfasına (eski adresi `event-console`) dönülür; adres çubuğundan gelen başka bir yol dikkate alınmaz. */
+const safeReturnPath = (value: string | null) => (value && /^\/(?:events|event-console)\/[\w-]+(\?[\w=&-]*)?$/.test(value) ? value : null);
 
 export default function SubMerchantForm() {
   const { id } = useParams<{ id: string }>();

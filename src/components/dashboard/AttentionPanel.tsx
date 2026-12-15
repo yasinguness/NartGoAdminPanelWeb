@@ -229,7 +229,7 @@ export default function AttentionPanel() {
 
       ticketService.getBankTransferAdminSummary(PANEL_REQ).then((s) => {
         if (!s || !s.firstEventId) return;
-        const to = `/event-console/${s.firstEventId}?section=bank-transfer`;
+        const to = `/events/${s.firstEventId}?section=bank-transfer`;
         const where = s.events > 1 ? `${s.events} etkinlikte; en acili ${s.firstEventName ?? 'etkinlik'}` : (s.firstEventName ?? '');
         const lead = (tail: string) => (where ? `${where}; ${tail}` : tail.charAt(0).toLocaleUpperCase('tr-TR') + tail.slice(1));
         // Havale/EFT: onaylanmayan sipariş süresi dolunca iptal olur (docs/plan/nartgo-etkinlik-havale-satisi.md).

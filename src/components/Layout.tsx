@@ -177,6 +177,7 @@ function LayoutShell({ workspace, canSwitch }: LayoutShellProps) {
         }
         // Detay sayfaları: üst bölümün başlığı ("/users/:id" → "Kullanıcı detayı").
         if (/^\/users\/[^/]+$/.test(location.pathname)) return 'Kullanıcı detayı';
+        if (/^\/events\/[^/]+$/.test(location.pathname)) return 'Etkinlik';
         if (/^\/music\/works\/[^/]+$/.test(location.pathname)) return 'Şarkı';
         if (/^\/music\/recordings\/[^/]+\/timing$/.test(location.pathname)) return 'Zamanlama';
         return 'Kontrol Paneli';
@@ -205,7 +206,7 @@ function LayoutShell({ workspace, canSwitch }: LayoutShellProps) {
         try { await logout(); } catch { /* */ }
     };
 
-    // ─── Sidebar content (EventConsole premium stili) ─────
+    // ─── Sidebar content  ─────
     const sidebar = (
         <Box sx={{
             height: '100%', display: 'flex', flexDirection: 'column',
@@ -242,7 +243,7 @@ function LayoutShell({ workspace, canSwitch }: LayoutShellProps) {
                 <Box
                     onClick={() => {
                         if (defaultEventId) {
-                            handleNav(`/event-console/${defaultEventId}`);
+                            handleNav(`/events/${defaultEventId}`);
                         } else {
                             handleNav('/events');
                         }
@@ -525,7 +526,7 @@ function LayoutShell({ workspace, canSwitch }: LayoutShellProps) {
                 </IconButton>
 
                 <Box sx={{ minWidth: 0 }}>
-                    {/* Breadcrumb (EventConsole stili) */}
+                    {/* Breadcrumb */}
                     <Typography sx={{
                         color: theme.palette.text.secondary,
                         letterSpacing: 1.5, fontSize: 9.5, fontWeight: 600,

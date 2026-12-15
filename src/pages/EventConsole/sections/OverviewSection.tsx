@@ -1,277 +1,173 @@
-/**
- * OverviewSection — Genel Bakış (mockup ana ekran).
- * Stats kartları + canlı koltuk haritası + panel özellikleri listesi.
- */
-import { useState, useEffect } from 'react';
-import {
-  Box, Typography, Paper, Stack, Grid, alpha, useTheme, CircularProgress,
-} from '@mui/material';
-import { ticketService } from '../../../services/ticket/ticketService';
-import { EventResponseDTO } from '../../../types/events/eventModel';
-import { calculateNetRevenue, organizerRetainPct } from '../../../config/revenueConfig';
+import { ReactNode } from 'react';
+import { Link as RouterLink } from 'react-router-dom';
+import { Alert, Box, Button, Grid, LinearProgress, Link, Paper, Skeleton, Stack, Typography } from '@mui/material';
+import EventCover from '../../../components/event/EventCover';
+import { useCheckInStats, useEventOrders, useEventTicketTypes } from '../../../hooks/useEventData';
+import { TicketTypeStatus } from '../../../types/tickets/ticketTypes';
+import { eventZoneLabel, formatDateTime, formatEventDateTime } from '../../../utils/dateUtils';
+import { EVENT_SALE_LABEL, eventSaleKind } from '../../../utils/eventStatus';
+import { formatMoney } from '../../../utils/money';
+import { orderTicketCount, summarizeOrders } from '../orders';
+import { SectionKey, SectionProps, sectionPath } from '../sections';
+import { Metric, SectionError } from './_shared';
 
-interface Props {
-  event: EventResponseDTO;
-}
+export default function OverviewSection({ event }: SectionProps) {
+  const sale = eventSaleKind(event);
+  const orders = useEventOrders(event.id);
+  const ticketTypes = useEventTicketTypes(event.id);
+  const checkIn = useCheckInStats(event.id);
 
-interface SeatCell {
-  status: 'available' | 'sold' | 'locked' | 'disabled' | 'vip';
-  color?: string;
-}
+  const summary = orders.data && summarizeOrders(orders.data);
+  const types = (ticketTypes.data ?? []).filter(t => t.status !== TicketTypeStatus.ARCHIVED);
+  const attendees = event.currentParticipants ?? 0;
+  const capacity = event.maxParticipants || 0;
+  const usesTickets = sale === 'nartgo' || types.length > 0;
+  const failed = [orders, ticketTypes, checkIn].filter(q => q.isError);
 
-interface StatData {
-  sold: number;
-  capacity: number;
-  grossRevenue: number;
-  netRevenue: number;
-  checkedIn: number;
-}
-
-export default function OverviewSection({ event }: Props) {
-  const theme = useTheme();
-  const [seatMap, setSeatMap] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const [stats, setStats] = useState<StatData>({
-    sold: 0,
-    capacity: event.maxParticipants || 0,
-    grossRevenue: 0,
-    netRevenue: 0,
-    checkedIn: 0,
+  const when = (iso: string) => formatEventDateTime(iso, event.eventTimeZone, {
+    day: 'numeric', month: 'long', year: 'numeric', weekday: 'long', hour: '2-digit', minute: '2-digit',
   });
-
-  useEffect(() => {
-    setLoading(true);
-    ticketService.getAdminSeatMap(event.id)
-      .then(res => {
-        if (res.success && res.data) {
-          setSeatMap(res.data);
-          const s = res.data.stats;
-          const gross = Number(s?.currentRevenue) || 0;
-          setStats({
-            sold: s?.occupiedSeats || 0,
-            capacity: s?.totalSeats || event.maxParticipants || 0,
-            grossRevenue: gross,
-            netRevenue: calculateNetRevenue(gross),
-            checkedIn: 0,
-          });
-        }
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, [event.id]);
-
-  const occupancyPct = stats.capacity > 0 ? (stats.sold / stats.capacity) * 100 : 0;
-  const isPaid = event.isPaid === true;
-
-  // Mock seat grid from seatMap
-  const buildSeatGrid = (): SeatCell[][] => {
-    if (!seatMap?.categories) {
-      // Placeholder 8x20 grid
-      return Array.from({ length: 8 }, () =>
-        Array.from({ length: 20 }, (): SeatCell => ({ status: 'available' }))
-      );
-    }
-
-    const rows: SeatCell[][] = [];
-    seatMap.categories.forEach((cat: any) => {
-      (cat.rows || []).forEach((row: any) => {
-        const availableSet = new Set(row.availableSeats || []);
-        const occupiedSet = new Set(row.occupiedSeats || []);
-        const blockedSet = new Set(row.blockedSeats || []);
-        const all = new Set<number>([
-          ...(row.availableSeats || []),
-          ...(row.occupiedSeats || []),
-          ...(row.blockedSeats || []),
-        ]);
-        const seats: SeatCell[] = Array.from(all).sort((a, b) => a - b).map(n => {
-          if (blockedSet.has(n)) return { status: 'disabled' };
-          if (occupiedSet.has(n)) return { status: 'sold' };
-          if (availableSet.has(n)) {
-            const isVip = cat.categoryName?.toLowerCase().includes('vip');
-            return { status: isVip ? 'vip' : 'available' };
-          }
-          return { status: 'available' };
-        });
-        rows.push(seats);
-      });
-    });
-    return rows.length > 0 ? rows : Array.from({ length: 8 }, () =>
-      Array.from({ length: 20 }, (): SeatCell => ({ status: 'available' }))
-    );
-  };
-
-  const seatGrid = buildSeatGrid();
-  const gridDims = seatGrid.length > 0 ? `${seatGrid.length}×${Math.max(...seatGrid.map(r => r.length))}` : '—';
-
-  const panelFeatures = [
-    'Canlı koltuk izleme',
-    'Satış raporu',
-    'Gelir takibi',
-    'Katılımcı listesi',
-    'Kapı görevlisi atama',
-    'Manuel check-in',
-    '2 saat önce oto. açılır',
-    'Manuel koltuk satışı',
-    'Sponsor / basın davetli',
-    'Giriş kayıtları tablosu',
-    'CSV dışa aktarma',
-    'Toplu bildirim',
-  ];
+  const organizer = [event.organizerFirstName, event.organizerLastName].filter(Boolean).join(' ');
+  const recent = [...(orders.data ?? [])]
+    .filter(o => o.status === 'PAID' || o.status === 'COMPLETED')
+    .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''))
+    .slice(0, 5);
 
   return (
-    <Box>
-      {/* Stats Cards */}
-      <Grid container spacing={2} sx={{ mb: 3 }}>
-        <StatCard
-          label="Satılan"
-          primary={`${stats.sold}`}
-          secondary={`/ ${stats.capacity}`}
-          sub={`%${occupancyPct.toFixed(1)} doluluk`}
-          accent="#C9A227"
-        />
-        <StatCard
-          label="Brüt Gelir"
-          primary={`${stats.grossRevenue.toLocaleString('tr-TR')} ₺`}
-          sub={isPaid ? 'Son 24 sa +18' : 'Ücretsiz etkinlik'}
-        />
-        <StatCard
-          label="Derneğe (Tahmini)"
-          primary={`${Math.round(stats.netRevenue).toLocaleString('tr-TR')} ₺`}
-          sub={`Net (%${organizerRetainPct().toFixed(0)} kalıyor)`}
-          accent="#C9A227"
-        />
-        <StatCard
-          label="Girişler"
-          primary={`${stats.checkedIn}`}
-          sub="Check-in 17:30'da açılır"
-        />
+    <Stack spacing={2} useFlexGap>
+      {failed.length > 0 && (
+        <Alert severity="warning" action={<Button color="inherit" size="small" onClick={() => failed.forEach(q => { void q.refetch(); })}>Tekrar Dene</Button>}>
+          Bilet ve satış bilgilerinin bir kısmı yüklenemedi.
+        </Alert>
+      )}
+      {sale === 'nartgo' && ticketTypes.isSuccess && types.length === 0 && (
+        <Alert severity="warning" action={<SectionButton eventId={event.id} section="tickets">Bilet Tipi Ekle</SectionButton>}>
+          Bilet tipi olmadığı için bu etkinliğe bilet satılamıyor.
+        </Alert>
+      )}
+      {!!summary?.awaitingTransfer && (
+        <Alert severity="info" action={<SectionButton eventId={event.id} section="bank-transfer">Siparişleri Aç</SectionButton>}>
+          {summary.awaitingTransfer} sipariş havale onayı bekliyor.
+        </Alert>
+      )}
+
+      <Grid container spacing={2}>
+        <Metric label="Katılımcı" value={attendees} hint={capacity > 0 ? `Kapasite ${capacity}` : undefined} />
+        {usesTickets && (
+          <>
+            <Metric label="Satılan bilet" value={orders.isError ? 'Okunamadı' : summary?.ticketsSold} hint="Ödenmiş siparişler" />
+            <Metric label="Satış tutarı" value={orders.isError ? 'Okunamadı' : summary && formatMoney(summary.revenue, summary.currency)} hint="İadeler hariç" />
+            <Metric label="Kapıdan giren" value={checkIn.isError ? 'Okunamadı' : checkIn.data && checkIn.data.checkedIn}
+              hint={checkIn.data ? `${checkIn.data.totalTickets} biletten` : undefined} />
+          </>
+        )}
       </Grid>
 
-      {/* Seat Map + Panel Features */}
       <Grid container spacing={2}>
-        <Grid item xs={12} lg={8}>
-          <Paper variant="outlined" sx={{ p: 3, borderRadius: 2 }}>
-            <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
-              <Typography variant="caption" sx={{ letterSpacing: 1.5, fontSize: 10, fontWeight: 700, color: 'text.secondary' }}>
-                KOLTUK HARİTASI — CANLI
-              </Typography>
-              <Typography variant="caption" color="text.disabled" sx={{ fontSize: 11 }}>
-                Tiyatro · {gridDims}
-              </Typography>
-            </Stack>
-
-            {loading ? (
-              <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}><CircularProgress /></Box>
-            ) : (
-              <>
-                {/* Sahne */}
-                <Box sx={{ textAlign: 'center', mb: 2 }}>
-                  <Typography variant="caption" sx={{ letterSpacing: 6, fontSize: 10, fontWeight: 700, color: 'text.secondary' }}>
-                    SAHNE
-                  </Typography>
-                  <Box sx={{ height: 2, bgcolor: 'text.primary', mx: 'auto', mt: 0.5, maxWidth: 500 }} />
-                </Box>
-
-                {/* Grid */}
-                <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.5 }}>
-                  {seatGrid.map((row, ri) => (
-                    <Box key={ri} sx={{ display: 'flex', gap: 0.5 }}>
-                      {row.map((seat, si) => (
-                        <Box key={si} sx={{
-                          width: 14, height: 14,
-                          borderRadius: 0.4,
-                          bgcolor: seat.status === 'sold' ? '#1B2A20'
-                            : seat.status === 'disabled' ? alpha(theme.palette.text.disabled, 0.2)
-                            : seat.status === 'vip' ? '#C9A227'
-                            : alpha('#4CAF50', 0.35),
-                        }} />
-                      ))}
-                    </Box>
+        <Grid item xs={12} md={7}>
+          <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, height: '100%' }}>
+            <Heading title="Etkinlik bilgileri" action={<SectionLink eventId={event.id} section="edit">Düzenle</SectionLink>} />
+            <EventCover src={event.image} width="100%" height={200} />
+            <Box component="dl" sx={{ m: 0, mt: 2, display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '140px 1fr' }, columnGap: 2, rowGap: { xs: 0.5, sm: 1.5 } }}>
+              <Detail label="Başlangıç">{when(event.eventTime)}</Detail>
+              {event.endTime && <Detail label="Bitiş">{when(event.endTime)}</Detail>}
+              {event.eventTimeZone && <Detail label="Saat dilimi">{eventZoneLabel(event.eventTimeZone)}</Detail>}
+              <Detail label="Yer">
+                {event.address?.description || [event.address?.street, event.address?.district, event.address?.city].filter(Boolean).join(', ') || 'Girilmemiş'}
+              </Detail>
+              <Detail label="Kategori">{event.category?.name || 'Seçilmemiş'}</Detail>
+              <Detail label="Bilet">
+                {EVENT_SALE_LABEL[sale]}{(sale === 'external' || sale === 'unknown') && event.ticketPrice > 0 ? `, ${formatMoney(event.ticketPrice, event.currency)}` : ''}
+              </Detail>
+              {organizer && <Detail label="Düzenleyen">{organizer}</Detail>}
+              {!!event.links?.length && (
+                <Detail label="Bağlantılar">
+                  {event.links.map(link => (
+                    <Link key={link.type} href={link.url ?? link.value} target="_blank" rel="noopener noreferrer" sx={{ display: 'block', overflowWrap: 'anywhere' }}>
+                      {link.label ?? link.value}
+                    </Link>
                   ))}
-                </Box>
-
-                {/* Legend */}
-                <Stack direction="row" spacing={2} justifyContent="center" sx={{ mt: 3 }}>
-                  <LegendDot color={alpha('#4CAF50', 0.35)} label="Boş" />
-                  <LegendDot color="#1B2A20" label="Satıldı" />
-                  <LegendDot color="#C9A227" label="VIP" />
-                  <LegendDot color={alpha(theme.palette.text.disabled, 0.3)} label="Blok" />
-                </Stack>
-              </>
+                </Detail>
+              )}
+            </Box>
+            {event.description && (
+              <Typography variant="body2" sx={{ mt: 2, whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{event.description}</Typography>
             )}
           </Paper>
         </Grid>
 
-        <Grid item xs={12} lg={4}>
-          <Paper variant="outlined" sx={{ p: 3, borderRadius: 2, height: '100%' }}>
-            <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
-              <Typography variant="caption" sx={{ letterSpacing: 1.5, fontSize: 10, fontWeight: 700, color: 'text.secondary' }}>
-                PANEL ÖZELLİKLERİ
-              </Typography>
-              <Typography variant="caption" color="text.disabled" sx={{ fontSize: 11 }}>Tam liste</Typography>
-            </Stack>
-
-            <Stack spacing={0.8}>
-              {panelFeatures.map((f, i) => (
-                <Typography key={i} variant="body2" sx={{ fontSize: 13, color: 'text.secondary' }}>
-                  {f}
-                </Typography>
-              ))}
-            </Stack>
-          </Paper>
+        <Grid item xs={12} md={5}>
+          <Stack spacing={2}>
+            {(usesTickets || ticketTypes.isLoading) && (
+              <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
+                <Heading title="Bilet tipleri" action={<SectionLink eventId={event.id} section="tickets">Tümünü Gör</SectionLink>} />
+                {ticketTypes.isLoading && <Skeleton variant="rounded" height={80} />}
+                {ticketTypes.isSuccess && types.length === 0 && <Typography variant="body2" color="text.secondary">Bilet tipi yok.</Typography>}
+                <Stack spacing={2}>
+                  {types.map(t => (
+                    <Box key={t.id}>
+                      <Stack direction="row" justifyContent="space-between" spacing={2}>
+                        <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>{t.name}</Typography>
+                        <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: 'nowrap' }}>{t.capacitySold} / {t.capacityTotal}</Typography>
+                      </Stack>
+                      <LinearProgress variant="determinate" aria-label={`${t.name} satış oranı`} sx={{ mt: 0.75, height: 6, borderRadius: 1 }}
+                        value={t.capacityTotal > 0 ? Math.min(100, (t.capacitySold / t.capacityTotal) * 100) : 0} />
+                    </Box>
+                  ))}
+                </Stack>
+              </Paper>
+            )}
+            {usesTickets && orders.isError && <SectionError title="Siparişler yüklenemedi" error={orders.error} onRetry={() => { void orders.refetch(); }} />}
+            {usesTickets && orders.isSuccess && (
+              <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
+                <Heading title="Son satışlar" action={<SectionLink eventId={event.id} section="orders">Tümünü Gör</SectionLink>} />
+                {recent.length === 0 && <Typography variant="body2" color="text.secondary">Henüz satış yok.</Typography>}
+                <Stack spacing={1.5}>
+                  {recent.map(o => (
+                    <Stack key={o.id} direction="row" justifyContent="space-between" spacing={2}>
+                      <Box sx={{ minWidth: 0 }}>
+                        <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>{o.customerName || o.userEmail || 'Adı yok'}</Typography>
+                        <Typography variant="caption" color="text.secondary">{formatDateTime(o.paidAt ?? o.createdAt)}</Typography>
+                      </Box>
+                      <Typography variant="body2" sx={{ whiteSpace: 'nowrap' }}>
+                        {orderTicketCount(o)} bilet, {formatMoney(Number(o.totalAmount) || 0, o.currency)}
+                      </Typography>
+                    </Stack>
+                  ))}
+                </Stack>
+              </Paper>
+            )}
+          </Stack>
         </Grid>
       </Grid>
-    </Box>
-  );
-}
-
-// ── Sub-components ──
-interface StatCardProps {
-  label: string;
-  primary: string;
-  secondary?: string;
-  sub?: string;
-  accent?: string;
-}
-
-function StatCard({ label, primary, secondary, sub, accent }: StatCardProps) {
-  return (
-    <Grid item xs={12} sm={6} md={3}>
-      <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 2, height: '100%' }}>
-        <Typography variant="caption" sx={{
-          letterSpacing: 1.5, fontSize: 10, fontWeight: 700,
-          color: 'text.secondary', display: 'block', mb: 1.5,
-        }}>
-          {label.toUpperCase()}
-        </Typography>
-        <Stack direction="row" alignItems="baseline" spacing={0.5}>
-          <Typography sx={{
-            fontFamily: 'serif', fontStyle: 'normal', fontSize: 28,
-            fontWeight: 700, color: accent || 'text.primary', lineHeight: 1,
-          }}>
-            {primary}
-          </Typography>
-          {secondary && (
-            <Typography sx={{ fontFamily: 'serif', fontSize: 22, color: 'text.secondary' }}>
-              {secondary}
-            </Typography>
-          )}
-        </Stack>
-        {sub && (
-          <Typography variant="caption" color="text.disabled" sx={{ fontSize: 11, mt: 1, display: 'block' }}>
-            {sub}
-          </Typography>
-        )}
-      </Paper>
-    </Grid>
-  );
-}
-
-function LegendDot({ color, label }: { color: string; label: string }) {
-  return (
-    <Stack direction="row" spacing={0.8} alignItems="center">
-      <Box sx={{ width: 10, height: 10, borderRadius: 0.3, bgcolor: color }} />
-      <Typography variant="caption" sx={{ fontSize: 11, color: 'text.secondary' }}>{label}</Typography>
     </Stack>
   );
 }
+
+function Heading({ title, action }: { title: string; action: ReactNode }) {
+  return (
+    <Stack direction="row" justifyContent="space-between" alignItems="baseline" sx={{ mb: 2 }}>
+      <Typography variant="subtitle1" component="h2" fontWeight={600}>{title}</Typography>
+      {action}
+    </Stack>
+  );
+}
+
+function Detail({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <>
+      <Typography component="dt" variant="body2" color="text.secondary" sx={{ mt: { xs: 1, sm: 0 } }}>{label}</Typography>
+      <Typography component="dd" variant="body2" sx={{ m: 0, minWidth: 0, overflowWrap: 'anywhere' }}>{children}</Typography>
+    </>
+  );
+}
+
+interface ToSection { eventId: string; section: SectionKey; children: ReactNode }
+
+const SectionLink = ({ eventId, section, children }: ToSection) => (
+  <Link component={RouterLink} to={sectionPath(eventId, section)} variant="body2">{children}</Link>
+);
+
+const SectionButton = ({ eventId, section, children }: ToSection) => (
+  <Button component={RouterLink} to={sectionPath(eventId, section)} color="inherit" size="small">{children}</Button>
+);

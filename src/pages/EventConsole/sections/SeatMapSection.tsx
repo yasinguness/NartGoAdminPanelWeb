@@ -1,83 +1,66 @@
 import { useState } from 'react';
-import { Box, Paper, Typography, Button, Stack, Alert, CircularProgress } from '@mui/material';
-import { OpenInFull as FullscreenIcon, Refresh as RefreshIcon } from '@mui/icons-material';
-import { useNavigate } from 'react-router-dom';
-import { EventResponseDTO } from '../../../types/events/eventModel';
+import { Link as RouterLink } from 'react-router-dom';
+import { Box, Button, CircularProgress, Paper, Stack, Typography } from '@mui/material';
+import { EventSeatOutlined as SeatIcon, OpenInNew as OpenIcon, Refresh as RefreshIcon } from '@mui/icons-material';
+import { useQuery } from '@tanstack/react-query';
+import { EmptyState } from '../../../components/Data';
+import { useEventTicketTypes } from '../../../hooks/useEventData';
+import { ticketService } from '../../../services/ticket/ticketService';
+import { eventPhase } from '../../../utils/eventStatus';
+import { SectionProps } from '../sections';
+import { SectionError, SectionLoading } from './_shared';
 
-export default function SeatMapSection({ event }: { event: EventResponseDTO }) {
-  const navigate = useNavigate();
-  const [iframeKey, setIframeKey] = useState(0);
-  const [iframeLoading, setIframeLoading] = useState(true);
+export default function SeatMapSection({ event }: SectionProps) {
+  const [frame, setFrame] = useState(0);
+  const [frameLoading, setFrameLoading] = useState(true);
 
-  const seatingEnabled = Boolean((event as any)?.seatingConfig?.enabled) || (event as any)?.seatingEnabled !== false;
+  const ticketTypes = useEventTicketTypes(event.id);
+  // Kurulum sihirbazı bilet tiplerini baştan oluşturur; tipi olan etkinlikte mükerrer kayıt açardı.
+  const canSetUp = ticketTypes.isSuccess && ticketTypes.data.length === 0 && eventPhase(event) === 'upcoming';
 
-  // SeatMap iframe URL — Layout'suz standalone route, EventConsole sidebar korunur
-  const seatMapUrl = `/admin/events/${event.id}/seat-map/embed`;
-  // Tam ekran için normal Layout'lu route (geri dönüş için)
-  const seatMapFullUrl = `/admin/events/${event.id}/seat-map`;
+  const plan = useQuery({
+    queryKey: ['event', event.id, 'has-seat-map'],
+    queryFn: async () => {
+      try {
+        const { data } = await ticketService.getAdminSeatMap(event.id);
+        return (data?.categories?.length ?? 0) > 0;
+      } catch (error) {
+        // Salon planı olmayan etkinlikte sunucu 404 döner; bu bir hata değil.
+        if ((error as { response?: { status?: number } }).response?.status === 404) return false;
+        throw error;
+      }
+    },
+  });
 
-  if (!seatingEnabled) {
+  if (plan.isLoading) return <SectionLoading message="Koltuk planı yükleniyor" />;
+  if (plan.isError) return <SectionError title="Koltuk planı yüklenemedi" error={plan.error} onRetry={() => { void plan.refetch(); }} />;
+  if (!plan.data) {
     return (
-      <Alert severity="info" sx={{ borderRadius: 2 }}>
-        Bu etkinlik için koltuk düzeni tanımlanmamış. Koltuk haritası özelliği, kapasiteli etkinliklerde <strong>Salon Planı</strong> atandığında aktif olur.
-        <Button size="small" sx={{ mt: 1 }} onClick={() => navigate('/seat-templates')}>
-          Salon Planı Yönet →
-        </Button>
-      </Alert>
+      <Paper variant="outlined">
+        <EmptyState icon={<SeatIcon />} title="Bu etkinlikte koltuk planı yok" description="Biletler numarasız satılıyor."
+          action={canSetUp && (
+            <Button component={RouterLink} to={`/event-creation/${event.id}?convert=true`} variant="outlined">Koltuklu Satış Kur</Button>
+          )} />
+      </Paper>
     );
   }
 
+  const url = `${import.meta.env.BASE_URL}events/${event.id}/seat-map`;
   return (
-    <Stack spacing={2} sx={{ height: 'calc(100vh - 160px)', minHeight: 600 }}>
-      {/* Üst action bar — kompakt */}
-      <Paper variant="outlined" sx={{ px: 2, py: 1, borderRadius: 2, display: 'flex', alignItems: 'center', gap: 1.5 }}>
-        <Box sx={{ flex: 1 }}>
-          <Typography variant="caption" sx={{ fontSize: 10, letterSpacing: 1.5, fontWeight: 700, color: 'text.secondary', textTransform: 'uppercase' }}>
-            Canlı Koltuk Düzeni
-          </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ fontSize: 11 }}>
-            Koltukları yönet · satış durumunu izle · manuel satış + blok işlemleri
-          </Typography>
-        </Box>
-        <Button
-          size="small" variant="outlined" startIcon={<RefreshIcon sx={{ fontSize: 16 }} />}
-          onClick={() => { setIframeLoading(true); setIframeKey(k => k + 1); }}
-        >
-          Yenile
-        </Button>
-        <Button
-          size="small" variant="outlined" startIcon={<FullscreenIcon sx={{ fontSize: 16 }} />}
-          onClick={() => window.open(seatMapFullUrl, '_blank', 'noopener,noreferrer')}
-        >
-          Tam Ekran
-        </Button>
-      </Paper>
-
-      {/* Inline iframe — harita burada açılır, sidebar EventConsole'da kalır */}
-      <Paper variant="outlined" sx={{ flex: 1, borderRadius: 2, overflow: 'hidden', position: 'relative', bgcolor: 'background.default' }}>
-        {iframeLoading && (
-          <Box sx={{
-            position: 'absolute', inset: 0,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            bgcolor: 'background.paper', zIndex: 1,
-          }}>
-            <Stack spacing={1.5} alignItems="center">
-              <CircularProgress size={32} />
-              <Typography variant="caption" color="text.secondary">Koltuk haritası yükleniyor…</Typography>
-            </Stack>
-          </Box>
+    <Stack spacing={2}>
+      <Stack direction="row" spacing={1} justifyContent="flex-end">
+        <Button startIcon={<RefreshIcon />} onClick={() => { setFrameLoading(true); setFrame(n => n + 1); }}>Yenile</Button>
+        <Button startIcon={<OpenIcon />} href={url} target="_blank" rel="noopener noreferrer">Tam Ekranda Aç</Button>
+      </Stack>
+      <Paper variant="outlined" sx={{ height: 'calc(100vh - 220px)', minHeight: 520, overflow: 'hidden', position: 'relative' }}>
+        {frameLoading && (
+          <Stack spacing={1.5} alignItems="center" justifyContent="center" sx={{ position: 'absolute', inset: 0, bgcolor: 'background.paper', zIndex: 1 }}>
+            <CircularProgress size={32} />
+            <Typography variant="body2" color="text.secondary">Koltuk planı yükleniyor</Typography>
+          </Stack>
         )}
-        <Box
-          component="iframe"
-          key={iframeKey}
-          src={seatMapUrl}
-          onLoad={() => setIframeLoading(false)}
-          sx={{
-            width: '100%', height: '100%',
-            border: 'none', display: 'block',
-          }}
-          title="Koltuk Haritası"
-        />
+        <Box component="iframe" key={frame} src={`${url}/embed`} title="Koltuk planı" onLoad={() => setFrameLoading(false)}
+          sx={{ width: '100%', height: '100%', border: 0, display: 'block' }} />
       </Paper>
     </Stack>
   );

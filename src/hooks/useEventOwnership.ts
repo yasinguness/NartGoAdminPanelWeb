@@ -25,7 +25,10 @@ export function useEventOwnership(event: EventResponseDTO | null | undefined) {
       };
     }
 
-    const isOwner = !!currentUser?.id && currentUser.id === event.organizerId;
+    // Sunucu listeyi düzenleyen e-postasıyla da eşleştirir; eski kayıtlarda kimlik farklı olabilir.
+    const sameEmail = !!currentUser?.email && !!event.organizerEmail
+      && currentUser.email.toLowerCase() === event.organizerEmail.toLowerCase();
+    const isOwner = (!!currentUser?.id && currentUser.id === event.organizerId) || sameEmail;
     const canManage = isAdmin || (isOrganizer && isOwner);
 
     return {
@@ -35,5 +38,5 @@ export function useEventOwnership(event: EventResponseDTO | null | undefined) {
       canDelete: isAdmin, // Silme sadece admin
       canManage,
     };
-  }, [event, isAdmin, isOrganizer, currentUser?.id]);
+  }, [event, isAdmin, isOrganizer, currentUser?.id, currentUser?.email]);
 }

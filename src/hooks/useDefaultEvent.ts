@@ -1,6 +1,8 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
 import { useRole } from './useRole';
-import { adminOperationsService } from '../services/admin/adminOperationsService';
+import { useMyEvents } from './useEventData';
+import { parseDate } from '../utils/dateUtils';
+import { eventEndMs } from '../utils/eventStatus';
 import { EventResponseDTO } from '../types/events/eventModel';
 
 export interface UseDefaultEventResult {
@@ -15,7 +17,7 @@ export interface UseDefaultEventResult {
 /**
  * Organizatör veya adminin etkinliklerini çeker ve varsayılan seçilecek etkinliği döndürür.
  *
- * React Query ile cache — 5 dakika staleTime, sayfa geçişlerinde tekrar fetch etmez.
+ * Veri `useMyEvents` önbelleğinden gelir; etkinlik listesiyle aynı kayıttır.
  *
  * Mantık:
  * - Sadece 1 aktif etkinlik varsa → onu default seç (mustSelect = false)
@@ -29,33 +31,18 @@ export function useDefaultEvent(options?: { enabled?: boolean }): UseDefaultEven
   // etkinlik endpoint'ine gidilmesin.
   const enabled = (isAdmin || isOrganizer) && options?.enabled !== false;
 
-  const { data, isLoading, error, refetch } = useQuery<EventResponseDTO[]>({
-    queryKey: ['my-events'],
-    queryFn: async () => {
-      const res: any = await adminOperationsService.getMyEvents();
-      const list: EventResponseDTO[] = Array.isArray(res) ? res : (res?.data ?? []);
-      // Tarihe göre sırala (yakın olan önde)
-      return [...list].sort((a, b) => {
-        const da = a.eventTime ? new Date(a.eventTime).getTime() : 0;
-        const db = b.eventTime ? new Date(b.eventTime).getTime() : 0;
-        return da - db;
-      });
-    },
-    enabled,
-    staleTime: 5 * 60 * 1000, // 5 dakika
-    gcTime: 10 * 60 * 1000,   // 10 dakika cache'te tut
-    retry: 1,
-  });
+  const { data, isLoading, error, refetch } = useMyEvents(enabled);
 
-  const events = data ?? [];
-  const now = Date.now();
+  // Tarihe göre sırala (yakın olan önde)
+  const events = useMemo(
+    () => [...(data ?? [])].sort((a, b) =>
+      (parseDate(a.eventTime)?.getTime() ?? 0) - (parseDate(b.eventTime)?.getTime() ?? 0)),
+    [data],
+  );
   const activeEvents = events.filter(e => {
     if (e.status === 'CANCELLED' || e.status === 'COMPLETED') return false;
-    if (e.eventTime) {
-      const endTime = e.endTime ? new Date(e.endTime).getTime() : new Date(e.eventTime).getTime() + 24 * 60 * 60 * 1000;
-      return endTime >= now;
-    }
-    return true;
+    const end = eventEndMs(e);
+    return end === null || end >= Date.now();
   });
 
   const defaultEventId = activeEvents.length === 1 ? activeEvents[0].id : null;

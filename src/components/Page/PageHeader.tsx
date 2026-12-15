@@ -48,6 +48,8 @@ interface PageHeaderProps {
   title: string;
   /** Optional subtitle/description */
   subtitle?: string;
+  /** Başlığın yanında duran durum etiketi */
+  titleStatus?: ReactNode;
   /** Breadcrumb navigation items */
   breadcrumbs?: BreadcrumbItem[];
   /** Action buttons to display on the right */
@@ -67,6 +69,7 @@ interface PageHeaderProps {
 export default function PageHeader({
   title,
   subtitle,
+  titleStatus,
   breadcrumbs,
   actions,
   showBackButton = false,
@@ -134,9 +137,14 @@ export default function PageHeader({
             <Typography
               variant="h4"
               component="h1"
-              sx={{ fontWeight: 700, lineHeight: 1.2 }}
+              sx={{ fontWeight: 700, lineHeight: 1.2, overflowWrap: 'anywhere' }}
             >
               {title}
+              {titleStatus && (
+                <Box component="span" sx={{ ml: 1.5, display: 'inline-flex', verticalAlign: 'middle' }}>
+                  {titleStatus}
+                </Box>
+              )}
             </Typography>
             {subtitle && (
               <Typography

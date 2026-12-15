@@ -341,7 +341,7 @@ export default function DataTable<T extends Record<string, any>>({
                   align="right" 
                   sx={{ width: 80, fontWeight: 600 }}
                 >
-                  Actions
+                  İşlemler
                 </TableCell>
               )}
             </TableRow>
@@ -413,7 +413,7 @@ export default function DataTable<T extends Record<string, any>>({
           }}
         >
           <Typography variant="body2" color="text.secondary">
-            Showing {((pagination.page - 1) * pagination.pageSize) + 1} - {Math.min(pagination.page * pagination.pageSize, pagination.total)} of {pagination.total}
+            {((pagination.page - 1) * pagination.pageSize) + 1}-{Math.min(pagination.page * pagination.pageSize, pagination.total)} / {pagination.total}
           </Typography>
           <Pagination
             count={totalPages}
