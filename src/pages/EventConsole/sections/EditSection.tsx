@@ -6,7 +6,8 @@ import {
 import { Instagram as InstagramIcon, Language as WebIcon } from '@mui/icons-material';
 import { DateTimePicker, LocalizationProvider } from '@mui/x-date-pickers';
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
-import { useQuery } from '@tanstack/react-query';
+import { useAuthStore } from '../../../store/authStore';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { tr } from 'date-fns/locale';
 import { useSnackbar } from 'notistack';
 import { Link as RouterLink } from 'react-router-dom';
@@ -39,9 +40,11 @@ async function uploadCover(file: File): Promise<string> {
   return url;
 }
 
-export default function EditSection({ event }: SectionProps) {
+export default function EditSection({ event, ownerOnly = false }: SectionProps & { ownerOnly?: boolean }) {
   const { enqueueSnackbar } = useSnackbar();
   const cache = useEventCache(event.id);
+  const queryClient = useQueryClient();
+  const account = useAuthStore(s => s.user?.id);
   const formRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -78,7 +81,7 @@ export default function EditSection({ event }: SectionProps) {
     queryKey: ['event-categories'],
     queryFn: async () => (await eventService.getAllCategories()).data ?? [],
   });
-  const ticketTypes = useEventTicketTypes(event.id);
+  const ticketTypes = useEventTicketTypes(event.id, !ownerOnly);
   const activeTypes = (ticketTypes.data ?? []).filter(t => t.status !== TicketTypeStatus.ARCHIVED);
   const hasTicketTypes = activeTypes.length > 0;
   const typesSold = activeTypes.reduce((sum, t) => sum + (t.capacitySold || 0), 0);
@@ -146,6 +149,19 @@ export default function EditSection({ event }: SectionProps) {
         // Yüklenen görsel saklanır; kayıt hata verirse yeniden yüklenmez.
         setCoverFile(null);
         setForm(current);
+      }
+      if (ownerOnly) {
+        if (linksChanged(current, base)) {
+          payload.links = [{ type: 'INSTAGRAM', value: current.instagram }, { type: 'WEBSITE', value: current.website }];
+        }
+        const updated = (await eventService.updateOwnedEvent(event.id, payload)).data;
+        const next = toEventForm(updated);
+        setForm(next);
+        setBase(next);
+        queryClient.setQueryData(['owned-events', account, event.id], updated);
+        void queryClient.invalidateQueries({ queryKey: ['owned-events', account], exact: true });
+        enqueueSnackbar('Değişiklikler kaydedildi', { variant: 'success' });
+        return;
       }
       if (Object.keys(payload).length > 0) {
         const updated = (await eventService.updateEventFields(event.id, payload)).data;
@@ -220,7 +236,7 @@ export default function EditSection({ event }: SectionProps) {
                     onChange={e => set('addressDirections', e.target.value)} placeholder="Kat, salon, giriş kapısı" />
                 </Block>
 
-                <Block title="Ödeme ve kapasite">
+                {!ownerOnly && <Block title="Ödeme ve kapasite">
                   {ticketTypes.isError && (
                     <Alert severity="warning" action={<Button color="inherit" size="small" onClick={() => { void ticketTypes.refetch(); }}>Tekrar Dene</Button>}>
                       Bilet tipleri okunamadı. Ödeme şekli ve kapasite şu an değiştirilemez.
@@ -259,7 +275,7 @@ export default function EditSection({ event }: SectionProps) {
                       disabled={saving || capacityLocked}
                       helperText={errors.capacity ?? `Şu an ${event.currentParticipants ?? 0} katılımcı var.`} />
                   </Stack>
-                </Block>
+                </Block>}
 
                 <Block title="Bağlantılar" description="Etkinlik sayfasında düzenleyenin altında görünür. Boş bırakılan gösterilmez.">
                   <TextField fullWidth label="Instagram hesabı" placeholder="kisnisevent" value={form.instagram}

@@ -1,3 +1,5 @@
+import { useOwnedEvents } from '../hooks/useEventData';
+import OwnedEventIcon from '@mui/icons-material/EventOutlined';
 import { useMemo } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import {
@@ -114,7 +116,7 @@ function LayoutShell({ workspace, canSwitch }: LayoutShellProps) {
     const { roles, userName, isEditorOnly, isAdmin, isOrganizer, canAccess } = useRole();
     const { logout } = useAuth();
     // Sidebar "müdahale bekleyen" kuyruk sayıları (60sn polling).
-    const badgeCounts = useAdminBadgeCounts();
+    const badgeCounts = useAdminBadgeCounts(!location.pathname.startsWith('/my-events'));
     const setLastWorkspace = useWorkspaceStore((st) => st.setLastWorkspace);
 
     // Organizator için aktif etkinlik sayısı (sidebar context indicator)
@@ -125,8 +127,13 @@ function LayoutShell({ workspace, canSwitch }: LayoutShellProps) {
     // Analytics: track every page navigation
     usePageTracking();
 
+    const owned = useOwnedEvents(!isAdmin && !isOrganizer);
+    const hasOwnedEvents = !!owned.data?.length && !isAdmin && !isOrganizer;
     const visibleSections = useMemo(() => {
-        return workspace.nav
+        const sections: Workspace['nav'] = hasOwnedEvents
+            ? [...workspace.nav, { title: 'Etkinlik', items: [{ text: 'Etkinliklerim', icon: <OwnedEventIcon />, path: '/my-events' }] }]
+            : workspace.nav;
+        return sections
             .filter((s) => {
                 // Section-level rol kontrolü — tüm allowedRoles listesinden en az biri eşleşmeli
                 if (s.allowedRoles && s.allowedRoles.length > 0) {
@@ -149,7 +156,7 @@ function LayoutShell({ workspace, canSwitch }: LayoutShellProps) {
                     }),
             }))
             .filter((s) => s.items.length > 0);
-    }, [canAccess, isAdmin, roles, workspace.nav]);
+    }, [canAccess, isAdmin, roles, workspace.nav, hasOwnedEvents]);
 
     // Seçili menü satırı: adresle birebir eşleşen ya da adresin önüne en uzun oturan yol.
     // Böylece /music/works açıkken /music (Genel Bakış) seçili görünmez.

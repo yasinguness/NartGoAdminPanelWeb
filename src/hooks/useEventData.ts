@@ -1,4 +1,5 @@
 import { QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useAuthStore } from '../store/authStore';
 import { useCallback } from 'react';
 import { adminOperationsService } from '../services/admin/adminOperationsService';
 import { eventService } from '../services/event/eventService';
@@ -22,6 +23,16 @@ export const eventKeys = {
 
 /** Sunucunun yönetici listesi için üst sınırı (EventService.getAllEventsForAdmin). */
 export const EVENT_LIST_LIMIT = 200;
+
+export function useOwnedEvents(enabled: boolean) {
+  const account = useAuthStore(s => s.user?.id);
+  return useQuery({
+    queryKey: ['owned-events', account],
+    queryFn: async () => (await eventService.getOwnedEvents()).data ?? [],
+    enabled: enabled && !!account,
+    staleTime: 30_000,
+  });
+}
 
 export function useMyEvents(enabled = true) {
   return useQuery<EventResponseDTO[]>({
@@ -60,9 +71,10 @@ export function useEventDetail(id: string | undefined) {
   });
 }
 
-export function useEventTicketTypes(id: string) {
+export function useEventTicketTypes(id: string, enabled = true) {
   return useQuery<TicketTypeResponse[]>({
     queryKey: eventKeys.ticketTypes(id),
+    enabled,
     queryFn: async () => (await ticketService.getEventTicketTypes(id)).data ?? [],
     staleTime: 30 * 1000,
   });

@@ -11,7 +11,7 @@ import { SearchInput } from '../../components/Filter';
 import { ErrorState } from '../../components/Feedback';
 import EventCover from '../../components/event/EventCover';
 import EventStatusChip from '../../components/event/EventStatusChip';
-import { EVENT_LIST_LIMIT, useMyEvents } from '../../hooks/useEventData';
+import { EVENT_LIST_LIMIT, useMyEvents, useOwnedEvents } from '../../hooks/useEventData';
 import { useRole } from '../../hooks/useRole';
 import { EventResponseDTO } from '../../types/events/eventModel';
 import { apiErrorMessage } from '../../utils/apiError';
@@ -58,17 +58,19 @@ const dateText = (event: EventResponseDTO) => formatEventDateTime(event.eventTim
 const attendanceText = (event: EventResponseDTO) =>
   `${event.currentParticipants ?? 0}${event.maxParticipants > 0 ? ` / ${event.maxParticipants}` : ''}`;
 
-export default function Events() {
+export default function Events({ ownerOnly = false }: { ownerOnly?: boolean }) {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const navigate = useNavigate();
   const location = useLocation();
   const { isAdmin } = useRole();
-  const { data, isLoading, error, refetch, isFetching } = useMyEvents();
+  const managed = useMyEvents(!ownerOnly);
+  const owned = useOwnedEvents(ownerOnly);
+  const { data, isLoading, error, refetch, isFetching } = ownerOnly ? owned : managed;
 
   // Arama, sekme, sıralama ve sayfa adreste durur: geri dönünce liste bırakıldığı gibi açılır.
   const [params, setParams] = useSearchParams();
-  const tab = TABS.find(t => t.key === params.get('tab'))?.key ?? 'upcoming';
+  const tab = TABS.find(t => t.key === params.get('tab'))?.key ?? (ownerOnly ? 'all' : 'upcoming');
   const sort = SORTS.find(s => s.key === params.get('sort'))?.key ?? 'date';
   const query = params.get('q') ?? '';
   const requestedPage = Math.max(1, Number(params.get('page')) || 1);
@@ -122,7 +124,7 @@ export default function Events() {
 
   // Etkinlik sayfası "Etkinlikler" bağlantısında bu adrese döner.
   const linkState = { from: `${location.pathname}${location.search}` };
-  const pathOf = (event: EventResponseDTO) => `/events/${event.id}`;
+  const pathOf = (event: EventResponseDTO) => `${ownerOnly ? '/my-events' : '/events'}/${event.id}`;
 
   const columns: DataTableColumn<EventResponseDTO>[] = [
     {
@@ -147,7 +149,7 @@ export default function Events() {
     { id: 'status', label: 'Durum', width: 140, render: event => <EventStatusChip event={event} /> },
   ];
 
-  const createButton = (
+  const createButton = ownerOnly ? undefined : (
     <Button component={RouterLink} to="/event-creation" variant="contained" startIcon={<AddIcon />}>
       Yeni Etkinlik
     </Button>
@@ -158,7 +160,7 @@ export default function Events() {
     if (events.length === 0) {
       return (
         <EmptyState icon={<EventIcon />} title="Henüz etkinliğiniz yok"
-          description="Oluşturduğunuz etkinlikler burada listelenir." action={createButton} />
+          description="Ana organizatörü olduğunuz etkinlikler burada listelenir." action={createButton} />
       );
     }
     return <EmptyState icon={<EventIcon />} title="Bu bölümde etkinlik yok" description="Diğer sekmelere bakabilirsiniz." />;
@@ -210,7 +212,7 @@ export default function Events() {
 
   return (
     <PageContainer sx={{ p: 0 }}>
-      <PageHeader title="Etkinlikler" mb={3} actions={createButton} />
+      <PageHeader title={ownerOnly ? "Etkinliklerim" : "Etkinlikler"} mb={3} actions={createButton} />
 
       {error && data && (
         <Alert severity="warning" sx={{ mb: 2 }}
@@ -220,7 +222,7 @@ export default function Events() {
       )}
 
       <Paper variant="outlined" sx={{ overflow: 'hidden' }}>
-        <Tabs value={tab} onChange={(_, value: TabKey) => update({ tab: value === 'upcoming' ? null : value })}
+        <Tabs value={tab} onChange={(_, value: TabKey) => update({ tab: value === (ownerOnly ? 'all' : 'upcoming') ? null : value })}
           variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile aria-label="Etkinlik durumu"
           sx={{ borderBottom: 1, borderColor: 'divider', px: 1 }}>
           {TABS.map(t => (

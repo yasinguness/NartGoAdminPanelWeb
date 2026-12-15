@@ -92,6 +92,7 @@ const CustomerSupportConsole = lazy(() => import('./pages/CustomerSupport/Custom
 const CampaignPromoEngine = lazy(() => import('./pages/CampaignPromoEngine/CampaignPromoEngine'));
 const SeatMapLive = lazy(() => import('./pages/SeatMap/SeatMapLive'));
 const NotificationCalendar = lazy(() => import('./pages/NotificationCalendar/NotificationCalendar'));
+const OwnedEvent = lazy(() => import('./pages/EventConsole/OwnedEvent'));
 const EventConsole = lazy(() => import('./pages/EventConsole/EventConsole'));
 const SeatTemplateList = lazy(() => import('./pages/SeatTemplates/SeatTemplateList'));
 const SeatTemplateWizard = lazy(() => import('./pages/SeatTemplates/SeatTemplateWizard'));
@@ -273,6 +274,8 @@ function App() {
                 <Route path="nartstore/campaigns" element={<StoreCampaigns />} />
                 <Route path="feature-flags" element={<FeatureFlags />} />
                 <Route path="events" element={<Events />} />
+                <Route path="my-events" element={<Events ownerOnly />} />
+                <Route path="my-events/:eventId" element={<OwnedEvent />} />
                 <Route path="events/:eventId" element={<EventConsole />} />
                 {/* Eski adresler: e-posta, Telegram ve yer imi bağlantıları */}
                 <Route path="event-console/:eventId" element={<EventRedirect />} />
@@ -407,7 +410,7 @@ function RoleLanding() {
   else if (Array.isArray(r)) r.forEach((x) => roles.push(normalizeRole(String(x))));
   else if (typeof r === 'string') roles.push(normalizeRole(r));
 
-  if (roles.length === 0) return <Navigate to="/login" replace />;
+  if (!user) return <Navigate to="/login" replace />;
   return <Navigate to={getLandingPath(roles)} replace />;
 }
 

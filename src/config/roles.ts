@@ -253,6 +253,9 @@ export const ROLE_ROUTE_MAP: RouteAccess[] = [
 export function canAccessPath(path: string, userRoles: string[]): boolean {
   const normalized = userRoles.map(normalizeRole);
 
+  // Oturum kontrolü PrivateRoute'ta, kişisel listenin ve kaydın sahiplik kontrolü sunucuda.
+  if (path === '/' || path === '/my-events' || /^\/my-events\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/?$/i.test(path)) return true;
+
   // Admin her yere girer
   if (normalized.includes(ROLES.ADMIN)) return true;
 
@@ -300,7 +303,7 @@ export function getDefaultPath(roles: string[]): string {
   if (n.some((r) => r === ROLES.MUSIC_ADMIN || r === ROLES.MUSIC_EDITOR || r === ROLES.RIGHTS_OFFICER)) return '/music';
   // Yalnızca NB rolü olan kullanıcı /dashboard'a giremez → NB dashboard'a indir.
   if (isNbOnlyRole(n)) return '/nartbusiness/dashboard';
-  return '/dashboard';
+  return '/my-events';
 }
 
 /** Sadece NB rolü mü (klasik panel rollerinden hiçbiri yok)? */
@@ -329,7 +332,7 @@ export function getFallbackPath(roles: string[]): string {
   if (n.includes(ROLES.NART_VILLAGE_EDITOR)) return '/heritage/locations';
   if (n.some((r) => r === ROLES.MUSIC_ADMIN || r === ROLES.MUSIC_EDITOR || r === ROLES.RIGHTS_OFFICER)) return '/music';
   if (isNbOnlyRole(n)) return '/nartbusiness/dashboard';
-  return '/dashboard';
+  return '/my-events';
 }
 
 /**

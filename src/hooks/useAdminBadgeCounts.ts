@@ -146,10 +146,11 @@ async function fetchCounts(): Promise<AdminBadgeCounts> {
  * Nav badge sayıları. 60 sn'de bir + pencere odaklanınca yenilenir.
  * `counts[path]` ile Layout her nav item için badge gösterir.
  */
-export function useAdminBadgeCounts(): Record<string, number> {
+export function useAdminBadgeCounts(enabled = true): Record<string, number> {
   const { data } = useQuery({
     queryKey: ['admin-badge-counts'],
     queryFn: fetchCounts,
+    enabled,
     refetchInterval: 60_000,
     refetchOnWindowFocus: true,
     staleTime: 30_000,

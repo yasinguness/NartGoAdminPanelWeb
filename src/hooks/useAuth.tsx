@@ -2,7 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { AuthService } from '../services/auth.service';
 import { LoginResponseData } from '../types/auth';
 import { useAuthStore } from '../store/authStore';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { UserModel } from '../types/user';
 import { normalizeRole } from '../config/roles';
 import { getLandingPath } from '../config/workspaces';
@@ -31,6 +31,7 @@ function resolveLandingPath(user: UserModel): string {
 export const useAuth = () => {
     const { loginStart, loginSuccess, loginFailure, logout: logoutStore } = useAuthStore();
     const navigate = useNavigate();
+    const location = useLocation();
 
     const loginMutation = useMutation<{ data: LoginResponseData; user: UserModel }, Error, LoginCredentials>({
         mutationFn: async (credentials) => {
@@ -57,7 +58,9 @@ export const useAuth = () => {
             // hardcoded '/dashboard' onları admin endpoint'lerinde 401→login'e
             // savuruyordu. İki panele de yetkisi olan önce hangisine gireceğini
             // seçer; tek dünyası olan doğrudan iner.
-            navigate(resolveLandingPath(user));
+            const from = location.state?.from;
+            const eventLink = typeof from === 'string' && /^\/(?:my-events|events)(?:\/[a-f0-9-]{36})?(?:\?.*)?$/i.test(from);
+            navigate(eventLink ? from : resolveLandingPath(user));
         },
         onError: (error) => {
             // removed debug log

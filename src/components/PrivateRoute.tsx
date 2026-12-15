@@ -37,6 +37,10 @@ export default function PrivateRoute({ children, showForbidden = true }: Private
     }
 
     if (!canAccess(location.pathname)) {
+        const ownerPath = location.pathname.replace(/^\/events(?=\/|$)/, '/my-events');
+        if (ownerPath !== location.pathname && canAccess(ownerPath)) {
+            return <Navigate to={ownerPath + location.search} replace />;
+        }
         if (showForbidden) {
             return <ForbiddenPage />;
         }

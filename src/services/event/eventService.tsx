@@ -57,6 +57,13 @@ export const eventService = {
         return response.data;
     },
 
+    getOwnedEvents: async () =>
+        (await api.get<ApiResponse<EventResponseDTO[]>>('/events/mine')).data,
+    getOwnedEvent: async (id: string) =>
+        (await api.get<ApiResponse<EventResponseDTO>>(`/events/mine/${id}`)).data,
+    updateOwnedEvent: async (id: string, changes: Record<string, unknown>) =>
+        (await api.put<ApiResponse<EventResponseDTO>>(`/events/mine/${id}`, changes)).data,
+
     getEventById: async (id: string) => {
         const response = await api.get<ApiResponse<EventResponseDTO>>(`/events/${id}`);
         return response.data;
