@@ -311,6 +311,7 @@ function App() {
                 <Route path="raffle" element={<RaffleCampaigns />} />
                 <Route path="sub-merchants" element={<SubMerchants />} />
                 <Route path="sub-merchants/new" element={<SubMerchantForm />} />
+                <Route path="sub-merchants/:id/edit" element={<SubMerchantForm />} />
                 <Route path="sub-merchants/:id" element={<SubMerchantDetails />} />
                 <Route path="settings" element={<Settings />} />
                 <Route path="audit-log" element={<AuditLog />} />

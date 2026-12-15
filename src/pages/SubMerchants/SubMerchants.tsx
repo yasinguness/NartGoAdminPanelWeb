@@ -28,7 +28,7 @@ import {
   useUpdateSubMerchantStatus,
 } from '../../hooks/subMerchants/useSubMerchants';
 import { SubMerchantOwnerType, SubMerchantStatus, SubMerchantSummary } from '../../types/subMerchant';
-import { formatDate, formatDateTime } from './subMerchantUtils';
+import { apiErrorText, formatDate, formatDateTime, OWNER_TYPE_LABELS, STATUS_LABELS } from './subMerchantUtils';
 
 export default function SubMerchants() {
   const navigate = useNavigate();
@@ -60,9 +60,9 @@ export default function SubMerchants() {
         id: item.id,
         idempotencyKey: crypto.randomUUID(),
       });
-      enqueueSnackbar('Iyzico sync tetiklendi.', { variant: 'success' });
+      enqueueSnackbar('iyzico\'ya gönderildi.', { variant: 'success' });
     } catch (error) {
-      enqueueSnackbar('Iyzico sync başarısız oldu.', { variant: 'error' });
+      enqueueSnackbar(apiErrorText(error, 'iyzico\'ya gönderilemedi.'), { variant: 'error' });
     }
   };
 
@@ -77,7 +77,7 @@ export default function SubMerchants() {
         id: statusTarget.id,
         status: nextStatus,
       });
-      enqueueSnackbar(`Durum ${nextStatus} olarak güncellendi.`, { variant: 'success' });
+      enqueueSnackbar(`Durum güncellendi: ${STATUS_LABELS[nextStatus]}.`, { variant: 'success' });
       setStatusTarget(null);
     } catch (error) {
       enqueueSnackbar('Durum güncellenemedi.', { variant: 'error' });
@@ -88,14 +88,14 @@ export default function SubMerchants() {
     <PageContainer>
       <PageHeader
         title="Alt Üye İşyerleri"
-        subtitle="Liste, durum yönetimi ve Iyzico operasyonları tek modülde."
+        subtitle="Bilet satışından payı iyzico ile aktarılan dernek, işletme ve kişiler."
         breadcrumbs={[
           { label: 'Kontrol Paneli', href: '/dashboard' },
           { label: 'Alt Üye İşyeri', active: true },
         ]}
         actions={
           <Button variant="contained" startIcon={<AddIcon />} onClick={() => navigate('/sub-merchants/new')}>
-            Alt Üye İşyeri Oluştur
+            Yeni Alt Üye İşyeri
           </Button>
         }
       />
@@ -108,7 +108,7 @@ export default function SubMerchants() {
               setSearch(value);
               setPage(1);
             },
-            placeholder: 'Ad, owner id veya iyzico key ile ara',
+            placeholder: 'Ad, unvan veya e-posta ile ara',
           }}
           filters={
             <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} sx={{ minWidth: { md: 420 } }}>
@@ -124,9 +124,9 @@ export default function SubMerchants() {
                 sx={{ minWidth: 180 }}
               >
                 <MenuItem value="">Tümü</MenuItem>
-                <MenuItem value="ASSOCIATION">ASSOCIATION</MenuItem>
-                <MenuItem value="BUSINESS">BUSINESS</MenuItem>
-                <MenuItem value="INDIVIDUAL">INDIVIDUAL</MenuItem>
+                <MenuItem value="ASSOCIATION">Dernek</MenuItem>
+                <MenuItem value="BUSINESS">İşletme</MenuItem>
+                <MenuItem value="INDIVIDUAL">Kişi</MenuItem>
               </TextField>
               <TextField
                 select
@@ -140,8 +140,8 @@ export default function SubMerchants() {
                 sx={{ minWidth: 160 }}
               >
                 <MenuItem value="">Tümü</MenuItem>
-                <MenuItem value="ACTIVE">ACTIVE</MenuItem>
-                <MenuItem value="DISABLED">DISABLED</MenuItem>
+                <MenuItem value="ACTIVE">Aktif</MenuItem>
+                <MenuItem value="DISABLED">Kapalı</MenuItem>
               </TextField>
             </Stack>
           }
@@ -163,14 +163,13 @@ export default function SubMerchants() {
         <DataTable
           columns={[
             { id: 'name', label: 'Ad', render: (row: SubMerchantSummary) => <Typography fontWeight={600}>{row.name}</Typography> },
-            { id: 'ownerType', label: 'Sahip Türü', accessor: 'ownerType' },
-            { id: 'ownerId', label: 'Sahip ID', accessor: 'ownerId', minWidth: 220 },
+            { id: 'ownerType', label: 'Sahip Türü', render: (row: SubMerchantSummary) => OWNER_TYPE_LABELS[row.ownerType] ?? '-' },
             { id: 'email', label: 'E-posta', accessor: 'email' },
-            { id: 'status', label: 'Durum', render: (row: SubMerchantSummary) => <StatusChip status={row.status} /> },
-            { id: 'iyzicoSubMerchantKey', label: 'Iyzico Key', accessor: 'iyzicoSubMerchantKey' },
+            { id: 'status', label: 'Durum', render: (row: SubMerchantSummary) => <StatusChip status={row.status} label={STATUS_LABELS[row.status]} /> },
+            { id: 'iyzicoSubMerchantKey', label: 'iyzico', render: (row: SubMerchantSummary) => (row.iyzicoSubMerchantKey ? 'Kayıtlı' : 'Gönderilmedi') },
             {
               id: 'iyzicoSubMerchantSyncedAt',
-              label: 'Son Sync',
+              label: 'Son Gönderim',
               render: (row: SubMerchantSummary) => formatDateTime(row.iyzicoSubMerchantSyncedAt),
             },
             {
@@ -210,13 +209,13 @@ export default function SubMerchants() {
                 <ListItemIcon>
                   <AccountBalanceIcon fontSize="small" />
                 </ListItemIcon>
-                <ListItemText>Iyzico Detay</ListItemText>
+                <ListItemText>iyzico Bilgisi</ListItemText>
               </MenuItem>
               <MenuItem onClick={() => handleSync(row)}>
                 <ListItemIcon>
                   <SyncIcon fontSize="small" />
                 </ListItemIcon>
-                <ListItemText>Iyzico Sync</ListItemText>
+                <ListItemText>iyzico'ya Gönder</ListItemText>
               </MenuItem>
             </ActionMenu>
           )}
@@ -230,9 +229,7 @@ export default function SubMerchants() {
         title="Durumu güncelle"
         message={
           statusTarget
-            ? `${statusTarget.name} için durum ${
-                statusTarget.status === 'ACTIVE' ? 'DISABLED' : 'ACTIVE'
-              } yapılacak.`
+            ? `${statusTarget.name} ${statusTarget.status === 'ACTIVE' ? 'kapatılacak' : 'yeniden açılacak'}.`
             : ''
         }
         confirmText="Güncelle"

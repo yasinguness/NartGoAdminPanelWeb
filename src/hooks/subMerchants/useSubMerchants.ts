@@ -4,6 +4,7 @@ import {
   SubMerchantCreateRequest,
   SubMerchantListParams,
   SubMerchantStatus,
+  SubMerchantUpdateRequest,
 } from '../../types/subMerchant';
 
 export const useSubMerchants = (params: SubMerchantListParams) =>
@@ -61,6 +62,22 @@ export const useCreateSubMerchant = () => {
       subMerchantService.createSubMerchant(payload, idempotencyKey),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['sub-merchants'] });
+    },
+  });
+};
+
+export const useUpdateSubMerchant = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, payload, idempotencyKey }: {
+      id: string;
+      payload: SubMerchantUpdateRequest;
+      idempotencyKey: string;
+    }) => subMerchantService.updateSubMerchant(id, payload, idempotencyKey),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['sub-merchants'] });
+      queryClient.invalidateQueries({ queryKey: ['sub-merchant', variables.id] });
+      queryClient.invalidateQueries({ queryKey: ['sub-merchant-audit-logs', variables.id] });
     },
   });
 };

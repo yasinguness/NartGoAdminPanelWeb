@@ -33,7 +33,6 @@ export interface SubMerchantCreateRequest {
   name: string;
   email: string;
   contactPhone: string;
-  status: SubMerchantStatus;
   iyzicoSubMerchantType: IyzicoSubMerchantType;
   iban: string;
   address: string;
@@ -47,6 +46,7 @@ export interface SubMerchantCreateRequest {
 
 export interface SubMerchantDetail extends SubMerchantCreateRequest {
   id: string;
+  status: SubMerchantStatus;
   iyzicoSubMerchantKey?: string;
   iyzicoSubMerchantExternalId?: string;
   iyzicoSubMerchantSyncedAt?: string;
@@ -77,11 +77,23 @@ export interface SubMerchantAuditLog {
   createdAt: string;
 }
 
-export interface OwnerValidationResult {
+/** Düzenlemede değişebilen alanlar; sahip ve durum burada değişmez. */
+export type SubMerchantUpdateRequest = Partial<
+  Omit<SubMerchantCreateRequest, 'ownerType' | 'ownerId'>
+>;
+
+/** Alt üye işyerinin sahibi: aramada seçilen dernek, işletme ya da kişi. */
+export interface SubMerchantOwner {
   ownerType: SubMerchantOwnerType;
   ownerId: string;
   displayName: string;
   subtitle?: string;
+  imageUrl?: string;
   email?: string;
-  contactPhone?: string;
+  phone?: string;
+  firstName?: string;
+  lastName?: string;
+  address?: string;
+  iban?: string;
+  taxNumber?: string;
 }

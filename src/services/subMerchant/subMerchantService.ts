@@ -6,6 +6,7 @@ import {
   SubMerchantDetail,
   SubMerchantListParams,
   SubMerchantCreateRequest,
+  SubMerchantUpdateRequest,
   SubMerchantStatusUpdateRequest,
   SubMerchantIyzicoDetail,
   SubMerchantAuditLog,
@@ -44,7 +45,7 @@ export const subMerchantService = {
 
   updateSubMerchant: async (
     id: string,
-    payload: Partial<SubMerchantCreateRequest>,
+    payload: SubMerchantUpdateRequest,
     idempotencyKey: string
   ) => {
     const response = await api.patch<ApiResponse<SubMerchantDetail>>(`${BASE_PATH}/${id}`, payload, {

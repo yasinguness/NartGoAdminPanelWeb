@@ -153,7 +153,7 @@ export default function MarketplaceSection({ event }: { event: EventResponseDTO 
               ))}
             </TextField>
             <Box>
-              <Button size="small" component={RouterLink} to="/sub-merchants/new">Yeni Alt Üye İşyeri</Button>
+              <Button size="small" component={RouterLink} to={`/sub-merchants/new?${new URLSearchParams({ organizerId: event.organizerId ?? '', returnTo: `/event-console/${event.id}?section=marketplace` })}`}>Yeni Alt Üye İşyeri</Button>
             </Box>
             <TextField
               label="Komisyon (%)"

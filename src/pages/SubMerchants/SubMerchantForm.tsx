@@ -1,498 +1,436 @@
-import { useMemo, useState } from 'react';
+/**
+ * Alt üye işyeri kaydı ve düzenlemesi.
+ *
+ * Sahip adıyla aranır, bilinen bilgiler kaydından gelir. Kaydet düğmesi kaydı oluşturur ve iyzico'ya gönderir;
+ * iyzico reddederse kayıt durur ve aynı form düzenleme halinde, iyzico'nun açıklamasıyla açılır.
+ */
+import { useEffect, useRef, useState } from 'react';
 import {
-  Alert,
-  Box,
-  Button,
-  Card,
-  CardContent,
-  Chip,
-  Divider,
-  MenuItem,
-  Stack,
-  Step,
-  StepLabel,
-  Stepper,
-  TextField,
-  Typography,
+  Alert, Avatar, Box, Button, CircularProgress, FormControlLabel, Paper, Radio, RadioGroup, Stack, TextField, Typography,
 } from '@mui/material';
-import {
-  CheckCircle as CheckCircleIcon,
-  Search as SearchIcon,
-  Store as StoreIcon,
-} from '@mui/icons-material';
 import { useSnackbar } from 'notistack';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { PageContainer, PageHeader, PageSection } from '../../components/Page';
 import { FormGrid } from '../../components/Form';
-import { associationService } from '../../services/association/associationService';
-import { businessService } from '../../services/business/businessService';
-import { userService } from '../../services/user/userService';
-import { useCreateSubMerchant } from '../../hooks/subMerchants/useSubMerchants';
 import {
-  IyzicoSubMerchantType,
-  OwnerValidationResult,
-  SubMerchantCreateRequest,
-  SubMerchantOwnerType,
-  SubMerchantSummary,
-} from '../../types/subMerchant';
+  useCreateSubMerchant, useSubMerchantById, useSyncSubMerchantIyzico, useUpdateSubMerchant,
+} from '../../hooks/subMerchants/useSubMerchants';
+import { subMerchantOwnerService } from '../../services/subMerchant/subMerchantOwnerService';
 import { subMerchantService } from '../../services/subMerchant/subMerchantService';
 import {
-  cleanIban,
-  normalizeIban,
-  normalizePhone,
-  normalizeTaxLikeNumber,
+  IyzicoSubMerchantType, SubMerchantDetail, SubMerchantOwner, SubMerchantOwnerType, SubMerchantSummary,
+} from '../../types/subMerchant';
+import OwnerPicker from './OwnerPicker';
+import {
+  ACCOUNT_TYPE_LABELS, apiErrorText, cleanIban, isValidIdentityNumber, isValidPhone, isValidTrIban, normalizeIban,
+  normalizePhone, normalizeTaxLikeNumber, OWNER_TYPE_LABELS,
 } from './subMerchantUtils';
 
-const OWNER_TYPE_OPTIONS: SubMerchantOwnerType[] = ['ASSOCIATION', 'BUSINESS', 'INDIVIDUAL'];
-const IYZICO_TYPE_OPTIONS: IyzicoSubMerchantType[] = [
-  'PERSONAL',
-  'PRIVATE_COMPANY',
-  'LIMITED_OR_JOINT_STOCK_COMPANY',
-];
+interface FormValues {
+  accountType: IyzicoSubMerchantType;
+  name: string;
+  email: string;
+  phone: string;
+  iban: string;
+  address: string;
+  contactName: string;
+  contactSurname: string;
+  identityNumber: string;
+  taxNumber: string;
+  taxOffice: string;
+  legalCompanyTitle: string;
+}
 
-const initialValues: SubMerchantCreateRequest = {
-  ownerType: 'ASSOCIATION',
-  ownerId: '',
-  name: '',
-  email: '',
-  contactPhone: '',
-  status: 'ACTIVE',
-  iyzicoSubMerchantType: 'PERSONAL',
-  iban: '',
-  address: '',
-  contactName: '',
-  contactSurname: '',
-  identityNumber: '',
-  taxNumber: '',
-  taxOffice: '',
-  legalCompanyTitle: '',
+type FormErrors = Partial<Record<keyof FormValues, string>>;
+
+const EMPTY: FormValues = {
+  accountType: 'LIMITED_OR_JOINT_STOCK_COMPANY',
+  name: '', email: '', phone: '', iban: '', address: '',
+  contactName: '', contactSurname: '', identityNumber: '', taxNumber: '', taxOffice: '', legalCompanyTitle: '',
 };
 
-const resolveOwner = async (
-  ownerType: SubMerchantOwnerType,
-  ownerId: string
-): Promise<OwnerValidationResult> => {
-  if (ownerType === 'ASSOCIATION') {
-    const response = await associationService.getAssociationById(ownerId);
-    return {
-      ownerType,
-      ownerId,
-      displayName: response.data.name,
-      subtitle: response.data.taxNumber ? `Vergi No: ${response.data.taxNumber}` : 'Association',
-      email: response.data.email,
-      contactPhone: response.data.phoneNumber,
-    };
-  }
-
-  if (ownerType === 'BUSINESS') {
-    const response = await businessService.getBusinessById(ownerId);
-    return {
-      ownerType,
-      ownerId,
-      displayName: response.data.name,
-      subtitle: response.data.categoryName || 'Business',
-      email: response.data.email,
-      contactPhone: response.data.phoneNumber,
-    };
-  }
-
-  const response = await userService.getUserAdmin(ownerId);
-  const fullName = [response.data.firstName, response.data.lastName].filter(Boolean).join(' ').trim();
-  return {
-    ownerType,
-    ownerId,
-    displayName: response.data.companyName || response.data.displayName || fullName || response.data.email,
-    subtitle: response.data.companyName ? fullName || 'Individual account owner' : response.data.email,
-    email: response.data.email,
-    contactPhone: response.data.gsmNo,
-  };
+const ACCOUNT_TYPE_HELP: Record<IyzicoSubMerchantType, string> = {
+  PERSONAL: 'Şirketi olmayan kişi. T.C. kimlik numarası istenir.',
+  PRIVATE_COMPANY: 'Vergi mükellefi gerçek kişi. Unvan, vergi dairesi ve T.C. kimlik numarası istenir.',
+  LIMITED_OR_JOINT_STOCK_COMPANY: 'Limited, anonim şirket ya da dernek. Unvan, vergi dairesi ve vergi numarası istenir.',
 };
 
-const getVisibleFields = (type: IyzicoSubMerchantType) => ({
-  contactName: type === 'PERSONAL',
-  contactSurname: type === 'PERSONAL',
-  identityNumber: type === 'PERSONAL' || type === 'PRIVATE_COMPANY',
-  taxNumber: type === 'PRIVATE_COMPANY' || type === 'LIMITED_OR_JOINT_STOCK_COMPANY',
-  taxOffice: type === 'PRIVATE_COMPANY' || type === 'LIMITED_OR_JOINT_STOCK_COMPANY',
-  legalCompanyTitle: type === 'PRIVATE_COMPANY' || type === 'LIMITED_OR_JOINT_STOCK_COMPANY',
+/** iyzico'nun hesap türüne göre istediği alanlar. */
+const TYPE_FIELDS: Record<IyzicoSubMerchantType, (keyof FormValues)[]> = {
+  PERSONAL: ['contactName', 'contactSurname', 'identityNumber'],
+  PRIVATE_COMPANY: ['legalCompanyTitle', 'taxOffice', 'identityNumber'],
+  LIMITED_OR_JOINT_STOCK_COMPANY: ['legalCompanyTitle', 'taxOffice', 'taxNumber'],
+};
+
+const fromOwner = (owner: SubMerchantOwner): FormValues => ({
+  ...EMPTY,
+  accountType: owner.ownerType === 'INDIVIDUAL' ? 'PERSONAL' : 'LIMITED_OR_JOINT_STOCK_COMPANY',
+  name: owner.displayName,
+  email: owner.email ?? '',
+  phone: owner.phone ? normalizePhone(owner.phone) : '',
+  iban: owner.iban ? normalizeIban(owner.iban) : '',
+  address: owner.address ?? '',
+  contactName: owner.firstName ?? '',
+  contactSurname: owner.lastName ?? '',
+  taxNumber: normalizeTaxLikeNumber(owner.taxNumber ?? '', 10),
 });
 
-const validateForm = (values: SubMerchantCreateRequest, ownerValidated: boolean, duplicate: SubMerchantSummary | null) => {
-  const errors: Partial<Record<keyof SubMerchantCreateRequest, string>> = {};
-  const visible = getVisibleFields(values.iyzicoSubMerchantType);
+const fromDetail = (detail: SubMerchantDetail): FormValues => ({
+  accountType: detail.iyzicoSubMerchantType ?? 'PERSONAL',
+  name: detail.name ?? '',
+  email: detail.email ?? '',
+  phone: detail.contactPhone ?? '',
+  iban: normalizeIban(detail.iban ?? ''),
+  address: detail.address ?? '',
+  contactName: detail.contactName ?? '',
+  contactSurname: detail.contactSurname ?? '',
+  identityNumber: detail.identityNumber ?? '',
+  taxNumber: detail.taxNumber ?? '',
+  taxOffice: detail.taxOffice ?? '',
+  legalCompanyTitle: detail.legalCompanyTitle ?? '',
+});
 
-  if (!values.ownerType) errors.ownerType = 'Owner type zorunlu.';
-  if (!values.ownerId.trim()) errors.ownerId = 'Owner ID zorunlu.';
-  if (!ownerValidated) errors.ownerId = 'Önce owner doğrulaması yapın.';
-  if (duplicate) errors.ownerId = 'Bu owner için kayıtlı bir alt üye işyeri zaten var.';
-  if (!values.name.trim()) errors.name = 'Ad / ünvan zorunlu.';
-  if (!values.email.trim()) errors.email = 'E-posta zorunlu.';
-  if (!values.contactPhone.trim()) errors.contactPhone = 'Telefon zorunlu.';
-  if (!cleanIban(values.iban)) errors.iban = 'IBAN zorunlu.';
-  if (!values.address.trim()) errors.address = 'Adres zorunlu.';
-  if (visible.contactName && !values.contactName?.trim()) errors.contactName = 'Yetkili adı zorunlu.';
-  if (visible.contactSurname && !values.contactSurname?.trim()) errors.contactSurname = 'Yetkili soyadı zorunlu.';
-  if (visible.identityNumber && !values.identityNumber?.trim()) errors.identityNumber = 'Kimlik no zorunlu.';
-  if (visible.taxNumber && !values.taxNumber?.trim()) errors.taxNumber = 'Vergi no zorunlu.';
-  if (visible.taxOffice && !values.taxOffice?.trim()) errors.taxOffice = 'Vergi dairesi zorunlu.';
-  if (visible.legalCompanyTitle && !values.legalCompanyTitle?.trim()) {
-    errors.legalCompanyTitle = 'Şirket ünvanı zorunlu.';
+const validate = (values: FormValues): FormErrors => {
+  const errors: FormErrors = {};
+  const fields = TYPE_FIELDS[values.accountType];
+  if (!values.name.trim()) errors.name = 'Kayıt adını yazın.';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())) errors.email = 'Geçerli bir e-posta yazın.';
+  if (!isValidPhone(values.phone)) errors.phone = 'Geçerli bir telefon yazın. Örnek: 0555 111 22 33';
+  if (!isValidTrIban(values.iban)) errors.iban = 'IBAN hatalı. TR ile başlayan 26 karakteri kontrol edin.';
+  if (!values.address.trim()) errors.address = 'Adresi yazın.';
+  if (fields.includes('contactName') && !values.contactName.trim()) errors.contactName = 'Adı yazın.';
+  if (fields.includes('contactSurname') && !values.contactSurname.trim()) errors.contactSurname = 'Soyadı yazın.';
+  if (fields.includes('identityNumber') && !isValidIdentityNumber(values.identityNumber)) {
+    errors.identityNumber = 'T.C. kimlik numarası hatalı. 11 haneyi kontrol edin.';
   }
-
+  if (fields.includes('taxNumber') && !/^\d{10}$/.test(values.taxNumber)) errors.taxNumber = 'Vergi numarası 10 hane olmalı.';
+  if (fields.includes('taxOffice') && !values.taxOffice.trim()) errors.taxOffice = 'Vergi dairesini yazın.';
+  if (fields.includes('legalCompanyTitle') && !values.legalCompanyTitle.trim()) errors.legalCompanyTitle = 'Resmi unvanı yazın.';
   return errors;
 };
 
+/** Seçilen hesap türünde sorulmayan alanlar boş gider; eski türden kalan bilgi iyzico'ya taşınmaz. */
+const toPayload = (values: FormValues) => {
+  const typed = (field: keyof FormValues) =>
+    TYPE_FIELDS[values.accountType].includes(field) ? values[field].trim() : '';
+  return {
+    iyzicoSubMerchantType: values.accountType,
+    name: values.name.trim(),
+    email: values.email.trim(),
+    contactPhone: normalizePhone(values.phone),
+    iban: cleanIban(values.iban),
+    address: values.address.trim(),
+    contactName: typed('contactName'),
+    contactSurname: typed('contactSurname'),
+    identityNumber: typed('identityNumber'),
+    taxNumber: typed('taxNumber'),
+    taxOffice: typed('taxOffice'),
+    legalCompanyTitle: typed('legalCompanyTitle'),
+  };
+};
+
+/** Yalnız etkinlik konsoluna dönülür; adres çubuğundan gelen başka bir yol dikkate alınmaz. */
+const safeReturnPath = (value: string | null) => (value && /^\/event-console\/[\w-]+(\?[\w=&-]*)?$/.test(value) ? value : null);
+
 export default function SubMerchantForm() {
+  const { id } = useParams<{ id: string }>();
+  const editing = Boolean(id);
   const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
   const { enqueueSnackbar } = useSnackbar();
+  const returnTo = safeReturnPath(searchParams.get('returnTo'));
+  const organizerId = editing ? null : searchParams.get('organizerId');
+
+  const detailQuery = useSubMerchantById(id);
   const createMutation = useCreateSubMerchant();
-  const [values, setValues] = useState<SubMerchantCreateRequest>(initialValues);
-  const [errors, setErrors] = useState<Partial<Record<keyof SubMerchantCreateRequest, string>>>({});
-  const [ownerSummary, setOwnerSummary] = useState<OwnerValidationResult | null>(null);
-  const [ownerDuplicate, setOwnerDuplicate] = useState<SubMerchantSummary | null>(null);
-  const [validatingOwner, setValidatingOwner] = useState(false);
+  const updateMutation = useUpdateSubMerchant();
+  const syncMutation = useSyncSubMerchantIyzico();
 
-  const visibleFields = useMemo(
-    () => getVisibleFields(values.iyzicoSubMerchantType),
-    [values.iyzicoSubMerchantType]
+  const [ownerType, setOwnerType] = useState<SubMerchantOwnerType>('ASSOCIATION');
+  const [owner, setOwner] = useState<SubMerchantOwner | null>(null);
+  const [organizer, setOrganizer] = useState<SubMerchantOwner | null>(null);
+  const [existing, setExisting] = useState<SubMerchantSummary | null>(null);
+  const [loadingOwner, setLoadingOwner] = useState(false);
+  const [values, setValues] = useState<FormValues>(EMPTY);
+  const [errors, setErrors] = useState<FormErrors>({});
+  const [formError, setFormError] = useState<string | null>(
+    (location.state as { iyzicoError?: string } | null)?.iyzicoError ?? null
   );
+  const [saving, setSaving] = useState(false);
+  const selection = useRef(0);
+  const filledFrom = useRef<string | null>(null);
 
-  const ownerValidated = Boolean(ownerSummary) && !ownerDuplicate;
-  const activeStep = ownerValidated ? (values.name && values.email ? 2 : 1) : 0;
+  useEffect(() => {
+    if (detailQuery.data && id && filledFrom.current !== id) {
+      filledFrom.current = id;
+      setValues(fromDetail(detailQuery.data));
+      setErrors({});
+    }
+  }, [detailQuery.data, id]);
 
-  const handleFieldChange = <K extends keyof SubMerchantCreateRequest>(field: K, value: SubMerchantCreateRequest[K]) => {
+  useEffect(() => {
+    if (!organizerId) return;
+    let cancelled = false;
+    subMerchantOwnerService.getById('INDIVIDUAL', organizerId)
+      .then((found) => { if (!cancelled) setOrganizer(found); })
+      .catch(() => undefined); // Öneri gelmezse arama yeter.
+    return () => { cancelled = true; };
+  }, [organizerId]);
+
+  const set = <K extends keyof FormValues>(field: K, value: FormValues[K]) => {
     setValues((prev) => ({ ...prev, [field]: value }));
     setErrors((prev) => ({ ...prev, [field]: undefined }));
-
-    if (field === 'ownerId' || field === 'ownerType') {
-      setOwnerSummary(null);
-      setOwnerDuplicate(null);
-    }
   };
 
-  const handleValidateOwner = async () => {
-    if (!values.ownerId.trim()) {
-      setErrors((prev) => ({ ...prev, ownerId: 'Owner ID zorunlu.' }));
+  const selectOwner = async (picked: SubMerchantOwner) => {
+    const current = ++selection.current;
+    setOwnerType(picked.ownerType);
+    setOwner(picked);
+    setExisting(null);
+    setFormError(null);
+    setErrors({});
+    setLoadingOwner(true);
+    // Liste ya da ayrıntı gelmezse form aramadaki bilgiyle açılır; çift kaydı sunucu da engeller.
+    const [full, registered] = await Promise.all([
+      subMerchantOwnerService.getById(picked.ownerType, picked.ownerId).catch(() => picked),
+      subMerchantService.listSubMerchants({ page: 0, size: 1, ownerType: picked.ownerType, ownerId: picked.ownerId })
+        .then((response) => response.data?.content?.[0] ?? null)
+        .catch(() => null),
+    ]);
+    if (current !== selection.current) return;
+    setOwner(full);
+    setExisting(registered);
+    setValues(fromOwner(full));
+    setLoadingOwner(false);
+  };
+
+  const clearOwner = () => {
+    selection.current += 1;
+    setOwner(null);
+    setExisting(null);
+    setLoadingOwner(false);
+    setFormError(null);
+  };
+
+  const query = searchParams.toString();
+  const withQuery = (path: string) => (query ? `${path}?${query}` : path);
+
+  const submit = async () => {
+    const nextErrors = validate(values);
+    setErrors(nextErrors);
+    setFormError(null);
+    if (Object.keys(nextErrors).length > 0) {
+      setFormError('İşaretli alanları düzeltin.');
       return;
     }
 
-    setValidatingOwner(true);
-    setOwnerSummary(null);
-    setOwnerDuplicate(null);
-
+    setSaving(true);
+    let savedId = id;
     try {
-      const [owner, existingResponse] = await Promise.all([
-        resolveOwner(values.ownerType, values.ownerId.trim()),
-        subMerchantService.listSubMerchants({
-          page: 0,
-          size: 10,
-          ownerType: values.ownerType,
-          ownerId: values.ownerId.trim(),
-        }),
-      ]);
-
-      const duplicate = existingResponse.data.content.find(
-        (item) => item.ownerId === values.ownerId.trim()
-      ) || null;
-
-      setOwnerSummary(owner);
-      setOwnerDuplicate(duplicate);
-      if (duplicate) {
-        enqueueSnackbar('Bu owner için zaten kayıtlı bir alt üye işyeri var.', { variant: 'warning' });
-      } else {
-        enqueueSnackbar('Owner doğrulandı.', { variant: 'success' });
+      const payload = toPayload(values);
+      if (id) {
+        await updateMutation.mutateAsync({ id, payload, idempotencyKey: crypto.randomUUID() });
+      } else if (owner) {
+        const response = await createMutation.mutateAsync({
+          payload: { ...payload, ownerType: owner.ownerType, ownerId: owner.ownerId },
+          idempotencyKey: crypto.randomUUID(),
+        });
+        savedId = response.data.id;
       }
     } catch (error) {
-      enqueueSnackbar('Owner doğrulaması başarısız oldu.', { variant: 'error' });
-    } finally {
-      setValidatingOwner(false);
-    }
-  };
-
-  const handleSubmit = async () => {
-    const nextErrors = validateForm(values, ownerValidated, ownerDuplicate);
-    setErrors(nextErrors);
-
-    if (Object.keys(nextErrors).length > 0) {
-      enqueueSnackbar('Formda eksik veya hatalı alanlar var.', { variant: 'error' });
+      setFormError(apiErrorText(error, 'Kayıt yapılamadı. Biraz sonra yeniden deneyin.'));
+      setSaving(false);
       return;
     }
 
+    if (!savedId) {
+      setSaving(false);
+      return;
+    }
     try {
-      const response = await createMutation.mutateAsync({
-        idempotencyKey: crypto.randomUUID(),
-        payload: {
-          ...values,
-          ownerId: values.ownerId.trim(),
-          name: values.name.trim(),
-          email: values.email.trim(),
-          contactPhone: normalizePhone(values.contactPhone),
-          iban: cleanIban(values.iban),
-          address: values.address.trim(),
-          contactName: values.contactName?.trim() || undefined,
-          contactSurname: values.contactSurname?.trim() || undefined,
-          identityNumber: values.identityNumber?.trim() || undefined,
-          taxNumber: values.taxNumber?.trim() || undefined,
-          taxOffice: values.taxOffice?.trim() || undefined,
-          legalCompanyTitle: values.legalCompanyTitle?.trim() || undefined,
-        },
-      });
-
-      enqueueSnackbar('Alt üye işyeri oluşturuldu.', { variant: 'success' });
-      navigate(`/sub-merchants/${response.data.id}`);
+      await syncMutation.mutateAsync({ id: savedId, idempotencyKey: crypto.randomUUID() });
+      enqueueSnackbar('Kaydedildi ve iyzico\'ya gönderildi.', { variant: 'success' });
+      navigate(returnTo ?? `/sub-merchants/${savedId}`);
     } catch (error) {
-      enqueueSnackbar('Alt üye işyeri oluşturulamadı.', { variant: 'error' });
+      const message = `Bilgiler kaydedildi ama iyzico kabul etmedi: ${apiErrorText(error, 'iyzico\'ya ulaşılamadı.')}`;
+      setFormError(message);
+      if (!id) {
+        navigate(withQuery(`/sub-merchants/${savedId}/edit`), { replace: true, state: { iyzicoError: message } });
+      }
+    } finally {
+      setSaving(false);
     }
   };
+
+  const detail = detailQuery.data;
+  const registeredAtIyzico = Boolean(detail?.iyzicoSubMerchantKey);
+  const showFields = editing ? Boolean(detail) : Boolean(owner) && !existing && !loadingOwner;
+  const backPath = returnTo ?? (editing ? `/sub-merchants/${id}` : '/sub-merchants');
+  const title = editing ? 'Alt Üye İşyerini Düzenle' : 'Yeni Alt Üye İşyeri';
+
+  const field = (name: Exclude<keyof FormValues, 'accountType'>, label: string, help?: string) => ({
+    fullWidth: true,
+    label,
+    value: values[name],
+    error: Boolean(errors[name]),
+    helperText: errors[name] || help,
+    onChange: (event: { target: { value: string } }) => set(name, event.target.value),
+  });
 
   return (
     <PageContainer>
       <PageHeader
-        title="Alt Üye İşyeri Oluştur"
-        subtitle="Uzun tek form yerine tek ekranda adım adım güvenli oluşturma akışı."
+        title={title}
+        subtitle="Bilet satışından düzenleyenin payı, burada kaydedilen hesaba geçer."
         showBackButton
-        backPath="/sub-merchants"
+        backPath={backPath}
         breadcrumbs={[
           { label: 'Kontrol Paneli', href: '/dashboard' },
-          { label: 'Alt Üye İşyeri', href: '/sub-merchants' },
-          { label: 'Oluştur', active: true },
+          { label: 'Alt Üye İşyerleri', href: '/sub-merchants' },
+          { label: editing ? 'Düzenle' : 'Yeni', active: true },
         ]}
-        actions={
-          <Stack direction="row" spacing={1}>
-            <Button variant="outlined" onClick={() => navigate('/sub-merchants')}>
-              Vazgeç
-            </Button>
-            <Button variant="contained" onClick={handleSubmit} disabled={createMutation.isPending}>
-              {createMutation.isPending ? 'Kaydediliyor...' : 'Oluştur'}
-            </Button>
-          </Stack>
-        }
       />
 
-      <PageSection noPadding>
-        <Box sx={{ p: 3 }}>
-          <Stepper activeStep={activeStep}>
-            <Step>
-              <StepLabel>Owner Bilgisi</StepLabel>
-            </Step>
-            <Step>
-              <StepLabel>Temel Bilgiler</StepLabel>
-            </Step>
-            <Step>
-              <StepLabel>Iyzico Bilgileri</StepLabel>
-            </Step>
-          </Stepper>
-        </Box>
-      </PageSection>
-
-      <PageSection
-        title="1. Owner Bilgisi"
-        subtitle="Önce owner tipini ve id bilgisini doğrulayın. Aynı owner için ikinci create engellenir."
-      >
-        <FormGrid>
-          <TextField
-            select
-            label="Sahip Türü"
-            value={values.ownerType}
-            onChange={(event) => handleFieldChange('ownerType', event.target.value as SubMerchantOwnerType)}
-            error={Boolean(errors.ownerType)}
-            helperText={errors.ownerType}
-          >
-            {OWNER_TYPE_OPTIONS.map((option) => (
-              <MenuItem key={option} value={option}>
-                {option}
-              </MenuItem>
-            ))}
-          </TextField>
-          <TextField
-            label="Sahip ID"
-            value={values.ownerId}
-            onChange={(event) => handleFieldChange('ownerId', event.target.value)}
-            error={Boolean(errors.ownerId)}
-            helperText={errors.ownerId || 'UUID beklenir.'}
-          />
-        </FormGrid>
-
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mt: 2 }}>
-          <Button
-            variant="contained"
-            startIcon={<SearchIcon />}
-            onClick={handleValidateOwner}
-            disabled={validatingOwner}
-          >
-            {validatingOwner ? 'Doğrulanıyor...' : 'Owner Doğrula'}
-          </Button>
-          {ownerDuplicate && (
-            <Button
-              variant="outlined"
-              color="warning"
-              onClick={() => navigate(`/sub-merchants/${ownerDuplicate.id}`)}
-            >
-              Mevcut Kayda Git
-            </Button>
+      {!editing && (
+        <PageSection title="Para Kime Geçecek?" subtitle="Dernek, işletme ya da kişiyi adıyla arayın.">
+          {!owner && (
+            <Stack spacing={2}>
+              {organizer && (
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ sm: 'center' }}>
+                  <Typography variant="body2">Etkinliği düzenleyen: <strong>{organizer.displayName}</strong></Typography>
+                  <Button size="small" variant="outlined" onClick={() => selectOwner(organizer)}>Bu Kişiyi Seç</Button>
+                </Stack>
+              )}
+              <OwnerPicker ownerType={ownerType} onOwnerTypeChange={setOwnerType} onSelect={selectOwner} />
+            </Stack>
           )}
-        </Stack>
-
-        {ownerSummary && (
-          <Card variant="outlined" sx={{ mt: 3, borderColor: ownerDuplicate ? 'warning.main' : 'success.main' }}>
-            <CardContent>
-              <Stack direction={{ xs: 'column', md: 'row' }} justifyContent="space-between" spacing={2}>
-                <Box>
-                  <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
-                    {ownerDuplicate ? <StoreIcon color="warning" /> : <CheckCircleIcon color="success" />}
-                    <Typography variant="h6">{ownerSummary.displayName}</Typography>
-                    <Chip size="small" label={ownerSummary.ownerType} />
-                  </Stack>
-                  <Typography variant="body2" color="text.secondary">
-                    {ownerSummary.subtitle || ownerSummary.ownerId}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    {ownerSummary.email || '-'} • {ownerSummary.contactPhone || '-'}
+          {owner && (
+            <Paper variant="outlined" sx={{ p: 2 }}>
+              <Stack direction="row" spacing={2} alignItems="center">
+                <Avatar src={owner.imageUrl}>{owner.displayName[0]}</Avatar>
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Typography variant="subtitle1" fontWeight={600}>{owner.displayName}</Typography>
+                  <Typography variant="body2" color="text.secondary" noWrap>
+                    {[OWNER_TYPE_LABELS[owner.ownerType], owner.subtitle].filter(Boolean).join(' · ')}
                   </Typography>
                 </Box>
-                <Alert severity={ownerDuplicate ? 'warning' : 'success'} sx={{ alignItems: 'center' }}>
-                  {ownerDuplicate
-                    ? 'Bu owner için mevcut sub-merchant var. Yeni create engellendi.'
-                    : 'Owner doğrulandı, diğer bloklara geçebilirsiniz.'}
-                </Alert>
+                {loadingOwner && <CircularProgress size={20} />}
+                <Button onClick={clearOwner} disabled={saving}>Değiştir</Button>
               </Stack>
-            </CardContent>
-          </Card>
-        )}
-      </PageSection>
+            </Paper>
+          )}
+          {existing && (
+            <Alert
+              severity="info"
+              sx={{ mt: 2 }}
+              action={<Button color="inherit" size="small" onClick={() => navigate(withQuery(`/sub-merchants/${existing.id}/edit`))}>Kaydı Aç</Button>}
+            >
+              {owner?.displayName} zaten kayıtlı. Yeni kayıt açmadan mevcut kaydı düzenleyebilirsiniz.
+            </Alert>
+          )}
+        </PageSection>
+      )}
 
-      <PageSection title="2. Temel Bilgiler" subtitle="Temel iletişim ve durum bilgileri.">
-        <FormGrid>
-          <TextField
-            label="Ad / Ünvan"
-            value={values.name}
-            onChange={(event) => handleFieldChange('name', event.target.value)}
-            error={Boolean(errors.name)}
-            helperText={errors.name}
-          />
-          <TextField
-            label="E-posta"
-            type="email"
-            value={values.email}
-            onChange={(event) => handleFieldChange('email', event.target.value)}
-            error={Boolean(errors.email)}
-            helperText={errors.email}
-          />
-          <TextField
-            label="Telefon"
-            value={values.contactPhone}
-            onChange={(event) => handleFieldChange('contactPhone', normalizePhone(event.target.value))}
-            error={Boolean(errors.contactPhone)}
-            helperText={errors.contactPhone || 'Mask: +905551112233'}
-          />
-          <TextField
-            select
-            label="Durum"
-            value={values.status}
-            onChange={(event) => handleFieldChange('status', event.target.value as SubMerchantCreateRequest['status'])}
+      {editing && detailQuery.isLoading && <CircularProgress />}
+      {editing && detailQuery.error && (
+        <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => detailQuery.refetch()}>Yeniden Dene</Button>}>
+          Kayıt yüklenemedi.
+        </Alert>
+      )}
+
+      {showFields && (
+        <>
+          <PageSection
+            title="Hesap Türü"
+            subtitle={registeredAtIyzico ? 'iyzico\'ya gönderilen kaydın hesap türü değiştirilemez.' : undefined}
           >
-            <MenuItem value="ACTIVE">ACTIVE</MenuItem>
-            <MenuItem value="DISABLED">DISABLED</MenuItem>
-          </TextField>
-        </FormGrid>
-      </PageSection>
+            <RadioGroup
+              value={values.accountType}
+              onChange={(event) => {
+                set('accountType', event.target.value as IyzicoSubMerchantType);
+                setErrors({});
+              }}
+            >
+              {(Object.keys(TYPE_FIELDS) as IyzicoSubMerchantType[]).map((type) => (
+                <FormControlLabel
+                  key={type}
+                  value={type}
+                  disabled={registeredAtIyzico}
+                  control={<Radio />}
+                  sx={{ alignItems: 'flex-start', mb: 1, '& .MuiRadio-root': { pt: 0.25 } }}
+                  label={
+                    <>
+                      <Typography variant="body1">{ACCOUNT_TYPE_LABELS[type]}</Typography>
+                      <Typography variant="body2" color="text.secondary">{ACCOUNT_TYPE_HELP[type]}</Typography>
+                    </>
+                  }
+                />
+              ))}
+            </RadioGroup>
+            <Box sx={{ mt: 2 }}>
+              {values.accountType === 'PERSONAL' ? (
+                <FormGrid>
+                  <TextField {...field('contactName', 'Ad')} />
+                  <TextField {...field('contactSurname', 'Soyad')} />
+                  <TextField
+                    {...field('identityNumber', 'T.C. Kimlik Numarası')}
+                    inputProps={{ inputMode: 'numeric' }}
+                    onChange={(event) => set('identityNumber', normalizeTaxLikeNumber(event.target.value, 11))}
+                  />
+                </FormGrid>
+              ) : (
+                <FormGrid>
+                  <TextField {...field('legalCompanyTitle', 'Resmi Unvan', 'Vergi levhasında yazdığı gibi.')} />
+                  <TextField {...field('taxOffice', 'Vergi Dairesi')} />
+                  {values.accountType === 'PRIVATE_COMPANY' ? (
+                    <TextField
+                      {...field('identityNumber', 'T.C. Kimlik Numarası')}
+                      inputProps={{ inputMode: 'numeric' }}
+                      onChange={(event) => set('identityNumber', normalizeTaxLikeNumber(event.target.value, 11))}
+                    />
+                  ) : (
+                    <TextField
+                      {...field('taxNumber', 'Vergi Numarası')}
+                      inputProps={{ inputMode: 'numeric' }}
+                      onChange={(event) => set('taxNumber', normalizeTaxLikeNumber(event.target.value, 10))}
+                    />
+                  )}
+                </FormGrid>
+              )}
+            </Box>
+          </PageSection>
 
-      <PageSection title="3. Iyzico Bilgileri" subtitle="Alanlar sub-merchant type seçimine göre dinamik olarak açılır.">
-        <FormGrid>
-          <TextField
-            select
-            label="Iyzico Sub Merchant Type"
-            value={values.iyzicoSubMerchantType}
-            onChange={(event) =>
-              handleFieldChange('iyzicoSubMerchantType', event.target.value as IyzicoSubMerchantType)
-            }
+          <PageSection
+            title="Banka ve İletişim"
+            subtitle={editing ? undefined : 'Kayıtta bulunan bilgiler dolduruldu. Kaydetmeden önce kontrol edin.'}
           >
-            {IYZICO_TYPE_OPTIONS.map((option) => (
-              <MenuItem key={option} value={option}>
-                {option}
-              </MenuItem>
-            ))}
-          </TextField>
-          <TextField
-            label="IBAN"
-            value={values.iban}
-            onChange={(event) => handleFieldChange('iban', normalizeIban(event.target.value))}
-            error={Boolean(errors.iban)}
-            helperText={errors.iban || 'Mask: TR00 0000 0000 0000 0000 0000 00'}
-          />
-        </FormGrid>
+            <FormGrid>
+              <TextField
+                {...field('iban', 'IBAN', 'Hesap, yukarıdaki kişi ya da kurumun adına olmalı.')}
+                placeholder="TR00 0000 0000 0000 0000 0000 00"
+                onChange={(event) => set('iban', normalizeIban(event.target.value))}
+              />
+              <TextField {...field('name', 'Kayıt Adı', 'Pazar Yeri listesinde bu adla görünür.')} />
+              <TextField {...field('email', 'E-posta')} type="email" />
+              <TextField
+                {...field('phone', 'Telefon')}
+                placeholder="0555 111 22 33"
+                onBlur={() => { if (isValidPhone(values.phone)) set('phone', normalizePhone(values.phone)); }}
+              />
+            </FormGrid>
+            <TextField {...field('address', 'Adres')} multiline minRows={2} sx={{ mt: 2 }} />
+          </PageSection>
 
-        <TextField
-          fullWidth
-          multiline
-          minRows={3}
-          sx={{ mt: 2 }}
-          label="Adres"
-          value={values.address}
-          onChange={(event) => handleFieldChange('address', event.target.value)}
-          error={Boolean(errors.address)}
-          helperText={errors.address}
-        />
-
-        <Divider sx={{ my: 3 }} />
-
-        <FormGrid>
-          {visibleFields.contactName && (
-            <TextField
-              label="Yetkili Adı"
-              value={values.contactName}
-              onChange={(event) => handleFieldChange('contactName', event.target.value)}
-              error={Boolean(errors.contactName)}
-              helperText={errors.contactName}
-            />
-          )}
-          {visibleFields.contactSurname && (
-            <TextField
-              label="Yetkili Soyadı"
-              value={values.contactSurname}
-              onChange={(event) => handleFieldChange('contactSurname', event.target.value)}
-              error={Boolean(errors.contactSurname)}
-              helperText={errors.contactSurname}
-            />
-          )}
-          {visibleFields.identityNumber && (
-            <TextField
-              label="Kimlik No"
-              value={values.identityNumber}
-              onChange={(event) => handleFieldChange('identityNumber', normalizeTaxLikeNumber(event.target.value, 11))}
-              error={Boolean(errors.identityNumber)}
-              helperText={errors.identityNumber || '11 haneli maske'}
-            />
-          )}
-          {visibleFields.taxNumber && (
-            <TextField
-              label="Vergi No"
-              value={values.taxNumber}
-              onChange={(event) => handleFieldChange('taxNumber', normalizeTaxLikeNumber(event.target.value, 10))}
-              error={Boolean(errors.taxNumber)}
-              helperText={errors.taxNumber || '10 haneli maske'}
-            />
-          )}
-          {visibleFields.taxOffice && (
-            <TextField
-              label="Vergi Dairesi"
-              value={values.taxOffice}
-              onChange={(event) => handleFieldChange('taxOffice', event.target.value)}
-              error={Boolean(errors.taxOffice)}
-              helperText={errors.taxOffice}
-            />
-          )}
-          {visibleFields.legalCompanyTitle && (
-            <TextField
-              label="Şirket Ünvanı"
-              value={values.legalCompanyTitle}
-              onChange={(event) => handleFieldChange('legalCompanyTitle', event.target.value)}
-              error={Boolean(errors.legalCompanyTitle)}
-              helperText={errors.legalCompanyTitle}
-            />
-          )}
-        </FormGrid>
-      </PageSection>
+          {formError && <Alert severity="error" sx={{ mb: 2 }}>{formError}</Alert>}
+          <Stack direction="row" spacing={1.5} justifyContent="flex-end">
+            <Button onClick={() => navigate(backPath)} disabled={saving}>Vazgeç</Button>
+            <Button variant="contained" onClick={submit} disabled={saving}>
+              {saving ? 'Gönderiliyor' : 'Kaydet ve iyzico\'ya Gönder'}
+            </Button>
+          </Stack>
+        </>
+      )}
     </PageContainer>
   );
 }
