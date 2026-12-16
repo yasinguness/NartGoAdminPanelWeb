@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  emptyMarks, findLine, historyOf, HISTORY_LIMIT, markLineEnd, markLineStart, marksFrom, markWord, nudge, push, redo, shift,
+  clearFrom, emptyMarks, findLine, historyOf, HISTORY_LIMIT, lineAtClick, markLineEnd, markLineStart, marksFrom, markWord, nudge, push, redo, shift,
   toSaveLines, undo, validate, wordFills, type FinderLine,
 } from '../src/pages/NartMusic/timing/timingModel.ts';
 import {
@@ -36,6 +36,24 @@ golden.cases.forEach((c) => check(`altın t=${c.t}`, () => {
 
 // ── 2) düzenleme ──
 const lines = [{ lineId: 'a', wordCount: 2 }, { lineId: 'b', wordCount: 3 }, { lineId: 'c', wordCount: 1 }];
+
+check('R seçili satırı ve sonrasını sıfırlar, öncekine dokunmaz, tek adımda geri alınır', () => {
+  let m = markLineStart(emptyMarks(lines), 0, 1000);
+  m = markLineEnd(markWord(markLineStart(m, 1, 5000), 1, 0, 5000), 1, 7000);
+  m = markLineStart(m, 2, 9000);
+  const h = push(historyOf(m), clearFrom(m, 1));
+  assert.deepEqual(h.present[0], m[0]);
+  assert.deepEqual(h.present.slice(1), emptyMarks(lines).slice(1));
+  assert.deepEqual(undo(h).present, m);
+});
+
+check('dalga formuna tıklama o andaki satırı seçer; zamansız satır seçiliyken seçim değişmez', () => {
+  const m = markLineStart(markLineStart(emptyMarks(lines), 0, 1000), 1, 5000);
+  assert.equal(lineAtClick(m, 0, 6000), 1);
+  assert.equal(lineAtClick(m, 1, 1200), 0);
+  assert.equal(lineAtClick(m, 1, 200), 1);
+  assert.equal(lineAtClick(m, 2, 1200), 2);
+});
 
 check('Enter akışı önceki satırın bitişini açık bırakır', () => {
   let m = emptyMarks(lines);

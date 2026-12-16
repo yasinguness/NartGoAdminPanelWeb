@@ -129,6 +129,20 @@ export function clearLine(marks: Marks, i: number): LineMark[] {
   return withLine(marks, i, (m) => ({ ...m, start: null, end: null, words: m.words.map(() => ({ s: null, e: null })) }));
 }
 
+/** R: bu satır ve ardından gelenlerin zamanları silinir; önceki satırlar olduğu gibi kalır. */
+export function clearFrom(marks: Marks, from: number): LineMark[] {
+  return marks.map((m, i) => (i < from ? m : clearLine([m], 0)[0]));
+}
+
+/** Dalga formuna tıklanınca seçilecek satır. Seçili satır henüz zamansızsa işaretlenmeyi bekliyordur, seçim değişmez. */
+export function lineAtClick(marks: Marks, selected: number, t: number): number {
+  if (marks[selected]?.start == null) return selected;
+  let found = selected;
+  let best = -1;
+  marks.forEach((m, i) => { if (m.start != null && m.start <= t && m.start >= best) { best = m.start; found = i; } });
+  return found;
+}
+
 export function clearWords(marks: Marks, i: number): LineMark[] {
   return withLine(marks, i, (m) => ({ ...m, words: m.words.map(() => ({ s: null, e: null })) }));
 }
