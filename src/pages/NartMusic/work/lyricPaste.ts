@@ -1,11 +1,21 @@
 import { LAYER_LABEL, type LineInput, type Script } from '../../../services/musicService';
-import { BLANK_LINE, lrcTime, readStampedLyrics } from './lyricTime';
+import { BLANK_LINE, lrcTime, readStampedLyrics, splitLayeredLrc } from './lyricTime';
 
 /** Toplu söz yapıştırma: yazılar ve çeviriler yan yana kutularda, her satır bir dize. */
 export const PASTE_FIELDS = ['latn', 'orig', 'tr', 'pron', 'en'] as const;
 export type PasteField = (typeof PASTE_FIELDS)[number];
 export type PasteTexts = Record<PasteField, string>;
 export const EMPTY_PASTE: PasteTexts = { latn: '', orig: '', tr: '', pron: '', en: '' };
+
+/** Tek dosyadaki yazıları kutularına dağıtır; `base` içindeki öbür kutular korunur. Sıradan metinde null. */
+export function layeredPaste(content: string, base: PasteTexts = EMPTY_PASTE): { texts: PasteTexts; skipped: number } | null {
+  const layered = splitLayeredLrc(content);
+  if (!layered) return null;
+  const { skipped, ...layers } = layered;
+  const texts = { ...base };
+  (Object.keys(layers) as (keyof typeof layers)[]).forEach((k) => { if (layers[k]) texts[k] = layers[k]; });
+  return { texts, skipped };
+}
 
 /** Boş satırlar atlanır; LRC yapıştırılırsa baştaki zaman etiketleri metinden ayrılır. */
 export function pasteLines(text: string): { lines: string[]; stamped: boolean; error?: string } {
