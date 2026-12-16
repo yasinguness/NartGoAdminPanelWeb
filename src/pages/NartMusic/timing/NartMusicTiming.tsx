@@ -24,6 +24,7 @@ import FlagIcon from '@mui/icons-material/OutlinedFlag';
 import EditIcon from '@mui/icons-material/EditOutlined';
 import AddIcon from '@mui/icons-material/Add';
 import MoreIcon from '@mui/icons-material/MoreVert';
+import RestartIcon from '@mui/icons-material/RestartAlt';
 import LinkOffIcon from '@mui/icons-material/LinkOff';
 import { ConfirmDialog } from '../../../components/Actions';
 import { PageContainer, PageHeader } from '../../../components/Page';
@@ -33,7 +34,7 @@ import {
 } from '../../../services/musicService';
 import { fmtDateTime, useMusicCaps } from '../musicUi';
 import {
-  clearLine, clearWords, distributeWordsEvenly, findLine, finderLines, historyOf, lineEnd, markLineEnd, markLineStart,
+  clearFrom, clearLine, clearWords, distributeWordsEvenly, findLine, finderLines, historyOf, lineAtClick, lineEnd, markLineEnd, markLineStart,
   marksFrom, markWord, nudge, push, redo, shift, toSaveLines, undo, validate, wordEnd,
   type History, type LineMark, type Marks, type Target,
 } from './timingModel';
@@ -46,6 +47,8 @@ import { downloadTextFile, exportTimingJson, exportTimingLrc, exportTimingSrt } 
  * WaveSurfer dalga formu + dokunmatik/klavye senkron çubuğu + kelime zamanı dağıtımı + canlı karaoke önizleme + LRC/SRT/JSON dışa aktarım.
  */
 const DRAFT_EVERY_MS = 30_000;
+/** Sıfırlamadan sonra ses, satırın eski başından bu kadar önceye döner. */
+const RESET_LEAD_MS = 2000;
 const draftKey = (recordingId: string, lock: number) => `nartmusic.timing.${recordingId}.${lock}`;
 const saveJson = (marks: Marks, duration?: number | null) => JSON.stringify(toSaveLines(marks, duration));
 
@@ -59,6 +62,8 @@ const SHORTCUTS: [string, string][] = [
   ['Enter', 'Seçili satırın başı, sonra bir sonraki satır'],
   ['K', 'Seçili kelimenin başı, sonra bir sonraki kelime'],
   ['S / E', 'Seçili satırın başı / sonu (ilerlemeden)'],
+  ['R', 'Seçili satırı ve ardından gelenleri sıfırla'],
+  ['Shift+R', 'Yalnız seçili satırı sıfırla'],
   ['Tab / Shift+Tab', 'Sonraki / önceki satır'],
   ['← / →', 'Seçili işareti 100 ms kaydır (Shift ile 1 sn)'],
   ['Ctrl+Z / Ctrl+Y', 'Geri al / yinele (Mac: Cmd)'],
@@ -169,13 +174,22 @@ export default function NartMusicTiming() {
   const nowMs = () => Math.round((wsRef.current?.getCurrentTime() ?? 0) * 1000);
   const seek = (ms: number) => { const ws = wsRef.current; if (ws) ws.setTime(Math.max(0, ms) / 1000); };
 
+  const onWaveClickRef = useRef<(ms: number) => void>(() => undefined);
+  onWaveClickRef.current = (ms) => {
+    if (!marks.length) return;
+    const line = lineAtClick(marks, sel.line, ms);
+    if (line !== sel.line || sel.word != null || sel.edge !== 'start') setSel({ line, word: null, edge: 'start' });
+  };
+
   const loopBoundsRef = useRef<{ active: boolean; start: number | null; end: number | null }>({ active: false, start: null, end: null });
   const activeStart = marks[sel.line]?.start ?? null;
   const activeEnd = lineEnd(marks, sel.line, duration);
   loopBoundsRef.current = { active: loopLine, start: activeStart, end: activeEnd };
 
+  // Dalga formunun kutusu zamanlama gelince çizilir; ses adresi önce gelirse beklenir.
+  const studioOpen = hasLyrics && !!timing;
   useEffect(() => {
-    if (!audioUrl || !waveRef.current) return undefined;
+    if (!audioUrl || !studioOpen || !waveRef.current) return undefined;
     const regions = RegionsPlugin.create();
     const ws = WaveSurfer.create({
       container: waveRef.current, url: audioUrl, height: 128, minPxPerSec: 80, autoScroll: true, autoCenter: true, dragToSeek: true,
@@ -193,11 +207,12 @@ export default function NartMusicTiming() {
         ws.setTime(lb.start / 1000);
       }
     });
+    ws.on('click', (x) => onWaveClickRef.current(Math.round(x * ws.getDuration() * 1000)));
     ws.on('play', () => setPlaying(true));
     ws.on('pause', () => setPlaying(false));
     return () => { ws.destroy(); wsRef.current = null; regionsRef.current = null; setReady(false); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [audioUrl, clock]);
+  }, [audioUrl, studioOpen, clock]);
 
   useEffect(() => { if (ready) wsRef.current?.zoom(zoom); }, [zoom, ready]);
   useEffect(() => { wsRef.current?.setPlaybackRate(rate, true); }, [rate, ready]);
@@ -243,8 +258,11 @@ export default function NartMusicTiming() {
     };
     const onClicked = (r: Region, e: MouseEvent) => {
       const [kind, a, b] = r.id.split(':');
-      if (kind === 'word') { e.stopPropagation(); setSel({ line: Number(a), word: Number(b), edge: 'start' }); }
-      else if (kind === 'line') setSel({ line: Number(a), word: null, edge: 'start' });
+      // Satır bölgesine tıklama dalga formunun kendi tıklamasıdır: ses oraya gider, satırı onWaveClickRef seçer.
+      if (kind !== 'word') return;
+      e.stopPropagation();
+      seek(r.start * 1000);
+      setSel({ line: Number(a), word: Number(b), edge: 'start' });
     };
     const offU = regions.on('region-updated', onUpdated);
     const offC = regions.on('region-clicked', onClicked);
@@ -289,18 +307,46 @@ export default function NartMusicTiming() {
     apply((m) => distributeWordsEvenly(m, safeLine, timing.lines[safeLine].words, duration));
   }, [canEdit, timing, safeLine, duration, apply]);
 
+  const actionReset = useCallback((onlyLine: boolean) => {
+    if (!canEdit || !nLines) return;
+    const last = onlyLine ? safeLine + 1 : nLines;
+    const count = marks.slice(safeLine, last).filter((m) => m.start != null).length;
+    if (!count) return;
+    const from = marks[safeLine].start;
+    apply((m) => (onlyLine ? clearLine(m, safeLine) : clearFrom(m, safeLine)));
+    setSel({ line: safeLine, word: null, edge: 'start' });
+    setLoopLine(false);
+    // Satırı yeniden işaretlemeye yetişilsin diye ses biraz öncesine döner.
+    if (from != null) seek(from - RESET_LEAD_MS);
+    enqueueSnackbar(
+      onlyLine || safeLine === nLines - 1 ? `${safeLine + 1}. satırın zamanı sıfırlandı. Geri almak için Ctrl+Z (Mac: Cmd+Z).`
+        : `${safeLine + 1}. satırdan sona ${count} satırın zamanı sıfırlandı. Geri almak için Ctrl+Z (Mac: Cmd+Z).`,
+      { variant: 'info' },
+    );
+  }, [canEdit, nLines, safeLine, marks, apply, enqueueSnackbar]);
+
   // ── klavye ──
+  // Fareyle basılan düğme odağı üstünde tutar; kısayollar yine çalışsın diye klavye odağından ayırt edilir.
+  const pointerFocusRef = useRef(false);
   const keyRef = useRef<(e: KeyboardEvent) => void>(() => undefined);
   keyRef.current = (e: KeyboardEvent) => {
     const el = e.target as HTMLElement;
     if (editLyrics || refreshLyrics || pendingLyricTarget !== undefined || pendingDeleteLine !== null
-        || el.closest('input, textarea, [contenteditable="true"], [role="dialog"], [role="slider"]')) return;
+        || el.closest('input:not([type="checkbox"]):not([type="range"]), textarea, [contenteditable="true"], [role="dialog"], [role="menu"], [role="listbox"]')) return;
     const mod = e.metaKey || e.ctrlKey;
     const key = e.key.toLowerCase();
     if (mod && key === 'z') { e.preventDefault(); setHistory((h) => (e.shiftKey ? redo(h) : undo(h))); return; }
     if (mod && key === 'y') { e.preventDefault(); setHistory(redo); return; }
     if (mod || e.altKey) return;
-    if (!nLines || !ready || e.repeat || el.closest('button, a, [role="button"]')) return;
+    const arrow = e.key === 'ArrowLeft' || e.key === 'ArrowRight';
+    if (!nLines || !ready || (e.repeat && !arrow)) return;
+    if (el.closest('button, a, input, [role="button"], [role="combobox"]')) {
+      if (!pointerFocusRef.current) return;
+      if (![' ', 'Tab', 'Enter'].includes(e.key) && !arrow && !['s', 'e', 'k', 'r'].includes(key)) return;
+      // Tuş düğmeyi yeniden çalıştırmasın.
+      e.stopPropagation();
+      el.blur();
+    }
     switch (e.key) {
       case ' ': e.preventDefault(); wsRef.current?.playPause(); return;
       case 'Tab': {
@@ -317,7 +363,9 @@ export default function NartMusicTiming() {
         e.preventDefault();
         const delta = (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 1000 : 100);
         const target = { ...sel, line: safeLine };
-        apply((m) => nudge(m, target, delta), `nudge:${safeLine}:${target.word ?? target.edge}`);
+        // Otomatik bitişin kendi işareti yok; ilk kaydırmada görünen yerinden sabitlenir.
+        const autoEnd = target.word == null && target.edge === 'end' && marks[safeLine].end == null ? lineEnd(marks, safeLine, duration) : null;
+        apply((m) => (autoEnd != null ? markLineEnd(m, safeLine, autoEnd + delta) : nudge(m, target, delta)), `nudge:${safeLine}:${target.word ?? target.edge}`);
         return;
       }
       default: break;
@@ -326,11 +374,21 @@ export default function NartMusicTiming() {
     if (key === 's') { e.preventDefault(); actionLineStartHold(); }
     else if (key === 'e') { e.preventDefault(); actionLineEndHold(); }
     else if (key === 'k') { e.preventDefault(); actionWordAdvance(); }
+    else if (key === 'r') { e.preventDefault(); actionReset(e.shiftKey); }
   };
   useEffect(() => {
     const h = (e: KeyboardEvent) => keyRef.current(e);
-    window.addEventListener('keydown', h);
-    return () => window.removeEventListener('keydown', h);
+    const onPointer = () => { pointerFocusRef.current = true; };
+    // Kullanıcı sekmeyle gerçekten düğmeler arasında gezerse (kısayol devralmadıysa) klavye odağı sayılır.
+    const onTab = (e: KeyboardEvent) => { if (e.key === 'Tab' && !e.defaultPrevented) pointerFocusRef.current = false; };
+    window.addEventListener('keydown', h, true);
+    window.addEventListener('keydown', onTab);
+    window.addEventListener('pointerdown', onPointer, true);
+    return () => {
+      window.removeEventListener('keydown', h, true);
+      window.removeEventListener('keydown', onTab);
+      window.removeEventListener('pointerdown', onPointer, true);
+    };
   }, []);
 
   // ── sunucu ──
@@ -771,8 +829,8 @@ export default function NartMusicTiming() {
           {/* Aktif Satır Odak & Dokunmatik Canlı Senkron Çubuğu */}
           {canEdit && activeTimedLine ? (
             <Paper variant="outlined" sx={{ p: 2, borderColor: 'primary.light' }}>
-              <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems={{ md: 'center' }} justifyContent="space-between">
-                <Box sx={{ minWidth: 0, flex: 1 }}>
+              <Stack spacing={1.5}>
+                <Box sx={{ minWidth: 0 }}>
                   <Typography variant="caption" color="text.secondary">
                     Seçili satır #{safeLine + 1}{sel.word != null ? ` · Kelime #${sel.word + 1}: "${activeTimedLine.words[sel.word] ?? ''}"` : ''}
                   </Typography>
@@ -804,6 +862,14 @@ export default function NartMusicTiming() {
                       </Button>
                     </span>
                   </Tooltip>
+                  <Tooltip title="Seçili satırın ve ardından gelen satırların zamanını siler. Yalnız bu satır için Shift+R">
+                    <span>
+                      <Button variant="outlined" color="warning" size="small" startIcon={<RestartIcon />}
+                        disabled={!marks.slice(safeLine).some((m) => m.start != null)} onClick={() => actionReset(false)}>
+                        Buradan Sıfırla (R)
+                      </Button>
+                    </span>
+                  </Tooltip>
                 </Stack>
               </Stack>
             </Paper>
@@ -821,8 +887,9 @@ export default function NartMusicTiming() {
               busy={saveLinesMut.isPending}
               onSelect={(t) => {
                 setSel(t);
-                const s = t.word != null ? marks[t.line].words[t.word].s : marks[t.line].start;
-                if (s != null && !playing) seek(s);
+                const s = t.word != null ? marks[t.line].words[t.word].s
+                  : t.edge === 'end' ? lineEnd(marks, t.line, duration) : marks[t.line].start;
+                if (s != null) seek(s);
               }}
               onClear={(i, wordsOnly) => apply((m) => (wordsOnly ? clearWords(m, i) : clearLine(m, i)))}
               onEditLine={handleEditLine}
@@ -967,6 +1034,15 @@ const toLineInputs = (v: LyricVersion): LineInput[] => v.lines.map((l) => ({
   en: l.en?.text ?? null,
 }));
 
+/** Satırı yalnız listenin içinde görünür yapar; scrollIntoView sayfayı da kaydırıp dalga formunu yerinden oynatıyordu. */
+function revealRow(panel: HTMLElement | null, row: HTMLElement | null, behavior: ScrollBehavior = 'auto') {
+  if (!panel || !row) return;
+  const p = panel.getBoundingClientRect();
+  const r = row.getBoundingClientRect();
+  const by = r.top < p.top ? r.top - p.top : r.bottom > p.bottom ? r.bottom - p.bottom : 0;
+  if (by) panel.scrollBy({ top: by, behavior });
+}
+
 function LinesPanel({
   marks, timing, version, duration, sel, activePlaybackLine, canEdit, busy,
   onSelect, onClear, onEditLine, onInsertLine, onDeleteLine,
@@ -979,15 +1055,16 @@ function LinesPanel({
   onInsertLine: (afterIndex: number, patch: { text: string; section: string }) => void;
   onDeleteLine: (i: number) => void;
 }) {
+  const panelRef = useRef<HTMLDivElement | null>(null);
   const selRef = useRef<HTMLDivElement | null>(null);
   const playRef = useRef<HTMLDivElement | null>(null);
   const [editing, setEditing] = useState<{ index: number; text: string; other: string; pron: string; section: string } | null>(null);
   const [insertingAfter, setInsertingAfter] = useState<{ after: number; text: string; section: string } | null>(null);
   const [rowMenu, setRowMenu] = useState<{ index: number; anchor: HTMLElement } | null>(null);
 
-  useEffect(() => { selRef.current?.scrollIntoView({ block: 'nearest' }); }, [sel.line]);
+  useEffect(() => { revealRow(panelRef.current, selRef.current); }, [sel.line]);
   useEffect(() => {
-    if (activePlaybackLine != null) playRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    if (activePlaybackLine != null) revealRow(panelRef.current, playRef.current, 'smooth');
   }, [activePlaybackLine]);
   useEffect(() => {
     if (!busy) { setEditing(null); setInsertingAfter(null); }
@@ -1036,7 +1113,7 @@ function LinesPanel({
   );
 
   return (
-    <Paper variant="outlined" sx={{ maxHeight: '62vh', overflow: 'auto' }}>
+    <Paper ref={panelRef} variant="outlined" sx={{ maxHeight: '62vh', overflow: 'auto' }}>
       {timing.lines.length === 0 && !insertingAfter ? (
         <Box sx={{ p: 3, textAlign: 'center' }}>
           <Typography color="text.secondary" sx={{ mb: 1.5 }}>Bu söz sürümünde henüz satır yok.</Typography>
