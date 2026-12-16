@@ -30,8 +30,10 @@ const guessFormat = (name: string): ImportFormat | null => {
   return null;
 };
 
-export default function ImportDialog({ workId, version, onClose, onApplied }: {
+export default function ImportDialog({ workId, version, onClose, onApplied, onLayered }: {
   workId: string; version: LyricVersion; onClose: () => void; onApplied: () => void;
+  /** Tek dosyada birden çok yazı varsa içerik yapıştırma kutularına devredilir. */
+  onLayered: (content: string) => void;
 }) {
   const { enqueueSnackbar } = useSnackbar();
   const [format, setFormat] = useState<ImportFormat>('lrc');
@@ -121,9 +123,8 @@ export default function ImportDialog({ workId, version, onClose, onApplied }: {
             onChange={(e) => changed(() => setContent(e.target.value))} InputProps={{ sx: { fontFamily: 'monospace', fontSize: 13 } }} />
 
           {layered ? (
-            <Alert severity="warning">
-              Bu dosyada aynı zamanda birden çok yazı var (örneğin Latin, Kiril ve Türkçe). Bu pencereyi kapatıp sözleri yapıştırdığınız
-              kutulardaki LRC Dosyası Seç ile açın; yazılar kendiliğinden ayrılır.
+            <Alert severity="info" action={<Button color="inherit" onClick={() => { onClose(); onLayered(content); }}>Kutulara Ayır</Button>}>
+              Bu dosyada birden çok yazı var (örneğin Latin, Kiril ve Türkçe). Kutulara ayırıp kontrol edin, sonra kaydedin.
             </Alert>
           ) : layer ? (
             <Alert severity="info">

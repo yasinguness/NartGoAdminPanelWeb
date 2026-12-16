@@ -29,7 +29,7 @@ import { fmtDateTime, recordingLabel, useMusicCaps } from '../musicUi';
 import { downloadTextFile, exportLyricsCsv } from '../timing/subtitleExport';
 import ImportDialog from './ImportDialog';
 import { linkedMessage, linkRecordingLyrics, linkToBareRecordings, saveLineTimes, withoutLyrics } from './lyricLink';
-import { checkPaste, EMPTY_PASTE, hasPaste, PASTE_FIELDS, pasteBaseScript, pasteLines, pasteTimes, pasteToLines, type PasteTexts } from './lyricPaste';
+import { checkPaste, EMPTY_PASTE, hasPaste, layeredPaste, PASTE_FIELDS, pasteBaseScript, pasteLines, pasteTimes, pasteToLines, type PasteTexts } from './lyricPaste';
 import LyricsPasteFields from './LyricsPasteFields';
 
 /**
@@ -70,6 +70,8 @@ export default function LyricsTab({ work }: { work: Work }) {
   const [renameOpen, setRenameOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [editorDirty, setEditorDirty] = useState(false);
+  // Aktarma penceresinden gelen çok yazılı LRC; boş sözde kutulara, dolu sözde Sözleri Yapıştır penceresine gider.
+  const [layeredText, setLayeredText] = useState<string | null>(null);
 
   const { data: versions = [], isLoading } = useQuery({
     queryKey: ['music', 'lyric-versions', work.id],
@@ -170,14 +172,14 @@ export default function LyricsTab({ work }: { work: Work }) {
       {version && !empty ? <BareRecordingsAlert work={work} version={version} disabled={editorDirty} onLinked={linked} /> : null}
 
       {empty ? (canEdit ? (
-        <FirstLyrics key={version?.id ?? 'new'} work={work} version={version ?? null} importing={startImport.isPending}
+        <FirstLyrics key={`${version?.id ?? 'new'}:${layeredText ? 'dosya' : ''}`} layeredText={layeredText} work={work} version={version ?? null} importing={startImport.isPending}
           onDirty={setEditorDirty} onImport={() => startImport.mutate()}
-          onSaved={(v) => { setEditorDirty(false); setSelected(v.id); linked(); refresh(v); }} />
+          onSaved={(v) => { setLayeredText(null); setEditorDirty(false); setSelected(v.id); linked(); refresh(v); }} />
       ) : <Alert severity="info">Bu şarkının sözü henüz girilmedi.</Alert>) : null}
 
       {version && !empty ? (
         <VersionEditor key={`${version.id}:${version.updatedAt}:${version.usedByRecordings.join()}`} work={work} version={version}
-          tools={versionTools} onDirty={setEditorDirty} onSaved={refresh} onLinked={linked} />
+          tools={versionTools} layeredText={layeredText} onLayeredUsed={() => setLayeredText(null)} onDirty={setEditorDirty} onSaved={refresh} onLinked={linked} />
       ) : null}
 
       {newOpen ? (
@@ -210,7 +212,7 @@ export default function LyricsTab({ work }: { work: Work }) {
       />
 
       {importOpen && version ? (
-        <ImportDialog workId={work.id} version={version} onClose={() => setImportOpen(false)} onApplied={() => {
+        <ImportDialog workId={work.id} version={version} onClose={() => setImportOpen(false)} onLayered={setLayeredText} onApplied={() => {
           qc.invalidateQueries({ queryKey: ['music', 'lyric-version', version.id] });
           qc.invalidateQueries({ queryKey: ['music', 'recordings', work.id] });
           qc.invalidateQueries({ queryKey: ['music', 'timing'] });
@@ -221,11 +223,11 @@ export default function LyricsTab({ work }: { work: Work }) {
   );
 }
 
-export function VersionEditor({ work, version, onSaved, studio, initialLineId, onDirty, recordingId, tools, onLinked }: {
+export function VersionEditor({ work, version, onSaved, studio, initialLineId, onDirty, recordingId, tools, onLinked, layeredText, onLayeredUsed }: {
   work: Work; version: LyricVersion; onSaved: (v: LyricVersion) => void;
   studio?: boolean; recordingId?: string; initialLineId?: string; onDirty?: (dirty: boolean) => void;
   /** Gelişmiş bölümünde gösterilen sürüm işlemleri. */
-  tools?: ReactNode; onLinked?: () => void;
+  tools?: ReactNode; onLinked?: () => void; layeredText?: string | null; onLayeredUsed?: () => void;
 }) {
   const { enqueueSnackbar } = useSnackbar();
   const { canEdit } = useMusicCaps();
@@ -239,6 +241,13 @@ export function VersionEditor({ work, version, onSaved, studio, initialLineId, o
   const visible = FIELDS.filter((f) => shown.includes(f)).sort((a, b) => (a === baseField ? -1 : b === baseField ? 1 : 0));
   const [studioImport, setStudioImport] = useState(false);
   const [pasteOpen, setPasteOpen] = useState(false);
+  const [pasteSeed, setPasteSeed] = useState<string | null>(null);
+  const openLayered = (content: string) => { setPasteSeed(content); setPasteOpen(true); };
+  useEffect(() => {
+    if (!layeredText) return;
+    openLayered(layeredText);
+    onLayeredUsed?.();
+  }, [layeredText, onLayeredUsed]);
   const [advanced, setAdvanced] = useState(false);
   const [exportAnchor, setExportAnchor] = useState<HTMLElement | null>(null);
   const original = useMemo(() => JSON.stringify(toRows(version.lines).map(({ key: _k, ...r }) => r)), [version.lines]);
@@ -794,18 +803,19 @@ export function VersionEditor({ work, version, onSaved, studio, initialLineId, o
       {canEdit && rows.length > 0 && <Typography variant="caption" color="text.secondary">
         Ses çalarken Enter veya Ctrl+↓ geçerli zamanı işaretler. Metin alanı dışında Boşluk sesi duraklatır. Ses dururken Enter ile aynı sütunda sonraki satıra geçin. Son satırda Enter yeni dize açar. Shift+Enter metin içinde alt satıra geçer.
       </Typography>}
-      {studioImport && <ImportDialog workId={work.id} version={version} onClose={() => setStudioImport(false)}
+      {studioImport && <ImportDialog workId={work.id} version={version} onClose={() => setStudioImport(false)} onLayered={openLayered}
         onApplied={async () => {
           try { onSaved(await musicService.lyricVersion(version.id)); }
           catch (err) { enqueueSnackbar(musicError(err), { variant: 'error' }); }
         }} />}
       {!studio && <RecordingsUsing version={version} disabled={dirty || !canEdit} onLinked={onLinked} />}
       {pasteOpen ? (
-        <PasteDialog existing={rows.length} onClose={() => setPasteOpen(false)}
+        <PasteDialog existing={rows.length} layeredText={pasteSeed} onClose={() => { setPasteOpen(false); setPasteSeed(null); }}
           onPaste={(t) => {
             if (!pasteAll(t)) return;
             setShown((cur) => FIELDS.filter((f) => cur.includes(f) || t[f].trim()));
             setPasteOpen(false);
+            setPasteSeed(null);
           }} />
       ) : null}
     </Stack>
@@ -836,14 +846,15 @@ function BareRecordingsAlert({ work, version, disabled, onLinked }: {
 }
 
 /** Söz yokken doğrudan yapıştırma: sürüm kendiliğinden açılır, söz ses kaydına bağlanır. */
-function FirstLyrics({ work, version, importing, onDirty, onImport, onSaved }: {
+function FirstLyrics({ work, version, importing, layeredText, onDirty, onImport, onSaved }: {
   work: Work; version: LyricVersion | null; importing: boolean; onDirty: (dirty: boolean) => void; onImport: () => void;
-  onSaved: (v: LyricVersion) => void;
+  onSaved: (v: LyricVersion) => void; layeredText: string | null;
 }) {
   const { enqueueSnackbar } = useSnackbar();
+  const [initial] = useState(() => (layeredText ? layeredPaste(layeredText) : null));
   const qc = useQueryClient();
   const { data: recordings = [] } = useQuery({ queryKey: ['music', 'recordings', work.id], queryFn: () => musicService.recordings(work.id) });
-  const [texts, setTexts] = useState<PasteTexts>(EMPTY_PASTE);
+  const [texts, setTexts] = useState<PasteTexts>(initial?.texts ?? EMPTY_PASTE);
   const { data: settings } = useQuery({ queryKey: ['music', 'settings'], queryFn: musicService.settings, staleTime: 60_000 });
   const created = useRef<LyricVersion | null>(version);
   const dirty = hasPaste(texts);
@@ -892,7 +903,7 @@ function FirstLyrics({ work, version, importing, onDirty, onImport, onSaved }: {
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
         Her satıra bir dize. Kutular satır satır eşlenir, boş satırlar atlanır. Söz, şarkının ses kaydına kendiliğinden bağlanır.
       </Typography>
-      <LyricsPasteFields value={texts} onChange={setTexts} disabled={save.isPending || importing}
+      <LyricsPasteFields value={texts} onChange={setTexts} disabled={save.isPending || importing} initialSplit={initial}
         stampNote={recordings.length ? 'LRC zamanları ses kaydına satır satır yazılacak.' : 'Bu şarkının sesi yok; yalnız söz alınır, zamanlar kaydedilmez.'} />
       <Stack direction="row" spacing={1} sx={{ mt: 2 }} flexWrap="wrap" useFlexGap>
         <Button variant="contained" disabled={!dirty || !!checkPaste(texts).error || save.isPending || importing} onClick={() => save.mutate()}>
@@ -972,8 +983,9 @@ function RecordingsUsing({ version, disabled, onLinked }: { version: LyricVersio
   );
 }
 
-function PasteDialog({ existing, onClose, onPaste }: { existing: number; onClose: () => void; onPaste: (t: PasteTexts) => void }) {
-  const [texts, setTexts] = useState<PasteTexts>(EMPTY_PASTE);
+function PasteDialog({ existing, layeredText, onClose, onPaste }: { existing: number; layeredText: string | null; onClose: () => void; onPaste: (t: PasteTexts) => void }) {
+  const [initial] = useState(() => (layeredText ? layeredPaste(layeredText) : null));
+  const [texts, setTexts] = useState<PasteTexts>(initial?.texts ?? EMPTY_PASTE);
   const dirty = hasPaste(texts);
   return (
     <Dialog open onClose={dirty ? undefined : onClose} maxWidth="md" fullWidth>
@@ -982,7 +994,7 @@ function PasteDialog({ existing, onClose, onPaste }: { existing: number; onClose
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
           Her satıra bir dize. Doldurduğunuz kutular mevcut {existing} satıra baştan sırayla yazılır; boş kutuların yazısı değişmez.
         </Typography>
-        <LyricsPasteFields value={texts} onChange={setTexts} existing={existing} minRows={10} />
+        <LyricsPasteFields value={texts} onChange={setTexts} existing={existing} minRows={10} initialSplit={initial} />
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>Vazgeç</Button>
