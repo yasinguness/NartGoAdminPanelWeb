@@ -5,6 +5,7 @@ import {
   Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, Table, TableBody, TableCell, TableHead,
   TableRow, TextField, Typography,
 } from '@mui/material';
+import { splitLayeredLrc } from './lyricTime';
 import UploadIcon from '@mui/icons-material/UploadFile';
 import { recordingLabel } from '../musicUi';
 import {
@@ -46,6 +47,9 @@ export default function ImportDialog({ workId, version, onClose, onApplied }: {
 
   const { data: recordings = [] } = useQuery({ queryKey: ['music', 'recordings', workId], queryFn: () => musicService.recordings(workId) });
   const using = recordings.filter((r) => r.lyricVersionId === version.id);
+
+  // Tek dosyada birden çok yazı: sunucu aynı zamanlı satırları ayrı dize sayar, bu yüzden yapıştırma kutularına yönlendirilir.
+  const layered = format === 'lrc' && !!splitLayeredLrc(content);
 
   const input = () => ({ format, content, lyricVersionId: version.id, recordingId: layer ? null : recordingId || null });
   const dry = useMutation({
@@ -116,7 +120,12 @@ export default function ImportDialog({ workId, version, onClose, onApplied }: {
           <TextField multiline minRows={8} maxRows={16} label="İçerik" value={content} helperText={FORMAT_HINT[format]}
             onChange={(e) => changed(() => setContent(e.target.value))} InputProps={{ sx: { fontFamily: 'monospace', fontSize: 13 } }} />
 
-          {layer ? (
+          {layered ? (
+            <Alert severity="warning">
+              Bu dosyada aynı zamanda birden çok yazı var (örneğin Latin, Kiril ve Türkçe). Bu pencereyi kapatıp sözleri yapıştırdığınız
+              kutulardaki LRC Dosyası Seç ile açın; yazılar kendiliğinden ayrılır.
+            </Alert>
+          ) : layer ? (
             <Alert severity="info">
               {SCRIPT_LABEL[layer]} metni, LRC zaman sırasına göre mevcut {version.lines.length} dizeyle eşleşir.
               Aktarırken bu sütundaki metin güncellenir. Diğer yazılar ve kayıt zamanları korunur.
@@ -167,7 +176,7 @@ export default function ImportDialog({ workId, version, onClose, onApplied }: {
       </DialogContent>
       <DialogActions>
         <Button disabled={apply.isPending} onClick={onClose}>Vazgeç</Button>
-        <Button disabled={!content.trim() || dry.isPending || apply.isPending} onClick={() => dry.mutate()}>Önizle</Button>
+        <Button disabled={layered || !content.trim() || dry.isPending || apply.isPending} onClick={() => dry.mutate()}>Önizle</Button>
         <Button variant="contained" disabled={!preview || dry.isPending || apply.isPending || (!layer && !preview.createsLines && !preview.appliesTiming)} onClick={() => apply.mutate()}>Aktar</Button>
       </DialogActions>
     </Dialog>
