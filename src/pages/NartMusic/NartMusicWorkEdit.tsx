@@ -181,6 +181,9 @@ function WorkReadinessBar({ work, activeTab, onSelectTab, onOpenTiming }: {
 
   const defaultVersion = versions.find((v) => v.workDefault) ?? versions[0];
   const hasLyrics = !!defaultVersion && defaultVersion.lines > 0;
+  // Söz girilmiş ama hiçbir ses kaydına bağlanmamışsa dinleyici sözü görmez; adım tamam sayılmaz.
+  const originals = recordings.filter((r) => r.kind === 'original');
+  const lyricsLoose = hasLyrics && originals.length > 0 && !originals.some((r) => r.lyricVersionId);
   const readyAudioCount = recordings.filter((r) => r.originalStatus === 'ready').length;
   const publishedRecs = recordings.filter((r) => r.status === 'published').length;
   const live = publishedRecs > 0 || !!work.lyricsPublishedAt;
@@ -191,8 +194,8 @@ function WorkReadinessBar({ work, activeTab, onSelectTab, onOpenTiming }: {
       key: 'sozler',
       num: 1,
       label: 'Söz',
-      detail: hasLyrics ? `${defaultVersion.lines} satır` : 'Söz girilmedi',
-      state: hasLyrics ? 'done' : 'todo',
+      detail: lyricsLoose ? 'Ses kaydına bağlı değil' : hasLyrics ? `${defaultVersion.lines} satır` : 'Söz girilmedi',
+      state: hasLyrics && !lyricsLoose ? 'done' : 'todo',
       onClick: () => onSelectTab('sozler'),
       tip: 'Sözleri yapıştırın: Latin, Kiril ya da ikisi',
     },

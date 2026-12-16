@@ -11,7 +11,7 @@ import {
   toSaveLines, undo, validate, wordFills, type FinderLine,
 } from '../src/pages/NartMusic/timing/timingModel.ts';
 import {
-  buildTimes, lrcTime, needsTimingSync, parseTime, readStampedLyrics,
+  buildTimes, lrcTime, needsTimingSync, parseTime, readStampedLyrics, splitLayeredLrc,
 } from '../src/pages/NartMusic/work/lyricTime.ts';
 import type { Timing } from '../src/services/musicService.ts';
 
@@ -162,6 +162,19 @@ check('readStampedLyrics düz LRC başlıkları atlar, çoklu etiketi ayırır v
     { ms: 20000, text: 'Nakarat' },
   ]);
   assert.throws(() => readStampedLyrics('[00:10.00]<00:10.50>Kelime'), /LRC \/ TTML \/ CSV Aktar/);
+});
+
+check('splitLayeredLrc aynı zamanlı satırları Latin, Kiril ve Türkçe sütunlarına ayırır, hizayı korur', () => {
+  assert.equal(splitLayeredLrc('Düz satır\nİkinci'), null);
+  assert.equal(splitLayeredLrc('[00:01.00]Bir\n[00:02.00]İki'), null);
+  const split = splitLayeredLrc([
+    '[ti:Şarkı]', '[00:12.00]Duneyka', '[00:12.00]Дунейкӏэ', '[00:12.00]Dünyada',
+    '[00:24.00][00:40.00]Wored', '[00:24.00][00:40.00]Уэрэд', '[00:40.00]Şarkı',
+  ].join('\n'));
+  assert.deepEqual(split, {
+    latn: '[00:12.00] Duneyka\n[00:24.00] Wored\n[00:40.00] Wored', orig: 'Дунейкӏэ\nУэрэд\nУэрэд',
+    tr: 'Dünyada\n-\nŞarkı', en: '', skipped: 0,
+  });
 });
 
 const sampleTiming: Timing = {

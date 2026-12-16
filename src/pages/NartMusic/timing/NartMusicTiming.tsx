@@ -1015,7 +1015,7 @@ function LinesPanel({
     onInsertLine(insertingAfter.after, insertingAfter);
   };
 
-  const renderInsertBox = (after: number) => (
+  const renderInsertBox = () => (
     <Box onClick={(e) => e.stopPropagation()} sx={{ px: 2, py: 1.5, bgcolor: 'action.hover', borderBottom: 1, borderColor: 'divider' }}>
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ sm: 'center' }}>
         <TextField select size="small" value={insertingAfter!.section}
@@ -1048,7 +1048,7 @@ function LinesPanel({
         </Box>
       ) : null}
 
-      {insertingAfter?.after === -1 ? renderInsertBox(-1) : null}
+      {insertingAfter?.after === -1 ? renderInsertBox() : null}
 
       {timing.lines.map((l, i) => {
         const m = marks[i];
@@ -1154,7 +1154,7 @@ function LinesPanel({
                 </>
               )}
             </Box>
-            {insertingAfter?.after === i ? renderInsertBox(i) : null}
+            {insertingAfter?.after === i ? renderInsertBox() : null}
           </Box>
         );
       })}

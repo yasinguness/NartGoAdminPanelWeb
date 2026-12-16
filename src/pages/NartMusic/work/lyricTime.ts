@@ -28,6 +28,36 @@ export function readStampedLyrics(input: string) {
   return result.sort((a, b) => a.ms - b.ms);
 }
 
+/** Bir yazıda karşılığı olmayan satırın yerini tutar; kaydedilirken o yazı boş kalır. */
+export const BLANK_LINE = '-';
+export interface LayeredLyrics { latn: string; orig: string; tr: string; en: string; skipped: number }
+const CYRILLIC = /[\u0400-\u04FF]/;
+
+/**
+ * Tek LRC'de birden çok yazı: aynı zamanı paylaşan satırlar bir dizedir. Kiril harfli satır Kiril'e; Latin harfliler
+ * sırayla Latin, Türkçe çeviri ve İngilizce çeviriye gider. Aynı zamanda tek satır varsa (sıradan LRC) null döner.
+ * Zaman etiketi ana sütunda kalır, böylece kaydedilirken kullanılabilir.
+ */
+export function splitLayeredLrc(input: string): LayeredLyrics | null {
+  let timed: ReturnType<typeof readStampedLyrics>;
+  try { timed = readStampedLyrics(input); } catch { return null; }
+  if (!timed) return null;
+  const groups = new Map<number, string[]>();
+  for (const l of timed) groups.set(l.ms, [...(groups.get(l.ms) ?? []), l.text]);
+  if (groups.size === timed.length) return null;
+  let skipped = 0;
+  const rows = [...groups].map(([ms, texts]) => {
+    const cyrl = texts.filter((t) => CYRILLIC.test(t));
+    const latin = texts.filter((t) => !CYRILLIC.test(t));
+    skipped += Math.max(0, cyrl.length - 1) + Math.max(0, latin.length - 3);
+    return { ms, orig: cyrl[0], latn: latin[0], tr: latin[1], en: latin[2] };
+  });
+  const main = rows.some((r) => r.latn) ? 'latn' : 'orig';
+  const column = (k: 'latn' | 'orig' | 'tr' | 'en') => (rows.some((r) => r[k])
+    ? rows.map((r) => `${k === main ? `${lrcTime(r.ms)} ` : ''}${r[k] ?? BLANK_LINE}`).join('\n') : '');
+  return { latn: column('latn'), orig: column('orig'), tr: column('tr'), en: column('en'), skipped };
+}
+
 interface TimeRow { key: string; id?: string; latn: string; orig: string }
 
 /** Kayıtlı zamanlaması olan satırların sırası, metni ya da zamanı değiştiyse zamanlama da birlikte kaydedilmeli. */
