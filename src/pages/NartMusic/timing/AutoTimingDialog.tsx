@@ -1,12 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import {
   Alert, Box, Button, Checkbox, Chip, Collapse, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, IconButton, LinearProgress,
-  Link, Paper, Stack, Switch, Tab, Tabs, TextField, Tooltip, Typography,
+  Link, Stack, Switch, Tab, Tabs, TextField, Tooltip, Typography,
 } from '@mui/material';
 import BackIcon from '@mui/icons-material/ArrowBack';
-import CheckIcon from '@mui/icons-material/CheckCircle';
 import CloseIcon from '@mui/icons-material/Close';
 import CopyIcon from '@mui/icons-material/ContentCopyOutlined';
 import DownloadIcon from '@mui/icons-material/DownloadOutlined';
@@ -20,6 +19,7 @@ import {
   type AutoRow, type AutoSegment, type FinalRow, type PlacedHow, type PlacedRow,
 } from './autoTiming';
 import { autoAnswerKey } from './autoTimingStore';
+import { MethodCard, Step, useAudioDownload } from './DialogParts';
 import { findDiffs, type LyricEdit } from './lyricDiff';
 import LyricDiffPanel, { type Decisions } from './LyricDiffPanel';
 import { useClock, type createClock } from './TimingPreview';
@@ -76,12 +76,11 @@ export default function AutoTimingDialog({
   const [step, setStep] = useState<'prepare' | 'review'>(() => (chat && method === 'chat' ? 'review' : 'prepare'));
   const [tab, setTab] = useState<'lines' | 'diffs'>('lines');
   const [onlyOpen, setOnlyOpen] = useState(false);
-  const [downloaded, setDownloaded] = useState(false);
   const [chatError, setChatError] = useState('');
   const [job, setJob] = useState<AutoTimingJob | null>(() => readJob(recordingId));
   const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
   const [showPrompt, setShowPrompt] = useState(false);
-  const [downloading, setDownloading] = useState(false);
+  const { download, downloading, downloaded } = useAudioDownload(audioUrl, fileName);
   const [decisions, setDecisions] = useState<Decisions>({});
   const [kept, setKept] = useState<string[]>(() => readKept(recordingId));
   const [ownLabel, setOwnLabel] = useState(`${versionLabel} (bu kayıt)`.slice(0, 120));
@@ -141,21 +140,6 @@ export default function AutoTimingDialog({
       localStorage.setItem(copiedKey(recordingId), prompt);
       enqueueSnackbar('Metin kopyalandı. ChatGPT\'de ses dosyasıyla birlikte gönderin.', { variant: 'success' });
     } catch { enqueueSnackbar('Metin kopyalanamadı; tarayıcı panoya izin vermiyor.', { variant: 'error' }); }
-  };
-  const download = async () => {
-    setDownloading(true);
-    try {
-      const res = await fetch(audioUrl!);
-      if (!res.ok) throw new Error();
-      const blob = await res.blob();
-      const ext = /mpeg|mp3/.test(blob.type) ? 'mp3' : /wav/.test(blob.type) ? 'wav' : /flac/.test(blob.type) ? 'flac' : /ogg/.test(blob.type) ? 'ogg' : 'm4a';
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `${fileName}.${ext}`;
-      a.click();
-      setDownloaded(true);
-      window.setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
-    } catch { enqueueSnackbar('Ses indirilemedi. Sayfayı yenileyip yeniden deneyin.', { variant: 'error' }); } finally { setDownloading(false); }
   };
   const changeAnswer = (text: string) => {
     setAnswer(text);
@@ -372,37 +356,6 @@ export default function AutoTimingDialog({
         </DialogActions>
       ) : null}
     </Dialog>
-  );
-}
-
-function MethodCard({ selected, onSelect, title, note, text }: { selected: boolean; onSelect: () => void; title: string; note: string; text: string }) {
-  return (
-    <Paper variant="outlined" component="button" type="button" role="radio" aria-checked={selected} onClick={onSelect}
-      sx={{
-        p: 2, textAlign: 'left', cursor: 'pointer', font: 'inherit', color: 'inherit', bgcolor: selected ? 'action.selected' : 'background.paper',
-        borderColor: selected ? 'primary.main' : 'divider', boxShadow: (t) => (selected ? `inset 0 0 0 1px ${t.palette.primary.main}` : 'none'),
-        '&:focus-visible': { outline: 2, outlineColor: 'primary.main', outlineOffset: 2 },
-      }}>
-      <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1}>
-        <Typography fontWeight={700}>{title}</Typography>
-        <Typography variant="caption" color="text.secondary">{note}</Typography>
-      </Stack>
-      <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{text}</Typography>
-    </Paper>
-  );
-}
-
-function Step({ n, title, done, children }: { n: number; title: string; done?: boolean; children: ReactNode }) {
-  return (
-    <Stack direction="row" spacing={1.5}>
-      {done ? <CheckIcon color="success" aria-label="Tamam" sx={{ fontSize: 28 }} /> : (
-        <Box sx={{ width: 28, height: 28, flexShrink: 0, borderRadius: '50%', border: 1, borderColor: 'divider', display: 'grid', placeItems: 'center', fontSize: 14, fontWeight: 700 }}>{n}</Box>
-      )}
-      <Box sx={{ flex: 1, minWidth: 0 }}>
-        <Typography fontWeight={600} sx={{ lineHeight: '28px', mb: 0.75 }}>{title}</Typography>
-        {children}
-      </Box>
-    </Stack>
   );
 }
 

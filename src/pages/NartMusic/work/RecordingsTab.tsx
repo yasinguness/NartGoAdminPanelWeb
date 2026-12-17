@@ -178,8 +178,8 @@ function RecordingCard({ r, all, onEdit }: { r: Recording; all: Recording[]; onE
             <Button size="small" color="error" variant="outlined" onClick={() => retry.mutate()}>Yeniden Dönüştür</Button>
           ) : null}
           {canTime && canEdit && r.lyricVersionId && timing && timing.sync === 'none' ? (
-            <Button size="small" variant="contained" startIcon={<AutoFixIcon />} component={RouterLink} to={`/music/recordings/${r.id}/timing?otomatik=1`}>
-              Otomatik Zamanla
+            <Button size="small" variant="contained" startIcon={timing.lines.length ? <AutoFixIcon /> : <AddIcon />} component={RouterLink} to={`/music/recordings/${r.id}/timing?otomatik=1`}>
+              {timing.lines.length ? 'Otomatik Zamanla' : 'Söz Ekle'}
             </Button>
           ) : null}
           {canTime ? (

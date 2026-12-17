@@ -3,15 +3,16 @@ import { Alert, Box, Button, Stack, TextField } from '@mui/material';
 import UploadIcon from '@mui/icons-material/UploadFile';
 import { LAYER_LABEL } from '../../../services/musicService';
 import LyricAuditPanel from './LyricAuditPanel';
+import { isLyricAnswer, parseLyricAnswer } from './lyricAnswer';
 import {
-  auditPaste, canConvert, checkPaste, fillFromCyrillic, fixPasteAlphabet, layeredPaste, pasteLines, swapLatinTurkish, type PasteField, type PasteTexts,
+  auditPaste, canConvert, checkPaste, fillFromCyrillic, fixPasteAlphabet, hasPaste, layeredPaste, pasteLines, swapLatinTurkish, type PasteField, type PasteTexts,
 } from './lyricPaste';
 
 const MAIN: PasteField[] = ['latn', 'orig', 'tr'];
 const EXTRA: PasteField[] = ['pron', 'en'];
 
 /** Latin, Kiril ve çeviri kutuları yan yana; satır sayıları anında karşılaştırılır. */
-export default function LyricsPasteFields({ value, onChange, existing = 0, disabled, minRows = 8, stampNote, initialSplit, ethnosCode, dialectCode }: {
+export default function LyricsPasteFields({ value, onChange, existing = 0, disabled, minRows = 8, stampNote, initialSplit, ethnosCode, dialectCode, boxesOnly }: {
   value: PasteTexts; onChange: (v: PasteTexts) => void; existing?: number; disabled?: boolean; minRows?: number;
   /** Metinde LRC zamanı varsa ne olacağını söyleyen cümle. */
   stampNote?: string;
@@ -19,11 +20,14 @@ export default function LyricsPasteFields({ value, onChange, existing = 0, disab
   ethnosCode?: string; dialectCode?: string | null;
   /** Kutular dosyadan ayrılmış içerikle açılıyorsa ayırma bilgisi. */
   initialSplit?: { skipped: number } | null;
+  /** Kutular dolu açılıyor; tek metinden ayırma alanı gösterilmez. */
+  boxesOnly?: boolean;
 }) {
   const [more, setMore] = useState(() => EXTRA.some((f) => value[f].trim()));
   const [split, setSplit] = useState<{ skipped: number } | null>(initialSplit ?? null);
   const [quick, setQuick] = useState('');
   const [full, setFull] = useState(false);
+  const [answerError, setAnswerError] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
   // Aynı zamanı paylaşan satırlar varsa (tek dosyada Latin, Kiril, Türkçe) metin kendi kutularına dağıtılır.
   const put = (f: PasteField, text: string) => {
@@ -36,6 +40,16 @@ export default function LyricsPasteFields({ value, onChange, existing = 0, disab
   // Tek alan: çok yazılı LRC kutulara ayrılır; tek yazılı metin harfine göre ilk boş kutuya gider, dolu kutu ezilmez.
   const distribute = (text: string) => {
     if (!text.trim()) return;
+    // ChatGPT'nin "Söz Ekle" yanıtı burada da kutulara ayrılır.
+    if (isLyricAnswer(text)) {
+      try {
+        if (hasPaste(value)) { setQuick(text); setFull(true); return; }
+        onChange(parseLyricAnswer(text).texts);
+        setQuick('');
+        setAnswerError('');
+      } catch (e) { setQuick(text); setAnswerError((e as Error).message); }
+      return;
+    }
     const targets: PasteField[] = /[\u0400-\u04FF]/.test(text) ? ['orig'] : ['latn', 'tr'];
     const target = layeredPaste(text) ? 'latn' : targets.find((f) => !value[f].trim());
     if (!target) { setQuick(text); setFull(true); return; }
@@ -63,14 +77,16 @@ export default function LyricsPasteFields({ value, onChange, existing = 0, disab
 
   return (
     <Stack spacing={1.5}>
-      <TextField multiline minRows={2} maxRows={4} fullWidth disabled={disabled} value={quick} error={full}
-        label="LRC'yi ya da sözü buraya yapıştırın"
-        placeholder="Latin, Kiril ve Türkçe tek metinde olabilir; aşağıdaki kutulara kendiliğinden ayrılır."
-        helperText={full ? 'Aşağıdaki kutu dolu. Önce onu boşaltın ya da metni doğrudan istediğiniz kutuya yapıştırın.' : undefined}
-        InputLabelProps={{ shrink: true }}
-        onPaste={(e) => { e.preventDefault(); distribute(e.clipboardData.getData('text/plain')); }}
-        onChange={(e) => { setFull(false); if (e.target.value.includes('\n')) distribute(e.target.value); else setQuick(e.target.value); }}
-        inputProps={{ spellCheck: false, autoCorrect: 'off', autoCapitalize: 'off' }} />
+      {boxesOnly ? null : (
+        <TextField multiline minRows={2} maxRows={4} fullWidth disabled={disabled} value={quick} error={full || !!answerError}
+          label="LRC'yi ya da sözü buraya yapıştırın"
+          placeholder="Latin, Kiril ve Türkçe tek metinde olabilir; aşağıdaki kutulara kendiliğinden ayrılır."
+          helperText={full ? 'Aşağıdaki kutu dolu. Önce onu boşaltın ya da metni doğrudan istediğiniz kutuya yapıştırın.' : answerError || undefined}
+          InputLabelProps={{ shrink: true }}
+          onPaste={(e) => { e.preventDefault(); distribute(e.clipboardData.getData('text/plain')); }}
+          onChange={(e) => { setFull(false); setAnswerError(''); if (e.target.value.includes('\n')) distribute(e.target.value); else setQuick(e.target.value); }}
+          inputProps={{ spellCheck: false, autoCorrect: 'off', autoCapitalize: 'off' }} />
+      )}
       <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr', md: 'repeat(3, minmax(0, 1fr))' } }}>
         {fields.map((f) => {
           const count = pasteLines(value[f]).lines.length;
