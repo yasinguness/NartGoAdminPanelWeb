@@ -218,7 +218,7 @@ export const nartgoNavSections: NavSection[] = [
             { text: 'Onay Bekleyenler', icon: <MusicApprovalsIcon />, path: '/music/approvals' },
             { text: 'Topluluk Katkıları', icon: <MusicContributionsIcon />, path: '/music/contributions' },
             { text: 'Kategoriler', icon: <MusicGenresIcon />, path: '/music/genres' },
-            { text: 'Koleksiyonlar', icon: <MusicCollectionsIcon />, path: '/music/collections' },
+            { text: 'Listeler', icon: <MusicCollectionsIcon />, path: '/music/collections' },
             { text: 'Kapalı Deneme', icon: <MusicAccessIcon />, path: '/music/access' },
             { text: 'Hak Kontrolü', icon: <MusicRightsIcon />, path: '/music/rights' },
         ],

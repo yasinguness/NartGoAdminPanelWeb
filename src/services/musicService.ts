@@ -216,7 +216,7 @@ const CODE_TEXT: Record<string, string> = {
   MUSIC_AI_OFF: 'OpenAI anahtarı sunucuya eklenmemiş (MUSIC_OPENAI_API_KEY)',
   MUSIC_AI_FAILED: 'OpenAI isteği tamamlanmadı',
   MUSIC_IMPORT_PARSE: 'Dosya okunamadı',
-  MUSIC_COLLECTION_HAS_CHILDREN: 'Önce alt koleksiyonları silin ya da taşıyın',
+  MUSIC_COLLECTION_HAS_CHILDREN: 'Önce altındaki listeleri silin ya da taşıyın',
   MUSIC_FAVORITES_FULL: 'Kitaplık dolu',
 };
 

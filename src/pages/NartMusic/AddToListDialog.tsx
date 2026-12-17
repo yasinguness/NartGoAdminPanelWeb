@@ -17,7 +17,7 @@ export default function AddToListDialog({ workIds, onClose, onDone }: { workIds:
   const [name, setName] = useState('');
   const genres = useQuery({ queryKey: ['music', 'genres'], queryFn: musicService.genres });
   const collections = useQuery({ queryKey: ['music', 'collections'], queryFn: musicService.collections });
-  const lists = (collections.data ?? []).filter((c) => c.parentId && c.selection === 'manual');
+  const lists = (collections.data ?? []).filter((c) => (c.parentId || !c.ethnosCode) && c.selection === 'manual');
 
   const create = useMutation({
     mutationFn: () => musicService.createGenre({ nameTr: name.trim() }),
@@ -71,7 +71,7 @@ export default function AddToListDialog({ workIds, onClose, onDone }: { workIds:
           <Button type="submit" disabled={!name.trim() || create.isPending}>Oluştur</Button>
         </Stack>
         {lists.length > 0 ? (
-          <List subheader={<ListSubheader>Koleksiyonlar (Elle Seçilen)</ListSubheader>}>
+          <List subheader={<ListSubheader>Listeler (Elle Seçilen)</ListSubheader>}>
             {lists.map((c) => item({ kind: 'collection', id: c.id, name: c.nameTr }, `${c.itemCount} şarkı`))}
           </List>
         ) : null}

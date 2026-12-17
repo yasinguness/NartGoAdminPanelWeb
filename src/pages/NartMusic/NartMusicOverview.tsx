@@ -137,7 +137,7 @@ export default function NartMusicOverview() {
     <PageContainer>
       <PageHeader
         title="NartMusic Stüdyo & Yönetim"
-        subtitle="Şarkılar, çok katmanlı sözler, karaoke zamanlama, koleksiyonlar ve hak kontrolü."
+        subtitle="Şarkılar, çok katmanlı sözler, karaoke zamanlama, listeler ve hak kontrolü."
         actions={(
           <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
             {canEdit ? (
@@ -179,7 +179,7 @@ export default function NartMusicOverview() {
         />
         <Chip
           icon={<AccountTreeIcon />}
-          label="Koleksiyonlar (Keşfet)"
+          label="Listeler (Keşfet)"
           variant="outlined"
           clickable
           onClick={() => navigate('/music/collections')}
