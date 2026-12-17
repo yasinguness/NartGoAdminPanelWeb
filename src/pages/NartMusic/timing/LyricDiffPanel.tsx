@@ -27,17 +27,13 @@ export default function LyricDiffPanel({ rows, diffs, decisions, onDecide, kept,
 
   return (
     <Box>
-      <Stack direction="row" alignItems="center" justifyContent="space-between">
-        <Typography variant="subtitle2">Söz Farkları{shown.length ? ` (${shown.length})` : ''}</Typography>
-        {hidden ? <Button size="small" onClick={() => setShowKept((v) => !v)}>{showKept ? 'Bırakılanları Gizle' : `Bırakılanları Göster (${hidden})`}</Button> : null}
-      </Stack>
-      {shown.length ? (
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-          İşaretli kelimeler yazılandan farklı duyuldu. Model yanlış da duyabilir; dinleyip karar verin. Küçük ünlü farkları listelenmez.
+      <Stack direction="row" alignItems="flex-start" justifyContent="space-between" spacing={2} sx={{ mb: 1.5 }}>
+        <Typography variant="body2" color="text.secondary">
+          {shown.length ? 'İşaretli kelimeler yazılandan farklı duyuldu. Model yanlış da duyabilir; dinleyip karar verin. Küçük ünlü farkları listelenmez.'
+            : hidden ? 'Bakılmayı bekleyen fark yok.' : 'Yazılı sözden belirgin biçimde farklı duyulan dize yok.'}
         </Typography>
-      ) : (
-        <Typography variant="body2" color="text.secondary">{hidden ? 'Bakılmayı bekleyen fark yok.' : 'Yazılı sözden belirgin biçimde farklı duyulan dize yok.'}</Typography>
-      )}
+        {hidden ? <Button size="small" sx={{ flexShrink: 0 }} onClick={() => setShowKept((v) => !v)}>{showKept ? 'Bırakılanları Gizle' : `Bırakılanları Göster (${hidden})`}</Button> : null}
+      </Stack>
       <Stack spacing={1}>
         {shown.map((d) => {
           const row = rows[d.rows[0]];
@@ -50,7 +46,7 @@ export default function LyricDiffPanel({ rows, diffs, decisions, onDecide, kept,
             setEditing(null);
           };
           return (
-            <Box key={d.key} sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 1.25, opacity: isKept ? 0.6 : 1 }}>
+            <Box key={d.key} sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 2, opacity: isKept ? 0.6 : 1 }}>
               <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap alignItems="center">
                 <Typography variant="caption" color="text.secondary">
                   {d.rows.map((r) => r + 1).join(', ')}. satır{d.rows.length > 1 ? 'lar' : ''}
@@ -60,26 +56,35 @@ export default function LyricDiffPanel({ rows, diffs, decisions, onDecide, kept,
                 ) : null}
                 {decision ? <Chip size="small" color="success" label={decision.target === 'base' ? 'Sözde Düzeltilecek' : 'Özel Sürüme Yazılacak'} /> : null}
               </Stack>
-              <Typography variant="body2" sx={{ mt: 0.5 }}>
-                Yazılı: {row.text.trim().split(/\s+/).map((w, i) => (
-                  <span key={i}>{i ? ' ' : ''}{d.words.includes(i) ? <Box component="mark" sx={{ bgcolor: 'warning.light', color: 'common.black', px: 0.25, borderRadius: 0.5 }}>{w}</Box> : w}</span>
-                ))}
-              </Typography>
-              {row.orig && row.orig !== row.text ? <Typography variant="body2" color="text.secondary">{row.orig}</Typography> : null}
-              <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap alignItems="center" sx={{ mt: 0.5 }}>
-                <Typography variant="body2">Duyulan:</Typography>
-                {d.heard.map((h) => (
-                  <Button key={h.start} size="small" startIcon={<PlayIcon />} color={h.differs ? 'warning' : 'inherit'} sx={{ textTransform: 'none', textAlign: 'left' }}
-                    onClick={() => onListen(h.start)}>{fmtMs(h.start)} {h.heard}</Button>
-                ))}
-              </Stack>
+              <Box sx={{ display: 'grid', gridTemplateColumns: '72px 1fr', columnGap: 1, rowGap: 0.5, alignItems: 'baseline', mt: 0.75 }}>
+                <Typography variant="body2" color="text.secondary">Yazılı</Typography>
+                <Box>
+                  <Typography variant="body1">
+                    {row.text.trim().split(/\s+/).map((w, i) => (
+                      <span key={i}>{i ? ' ' : ''}{d.words.includes(i) ? <Box component="mark" sx={{ bgcolor: 'warning.light', color: 'common.black', px: 0.25, borderRadius: 0.5 }}>{w}</Box> : w}</span>
+                    ))}
+                  </Typography>
+                  {row.orig && row.orig !== row.text ? <Typography variant="body2" color="text.secondary">{row.orig}</Typography> : null}
+                </Box>
+                <Typography variant="body2" color="text.secondary">Duyulan</Typography>
+                <Box>
+                  {[...new Set(d.heard.map((h) => h.heard))].map((text) => (
+                    <Stack key={text} direction="row" flexWrap="wrap" useFlexGap alignItems="center" columnGap={1}>
+                      <Typography variant="body1">{text}</Typography>
+                      {d.heard.filter((h) => h.heard === text).map((h) => (
+                        <Button key={h.start} size="small" startIcon={<PlayIcon />} aria-label={`${fmtMs(h.start)} anını dinle`} onClick={() => onListen(h.start)}>{fmtMs(h.start)}</Button>
+                      ))}
+                    </Stack>
+                  ))}
+                </Box>
+              </Box>
               {decision ? (
                 <Typography variant="body2" sx={{ mt: 0.5 }}>Yeni: {[decision.latn, decision.orig].filter(Boolean).join(' / ')}</Typography>
               ) : null}
               {editing === d.key ? (
                 <EditForm row={row} start={decision ?? null} lines={d.rows.length} otherRecordings={otherRecordings} onCancel={() => setEditing(null)} onDone={decide} />
               ) : (
-                <Stack direction="row" spacing={1} sx={{ mt: 0.5 }}>
+                <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
                   {isKept ? <Button size="small" onClick={() => onKeep(kept.filter((k) => k !== d.key))}>Yeniden Değerlendir</Button> : (
                     <>
                       <Button size="small" variant="outlined" onClick={() => setEditing(d.key)}>Düzelt</Button>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link as RouterLink, useParams } from 'react-router-dom';
+import { Link as RouterLink, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import WaveSurfer from 'wavesurfer.js';
@@ -41,6 +41,7 @@ import {
 import { VersionEditor } from '../work/LyricsTab';
 import AutoTimingDialog from './AutoTimingDialog';
 import { applyFinal, type FinalRow } from './autoTiming';
+import { autoAnswerKey } from './autoTimingStore';
 import { editLines, type LyricEdit } from './lyricDiff';
 import TimingPreview, { createClock, useClock, type PreviewLine } from './TimingPreview';
 import { downloadTextFile, exportTimingJson, exportTimingLrc, exportTimingSrt } from './subtitleExport';
@@ -126,7 +127,10 @@ export default function NartMusicTiming() {
   const [pendingLyricTarget, setPendingLyricTarget] = useState<string | null | undefined>(undefined);
   const [pendingDeleteLine, setPendingDeleteLine] = useState<number | null>(null);
   const [showShift, setShowShift] = useState(false);
-  const [autoOpen, setAutoOpen] = useState(false);
+  // Kayıt listesindeki "Otomatik Zamanla" bu sayfayı ?otomatik=1 ile açar.
+  const [params, setParams] = useSearchParams();
+  const [autoOpen, setAutoOpen] = useState(() => params.has('otomatik'));
+  useEffect(() => { if (params.has('otomatik')) setParams({}, { replace: true }); }, [params, setParams]);
   const [autoSaving, setAutoSaving] = useState(false);
   /** Tekrar satırları söze eklendikten sonra, yeni satır kimlikleri gelince yazılacak zamanlar. */
   const pendingAuto = useRef<{ ids: string[]; rows: FinalRow[] } | null>(null);
@@ -640,6 +644,8 @@ export default function NartMusicTiming() {
       if (baseSaved) { pendingAuto.current = null; await reloadLyrics(true); }
       return;
     } finally { setAutoSaving(false); }
+    // Söz değiştiyse eski yanıtın satır numaraları tutmaz; değişmediyse de iş bitmiştir.
+    localStorage.removeItem(autoAnswerKey(id));
     setAutoOpen(false);
     setSel({ line: 0, word: null, edge: 'start' });
     const text = own ? 'Bu kayda özel söz sürümü oluşturuldu.' : fixesBase ? 'Söz düzeltildi.' : '';
@@ -822,11 +828,13 @@ export default function NartMusicTiming() {
                     onClick={() => { wsRef.current?.pause(); setLyricsDirty(false); setEditLyrics(version ?? null); }}>
                     Toplu Düzenle / İçe Aktar
                   </Button>
-                  <Button size="small" variant="outlined" startIcon={<AutoFixIcon />}
-                    disabled={!version || !marks.length || save.isPending || previewed.isPending || !!draft}
-                    onClick={() => { wsRef.current?.pause(); setAutoOpen(true); }}>
-                    Otomatik Zamanla
-                  </Button>
+                  {timedCount ? (
+                    <Button size="small" variant="outlined" startIcon={<AutoFixIcon />}
+                      disabled={!version || !marks.length || save.isPending || previewed.isPending || !!draft}
+                      onClick={() => { wsRef.current?.pause(); setAutoOpen(true); }}>
+                      Otomatik Zamanla
+                    </Button>
+                  ) : null}
                   <Button size="small" color="error" startIcon={<LinkOffIcon />}
                     disabled={linkLyrics.isPending || save.isPending || previewed.isPending}
                     onClick={() => requestSwitchLyrics(null)}>
@@ -860,6 +868,21 @@ export default function NartMusicTiming() {
           ) : null}
           {timing.warnings.map((w) => <Alert key={w} severity="warning">{w}</Alert>)}
           {audioError ? <Alert severity="error">{musicError(audioError, 'Ses açılamadı')}</Alert> : null}
+
+          {canEdit && marks.length > 0 && timedCount === 0 && !draft ? (
+            <Paper variant="outlined" sx={{ p: 2.5 }}>
+              <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems={{ md: 'center' }} justifyContent="space-between">
+                <Box>
+                  <Typography variant="h6" fontWeight={700}>Bu şarkı henüz zamanlanmadı</Typography>
+                  <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                    Yapay zekâ satırların zamanını bulsun, siz kontrol edin. Elle yapmak isterseniz şarkıyı çalıp her satırın başında Enter'a basın.
+                  </Typography>
+                </Box>
+                <Button variant="contained" size="large" startIcon={<AutoFixIcon />} sx={{ flexShrink: 0 }} disabled={!version || save.isPending}
+                  onClick={() => { wsRef.current?.pause(); setAutoOpen(true); }}>Otomatik Zamanla</Button>
+              </Stack>
+            </Paper>
+          ) : null}
 
           {/* Dalga Formu & Transport */}
           <Paper variant="outlined" sx={{ p: 1.5 }}>
@@ -1062,13 +1085,13 @@ export default function NartMusicTiming() {
         <DialogContent>{refreshFailed ? 'Zamanlama yenilenemedi.' : 'Zamanlama güncelleniyor…'}</DialogContent>
         {refreshFailed && <DialogActions><Button onClick={() => void reloadLyrics()}>Tekrar dene</Button></DialogActions>}
       </Dialog>
-      {autoOpen && timing && version ? (
+      {autoOpen && canEdit && !draft && version && timing?.lines.length && loadedLock != null ? (
         <AutoTimingDialog
           recordingId={id} timing={timing} marks={marks} durationMs={duration} audioUrl={audioUrl} fileName={baseFile} saving={autoSaving}
           otherRecordings={version.usedByRecordings.filter((r) => r !== id).length}
           onListen={(ms) => { seek(ms); void wsRef.current?.play(); }}
           onStop={() => wsRef.current?.pause()}
-          versionLabel={version.label} dirty={dirty}
+          versionLabel={version.label} dirty={dirty} clock={clock} playing={playing} onToggle={() => void wsRef.current?.playPause()}
           onApply={(rows, edits, label) => void applyAuto(rows, edits, label)} onClose={() => { wsRef.current?.pause(); setAutoOpen(false); }}
         />
       ) : null}
