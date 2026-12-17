@@ -8,7 +8,8 @@ import {
 import SearchIcon from '@mui/icons-material/Search';
 import AddIcon from '@mui/icons-material/Add';
 import { errorText } from '../../services/heritageReviewService';
-import { CONFIDENCE_LABEL, countryLabel, heritageVillageService, type VillageList, type VillageView } from '../../services/heritageVillageService';
+import { countryLabel } from '../../data/heritagePlaces';
+import { CONFIDENCE_LABEL, heritageVillageService, type VillageList, type VillageView } from '../../services/heritageVillageService';
 import VillageEditor, { CONTRIBUTIONS_TAB } from './VillageEditor';
 
 const PAGE = 50;
@@ -62,7 +63,7 @@ export default function HeritageVillages() {
         <Button variant="contained" startIcon={<AddIcon />} onClick={() => setEditing({ id: 'new', tab: 0 })}>Yeni köy ekle</Button>
       </Stack>
       <Typography color="text.secondary" sx={{ mb: 2, maxWidth: 860 }}>
-        Haritada eksik köyü buradan ekleyin; konumu Google ya da OpenStreetMap'ten bulabilir, Kosova gibi Türkiye dışındaki köyleri de girebilirsiniz.
+        Haritada eksik köyü buradan ekleyin; konumu Google ya da OpenStreetMap'ten bulabilir, Abhazya, Adıgey ya da Kosova gibi Türkiye dışındaki köyleri de girebilirsiniz.
         Bir köyü açıp adını, konumunu, Çerkesçe adlarını ve sülalelerini düzenleyebilirsiniz.
       </Typography>
       <HeritagePendingCard />
@@ -126,6 +127,7 @@ export default function HeritageVillages() {
                 <TableCell>{countryLabel(v.country_code)}</TableCell>
                 <TableCell>
                   <Chip size="small" variant="outlined" label={CONFIDENCE_LABEL[v.confidence] ?? v.confidence} color={v.confidence === 'admin_verified' || v.confidence === 'community_verified' ? 'success' : 'default'} />
+                  {v.location_precision === 'APPROXIMATE' && v.confidence === 'admin_verified' && <Chip size="small" color="warning" variant="outlined" sx={{ ml: 0.5 }} label="Yaklaşık Konum" />}
                   {v.location_precision === 'HISTORICAL' && <Chip size="small" sx={{ ml: 0.5 }} label="Tarihî" />}
                   {v.location_precision === 'DISTRICT' && <Chip size="small" color="info" variant="outlined" sx={{ ml: 0.5 }} label="İlçe Düzeyi" />}
                 </TableCell>

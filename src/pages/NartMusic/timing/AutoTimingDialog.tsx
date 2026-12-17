@@ -1,0 +1,455 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useSnackbar } from 'notistack';
+import {
+  Alert, Box, Button, Checkbox, Chip, Collapse, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, IconButton, LinearProgress,
+  Link, Paper, Stack, Switch, Tab, Tabs, TextField, Tooltip, Typography,
+} from '@mui/material';
+import BackIcon from '@mui/icons-material/ArrowBack';
+import CheckIcon from '@mui/icons-material/CheckCircle';
+import CloseIcon from '@mui/icons-material/Close';
+import CopyIcon from '@mui/icons-material/ContentCopyOutlined';
+import DownloadIcon from '@mui/icons-material/DownloadOutlined';
+import InfoIcon from '@mui/icons-material/InfoOutlined';
+import PauseIcon from '@mui/icons-material/Pause';
+import PlayIcon from '@mui/icons-material/PlayArrow';
+import { fmtMs, musicError, musicService, type AutoTimingJob, type Timing } from '../../../services/musicService';
+import type { Marks } from './timingModel';
+import {
+  chatPrompt, compareWith, finalRows, hasWordTimes, parseAnswer, placeSegments,
+  type AutoRow, type AutoSegment, type FinalRow, type PlacedHow, type PlacedRow,
+} from './autoTiming';
+import { autoAnswerKey } from './autoTimingStore';
+import { findDiffs, type LyricEdit } from './lyricDiff';
+import LyricDiffPanel, { type Decisions } from './LyricDiffPanel';
+import { useClock, type createClock } from './TimingPreview';
+
+type Method = 'chat' | 'api';
+const HOW: Record<PlacedHow, { label: string; color: 'success' | 'info' | 'warning' | 'default'; hint: string }> = {
+  heard: { label: 'Duyuldu', color: 'success', hint: 'Satır kayıtta duyuldu' },
+  repeat: { label: 'Tekrar', color: 'info', hint: 'Sözde yazılı olandan fazla söylenmiş; seçili kalırsa söze satır olarak eklenir' },
+  shifted: { label: 'Kaydırıldı', color: 'warning', hint: 'Duyulmadı; eski zamanı yanındaki satırlara göre kaydırıldı' },
+  empty: { label: 'Boş', color: 'default', hint: 'Duyulmadı, zaman yazılmaz' },
+};
+
+interface Props {
+  recordingId: string; timing: Timing; marks: Marks; durationMs: number | null; audioUrl?: string; fileName: string;
+  /** Aynı sözü kullanan başka kayıt sayısı. */
+  otherRecordings: number; saving: boolean;
+  versionLabel: string;
+  /** Stüdyoda kaydedilmemiş zaman var. */
+  dirty: boolean;
+  clock: ReturnType<typeof createClock>; playing: boolean; onToggle: () => void;
+  onListen: (ms: number) => void; onStop: () => void;
+  /** `rows` null: zamanlara dokunulmaz, yalnız söz kaydedilir. */
+  onApply: (rows: FinalRow[] | null, edits: LyricEdit[], ownLabel: string) => void;
+  onClose: () => void;
+}
+
+const jobKey = (id: string) => `nartmusic.autotiming.job.${id}`;
+const copiedKey = (id: string) => `nartmusic.autotiming.copied.${id}`;
+const keptKey = (id: string) => `nartmusic.autotiming.kept.${id}`;
+const readKept = (id: string): string[] => {
+  try { return JSON.parse(localStorage.getItem(keptKey(id)) ?? '[]') as string[]; } catch { return []; }
+};
+const readJob = (id: string): AutoTimingJob | null => {
+  try { return JSON.parse(localStorage.getItem(jobKey(id)) ?? 'null') as AutoTimingJob | null; } catch { return null; }
+};
+/** Pencere kapansa da yapıştırılan yanıt durur; okunamıyorsa yok sayılır. */
+const readAnswerSegments = (id: string, lines: number): AutoSegment[] | null => {
+  const saved = localStorage.getItem(autoAnswerKey(id));
+  if (!saved) return null;
+  try { return parseAnswer(saved, lines); } catch { return null; }
+};
+
+/**
+ * Otomatik Zamanla, iki adım: Hazırlık (ChatGPT ile elle ya da sunucudaki OpenAI anahtarıyla) ve Kontrol.
+ * İki yöntemin sonucu ayrı tutulur, karşılaştırılabilir.
+ */
+export default function AutoTimingDialog({
+  recordingId, timing, marks, durationMs, audioUrl, fileName, otherRecordings, saving, versionLabel, dirty, clock, playing, onToggle, onListen, onStop, onApply, onClose,
+}: Props) {
+  const { enqueueSnackbar } = useSnackbar();
+  const [method, setMethod] = useState<Method>(() => (readJob(recordingId) ? 'api' : 'chat'));
+  const [answer, setAnswer] = useState(() => localStorage.getItem(autoAnswerKey(recordingId)) ?? '');
+  const [chat, setChat] = useState<AutoSegment[] | null>(() => readAnswerSegments(recordingId, timing.lines.length));
+  const [step, setStep] = useState<'prepare' | 'review'>(() => (chat && method === 'chat' ? 'review' : 'prepare'));
+  const [tab, setTab] = useState<'lines' | 'diffs'>('lines');
+  const [onlyOpen, setOnlyOpen] = useState(false);
+  const [downloaded, setDownloaded] = useState(false);
+  const [chatError, setChatError] = useState('');
+  const [job, setJob] = useState<AutoTimingJob | null>(() => readJob(recordingId));
+  const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
+  const [showPrompt, setShowPrompt] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [decisions, setDecisions] = useState<Decisions>({});
+  const [kept, setKept] = useState<string[]>(() => readKept(recordingId));
+  const [ownLabel, setOwnLabel] = useState(`${versionLabel} (bu kayıt)`.slice(0, 120));
+
+  const rows = useMemo<AutoRow[]>(() => timing.lines.map((l, i) => ({
+    text: l.text, latn: l.latn, orig: l.orig, pron: l.pron, prior: marks[i]?.start ?? null,
+  })), [timing, marks]);
+  const prompt = useMemo(() => chatPrompt(rows), [rows]);
+  const lineIds = useMemo(() => timing.lines.map((l) => l.lineId), [timing]);
+
+  const status = useQuery({
+    queryKey: ['music', 'auto-timing', recordingId], queryFn: () => musicService.autoTimingStatus(recordingId), staleTime: 60_000, retry: false,
+  });
+  const saveJob = (next: AutoTimingJob | null) => {
+    setJob(next);
+    if (next) localStorage.setItem(jobKey(recordingId), JSON.stringify(next)); else localStorage.removeItem(jobKey(recordingId));
+  };
+  const start = useMutation({
+    mutationFn: () => musicService.startAutoTiming(recordingId),
+    onSuccess: (next) => { setSkipped(new Set()); saveJob(next); },
+  });
+  const result = useQuery({
+    queryKey: ['music', 'auto-timing', recordingId, job?.jobId],
+    queryFn: () => musicService.autoTimingResult(recordingId, job!.jobId),
+    enabled: !!job, retry: 2, staleTime: Infinity, refetchOnWindowFocus: false,
+    refetchInterval: (q) => (q.state.data?.status === 'running' && q.state.status !== 'error' ? 4000 : false),
+  });
+  // İş başladıktan sonra söz değiştiyse satır numaraları başka dizeleri gösterir.
+  const jobStale = !!job && JSON.stringify(job.lineIds) !== JSON.stringify(lineIds);
+  const running = start.isPending || (!!job && !jobStale && (result.isLoading || result.data?.status === 'running'));
+
+  const segments = useMemo(
+    () => (method === 'chat' ? chat : !jobStale && result.data?.status === 'done' ? result.data.segments ?? [] : null),
+    [method, chat, jobStale, result.data],
+  );
+  const placement = useMemo(() => (segments ? placeSegments(rows, segments, durationMs) : null), [segments, rows, durationMs]);
+  const match = useMemo(() => (placement ? compareWith(marks, placement.rows) : null), [placement, marks]);
+  const diffs = useMemo(() => (placement ? findDiffs(rows, placement.rows) : []), [placement, rows]);
+  const edits = diffs.flatMap((d): LyricEdit[] => (decisions[d.key] ? [{ ...decisions[d.key], rows: d.rows }] : []));
+  const own = edits.some((e) => e.target === 'own');
+  const keep = (next: string[]) => { setKept(next); localStorage.setItem(keptKey(recordingId), JSON.stringify(next)); };
+  const key = (p: PlacedRow) => `${method}:${p.row}:${p.start}`;
+  const final = placement ? finalRows(placement.rows, (p) => !skipped.has(key(p))) : [];
+  const needsLook = (p: PlacedRow) => {
+    const old = p.how === 'repeat' ? null : marks[p.row]?.start;
+    return p.how !== 'heard' || p.conf < 3 || (old != null && Math.abs(p.start! - old) > 500);
+  };
+  const open = placement?.rows.filter(needsLook).length ?? 0;
+  const openDiffs = diffs.filter((d) => !kept.includes(d.key) && !decisions[d.key]).length;
+  const count = (how: PlacedHow) => placement?.rows.filter((p) => p.how === how).length ?? 0;
+  const added = final.filter((r) => r.repeat).length;
+  const timed = final.filter((r) => r.start != null).length;
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(prompt);
+      localStorage.setItem(copiedKey(recordingId), prompt);
+      enqueueSnackbar('Metin kopyalandı. ChatGPT\'de ses dosyasıyla birlikte gönderin.', { variant: 'success' });
+    } catch { enqueueSnackbar('Metin kopyalanamadı; tarayıcı panoya izin vermiyor.', { variant: 'error' }); }
+  };
+  const download = async () => {
+    setDownloading(true);
+    try {
+      const res = await fetch(audioUrl!);
+      if (!res.ok) throw new Error();
+      const blob = await res.blob();
+      const ext = /mpeg|mp3/.test(blob.type) ? 'mp3' : /wav/.test(blob.type) ? 'wav' : /flac/.test(blob.type) ? 'flac' : /ogg/.test(blob.type) ? 'ogg' : 'm4a';
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${fileName}.${ext}`;
+      a.click();
+      setDownloaded(true);
+      window.setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+    } catch { enqueueSnackbar('Ses indirilemedi. Sayfayı yenileyip yeniden deneyin.', { variant: 'error' }); } finally { setDownloading(false); }
+  };
+  const changeAnswer = (text: string) => {
+    setAnswer(text);
+    setSkipped(new Set());
+    setDecisions({});
+    setChat(null);
+    setChatError('');
+    localStorage.removeItem(autoAnswerKey(recordingId));
+    if (!text.trim()) return;
+    try {
+      setChat(parseAnswer(text, rows.length));
+      localStorage.setItem(autoAnswerKey(recordingId), text);
+      setStep('review');
+    } catch (e) { setChatError((e as Error).message); }
+  };
+  const copied = localStorage.getItem(copiedKey(recordingId));
+  const textChanged = !!copied && copied !== prompt;
+  const minutes = durationMs ? Math.max(1, Math.ceil(durationMs / 60_000)) : null;
+
+  // Arka planda biten iş kullanıcıyı sonucun başına getirir.
+  const waiting = useRef(false);
+  useEffect(() => {
+    if (running) waiting.current = true;
+    else if (waiting.current && method === 'api' && segments?.length) { waiting.current = false; setStep('review'); }
+  }, [running, method, segments]);
+
+  const ready = !!placement && !!segments?.length;
+  const reviewing = step === 'review' && ready;
+  const baseEdits = edits.filter((e) => e.target === 'base').length;
+  const ownEdits = edits.length - baseEdits;
+  const shown = placement?.rows.filter((p) => !onlyOpen || needsLook(p)) ?? [];
+  const close = () => {
+    if (saving || (edits.length && !window.confirm('Aktarılmamış söz düzeltmeleri silinsin mi? ChatGPT yanıtınız saklanır.'))) return;
+    onClose();
+  };
+
+  return (
+    <Dialog open maxWidth="lg" fullWidth onClose={(_, why) => { if (why !== 'backdropClick') close(); }} PaperProps={{ sx: { height: { md: '88vh' } } }}>
+      <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1, pr: 1.5 }}>
+        {reviewing ? <IconButton size="small" aria-label="Hazırlığa dön" onClick={() => { onStop(); setStep('prepare'); }}><BackIcon /></IconButton> : null}
+        <Box sx={{ flex: 1 }}>{reviewing ? 'Sonucu Kontrol Et' : 'Otomatik Zamanla'}</Box>
+        <IconButton aria-label="Kapat" disabled={saving} onClick={close}><CloseIcon /></IconButton>
+      </DialogTitle>
+
+      {!reviewing ? (
+        <DialogContent dividers>
+          <Stack spacing={3} sx={{ maxWidth: 760, mx: 'auto', py: 1 }}>
+            <Typography color="text.secondary">
+              Yapay zekâ şarkıyı dinler, her satırın ne zaman söylendiğini ve yazılandan farklı söylenen kelimeleri bulur. Siz kontrol edip aktarırsınız.
+            </Typography>
+            <Box role="radiogroup" aria-label="Yöntem" sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.5 }}>
+              <MethodCard selected={method === 'chat'} onSelect={() => { onStop(); setMethod('chat'); }} title="ChatGPT İle" note="Ek ücret yok"
+                text="Sesi ve metni ChatGPT'ye siz verirsiniz, yanıtı buraya yapıştırırsınız." />
+              <MethodCard selected={method === 'api'} onSelect={() => { onStop(); setMethod('api'); }} title="Tek Tıkla"
+                note={status.isLoading ? '' : status.data?.enabled ? 'Kullanım başına ücretli' : 'Henüz kapalı'}
+                text="Ses ve söz OpenAI'ye buradan gönderilir, sonuç kendiliğinden gelir." />
+            </Box>
+
+            {method === 'chat' ? (
+              <Stack spacing={2.5}>
+                <Step n={1} done={downloaded} title="Sesi indirin">
+                  <Button variant="outlined" startIcon={<DownloadIcon />} disabled={!audioUrl || downloading} onClick={() => void download()}>
+                    {downloading ? 'İndiriliyor…' : 'Sesi İndir'}
+                  </Button>
+                </Step>
+                <Step n={2} done={!!copied && !textChanged} title="Metni kopyalayın">
+                  <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                    <Button variant="outlined" startIcon={<CopyIcon />} onClick={() => void copy()}>Metni Kopyala</Button>
+                    <Button startIcon={<InfoIcon />} aria-expanded={showPrompt} onClick={() => setShowPrompt((v) => !v)}>
+                      {showPrompt ? 'Metni Gizle' : 'Metni Göster'}
+                    </Button>
+                  </Stack>
+                  <Collapse in={showPrompt} unmountOnExit>
+                    <Stack spacing={1} sx={{ mt: 1.5 }}>
+                      <Typography variant="body2" color="text.secondary">
+                        ChatGPT'den her satırın başlangıcını, bitişini ve gerçekte ne duyduğunu ister; altında bu şarkının {rows.length} satırı numaralı olarak yer alır.
+                        İngilizce yazılıdır, olduğu gibi verin. Söz değişince metin de yenilenir.
+                      </Typography>
+                      <TextField multiline minRows={6} maxRows={12} fullWidth label="ChatGPT'ye Verilecek Metin" value={prompt}
+                        inputProps={{ readOnly: true, style: { fontFamily: 'monospace', fontSize: 12 } }} />
+                    </Stack>
+                  </Collapse>
+                </Step>
+                <Step n={3} title="ChatGPT'ye gönderin">
+                  <Typography variant="body2" color="text.secondary">
+                    <Link href="https://chatgpt.com" target="_blank" rel="noreferrer">ChatGPT'yi açın</Link>, GPT-6.3 Astra'yı seçin, ses dosyasını ve metni aynı mesajda gönderin.
+                  </Typography>
+                </Step>
+                <Step n={4} done={!!chat} title="Yanıtı yapıştırın">
+                  <Stack spacing={1}>
+                    <TextField multiline minRows={3} maxRows={6} fullWidth placeholder="ChatGPT'nin yanıtının tamamını buraya yapıştırın" value={answer}
+                      onChange={(e) => changeAnswer(e.target.value)} error={!!chatError}
+                      inputProps={{ 'aria-label': 'ChatGPT yanıtı', style: { fontFamily: 'monospace', fontSize: 12 } }} />
+                    {chatError ? <Alert severity="error">{chatError}</Alert> : null}
+                    {textChanged && answer ? (
+                      <Alert severity="warning">Metni kopyaladıktan sonra söz değişti, satır numaraları kaymış olabilir. Metni yeniden kopyalayıp gönderin.</Alert>
+                    ) : null}
+                  </Stack>
+                </Step>
+              </Stack>
+            ) : (
+              <Stack spacing={1.5}>
+                {status.isLoading ? <LinearProgress /> : status.error ? <Alert severity="error">{musicError(status.error)}</Alert>
+                  : !status.data?.enabled ? (
+                    <Alert severity="info">
+                      Bu yöntem, sunucu ayarlarına OpenAI anahtarı (MUSIC_OPENAI_API_KEY) eklenince açılır. O zamana kadar ChatGPT yöntemini kullanın.
+                    </Alert>
+                  ) : (
+                    <Typography variant="body2" color="text.secondary">
+                      Sonuç birkaç dakika içinde gelir, pencereyi kapatabilirsiniz.
+                      {minutes ? ` Ses girişi yaklaşık ${minutes} sent tutar; modelin yanıtı ayrıca ücretlenir.` : ''}
+                    </Typography>
+                  )}
+                <Box>
+                  <Button variant="contained" disabled={!status.data?.enabled || running} onClick={() => start.mutate()}>
+                    {running ? 'Dinleniyor…' : job ? 'Yeniden Gönder' : 'Şarkıyı Gönder'}
+                  </Button>
+                </Box>
+                {running ? <LinearProgress /> : null}
+                {start.error ? <Alert severity="error">{musicError(start.error)}</Alert> : null}
+                {jobStale ? <Alert severity="warning">Bu sonuç sözün eski hâline ait. Yeniden gönderin.</Alert>
+                  : result.error ? <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => void result.refetch()}>Tekrar Dene</Button>}>{musicError(result.error)}</Alert>
+                    : result.data?.status === 'failed' ? <Alert severity="error">{result.data.message ?? 'OpenAI isteği tamamlanmadı.'}</Alert>
+                      : segments && !segments.length ? <Alert severity="warning">Hiçbir satır duyulmadı.</Alert> : null}
+              </Stack>
+            )}
+          </Stack>
+        </DialogContent>
+      ) : (
+        <>
+          <Box sx={{ px: 3, borderBottom: 1, borderColor: 'divider' }}>
+            <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap alignItems="center">
+              {(Object.keys(HOW) as PlacedHow[]).filter((h) => count(h)).map((h) => (
+                <Tooltip key={h} title={HOW[h].hint}><Chip size="small" variant="outlined" color={HOW[h].color} label={`${count(h)} ${HOW[h].label}`} /></Tooltip>
+              ))}
+              {match ? (
+                <Typography variant="body2" color="text.secondary">
+                  Şu anki zamanlamayla {match.near}/{match.lines} satır yarım saniye içinde aynı, ortanca fark {(match.medianMs / 1000).toFixed(2).replace('.', ',')} sn
+                </Typography>
+              ) : null}
+            </Stack>
+            <Stack direction="row" alignItems="center" justifyContent="space-between" flexWrap="wrap" useFlexGap>
+              <Tabs value={tab} onChange={(_, v: 'lines' | 'diffs') => setTab(v)}>
+                <Tab value="lines" label={`Satırlar (${placement!.rows.length})`} />
+                <Tab value="diffs" label={openDiffs ? `Söz Farkları (${openDiffs})` : 'Söz Farkları'} />
+              </Tabs>
+              {tab === 'lines' && open ? (
+                <FormControlLabel control={<Switch size="small" checked={onlyOpen} onChange={(e) => setOnlyOpen(e.target.checked)} />}
+                  label={<Typography variant="body2">Yalnız Bakılması Gerekenler ({open})</Typography>} />
+              ) : null}
+            </Stack>
+          </Box>
+          <DialogContent sx={{ px: tab === 'lines' ? 0 : 3, py: tab === 'lines' ? 0 : 2 }}>
+            {placement!.dropped ? <Alert severity="warning" sx={{ m: 1 }}>{placement!.dropped} zaman kaydın süresini aştığı için atıldı. Yanıt başka bir kayda ait olabilir.</Alert> : null}
+            {tab === 'diffs' ? (
+              <LyricDiffPanel rows={rows} diffs={diffs} decisions={decisions} onDecide={setDecisions} kept={kept} onKeep={keep}
+                otherRecordings={otherRecordings} onListen={onListen} />
+            ) : (
+              <>
+                <ReviewLines rows={shown} all={placement!.rows} texts={rows} marks={marks} clock={clock} playing={playing} onListen={onListen} onToggle={onToggle}
+                  off={(p) => p.how === 'repeat' && skipped.has(key(p))}
+                  onSwitch={(p) => setSkipped((s) => { const n = new Set(s); if (!n.delete(key(p))) n.add(key(p)); return n; })} />
+                {placement!.loose.length ? (
+                  <Box sx={{ px: 3, py: 1.5 }}>
+                    <Typography variant="body2" color="text.secondary">Hiçbir satıra uymayan sesler:</Typography>
+                    {placement!.loose.map((l, i) => (
+                      <Button key={i} size="small" startIcon={<PlayIcon />} sx={{ textTransform: 'none' }} onClick={() => onListen(l.start)}>{fmtMs(l.start)} {l.heard}</Button>
+                    ))}
+                  </Box>
+                ) : null}
+              </>
+            )}
+          </DialogContent>
+        </>
+      )}
+
+      {ready ? (
+        <DialogActions sx={{ px: 3, py: 1.5, borderTop: 1, borderColor: 'divider', flexWrap: 'wrap', gap: 1 }}>
+          {reviewing ? (
+            <>
+              <Stack direction="row" spacing={1} alignItems="center">
+                <IconButton color="primary" aria-label={playing ? 'Durdur' : 'Çal'} onClick={onToggle}>{playing ? <PauseIcon /> : <PlayIcon />}</IconButton>
+                <PlayerTime clock={clock} durationMs={durationMs} />
+              </Stack>
+              <Box sx={{ flex: 1, minWidth: 260 }}>
+                <Typography variant="body2" color="text.secondary">
+                  {[
+                    `${timed} satır zamanlanır`,
+                    added ? `${added} tekrar ${own ? 'yeni sürüme' : 'söze'} eklenir` : '',
+                    baseEdits ? `${baseEdits} dize sözde düzelir` : '',
+                    ownEdits ? `${ownEdits} dize özel sürüme yazılır` : '',
+                  ].filter(Boolean).join(' · ')}
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {added || edits.length ? 'Söz değişiklikleri hemen kaydedilir, zamanları stüdyoda siz kaydedersiniz.' : 'Zamanları stüdyoda siz kaydedersiniz.'}
+                  {hasWordTimes(marks) ? ' Eski kelime zamanları silinir.' : ''}
+                  {added && otherRecordings && !own ? ` Bu sözü ${otherRecordings} kayıt daha kullanıyor; eklenen satırlar orada zamansız görünür.` : ''}
+                  {own ? ' Özel sürüm bu kayda bağlanır, asıl söze tekrar eklenmez; satır onayları yeniden verilir.' : ''}
+                </Typography>
+                {own ? (
+                  <TextField size="small" fullWidth label="Özel Sürümün Adı" value={ownLabel} inputProps={{ maxLength: 120 }} onChange={(e) => setOwnLabel(e.target.value)} sx={{ mt: 1, maxWidth: 360 }} />
+                ) : null}
+              </Box>
+              {edits.length && marks.some((m) => m.start != null) ? (
+                <Tooltip title={dirty ? 'Önce stüdyodaki zamanları kaydedin' : 'Şu anki zamanlar kalır, tekrarlar eklenmez'}>
+                  <span><Button disabled={saving || dirty || (own && !ownLabel.trim())} onClick={() => { onStop(); onApply(null, edits, ownLabel.trim()); }}>Yalnız Sözü Kaydet</Button></span>
+                </Tooltip>
+              ) : null}
+              <Button variant="contained" disabled={!timed || saving || (own && !ownLabel.trim())} onClick={() => { onStop(); onApply(final, edits, ownLabel.trim()); }}>
+                {saving ? 'Aktarılıyor…' : 'Stüdyoya Aktar'}
+              </Button>
+            </>
+          ) : <Button variant="contained" onClick={() => setStep('review')}>Sonucu Kontrol Et</Button>}
+        </DialogActions>
+      ) : null}
+    </Dialog>
+  );
+}
+
+function MethodCard({ selected, onSelect, title, note, text }: { selected: boolean; onSelect: () => void; title: string; note: string; text: string }) {
+  return (
+    <Paper variant="outlined" component="button" type="button" role="radio" aria-checked={selected} onClick={onSelect}
+      sx={{
+        p: 2, textAlign: 'left', cursor: 'pointer', font: 'inherit', color: 'inherit', bgcolor: selected ? 'action.selected' : 'background.paper',
+        borderColor: selected ? 'primary.main' : 'divider', boxShadow: (t) => (selected ? `inset 0 0 0 1px ${t.palette.primary.main}` : 'none'),
+        '&:focus-visible': { outline: 2, outlineColor: 'primary.main', outlineOffset: 2 },
+      }}>
+      <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1}>
+        <Typography fontWeight={700}>{title}</Typography>
+        <Typography variant="caption" color="text.secondary">{note}</Typography>
+      </Stack>
+      <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{text}</Typography>
+    </Paper>
+  );
+}
+
+function Step({ n, title, done, children }: { n: number; title: string; done?: boolean; children: ReactNode }) {
+  return (
+    <Stack direction="row" spacing={1.5}>
+      {done ? <CheckIcon color="success" aria-label="Tamam" sx={{ fontSize: 28 }} /> : (
+        <Box sx={{ width: 28, height: 28, flexShrink: 0, borderRadius: '50%', border: 1, borderColor: 'divider', display: 'grid', placeItems: 'center', fontSize: 14, fontWeight: 700 }}>{n}</Box>
+      )}
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Typography fontWeight={600} sx={{ lineHeight: '28px', mb: 0.75 }}>{title}</Typography>
+        {children}
+      </Box>
+    </Stack>
+  );
+}
+
+function PlayerTime({ clock, durationMs }: { clock: Props['clock']; durationMs: number | null }) {
+  const t = useClock(clock);
+  return <Typography variant="body2" sx={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{fmtMs(t)} / {fmtMs(durationMs ?? 0)}</Typography>;
+}
+
+/** Çalan satır işaretlenir; satıra basınca oradan çalar, çalan satıra basınca durur. */
+function ReviewLines({ rows, all, texts, marks, clock, playing, off, onSwitch, onListen, onToggle }: {
+  rows: readonly PlacedRow[]; all: readonly PlacedRow[]; texts: readonly AutoRow[]; marks: Marks; clock: Props['clock']; playing: boolean;
+  off: (p: PlacedRow) => boolean; onSwitch: (p: PlacedRow) => void; onListen: (ms: number) => void; onToggle: () => void;
+}) {
+  const now = useClock(clock);
+  const current = all.reduce<PlacedRow | null>((c, p) => (p.start != null && p.start <= now + 30 ? p : c), null);
+  return (
+    <Box>
+      {rows.map((p) => {
+        const skipped = off(p);
+        const active = p === current;
+        const old = p.how === 'repeat' ? null : marks[p.row]?.start;
+        const diff = old != null && p.start != null ? (p.start - old) / 1000 : null;
+        const sounding = active && playing;
+        return (
+          <Stack key={`${p.row}:${p.start}`} direction="row" spacing={1.5} alignItems="center"
+            sx={{ px: 3, py: 0.75, borderBottom: 1, borderColor: 'divider', bgcolor: sounding ? 'action.selected' : undefined }}>
+            <IconButton size="small" color={sounding ? 'primary' : 'default'} disabled={p.start == null} onClick={() => (sounding ? onToggle() : onListen(p.start!))}
+              aria-label={sounding ? 'Durdur' : `${p.row + 1}. satırı dinle`}>{sounding ? <PauseIcon fontSize="small" /> : <PlayIcon fontSize="small" />}</IconButton>
+            <Typography variant="body2" sx={{ width: 58, flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>{p.start == null ? '' : fmtMs(p.start)}</Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ width: 24, flexShrink: 0, textAlign: 'right' }}>{p.row + 1}</Typography>
+            <Box sx={{ flex: 1, minWidth: 0, opacity: skipped ? 0.5 : 1 }}>
+              <Typography variant="body1" sx={{ textDecoration: skipped ? 'line-through' : 'none' }}>{texts[p.row].text}</Typography>
+              {p.conf && p.conf < 3 ? <Typography variant="body2" color="warning.main">Emin değil{p.heard ? `, duyduğu: ${p.heard}` : ''}</Typography> : null}
+              {p.how === 'shifted' || p.how === 'empty' ? <Typography variant="body2" color="text.secondary">{HOW[p.how].hint}</Typography> : null}
+            </Box>
+            {diff != null && Math.abs(diff) > 0.5 ? (
+              <Tooltip title="Şu anki zamandan farkı">
+                <Typography variant="body2" color="warning.main" sx={{ flexShrink: 0 }}>{diff > 0 ? '+' : ''}{diff.toFixed(1).replace('.', ',')} sn</Typography>
+              </Tooltip>
+            ) : null}
+            {p.how === 'repeat' ? (
+              <FormControlLabel sx={{ flexShrink: 0, mr: 0 }} control={<Checkbox size="small" checked={!skipped} onChange={() => onSwitch(p)} />}
+                label={<Typography variant="body2">Tekrar, Söze Ekle</Typography>} />
+            ) : null}
+          </Stack>
+        );
+      })}
+    </Box>
+  );
+}

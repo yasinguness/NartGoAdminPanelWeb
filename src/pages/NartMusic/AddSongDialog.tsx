@@ -366,7 +366,7 @@ export default function AddSongDialog({ onClose, onCreated }: {
           </Stack>
 
           <Section title="Sözler (isteğe bağlı)" hint="Her satıra bir dize. Kutular satır satır eşlenir, boş satırlar atlanır.">
-            <LyricsPasteFields value={lyrics} onChange={setLyrics} disabled={saving} minRows={6}
+            <LyricsPasteFields value={lyrics} onChange={setLyrics} disabled={saving} minRows={6} ethnosCode={ethnosCode} dialectCode={dialectCode}
               stampNote={asset ? 'LRC zamanları ses kaydına satır satır yazılacak.' : 'Ses eklemediğiniz için yalnız söz alınır; zamanlar kaydedilmez.'} />
           </Section>
 

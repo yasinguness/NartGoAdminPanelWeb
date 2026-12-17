@@ -10,6 +10,7 @@ import AddIcon from '@mui/icons-material/Add';
 import UploadIcon from '@mui/icons-material/UploadFile';
 import MoreIcon from '@mui/icons-material/MoreVert';
 import PlayIcon from '@mui/icons-material/PlayArrow';
+import AutoFixIcon from '@mui/icons-material/AutoFixHigh';
 import TimerIcon from '@mui/icons-material/TimerOutlined';
 import ImageIcon from '@mui/icons-material/ImageOutlined';
 import DownloadIcon from '@mui/icons-material/DownloadDoneOutlined';
@@ -176,10 +177,15 @@ function RecordingCard({ r, all, onEdit }: { r: Recording; all: Recording[]; onE
           {canEdit && r.originalStatus === 'failed' ? (
             <Button size="small" color="error" variant="outlined" onClick={() => retry.mutate()}>Yeniden Dönüştür</Button>
           ) : null}
+          {canTime && canEdit && r.lyricVersionId && timing && timing.sync === 'none' ? (
+            <Button size="small" variant="contained" startIcon={<AutoFixIcon />} component={RouterLink} to={`/music/recordings/${r.id}/timing?otomatik=1`}>
+              Otomatik Zamanla
+            </Button>
+          ) : null}
           {canTime ? (
             <Button
               size="small"
-              variant={r.lyricVersionId && timing?.status === 'previewed' ? 'outlined' : 'contained'}
+              variant={(r.lyricVersionId && timing?.status === 'previewed') || timing?.sync === 'none' ? 'outlined' : 'contained'}
               startIcon={<TimerIcon />}
               component={RouterLink}
               to={`/music/recordings/${r.id}/timing`}

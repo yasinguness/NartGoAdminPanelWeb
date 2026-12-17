@@ -244,16 +244,6 @@ export const heritageVillageService = {
   },
 };
 
-export const COUNTRIES: { code: string; label: string }[] = [
-  { code: 'TR', label: 'Türkiye' }, { code: 'XK', label: 'Kosova' }, { code: 'BA', label: 'Bosna-Hersek' }, { code: 'MK', label: 'Kuzey Makedonya' },
-  { code: 'AL', label: 'Arnavutluk' }, { code: 'RS', label: 'Sırbistan' }, { code: 'BG', label: 'Bulgaristan' }, { code: 'RO', label: 'Romanya' },
-  { code: 'GR', label: 'Yunanistan' }, { code: 'JO', label: 'Ürdün' }, { code: 'SY', label: 'Suriye' }, { code: 'IL', label: 'İsrail' },
-  { code: 'RU', label: 'Rusya' }, { code: 'GE', label: 'Gürcistan' }, { code: 'UA', label: 'Ukrayna' }, { code: 'DE', label: 'Almanya' },
-  { code: 'US', label: 'ABD' },
-];
-
-export const countryLabel = (code: string) => COUNTRIES.find((c) => c.code === code)?.label ?? code;
-
 export const CONFIDENCE_LABEL: Record<string, string> = {
   admin_verified: 'Admin teyitli', community_verified: 'Köylü teyitli', source_accepted: 'Kaynaktan kabul', user_corrected: 'Kullanıcı düzeltmesi', automatic: 'Otomatik (teyitsiz)',
 };

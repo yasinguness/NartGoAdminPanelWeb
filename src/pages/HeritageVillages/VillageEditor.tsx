@@ -10,9 +10,11 @@ import SendToAdminDialog, { AdminRequestBadge } from '../../components/heritage/
 import { useAdminRequestTargets } from '../../hooks/useAdminRequestTargets';
 import { errorText } from '../../services/heritageReviewService';
 import {
-  ACTION_LABEL, CONFIDENCE_LABEL, COUNTRIES, PRECISION_LABEL, countryLabel, emptyBody, heritageVillageService,
+  ACTION_LABEL, CONFIDENCE_LABEL, PRECISION_LABEL, emptyBody, heritageVillageService,
   type FamilyOption, type GeoCandidate, type Precision, type VillageBody, type VillageCheck, type VillageContributions, type VillageDetail,
 } from '../../services/heritageVillageService';
+import VillagePlaceFields from '../../components/heritage/VillagePlaceFields';
+import { countryLabel } from '../../data/heritagePlaces';
 import ContributionsTab from './ContributionsTab';
 import GeocodeFinder from './GeocodeFinder';
 import PickMap, { type LatLng } from './PickMap';
@@ -127,7 +129,6 @@ export default function VillageEditor({ villageId, onClose, onChanged, initialTa
 
   const point = body.latitude != null && body.longitude != null ? { lat: body.latitude, lng: body.longitude } : null;
   const nearby = useMemo(() => (check?.duplicates ?? []).map((d) => ({ id: d.id, name: `${d.official_name} · ${d.distance_m} m`, lat: d.latitude, lng: d.longitude })), [check]);
-  const countries = COUNTRIES.some((c) => c.code === body.countryCode) ? COUNTRIES : [...COUNTRIES, { code: body.countryCode, label: body.countryCode }];
   const isTurkey = body.countryCode === 'TR';
   const removed = detail?.status === 'removed';
 
@@ -157,23 +158,18 @@ export default function VillageEditor({ villageId, onClose, onChanged, initialTa
               <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1.2fr' }, gap: 3 }}>
                 <Stack spacing={2}>
                   <TextField label="Köy adı" required value={body.officialName} onChange={(e) => set('officialName', e.target.value)} />
-                  <Stack direction="row" spacing={1}>
-                    <TextField select label="Ülke" value={body.countryCode} onChange={(e) => set('countryCode', e.target.value)} sx={{ minWidth: 170 }}>
-                      {countries.map((c) => <MenuItem key={c.code} value={c.code}>{c.label}</MenuItem>)}
-                    </TextField>
-                    <TextField select label="Tür" value={body.adminType} onChange={(e) => set('adminType', e.target.value as VillageBody['adminType'])} fullWidth>
-                      <MenuItem value="village">Köy</MenuItem>
-                      <MenuItem value="neighbourhood">Mahalle</MenuItem>
-                    </TextField>
-                  </Stack>
-                  <TextField label={isTurkey ? 'İl' : 'Bölge / il'} required value={body.province} onChange={(e) => set('province', e.target.value)} />
-                  <TextField label={isTurkey ? 'İlçe' : 'Belediye / ilçe'} required value={body.district} onChange={(e) => set('district', e.target.value)}
-                    helperText={isTurkey ? undefined : 'Türkiye dışında sınır kontrolü yapılmaz; yalnız yakındaki aynı köy kontrolü çalışır.'} />
+                  <TextField select label="Tür" value={body.adminType} onChange={(e) => set('adminType', e.target.value as VillageBody['adminType'])}>
+                    <MenuItem value="village">Köy</MenuItem>
+                    <MenuItem value="neighbourhood">Mahalle</MenuItem>
+                  </TextField>
+                  <VillagePlaceFields value={body} onChange={({ countryCode, province, district }) => setBody((b) => ({ ...b, countryCode, province, district }))}
+                    onCenter={(p) => { setBody((b) => ({ ...b, latitude: p.lat, longitude: p.lng, precision: 'APPROXIMATE', duplicateReviewed: false, osmId: '' })); setFocus(p); }} />
+                  {!isTurkey && <Typography variant="caption" color="text.secondary">Türkiye dışında sınır kontrolü yapılmaz; yalnız yakındaki aynı köy kontrolü çalışır.</Typography>}
                   <Autocomplete multiple freeSolo options={[]} value={body.aliases} onChange={(_, v) => set('aliases', v as string[])}
                     renderTags={(v, getTagProps) => v.map((o, i) => <Chip size="small" label={o} {...getTagProps({ index: i })} key={o} />)}
                     renderInput={(p) => <TextField {...p} label="Takma adlar / eski adlar" helperText="Yazıp Enter'a basın. Aramada bu adlarla da bulunur." />} />
                   <TextField select label="Konum hassasiyeti" value={body.precision} onChange={(e) => set('precision', e.target.value as Precision)}
-                    helperText={body.precision === 'HISTORICAL' ? 'Tarihî konum haritada görünmez; köy sayfasında yazıyla anılır.' : body.precision === 'DISTRICT' ? 'Köyün yeri bilinmiyor. İlçe ya da bölge içinde bir nokta verin (Türkiye dışında "Konumu bul" ile bölgenin merkezi alınabilir). Haritada nokta olarak çizilmez, aramada bulunur.' : 'Bilinmiyorsa "Yaklaşık" bırakın.'}>
+                    helperText={body.precision === 'HISTORICAL' ? 'Tarihî konum haritada görünmez; köy sayfasında yazıyla anılır.' : body.precision === 'DISTRICT' ? 'Köyün yeri bilinmiyor. İlçe ya da bölge içinde bir nokta verin (Türkiye dışında "Konumu bul" ile bölgenin merkezi alınabilir). Haritada nokta olarak çizilmez, aramada bulunur.' : body.precision === 'APPROXIMATE' ? 'Köyün tam yeri bilinmiyor ya da emin değilsiniz. Haritada içi boş nokta olarak görünür; köylüler teyit edebilir.' : 'Tam yerini bulamadıysanız "Yaklaşık" seçin.'}>
                     {(Object.keys(PRECISION_LABEL) as Precision[]).map((k) => <MenuItem key={k} value={k}>{PRECISION_LABEL[k]}</MenuItem>)}
                   </TextField>
                   <TextField label="Konum kaynağı notu" value={body.sourceNote} onChange={(e) => set('sourceNote', e.target.value)} multiline minRows={2}

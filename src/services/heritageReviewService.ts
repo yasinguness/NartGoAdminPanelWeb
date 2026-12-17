@@ -88,6 +88,10 @@ export interface ReviewDetail extends QueueItem {
   geonames: { id: string; name: string; url: string } | null;
   checks: ReviewCheck[];
   precision: string;
+  /** Kayıtlı köyün ülkesi; köyü henüz olmayan kayıtta TR (eski sunucuda yok). */
+  countryCode?: string;
+  /** Köyün konumu daha önce admin tarafından yaklaşık işaretlenmiş (eski sunucuda yok). */
+  markedApproximate?: boolean;
   contributor: { id?: string; display_name?: string; total?: number; approved?: number } | null;
   taskVotes: { question: string; status: string; votes: { answer: string; n: number }[] } | null;
   candidates: ReviewCandidate[];
@@ -104,10 +108,10 @@ export interface DecisionBody {
   longitude?: number;
   rejectReason?: string;
   note?: string;
-  /** Kayıtta il/ilçe yoksa admin'in yazdığı; boşsa sunucu noktanın düştüğü ilçeyi kullanır. */
+  /** Kayıtta il/ilçe yoksa admin'in yazdığı; boşsa sunucu noktanın düştüğü ilçeyi kullanır. Yurt dışında her zaman bölge ve şehir. */
   province?: string;
   district?: string;
-  /** Türkiye dışındaki köy için ülke kodu (XK, SY...); verilince Türkiye sınır/ilçe kontrolü uygulanmaz. */
+  /** Türkiye dışındaki köy için ülke kodu (XA Abhazya, XK, SY...); verilince Türkiye sınır/ilçe kontrolü uygulanmaz. */
   countryCode?: string;
 }
 
