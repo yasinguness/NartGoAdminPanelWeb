@@ -40,7 +40,7 @@ export default function GeocodeFinder({
       <Stack direction="row" spacing={1}>
         <TextField size="small" fullWidth label="Köy adı ile konum ara" value={text} onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void run(); } }}
-          helperText="İl ve ilçe seçiliyse aramaya eklenir. Örnek: Yassıpınar" />
+          helperText={country && country !== 'TR' ? 'Ülke, bölge ve şehir seçiliyse aramaya eklenir.' : 'İl ve ilçe seçiliyse aramaya eklenir. Örnek: Yassıpınar'} />
         <Button variant="contained" onClick={() => void run()} disabled={busy || text.trim().length < 2} startIcon={busy ? <CircularProgress size={16} color="inherit" /> : <SearchIcon />} sx={{ whiteSpace: 'nowrap', alignSelf: 'flex-start', height: 40 }}>
           Konumu bul
         </Button>

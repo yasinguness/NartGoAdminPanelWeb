@@ -171,6 +171,14 @@ export interface Timing {
 }
 export interface LineTimingInput { lineId: string; startMs: number; endMs: number; words: WordTime[] }
 
+/** Sunucudaki yapay zekâ ile zamanlama. `enabled`: sunucuda OpenAI anahtarı var. */
+export interface AutoTimingStatus { enabled: boolean }
+export interface AutoTimingJob { jobId: string; lineIds: string[] }
+export interface AutoTimingResult {
+  status: 'running' | 'done' | 'failed'; message?: string;
+  segments?: { line: number; start: number; end: number; confidence: 'high' | 'medium' | 'low'; heard: string }[];
+}
+
 export type ImportFormat = 'lrc' | 'ttml' | 'csv';
 export interface ImportedLine {
   sourceLine: number; section?: string; orig?: string; pron?: string; tr?: string; en?: string;
@@ -199,6 +207,8 @@ const CODE_TEXT: Record<string, string> = {
   MUSIC_VERSION_CONFLICT: 'Bu zamanlama siz açtıktan sonra başka biri tarafından kaydedildi',
   MUSIC_TIMING_INVALID: 'Zamanlama kurallara uymuyor',
   MUSIC_WORD_COUNT_MISMATCH: 'Kelime sayısı tutmuyor',
+  MUSIC_AI_OFF: 'OpenAI anahtarı sunucuya eklenmemiş (MUSIC_OPENAI_API_KEY)',
+  MUSIC_AI_FAILED: 'OpenAI isteği tamamlanmadı',
   MUSIC_IMPORT_PARSE: 'Dosya okunamadı',
   MUSIC_COLLECTION_HAS_CHILDREN: 'Önce alt koleksiyonları silin ya da taşıyın',
   MUSIC_FAVORITES_FULL: 'Kitaplık dolu',
@@ -446,6 +456,21 @@ export const musicService = {
   },
   async markTimingPreviewed(recordingId: string, lockVersion: number): Promise<Timing> {
     return unwrap(await api.post(`${A}/recordings/${recordingId}/timing/previewed`, null, { headers: { 'If-Match': `"${lockVersion}"` } }));
+  },
+  /** Uç henüz yayında değilse (404) kapalı sayılır; ChatGPT ile elle zamanlama yine çalışır. */
+  async autoTimingStatus(recordingId: string): Promise<AutoTimingStatus> {
+    try {
+      return unwrap(await api.get(`${A}/recordings/${recordingId}/timing/auto`));
+    } catch (e) {
+      if ((e as { response?: { status?: number } })?.response?.status === 404) return { enabled: false };
+      throw e;
+    }
+  },
+  async startAutoTiming(recordingId: string): Promise<AutoTimingJob> {
+    return unwrap(await api.post(`${A}/recordings/${recordingId}/timing/auto`, null, { timeout: 120_000 }));
+  },
+  async autoTimingResult(recordingId: string, jobId: string): Promise<AutoTimingResult> {
+    return unwrap(await api.get(`${A}/recordings/${recordingId}/timing/auto/${jobId}`));
   },
 
   // ── içe aktarma (LRC, TTML, CSV); dryRun yalnız önizler ──

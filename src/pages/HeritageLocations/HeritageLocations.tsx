@@ -3,7 +3,9 @@ import { useSnackbar } from 'notistack';
 import { useRole } from '../../hooks/useRole';
 import './reviewDesk.css';
 import GeocodeFinder from '../HeritageVillages/GeocodeFinder';
-import { COUNTRIES } from '../../services/heritageVillageService';
+import VillagePlaceFields, { type PlaceValue } from '../../components/heritage/VillagePlaceFields';
+import { countryLabel } from '../../data/heritagePlaces';
+import type { GeoCandidate } from '../../services/heritageVillageService';
 import ReviewMap, { SOURCE_COLOR, distanceM, satelliteConfigured, type LatLng } from './ReviewMap';
 import {
   errorText, heritageReviewService,
@@ -89,6 +91,8 @@ function ContributorFeedback({ recipient, village }: { recipient: string; villag
   </div>;
 }
 
+const NO_PLACE: PlaceValue = { countryCode: '', province: '', district: '' };
+
 export default function HeritageLocations() {
   const { enqueueSnackbar } = useSnackbar();
   // Toplu işler (ilçe düzeltme, kaynaktan toplu kabul) yalnız yöneticide; Köy Editörü tek kayıt karar verir.
@@ -111,8 +115,8 @@ export default function HeritageLocations() {
   const [finding, setFinding] = useState(false);
   // Kayıtta il/ilçe yoksa (koordinatsız ya da eksik önerilmiş köy) onayla birlikte gönderilir.
   const [area, setArea] = useState({ province: '', district: '' });
-  // Yurt dışındaki köy ("Köy Türkiye dışında" seçilince): ülke kodu onayla gönderilir.
-  const [country, setCountry] = useState('');
+  // Yurt dışındaki köy ("Türkiye Dışında" seçilince): ülke, bölge ve şehir onayla gönderilir. Kayıt kayıt tutulur.
+  const [places, setPlaces] = useState<Record<string, PlaceValue>>({});
   const [satellite, setSatellite] = useState(false);
   const [rejOpen, setRejOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -201,7 +205,7 @@ export default function HeritageLocations() {
   useEffect(() => {
     if (!sel) return;
     void fetchDetail(sel);
-    setRejOpen(false); setMoreOpen(false); setMoving(false); setFinding(false); setArea({ province: '', district: '' }); setCountry(''); setCopied(false); setHistory(null);
+    setRejOpen(false); setMoreOpen(false); setMoving(false); setFinding(false); setArea({ province: '', district: '' }); setCopied(false); setHistory(null);
     const n = nextId(sel, status);
     if (n && n !== sel) void fetchDetail(n); // sıradakini önden yükle
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -212,27 +216,34 @@ export default function HeritageLocations() {
   const eff: Record<string, string> = useMemo(() => {
     if (!current) return {};
     const rec = current.recommendation;
-    return { ...(rec.kind === 'approve' ? rec.resolutions : {}), ...explicit };
-  }, [current, explicit]);
+    // Köy zaten yurt dışında kayıtlıysa öyle başlar.
+    const saved: Record<string, string> = baseDetail?.countryCode && baseDetail.countryCode !== 'TR' ? { loc: 'abroad' } : {};
+    return { ...saved, ...(rec.kind === 'approve' ? rec.resolutions : {}), ...explicit };
+  }, [current, explicit, baseDetail?.countryCode]);
+  const abroad = eff.loc === 'abroad';
+  const place: PlaceValue = (sel && places[sel]) || (baseDetail?.countryCode && baseDetail.countryCode !== 'TR'
+    ? { countryCode: baseDetail.countryCode, province: baseDetail.province, district: baseDetail.district } : NO_PLACE);
+  const setPlace = (p: PlaceValue) => { if (sel) setPlaces((cur) => ({ ...cur, [sel]: p })); };
   const original: LatLng | null = detail && detail.latitude != null && detail.longitude != null ? { lat: detail.latitude, lng: detail.longitude } : null;
   const moved = sel ? pos[sel] ?? null : null;
-  const areaProvince = (baseDetail?.province?.trim() || area.province.trim());
-  const areaDistrict = (baseDetail?.district?.trim() || area.district.trim());
+  const areaProvince = abroad ? place.province.trim() : (baseDetail?.province?.trim() || area.province.trim());
+  const areaDistrict = abroad ? place.district.trim() : (baseDetail?.district?.trim() || area.district.trim());
   useEffect(() => {
     if (!sel || !moved) return;
     const key = `${moved.lat},${moved.lng},${areaProvince},${areaDistrict}`;
     if (previews[sel]?.key === key) return;
     let live = true;
-    heritageReviewService.preview(sel, { latitude: moved.lat, longitude: moved.lng, province: areaProvince, district: areaDistrict })
+    // Yurt dışında bölge ve şehir elle yazılabilir; her harfte sorgu gitmesin.
+    const timer = window.setTimeout(() => heritageReviewService.preview(sel, { latitude: moved.lat, longitude: moved.lng, province: areaProvince, district: areaDistrict })
       .then((data) => {
         if (!live) return;
         setPreviews((cur) => ({ ...cur, [sel]: { key, data } }));
         // Kayıtta il/ilçe yoksa noktanın düştüğü ilçe alanlara yazılır (admin değiştirebilir).
-        if (!areaProvince && !areaDistrict && data.province && data.district) setArea({ province: data.province, district: data.district });
+        if (!abroad && !areaProvince && !areaDistrict && data.province && data.district) setArea({ province: data.province, district: data.district });
       })
-      .catch(() => { /* kontrol alınamazsa onayda sunucu aynı kuralları yine uygular ve nedenini söyler */ });
-    return () => { live = false; };
-  }, [sel, moved, areaProvince, areaDistrict, previews]);
+      .catch(() => { /* kontrol alınamazsa onayda sunucu aynı kuralları yine uygular ve nedenini söyler */ }), abroad ? 400 : 0);
+    return () => { live = false; window.clearTimeout(timer); };
+  }, [sel, moved, abroad, areaProvince, areaDistrict, previews]);
   const point = moved ?? original;
   // Öneriden belirgin sapma: elle konan nokta kayıttakinden 1 km'den uzaksa kararın nedeni not olarak istenir.
   const overrideM = sel && manual[sel] && moved && original ? distanceM(original, moved) : 0;
@@ -243,6 +254,8 @@ export default function HeritageLocations() {
 
   const unresolved = useMemo(() => (detail?.checks ?? []).filter((c) => {
     if (!c.key) return false;
+    // Yurt dışında Türkiye sınır ve ilçe kontrolleri uygulanmaz.
+    if (abroad && (c.key === 'loc' || c.key === 'ilce')) return false;
     const v = eff[c.key];
     if (!v || ((v === 'move' || v === 'place') && !moved)) return true;
     // Nokta değişince kontrol de değişebilir (ör. Türkiye dışı): önceki seçim yeni seçeneklerde yoksa yeniden karar gerekir.
@@ -250,7 +263,10 @@ export default function HeritageLocations() {
     if (allowed.has('move')) allowed.add('place');
     if (allowed.has('place')) allowed.add('move');
     return c.options.length > 0 && !allowed.has(v);
-  }), [detail, eff, moved]);
+  }), [detail, eff, moved, abroad]);
+  // Konum kesinliği: seçilmediyse kesin sayılır; kaynak güveni düşük kayıtta karar sorulur (hiçbiri seçili görünmez).
+  const precision: 'exact' | 'approx' | null = eff.precision === 'approx' || (!abroad && eff.ilce === 'approx') ? 'approx'
+    : eff.precision === 'exact' ? 'exact' : detail?.checks.some((c) => c.key === 'precision') ? null : detail?.markedApproximate ? 'approx' : 'exact';
 
   const setResolution = (key: string, v: string | undefined) => {
     if (!sel) return;
@@ -264,6 +280,15 @@ export default function HeritageLocations() {
     if (!sel) return;
     setPos((cur) => { const next = { ...cur }; if (p) next[sel] = p; else delete next[sel]; return next; });
   };
+  const pickPrecision = (v: 'exact' | 'approx') => {
+    setResolution('precision', v);
+    if (v === 'exact' && eff.ilce === 'approx') setResolution('ilce', undefined);
+  };
+  const usePlaceCenter = (p: LatLng) => {
+    setPoint(p); setMoving(false); setFinding(false);
+    if (sel) setManual((m) => ({ ...m, [sel]: false }));
+    setResolution('loc', 'abroad'); setResolution('precision', 'approx');
+  };
   const pickFix = (key: string, v: string) => {
     setResolution(key, v);
     if (v === 'move' || v === 'place') setMoving(true);
@@ -272,7 +297,7 @@ export default function HeritageLocations() {
   const onMapPick = (p: LatLng) => {
     setPoint(p);
     if (sel) setManual((m) => ({ ...m, [sel]: true }));
-    if (detail?.checks.some((c) => c.key === 'loc')) setResolution('loc', original ? 'move' : 'place');
+    if (!abroad && detail?.checks.some((c) => c.key === 'loc')) setResolution('loc', original ? 'move' : 'place');
     setMoving(false);
   };
 
@@ -284,9 +309,10 @@ export default function HeritageLocations() {
       const name = detail.nearby.find((n) => `dup:${n.id}` === k)?.name ?? 'Komşu kayıt';
       it.push(v === 'merge' ? `${name} ile birleşir` : `${name} ayrı köy`);
     });
-    if (eff.ilce === 'point' && current.pointDistrict) it.push(`İlçe: ${current.pointDistrict.district}`);
+    if (abroad) { if (place.countryCode) it.push([countryLabel(place.countryCode), place.district.trim()].filter(Boolean).join(', ')); }
+    else if (eff.ilce === 'point' && current.pointDistrict) it.push(`İlçe: ${current.pointDistrict.district}`);
     else if (eff.ilce === 'keep') it.push(`İlçe: ${current.district}`);
-    if (eff.ilce === 'approx' || eff.precision === 'approx') it.push('Konum yaklaşık');
+    if (precision === 'approx') it.push('Konum yaklaşık');
     if (eff.precision === 'exact') it.push('Konum kesin');
     if (eff.loc === 'district' && !moved) it.push('Konum ilçe düzeyinde (haritada nokta olarak çizilmez)');
     else if (eff.loc === 'hist') it.push('Tarihî konum');
@@ -317,13 +343,22 @@ export default function HeritageLocations() {
     } catch (e) { enqueueSnackbar(errorText(e), { variant: 'error' }); }
     finally { setBusy(false); }
   };
+  /** Aramadan seçilen yer: nokta konur; yurt dışıysa ülke, bölge ve şehir de dolar (admin düzeltebilir). */
+  const pickFound = (c: GeoCandidate) => {
+    onMapPick({ lat: c.latitude, lng: c.longitude });
+    if (c.countryCode && c.countryCode !== 'TR') {
+      setResolution('loc', 'abroad');
+      setPlace({ countryCode: c.countryCode, province: c.province || c.district, district: c.district || c.province });
+    } else if (missingArea && c.province && c.district) setArea({ province: c.province, district: c.district });
+    setFinding(false);
+  };
   const missingArea = Boolean(detail && (!detail.province?.trim() || !detail.district?.trim()));
   const approve = (extra: Record<string, string> = {}) => decide({
     action: 'APPROVE',
-    resolutions: { ...eff, ...extra },
+    resolutions: { ...eff, ...(precision === 'approx' ? { precision } : {}), ...extra },
     ...(moved ? { latitude: moved.lat, longitude: moved.lng } : {}),
-    ...(missingArea && area.province.trim() && area.district.trim() ? { province: area.province.trim(), district: area.district.trim() } : {}),
-    ...(eff.loc === 'abroad' && country ? { countryCode: country } : {}),
+    ...(!abroad && missingArea && area.province.trim() && area.district.trim() ? { province: area.province.trim(), district: area.district.trim() } : {}),
+    ...(abroad ? { countryCode: place.countryCode, province: place.province.trim(), district: place.district.trim() } : {}),
   }, 'ok');
   const ask = () => decide({ action: 'ASK_COMMUNITY', resolutions: eff }, 'ask');
   const reject = (reason: string) => decide({ action: 'REJECT', rejectReason: reason }, 'rej');
@@ -437,10 +472,12 @@ export default function HeritageLocations() {
   if (decided) primary = { label: 'Sıradaki kayda geç', cls: 'btnP', dis: false, run: () => { const n = nextId(sel, status); if (n) setSel(n); } };
   else if (!detail) primary = { label: 'Onayla', cls: 'btnP', dis: true, run: () => undefined };
   else if (rec?.kind === 'ask' && unresolved.some((c) => c.key === 'loc')) primary = { label: 'Topluluğa sor', cls: 'btnP btnAsk', dis: false, why: "Konum seçersen bu düğme Onayla'ya döner.", run: () => void ask() };
+  else if (!point && abroad) primary = { label: 'Onayla', cls: 'btnP', dis: true, why: 'Haritada nokta koyun. Köyün yerini bulamadıysanız şehir seçip merkezini yaklaşık nokta yapın.', run: () => undefined };
   else if (!point && eff.loc !== 'district') primary = { label: 'Onayla', cls: 'btnP', dis: true, why: 'Önce haritada köyün yerine nokta koy ya da "ilçe düzeyinde onayla" seç.', run: () => undefined };
   else if (eff.loc === 'district' && !point && missingArea && !(area.province.trim() && area.district.trim())) primary = { label: 'Onayla', cls: 'btnP', dis: true, why: 'İlçe düzeyinde onay için il ve ilçeyi yazın.', run: () => undefined };
   else if (unresolved.length) primary = { label: 'Onayla', cls: 'btnP', dis: true, why: `Önce karar ver: ${[...new Set(why)].join(', ')}`, run: () => undefined };
-  else if (eff.loc === 'abroad' && !country) primary = { label: 'Onayla', cls: 'btnP', dis: true, why: 'Köyün bulunduğu ülkeyi seçin.', run: () => undefined };
+  else if (abroad && !place.countryCode) primary = { label: 'Onayla', cls: 'btnP', dis: true, why: 'Köyün bulunduğu ülkeyi seçin.', run: () => undefined };
+  else if (abroad && !(place.province.trim() && place.district.trim())) primary = { label: 'Onayla', cls: 'btnP', dis: true, why: 'Köyün bölgesini ve şehrini yazın.', run: () => undefined };
   else if (needNote) primary = { label: 'Onayla', cls: 'btnP', dis: true, why: 'Nokta kayıttakinden uzağa taşındı; nedenini aşağıya kısa bir notla yazın.', run: () => undefined };
   else primary = { label: 'Onayla', cls: 'btnP', dis: false, run: () => void approve() };
   primaryRef.current = () => { if (!primary.dis && !busy) primary.run(); };
@@ -580,13 +617,7 @@ export default function HeritageLocations() {
                   </div>
                   {finding && (
                     <div style={{ marginTop: 12, textAlign: 'left' }}>
-                      <GeocodeFinder query={detail.name} province={detail.province} district={detail.district} onPick={(c) => {
-                        onMapPick({ lat: c.latitude, lng: c.longitude });
-                        // Kayıtta il/ilçe yoksa bulunan yerin il/ilçesi önerilir (admin düzeltebilir).
-                        if (missingArea && c.province && c.district) setArea({ province: c.province, district: c.district });
-                        if (c.countryCode && c.countryCode !== 'TR') setCountry(c.countryCode);
-                        setFinding(false);
-                      }} />
+                      <GeocodeFinder query={detail.name} province={abroad ? place.province : detail.province} district={abroad ? place.district : detail.district} country={abroad ? place.countryCode : undefined} onPick={pickFound} />
                     </div>
                   )}
                 </div>
@@ -605,16 +636,23 @@ export default function HeritageLocations() {
                 <div className="pEyebrow"><span>{idx >= 0 ? `${idx + 1} / ${visible.length}` : ''}</span><span>{detail.type === 'village' ? 'Yeni köy kaydı' : detail.confidence ? `Kaynak güveni ${detail.confidence}` : 'Mevcut köy'}</span></div>
                 <h2 className="pName">{detail.name}</h2>
                 {detail.oldNames.length > 0 && <div className="ady serif">{detail.oldNames.join(' · ')}</div>}
-                {eff.loc === 'abroad' && (
-                  <div className="pPlace" style={{ display: 'grid', gap: 6 }}>
-                    <span style={{ color: 'var(--muted)', fontSize: 12.5 }}>Köy Türkiye dışında: ülkesini seçin. Türkiye sınır ve ilçe kontrolleri uygulanmaz.</span>
-                    <select className="fsel" value={country} onChange={(e) => setCountry(e.target.value)}>
-                      <option value="">Ülke seçin</option>
-                      {COUNTRIES.filter((c) => c.code !== 'TR').map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
-                    </select>
+                {!decided && (
+                  <div className="where">
+                    <div className="seg" role="group" aria-label="Köy nerede">
+                      <button type="button" className="segBtn" aria-pressed={!abroad} onClick={() => setResolution('loc', detail.countryCode && detail.countryCode !== 'TR' ? 'move' : undefined)}>Türkiye'de</button>
+                      <button type="button" className="segBtn" aria-pressed={abroad} onClick={() => setResolution('loc', 'abroad')}>Türkiye Dışında</button>
+                    </div>
+                    {abroad && (
+                      <>
+                        <VillagePlaceFields abroadOnly value={place} onChange={setPlace} onCenter={usePlaceCenter} />
+                        {point && <GeocodeFinder query={detail.name} province={place.province} district={place.district} country={place.countryCode} onPick={pickFound} />}
+                      </>
+                    )}
                   </div>
                 )}
-                {missingArea ? (
+                {abroad ? (
+                  place.countryCode && <div className="pPlace">{[countryLabel(place.countryCode), place.province, place.district].filter((x, i, a) => x && a.indexOf(x) === i).join(' · ')}</div>
+                ) : missingArea ? (
                   <div className="pPlace" style={{ display: 'grid', gap: 6 }}>
                     <span style={{ color: 'var(--muted)', fontSize: 12.5 }}>Kayıtta il ve ilçe yok. Yazın ya da boş bırakın: onaylanınca noktanın düştüğü ilçe kullanılır.</span>
                     <div style={{ display: 'flex', gap: 6 }}>
@@ -639,6 +677,19 @@ export default function HeritageLocations() {
                   {point && <button type="button" className="mini" onClick={() => copy(`${point.lat.toFixed(6)}, ${point.lng.toFixed(6)}`)}>{copied ? 'Kopyalandı' : 'Kopyala'}</button>}
                   {detail.geonames && <a className="mini mono" href={detail.geonames.url} target="_blank" rel="noopener noreferrer">GeoNames {detail.geonames.id}</a>}
                 </div>
+
+                {!decided && point && !(eff.loc === 'hist') && (
+                  <div className="where">
+                    <div className="whereRow">
+                      <span className="whereL">Konum Kesinliği</span>
+                      <div className="seg" role="group" aria-label="Konum kesinliği">
+                        <button type="button" className="segBtn" aria-pressed={precision === 'exact'} onClick={() => pickPrecision('exact')}>Kesin</button>
+                        <button type="button" className="segBtn" aria-pressed={precision === 'approx'} onClick={() => pickPrecision('approx')}>Yaklaşık</button>
+                      </div>
+                    </div>
+                    <span className="whereD">{precision === 'approx' ? 'Haritada içi boş nokta olarak görünür; köylüler teyit edebilir.' : 'Köyün tam yerini bulamadıysanız Yaklaşık seçin.'}</span>
+                  </div>
+                )}
 
                 {decided && st && (
                   <div className="rec recDone">
@@ -670,9 +721,9 @@ export default function HeritageLocations() {
                   <div className="sectH"><span>Kontroller</span><span>{(() => {
                     let f = 0, w = 0;
                     detail.checks.forEach((c) => { const ok = c.key && explicit[c.key] && !((explicit[c.key] === 'move' || explicit[c.key] === 'place') && !moved); if (ok) return; if (c.mk === 'fail') f++; if (c.mk === 'warn') w++; });
-                    return f || w ? [f ? `${f} engel` : '', w ? `${w} uyarı` : ''].filter(Boolean).join(' · ') : 'Hepsi tamam';
+                    return f || w ? [f ? `${f} engel` : '', w ? `${w} uyarı` : ''].filter(Boolean).join(' · ') : point ? 'Hepsi tamam' : 'Nokta bekleniyor';
                   })()}</span></div>
-                  {detail.checks.map((c, i) => {
+                  {detail.checks.filter((c) => !abroad || (c.key !== 'loc' && c.key !== 'ilce')).map((c, i) => {
                     const chosen = c.key ? explicit[c.key] : undefined;
                     const resolved = chosen && !((chosen === 'move' || chosen === 'place') && !moved);
                     const mk = resolved ? 'ok' : c.mk;
@@ -711,7 +762,7 @@ export default function HeritageLocations() {
                           {!decided && (
                             <button type="button" className="mini" aria-pressed={on} onClick={() => {
                               if (isCurrent) { setPoint(null); if (explicit.loc === 'move') setResolution('loc', undefined); }
-                              else { setPoint({ lat: c.latitude, lng: c.longitude }); setManual((m) => ({ ...m, [detail.id]: false })); if (detail.checks.some((k) => k.key === 'loc')) setResolution('loc', original ? 'move' : 'place'); }
+                              else { setPoint({ lat: c.latitude, lng: c.longitude }); setManual((m) => ({ ...m, [detail.id]: false })); if (!abroad && detail.checks.some((k) => k.key === 'loc')) setResolution('loc', original ? 'move' : 'place'); }
                               setMoving(false);
                             }}>{on ? 'Seçili' : 'Bu noktayı seç'}</button>
                           )}
@@ -727,7 +778,6 @@ export default function HeritageLocations() {
                     <>
                       {!decided && (
                         <>
-                          <div className="act"><div><div className="actT">Yaklaşık konum olarak onayla</div><div className="actD">Haritada içi boş nokta olarak görünür; köylüler teyit edebilir.</div></div><button type="button" className="mini" disabled={busy || !point} onClick={() => void approve({ precision: 'approx' })}>Uygula</button></div>
                           <div className="act"><div><div className="actT">Tarihî konum olarak onayla</div><div className="actD">Köy taşındıysa ya da su altında kaldıysa eski yeri saklanır; haritada gösterilmez.</div></div><button type="button" className="mini" disabled={busy || !original || detail.type === 'village'} onClick={() => void approve({ loc: 'hist' })}>Uygula</button></div>
                         </>
                       )}

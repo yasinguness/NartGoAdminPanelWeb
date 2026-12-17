@@ -137,7 +137,10 @@ export default function ReviewMap({
   // Sonradan konan nokta (ör. Google'dan bulunan) görünüm dışındaysa harita ona gider.
   useEffect(() => {
     const m = map.current;
-    if (m && point && !m.getBounds().contains([point.lat, point.lng])) m.setView([point.lat, point.lng], Math.max(m.getZoom(), 14));
+    if (!m || !point) return;
+    if (!m.getBounds().contains([point.lat, point.lng])) m.setView([point.lat, point.lng], Math.max(m.getZoom(), 14));
+    // Kenarda kalan nokta düğmelerin altında görünmüyordu; yakınlık değişmeden ortaya alınır.
+    else if (!m.getBounds().pad(-0.1).contains([point.lat, point.lng])) m.panTo([point.lat, point.lng]);
   }, [point?.lat, point?.lng]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return <div ref={host} className={`leafletHost${moving ? ' moving' : ''}`} aria-hidden="true" />;

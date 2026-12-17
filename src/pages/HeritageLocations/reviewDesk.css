@@ -123,6 +123,11 @@
 .hrd .ady{font-size:18px;color:var(--gold);margin-top:2px}
 .hrd .pPlace{margin-top:6px;font-size:14px;color:var(--ink)}
 .hrd .pPlace s{color:var(--muted)}
+.hrd .where{margin-top:12px;display:grid;gap:10px;justify-items:stretch}
+.hrd .where .seg{justify-self:start;box-shadow:none}
+.hrd .whereRow{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.hrd .whereL{font-weight:700;font-size:13.5px}
+.hrd .whereD{color:var(--muted);font-size:12.5px;margin-top:-4px}
 .hrd .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .hrd .tag{font-size:12px;padding:3px 9px;border-radius:99px;border:1px solid var(--line);color:var(--muted);background:#faf9f5;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .hrd .coord{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px;font-size:12.5px;color:var(--muted)}

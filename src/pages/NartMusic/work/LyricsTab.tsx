@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
@@ -29,8 +29,11 @@ import { fmtDateTime, recordingLabel, useMusicCaps } from '../musicUi';
 import { downloadTextFile, exportLyricsCsv } from '../timing/subtitleExport';
 import ImportDialog from './ImportDialog';
 import { linkedMessage, linkRecordingLyrics, linkToBareRecordings, saveLineTimes, withoutLyrics } from './lyricLink';
-import { checkPaste, EMPTY_PASTE, hasPaste, layeredPaste, PASTE_FIELDS, pasteBaseScript, pasteLines, pasteTimes, pasteToLines, type PasteTexts } from './lyricPaste';
+import { canConvert, checkPaste, EMPTY_PASTE, hasPaste, layeredPaste, PASTE_FIELDS, pasteBaseScript, pasteLines, pasteTimes, pasteToLines, type PasteTexts } from './lyricPaste';
 import LyricsPasteFields from './LyricsPasteFields';
+import LyricAuditPanel from './LyricAuditPanel';
+import { auditLyrics, fixMixedWords, type AuditFinding } from './lyricAudit';
+import { convertLine, type ScriptTarget } from './lyricScript';
 
 /**
  * Sözler: ses referans oynatıcısı, katmanlı düzenleme (Latin, Kiril, Türkçe okunuş, TR/EN çeviri), satır
@@ -472,6 +475,35 @@ export function VersionEditor({ work, version, onSaved, studio, initialLineId, o
   const incomplete = saveRows.some((r) => !r.latn.trim() && !r.orig.trim());
   const baseSlug = work.slug || work.title;
 
+  // Denetim yazarken geriden gelir; kelime sayısı farkını aşağıdaki bilgi kutusu zaten söyler.
+  const lateRows = useDeferredValue(rows);
+  const convertible = canConvert(work.ethnosCode, work.dialectCode, lateRows.map((r) => r.orig).join('\n'));
+  const findings = useMemo(
+    () => auditLyrics(lateRows, { compareScripts: convertible }).filter((f) => f.kind !== 'words'),
+    [lateRows, convertible],
+  );
+  // Yalnız boş hücreler doldurulur; yazılmış metnin üstüne yazılmaz.
+  const fillable = (f: ScriptTarget) => convertible && rows.some((r) => r.orig.trim() && !r[f].trim());
+  const fillEmpty = (f: ScriptTarget) => {
+    setShown((cur) => FIELDS.filter((x) => cur.includes(x) || x === f));
+    setRows((rs) => rs.map((r) => (r.orig.trim() && !r[f].trim() ? { ...r, [f]: convertLine(r.orig, f) } : r)));
+    enqueueSnackbar('Boş satırlar taslak olarak dolduruldu. Okuyup düzelttikten sonra kaydedin.', { variant: 'info' });
+  };
+  const fixAlphabet = () => setRows((rs) => rs.map((r) => ({
+    ...r, orig: fixMixedWords(r.orig, 'cyrl'), latn: fixMixedWords(r.latn, 'latn'), pron: fixMixedWords(r.pron, 'latn'),
+  })));
+  const goTo = (f: AuditFinding) => {
+    const row = rows[f.row];
+    if (!row) return;
+    setShown((cur) => FIELDS.filter((x) => cur.includes(x) || x === f.field));
+    setActiveKey(row.key);
+    window.setTimeout(() => {
+      const el = inputs.current.get(`${row.key}:${f.field}`);
+      el?.scrollIntoView({ block: 'center' });
+      el?.focus({ preventScroll: true });
+    }, 0);
+  };
+
   const rowTools = (r: Row, i: number) => (
     <Stack direction="row" alignItems="center" spacing={0.25}>
       {canEdit && <>
@@ -649,6 +681,8 @@ export function VersionEditor({ work, version, onSaved, studio, initialLineId, o
         </Alert>
       ) : null}
 
+      <LyricAuditPanel findings={findings} disabled={!canEdit} onFixAlphabet={canEdit ? fixAlphabet : undefined} onGo={goTo} />
+
       {/* Satırlar */}
       {rows.length === 0 ? (
         <Paper variant="outlined" sx={{ p: 4, textAlign: 'center' }}>
@@ -793,6 +827,8 @@ export function VersionEditor({ work, version, onSaved, studio, initialLineId, o
           <Button startIcon={<AddIcon />} variant="outlined" onClick={() => add(rows.length)}>Satır Ekle</Button>
           <Button variant="outlined" onClick={() => add(rows.length, 'chorus')}>Nakarat Satırı Ekle</Button>
           <Button onClick={() => setPasteOpen(true)}>Sözleri Yapıştır</Button>
+          {fillable('latn') ? <Button onClick={() => fillEmpty('latn')}>Latin Yazıyı Kirilden Doldur</Button> : null}
+          {fillable('pron') ? <Button onClick={() => fillEmpty('pron')}>Türkçe Okunuşu Kirilden Doldur</Button> : null}
           <Box sx={{ flex: 1 }} />
           {dirty ? <Chip size="small" color="warning" variant="outlined" label="Kaydedilmemiş değişiklik" /> : null}
           {dirty ? <Button onClick={() => { setRows(toRows(version.lines)); setSnapshot(null); setStamps({}); setSelectedRows([]); }}>Geri Al</Button> : null}
@@ -810,7 +846,7 @@ export function VersionEditor({ work, version, onSaved, studio, initialLineId, o
         }} />}
       {!studio && <RecordingsUsing version={version} disabled={dirty || !canEdit} onLinked={onLinked} />}
       {pasteOpen ? (
-        <PasteDialog existing={rows.length} layeredText={pasteSeed} onClose={() => { setPasteOpen(false); setPasteSeed(null); }}
+        <PasteDialog work={work} existing={rows.length} layeredText={pasteSeed} onClose={() => { setPasteOpen(false); setPasteSeed(null); }}
           onPaste={(t) => {
             if (!pasteAll(t)) return;
             setShown((cur) => FIELDS.filter((f) => cur.includes(f) || t[f].trim()));
@@ -903,7 +939,7 @@ function FirstLyrics({ work, version, importing, layeredText, onDirty, onImport,
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
         Her satıra bir dize. Kutular satır satır eşlenir, boş satırlar atlanır. Söz, şarkının ses kaydına kendiliğinden bağlanır.
       </Typography>
-      <LyricsPasteFields value={texts} onChange={setTexts} disabled={save.isPending || importing} initialSplit={initial}
+      <LyricsPasteFields value={texts} onChange={setTexts} disabled={save.isPending || importing} initialSplit={initial} ethnosCode={work.ethnosCode} dialectCode={work.dialectCode}
         stampNote={recordings.length ? 'LRC zamanları ses kaydına satır satır yazılacak.' : 'Bu şarkının sesi yok; yalnız söz alınır, zamanlar kaydedilmez.'} />
       <Stack direction="row" spacing={1} sx={{ mt: 2 }} flexWrap="wrap" useFlexGap>
         <Button variant="contained" disabled={!dirty || !!checkPaste(texts).error || save.isPending || importing} onClick={() => save.mutate()}>
@@ -983,7 +1019,7 @@ function RecordingsUsing({ version, disabled, onLinked }: { version: LyricVersio
   );
 }
 
-function PasteDialog({ existing, layeredText, onClose, onPaste }: { existing: number; layeredText: string | null; onClose: () => void; onPaste: (t: PasteTexts) => void }) {
+function PasteDialog({ work, existing, layeredText, onClose, onPaste }: { work: Work; existing: number; layeredText: string | null; onClose: () => void; onPaste: (t: PasteTexts) => void }) {
   const [initial] = useState(() => (layeredText ? layeredPaste(layeredText) : null));
   const [texts, setTexts] = useState<PasteTexts>(initial?.texts ?? EMPTY_PASTE);
   const dirty = hasPaste(texts);
@@ -994,7 +1030,7 @@ function PasteDialog({ existing, layeredText, onClose, onPaste }: { existing: nu
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
           Her satıra bir dize. Doldurduğunuz kutular mevcut {existing} satıra baştan sırayla yazılır; boş kutuların yazısı değişmez.
         </Typography>
-        <LyricsPasteFields value={texts} onChange={setTexts} existing={existing} minRows={10} initialSplit={initial} />
+        <LyricsPasteFields value={texts} onChange={setTexts} existing={existing} minRows={10} initialSplit={initial} ethnosCode={work.ethnosCode} dialectCode={work.dialectCode} />
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>Vazgeç</Button>

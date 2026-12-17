@@ -39,6 +39,9 @@ import {
   type History, type LineMark, type Marks, type Target,
 } from './timingModel';
 import { VersionEditor } from '../work/LyricsTab';
+import AutoTimingDialog from './AutoTimingDialog';
+import { applyFinal, type FinalRow } from './autoTiming';
+import { editLines, type LyricEdit } from './lyricDiff';
 import TimingPreview, { createClock, useClock, type PreviewLine } from './TimingPreview';
 import { downloadTextFile, exportTimingJson, exportTimingLrc, exportTimingSrt } from './subtitleExport';
 
@@ -123,6 +126,10 @@ export default function NartMusicTiming() {
   const [pendingLyricTarget, setPendingLyricTarget] = useState<string | null | undefined>(undefined);
   const [pendingDeleteLine, setPendingDeleteLine] = useState<number | null>(null);
   const [showShift, setShowShift] = useState(false);
+  const [autoOpen, setAutoOpen] = useState(false);
+  const [autoSaving, setAutoSaving] = useState(false);
+  /** Tekrar satırları söze eklendikten sonra, yeni satır kimlikleri gelince yazılacak zamanlar. */
+  const pendingAuto = useRef<{ ids: string[]; rows: FinalRow[] } | null>(null);
   const clock = useMemo(createClock, []);
 
   const duration = timing?.durationMs ?? recording?.durationMs ?? null;
@@ -461,6 +468,11 @@ export default function NartMusicTiming() {
       else localStorage.setItem(key, JSON.stringify({ at: new Date().toISOString(), marks: merged }));
       const selected = next.lines.findIndex((l) => l.lineId === timing?.lines[sel.line]?.lineId);
       setSel({ line: selected >= 0 ? selected : Math.min(sel.line, Math.max(0, next.lines.length - 1)), word: null, edge: 'start' });
+      if (pendingAuto.current) {
+        const { ids, rows } = pendingAuto.current;
+        pendingAuto.current = null;
+        apply((m) => applyFinal(m, ids, rows));
+      }
       setRefreshLyrics(false);
     } catch (err) {
       setRefreshLyrics(true);
@@ -555,6 +567,84 @@ export default function NartMusicTiming() {
     },
     onError: (e) => enqueueSnackbar(musicError(e), { variant: 'error' }),
   });
+
+  /**
+   * Söz düzeltmeleri ve tekrarlar hemen kaydedilir; zamanlar kaydedilmemiş değişiklik olarak gelir ve geri alınabilir.
+   * `rows` null: zamanlara dokunulmaz.
+   */
+  const applyAuto = async (rows: FinalRow[] | null, edits: LyricEdit[], ownLabel: string) => {
+    if (!timing || !version || !recording) return;
+    const order = rows ?? timing.lines.map((_, row): FinalRow => ({ row, repeat: false, start: null, end: null }));
+    const own = edits.some((e) => e.target === 'own');
+    const fixesBase = edits.some((e) => e.target === 'base');
+    /** Tekrarlar yeni satır olur; `ids` sözün yazılı sırasındaki satır kimlikleri. */
+    const arrange = (lines: LineInput[]) => order.map((r): LineInput => ({ ...lines[r.row], id: r.repeat ? undefined : lines[r.row].id }));
+    const saved = (v: LyricVersion) => {
+      qc.setQueryData(['music', 'lyric-version', v.id], v);
+      void qc.invalidateQueries({ queryKey: ['music', 'lyric-versions', v.workId] });
+      void qc.invalidateQueries({ queryKey: ['music', 'recordings', v.workId], refetchType: 'none' });
+    };
+    let baseSaved = false;
+    setAutoSaving(true);
+    try {
+      let current = version;
+      const inputs = editLines(toLineInputs(version), edits, 'base');
+      if (fixesBase || (!own && order.some((r) => r.repeat))) {
+        current = await musicService.saveStudio(version.id, version.updatedAt, own ? inputs : arrange(inputs));
+        saved(current);
+        baseSaved = true;
+      }
+      if (own) {
+        const copy = await musicService.createLyricVersion(version.workId, { label: ownLabel, basedOnId: current.id, baseScript: current.baseScript });
+        let linked = false;
+        try {
+          const v = await musicService.saveStudio(copy.id, copy.updatedAt, arrange(editLines(toLineInputs(copy), edits, 'own')));
+          const updated = await musicService.updateRecording(recording.id, {
+            kind: recording.kind, instrumentalOfId: recording.instrumentalOfId ?? null, titleNote: recording.titleNote ?? null, year: recording.year ?? null,
+            originalAssetId: recording.originalAssetId ?? null, coverAssetId: recording.coverAssetId ?? null, lyricVersionId: v.id,
+            downloadable: recording.downloadable,
+          });
+          linked = true;
+          saved(v);
+          qc.setQueryData(['music', 'recording', id], updated);
+          void qc.invalidateQueries({ queryKey: ['music', 'work', updated.workId] });
+          let next = await musicService.timing(id);
+          // Sürüm değişince sunucu kaydın zamanlarını siler; kayıtlı olanlar yeni satırlarına geri yazılır.
+          const edited = new Set(edits.flatMap((e) => e.rows));
+          const old = v.lines.flatMap((l, i): LineMark[] => {
+            const m = order[i].repeat ? undefined : base[order[i].row];
+            return m?.start != null ? [{ ...m, lineId: l.id, end: lineEnd(base, order[i].row, duration), words: edited.has(order[i].row) ? [] : m.words }] : [];
+          });
+          if (old.length) {
+            try { next = await musicService.saveTiming(id, next.lockVersion, toSaveLines(old, duration)); } catch (e) {
+              enqueueSnackbar(`Eski zamanlar yeni sürüme taşınamadı. ${musicError(e)}`, { variant: 'warning' });
+            }
+          }
+          if (loadedLock != null) localStorage.removeItem(draftKey(id, loadedLock));
+          qc.setQueryData(['music', 'timing', id], next);
+          load(next);
+          if (rows) apply((m) => applyFinal(m, v.lines.map((l) => l.id), rows));
+        } catch (e) {
+          if (!linked) await musicService.deleteLyricVersion(copy.id).catch(() => undefined);
+          throw e;
+        }
+      } else {
+        const ids = current.lines.map((l) => l.id);
+        if (baseSaved) {
+          pendingAuto.current = rows && { ids, rows };
+          await reloadLyrics(true);
+        } else if (rows) apply((m) => applyFinal(m, ids, rows));
+      }
+    } catch (e) {
+      enqueueSnackbar(musicError(e), { variant: 'error' });
+      if (baseSaved) { pendingAuto.current = null; await reloadLyrics(true); }
+      return;
+    } finally { setAutoSaving(false); }
+    setAutoOpen(false);
+    setSel({ line: 0, word: null, edge: 'start' });
+    const text = own ? 'Bu kayda özel söz sürümü oluşturuldu.' : fixesBase ? 'Söz düzeltildi.' : '';
+    enqueueSnackbar([text, rows ? 'Zamanlar stüdyoya yazıldı. Dinleyip düzeltin, sonra kaydedin.' : ''].filter(Boolean).join(' '), { variant: 'info' });
+  };
 
   const requestSwitchLyrics = (nextVersionId: string | null) => {
     if (nextVersionId === (recording?.lyricVersionId ?? null)) return;
@@ -731,6 +821,11 @@ export default function NartMusicTiming() {
                     disabled={!work || !version || save.isPending || previewed.isPending || !!draft}
                     onClick={() => { wsRef.current?.pause(); setLyricsDirty(false); setEditLyrics(version ?? null); }}>
                     Toplu Düzenle / İçe Aktar
+                  </Button>
+                  <Button size="small" variant="outlined" startIcon={<AutoFixIcon />}
+                    disabled={!version || !marks.length || save.isPending || previewed.isPending || !!draft}
+                    onClick={() => { wsRef.current?.pause(); setAutoOpen(true); }}>
+                    Otomatik Zamanla
                   </Button>
                   <Button size="small" color="error" startIcon={<LinkOffIcon />}
                     disabled={linkLyrics.isPending || save.isPending || previewed.isPending}
@@ -967,6 +1062,16 @@ export default function NartMusicTiming() {
         <DialogContent>{refreshFailed ? 'Zamanlama yenilenemedi.' : 'Zamanlama güncelleniyor…'}</DialogContent>
         {refreshFailed && <DialogActions><Button onClick={() => void reloadLyrics()}>Tekrar dene</Button></DialogActions>}
       </Dialog>
+      {autoOpen && timing && version ? (
+        <AutoTimingDialog
+          recordingId={id} timing={timing} marks={marks} durationMs={duration} audioUrl={audioUrl} fileName={baseFile} saving={autoSaving}
+          otherRecordings={version.usedByRecordings.filter((r) => r !== id).length}
+          onListen={(ms) => { seek(ms); void wsRef.current?.play(); }}
+          onStop={() => wsRef.current?.pause()}
+          versionLabel={version.label} dirty={dirty}
+          onApply={(rows, edits, label) => void applyAuto(rows, edits, label)} onClose={() => { wsRef.current?.pause(); setAutoOpen(false); }}
+        />
+      ) : null}
       {editLyrics && work && (
         <Dialog open maxWidth="lg" fullWidth onClose={closeLyrics}>
           <DialogTitle>Sözleri düzenle · {work.title}</DialogTitle>

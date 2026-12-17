@@ -1,4 +1,6 @@
 import { LAYER_LABEL, type LineInput, type Script } from '../../../services/musicService';
+import { auditLyrics, fixMixedWords, type AuditFinding } from './lyricAudit';
+import { convertLine, isWestern, type ScriptTarget } from './lyricScript';
 import { BLANK_LINE, lrcTime, readStampedLyrics, splitLayeredLrc } from './lyricTime';
 
 /** Toplu söz yapıştırma: yazılar ve çeviriler yan yana kutularda, her satır bir dize. */
@@ -92,6 +94,29 @@ export function pasteToLines(t: PasteTexts): LineInput[] {
     latn: text(cols.latn[i]), orig: text(cols.orig[i]), pron: text(cols.pron[i]), tr: text(cols.tr[i]), en: text(cols.en[i]),
   }));
 }
+
+/** Kiril kutusundan Latin ya da Türkçe okunuş taslağı; satır sayısı ve boş dizeler korunur, zaman Kiril kutusunda kalır. */
+export const fillFromCyrillic = (t: PasteTexts, target: ScriptTarget): PasteTexts => ({
+  ...t, [target]: pasteLines(t.orig).lines.map((l) => convertLine(l, target)).join('\n'),
+});
+
+const WEST_DIALECT = 'circassian_west';
+/** Harf çevirisi kuralı yalnız Doğu (Kabardey) yazımı için var. */
+export const canConvert = (ethnosCode: string | undefined, dialectCode: string | undefined | null, cyrillic: string) =>
+  ethnosCode === 'circassian' && dialectCode !== WEST_DIALECT && !isWestern(cyrillic);
+
+export function auditPaste(t: PasteTexts, compareScripts: boolean): AuditFinding[] {
+  const cols = Object.fromEntries(PASTE_FIELDS.map((f) => [f, pasteLines(t[f]).lines])) as Record<PasteField, string[]>;
+  const rows = Array.from({ length: Math.max(...PASTE_FIELDS.map((f) => cols[f].length)) }, (_, i) => ({
+    latn: cols.latn[i] ?? '', orig: cols.orig[i] ?? '', pron: cols.pron[i] ?? '', tr: cols.tr[i] ?? '', en: cols.en[i] ?? '',
+  }));
+  return auditLyrics(rows, { compareScripts });
+}
+
+/** Kutuların içindeki görünüşü aynı yabancı harfleri düzeltir; zaman etiketlerine dokunmaz. */
+export const fixPasteAlphabet = (t: PasteTexts): PasteTexts => ({
+  ...t, orig: fixMixedWords(t.orig, 'cyrl'), latn: fixMixedWords(t.latn, 'latn'), pron: fixMixedWords(t.pron, 'latn'),
+});
 
 /** Ana yazı: ayardaki yazı dolduysa o, değilse dolu olan. */
 export const pasteBaseScript = (t: PasteTexts, preferred: Script = 'latn'): Script => {

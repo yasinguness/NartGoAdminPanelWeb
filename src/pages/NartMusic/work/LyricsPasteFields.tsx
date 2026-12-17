@@ -1,17 +1,22 @@
-import { useRef, useState } from 'react';
+import { useDeferredValue, useMemo, useRef, useState } from 'react';
 import { Alert, Box, Button, Stack, TextField } from '@mui/material';
 import UploadIcon from '@mui/icons-material/UploadFile';
 import { LAYER_LABEL } from '../../../services/musicService';
-import { checkPaste, layeredPaste, pasteLines, swapLatinTurkish, type PasteField, type PasteTexts } from './lyricPaste';
+import LyricAuditPanel from './LyricAuditPanel';
+import {
+  auditPaste, canConvert, checkPaste, fillFromCyrillic, fixPasteAlphabet, layeredPaste, pasteLines, swapLatinTurkish, type PasteField, type PasteTexts,
+} from './lyricPaste';
 
 const MAIN: PasteField[] = ['latn', 'orig', 'tr'];
 const EXTRA: PasteField[] = ['pron', 'en'];
 
 /** Latin, Kiril ve çeviri kutuları yan yana; satır sayıları anında karşılaştırılır. */
-export default function LyricsPasteFields({ value, onChange, existing = 0, disabled, minRows = 8, stampNote, initialSplit }: {
+export default function LyricsPasteFields({ value, onChange, existing = 0, disabled, minRows = 8, stampNote, initialSplit, ethnosCode, dialectCode }: {
   value: PasteTexts; onChange: (v: PasteTexts) => void; existing?: number; disabled?: boolean; minRows?: number;
   /** Metinde LRC zamanı varsa ne olacağını söyleyen cümle. */
   stampNote?: string;
+  /** Kirilden Latin yazı ve okunuş yalnız kuralı olan dilde önerilir. */
+  ethnosCode?: string; dialectCode?: string | null;
   /** Kutular dosyadan ayrılmış içerikle açılıyorsa ayırma bilgisi. */
   initialSplit?: { skipped: number } | null;
 }) {
@@ -45,6 +50,16 @@ export default function LyricsPasteFields({ value, onChange, existing = 0, disab
   };
   const fields = more ? [...MAIN, ...EXTRA] : MAIN;
   const check = checkPaste(value, existing);
+  const convertible = !!value.orig.trim() && canConvert(ethnosCode, dialectCode, value.orig);
+  const western = !!value.orig.trim() && ethnosCode === 'circassian' && !convertible;
+  const [drafted, setDrafted] = useState(false);
+  const fill = (target: 'latn' | 'pron') => {
+    if (target === 'pron') setMore(true);
+    setDrafted(true);
+    onChange(fillFromCyrillic(value, target));
+  };
+  const late = useDeferredValue(value);
+  const findings = useMemo(() => auditPaste(late, ethnosCode === 'circassian' && canConvert(ethnosCode, dialectCode, late.orig)), [late, ethnosCode, dialectCode]);
 
   return (
     <Stack spacing={1.5}>
@@ -70,6 +85,12 @@ export default function LyricsPasteFields({ value, onChange, existing = 0, disab
       <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
         <input ref={fileRef} hidden type="file" accept=".lrc,.txt" onChange={(e) => void readFile(e.target.files?.[0])} />
         <Button size="small" startIcon={<UploadIcon />} disabled={disabled} onClick={() => fileRef.current?.click()}>Bilgisayardan Dosya Seç</Button>
+        {convertible && !value.latn.trim() ? (
+          <Button size="small" variant="outlined" disabled={disabled} onClick={() => fill('latn')}>Latin Yazıyı Kirilden Doldur</Button>
+        ) : null}
+        {convertible && !value.pron.trim() ? (
+          <Button size="small" variant="outlined" disabled={disabled} onClick={() => fill('pron')}>Türkçe Okunuşu Kirilden Doldur</Button>
+        ) : null}
         {!more ? (
           <Button size="small" disabled={disabled} onClick={() => setMore(true)}>Türkçe Okunuş ve İngilizce Çeviri Ekle</Button>
         ) : null}
@@ -82,8 +103,15 @@ export default function LyricsPasteFields({ value, onChange, existing = 0, disab
           {split.skipped ? ` ${split.skipped} satır hiçbir kutuya uymadığı için alınmadı.` : ''}
         </Alert>
       ) : null}
+      {drafted && (value.latn.trim() || value.pron.trim()) ? (
+        <Alert severity="info" onClose={() => setDrafted(false)}>
+          Kirilden doldurulan yazı taslaktır; kaydetmeden önce okuyup düzeltin. Türkçe okunuş Latin yazıdan daha çok düzeltme ister.
+        </Alert>
+      ) : null}
+      {western ? <Alert severity="info">Batı Çerkesçesi için Kirilden otomatik doldurma henüz yok; Latin yazıyı elle ekleyin.</Alert> : null}
       {check.error ? <Alert severity="error">{check.error}</Alert> : null}
       {check.warning ? <Alert severity="warning">{check.warning}</Alert> : null}
+      <LyricAuditPanel findings={findings} disabled={disabled} onFixAlphabet={() => onChange(fixPasteAlphabet(value))} />
       {check.stamped && stampNote ? <Alert severity="info">{stampNote}</Alert> : null}
     </Stack>
   );
