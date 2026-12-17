@@ -92,6 +92,8 @@ interface DataTableProps<T> {
   getRowKey?: (row: T, index: number) => string | number;
   /** Row click handler */
   onRowClick?: (row: T) => void;
+  /** Satırın adresi: Cmd/Ctrl ile tıklama ve orta tuş satırı yeni sekmede açar */
+  getRowHref?: (row: T) => string;
   /** Pagination config */
   pagination?: DataTablePagination;
   /** Empty state props */
@@ -124,6 +126,7 @@ export default function DataTable<T extends Record<string, any>>({
   skeletonRows = 5,
   getRowKey,
   onRowClick,
+  getRowHref,
   pagination,
   emptyState,
   renderRowActions,
@@ -165,7 +168,17 @@ export default function DataTable<T extends Record<string, any>>({
     if ((e.target as HTMLElement).closest('.row-actions')) {
       return;
     }
+    if (getRowHref && (e.metaKey || e.ctrlKey)) {
+      window.open(getRowHref(row), '_blank', 'noopener');
+      return;
+    }
     onRowClick?.(row);
+  };
+
+  // Orta tuş: bağlantının üstündeyse tarayıcı kendi açar, boş alandaysa burada açılır
+  const handleRowAuxClick = (row: T) => (e: MouseEvent) => {
+    if (e.button !== 1 || !getRowHref || (e.target as HTMLElement).closest('a, .row-actions')) return;
+    window.open(getRowHref(row), '_blank', 'noopener');
   };
 
   // Calculate total pages
@@ -353,6 +366,7 @@ export default function DataTable<T extends Record<string, any>>({
                 hover
                 selected={isSelected(row, index)}
                 onClick={onRowClick ? handleRowClick(row) : undefined}
+                onAuxClick={getRowHref ? handleRowAuxClick(row) : undefined}
                 sx={{
                   cursor: onRowClick ? 'pointer' : 'default',
                   transition: 'background-color 0.2s',

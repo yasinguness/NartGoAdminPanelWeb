@@ -55,12 +55,18 @@ export interface Work {
 /** Başlık: Kiril (`titleCyrl`) ya da `titles` içindeki esas Latin başlıktan en az biri. */
 export interface WorkInput {
   titleCyrl?: string | null; ethnosCode: string; dialectCode?: string | null; subdialect?: string | null;
-  storyTr?: string | null; storyEn?: string | null; region?: string | null; era?: string | null; context?: string | null;
+  heritageVillageId?: string | null; storyTr?: string | null; storyEn?: string | null; region?: string | null; era?: string | null; context?: string | null;
   isTraditional?: boolean; infoCertainty?: string; genres?: string[]; titles?: Title[];
 }
 
-export interface Person { id: string; displayName: string; nameCyrl?: string; nameLatn?: string; bioTr?: string; bioEn?: string; creditCount: number }
-export interface PersonInput { displayName: string; nameCyrl?: string | null; nameLatn?: string | null; bioTr?: string | null; bioEn?: string | null }
+export interface Person { id: string; displayName: string; nameCyrl?: string; nameLatn?: string; bioTr?: string; bioEn?: string; creditCount: number; photoAssetId?: string; photoUrl?: string }
+export interface PersonInput { displayName: string; nameCyrl?: string | null; nameLatn?: string | null; bioTr?: string | null; bioEn?: string | null; photoAssetId?: string | null }
+
+/** Daha önce yüklenen görsel; `usedIn` kullanıldığı şarkı, sanatçı ve koleksiyon adları. */
+export interface MusicImage { id: string; filename?: string; url?: string; usedIn: string[]; createdAt: string }
+
+/** Kategori (sunucuda tür). `works` taslak dahil, `publishedWorks` uygulamada görünen şarkı sayısı. */
+export interface MusicGenre { code: string; nameTr: string; nameEn: string; works: number; publishedWorks: number }
 
 export type RecordingStatus = 'draft' | 'in_review' | 'published' | 'unpublished';
 export type MediaStatus = 'pending' | 'uploaded' | 'processing' | 'ready' | 'failed';
@@ -269,7 +275,7 @@ export const musicService = {
   },
 
   // ── şarkı ──
-  async works(params: { q?: string; ethnos?: string; status?: string; lyrics?: 'with' | 'without'; page?: number; size?: number }): Promise<PageOf<WorkSummary>> {
+  async works(params: { q?: string; ethnos?: string; status?: string; lyrics?: 'with' | 'without'; genre?: string; page?: number; size?: number }): Promise<PageOf<WorkSummary>> {
     return unwrap(await api.get(`${A}/works`, { params }));
   },
   async work(id: string): Promise<Work> {
@@ -298,6 +304,27 @@ export const musicService = {
   },
   async workAudit(id: string): Promise<AuditEntry[]> {
     return unwrap(await api.get(`${A}/works/${id}/audit`));
+  },
+
+  // ── kategori (tür) ──
+  async genres(): Promise<MusicGenre[]> {
+    return unwrap(await api.get(`${A}/genres`));
+  },
+  async createGenre(input: { nameTr: string; nameEn?: string | null }): Promise<MusicGenre> {
+    return unwrap(await api.post(`${A}/genres`, input));
+  },
+  async updateGenre(code: string, input: { nameTr: string; nameEn?: string | null }): Promise<MusicGenre> {
+    return unwrap(await api.put(`${A}/genres/${code}`, input));
+  },
+  async deleteGenre(code: string): Promise<void> {
+    await api.delete(`${A}/genres/${code}`);
+  },
+  async reorderGenres(codes: string[]): Promise<MusicGenre[]> {
+    return unwrap(await api.put(`${A}/genres/order`, codes));
+  },
+  /** Şarkıları kategoriye ekler (add) ya da çıkarır; şarkıların öbür kategorileri değişmez. */
+  async setGenreWorks(code: string, workIds: string[], add: boolean): Promise<MusicGenre> {
+    return unwrap(await api.post(`${A}/genres/${code}/works`, { workIds, add }));
   },
 
   // ── kişi ──
@@ -358,6 +385,10 @@ export const musicService = {
   },
   async retryMedia(id: string): Promise<MediaAsset> {
     return unwrap(await api.post(`${A}/media/${id}/retry`));
+  },
+  /** Daha önce yüklenen görseller, yeni önce. */
+  async images(q?: string, page = 0, size = 18): Promise<PageOf<MusicImage>> {
+    return unwrap(await api.get(`${A}/media/images`, { params: { q, page, size } }));
   },
   async mediaUrl(id: string): Promise<string> {
     return unwrap<{ url: string }>(await api.get(`${A}/media/${id}/url`)).url;

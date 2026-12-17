@@ -1,0 +1,146 @@
+import { useDeferredValue, useRef, useState } from 'react';
+import { useInfiniteQuery } from '@tanstack/react-query';
+import { useSnackbar } from 'notistack';
+import {
+  Alert, Box, Button, ButtonBase, Dialog, DialogActions, DialogContent, DialogTitle, LinearProgress, Stack, TextField, Typography,
+} from '@mui/material';
+import ImageOutlinedIcon from '@mui/icons-material/ImageOutlined';
+import { musicError, musicService, type MusicImage } from '../../services/musicService';
+
+const TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const MAX = 10 * 1024 * 1024;
+
+/**
+ * Görsel yükleme (kapak, arka plan, sanatçı, koleksiyon): tür ve boyut denetimi, ilerleme, imzalı yükleme.
+ * `input` sayfaya konur, `open` dosya seçicisini açar; `onDone` dosya kimliği ve yerel önizleme adresiyle çağrılır.
+ */
+export function useImageUpload(onDone: (assetId: string, previewUrl: string) => void, onBusy?: (busy: boolean) => void) {
+  const { enqueueSnackbar } = useSnackbar();
+  const ref = useRef<HTMLInputElement>(null);
+  const [pct, setPct] = useState<number | null>(null);
+
+  const pick = async (file: File | undefined) => {
+    if (!file) return;
+    if (!TYPES.includes(file.type)) {
+      enqueueSnackbar('Görsel JPEG, PNG ya da WebP olmalı', { variant: 'error' });
+      return;
+    }
+    if (file.size > MAX) {
+      enqueueSnackbar('Görsel en çok 10 MB olabilir', { variant: 'error' });
+      return;
+    }
+    setPct(0);
+    onBusy?.(true);
+    try {
+      const asset = await musicService.upload(file, 'cover', setPct);
+      onDone(asset.id, URL.createObjectURL(file));
+    } catch (e) {
+      enqueueSnackbar(musicError(e, 'Görsel yüklenemedi'), { variant: 'error' });
+    } finally {
+      setPct(null);
+      onBusy?.(false);
+      if (ref.current) ref.current.value = '';
+    }
+  };
+
+  const input = <input ref={ref} type="file" hidden accept={TYPES.join(',')} onChange={(e) => void pick(e.target.files?.[0])} />;
+  return { pct, input, open: () => ref.current?.click() };
+}
+
+/** Önizlemeli görsel alanı: yeni yükle, daha önce yüklenenlerden seç, kaldır. */
+export function ImageSlot({ label, hint, url, ratio, width, round, disabled, onChange }: {
+  label: string; hint: string; url?: string | null; ratio: string; width: number; round?: boolean; disabled?: boolean;
+  onChange: (assetId: string | null, previewUrl: string | null) => void;
+}) {
+  const { pct, input, open } = useImageUpload(onChange);
+  const [picking, setPicking] = useState(false);
+  const off = disabled || pct !== null;
+
+  return (
+    <Stack direction="row" spacing={2} alignItems="flex-start">
+      <Box sx={{
+        width, aspectRatio: ratio, flexShrink: 0, borderRadius: round ? '50%' : 2, overflow: 'hidden', bgcolor: 'action.hover',
+        border: 1, borderColor: 'divider', display: 'flex', alignItems: 'center', justifyContent: 'center',
+      }}>
+        {url
+          ? <Box component="img" src={url} alt={label} sx={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+          : <ImageOutlinedIcon sx={{ color: 'text.disabled' }} />}
+      </Box>
+      <Box sx={{ minWidth: 0 }}>
+        <Typography variant="body2" fontWeight={700}>{label}</Typography>
+        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>{hint}</Typography>
+        {pct !== null ? <LinearProgress variant="determinate" value={pct} sx={{ mb: 1 }} /> : null}
+        {input}
+        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+          <Button size="small" variant="outlined" disabled={off} onClick={open}>{url ? 'Yenisini Yükle' : 'Görsel Yükle'}</Button>
+          <Button size="small" variant="outlined" disabled={off} onClick={() => setPicking(true)}>Yüklenenlerden Seç</Button>
+          {url ? <Button size="small" color="error" disabled={off} onClick={() => onChange(null, null)}>Kaldır</Button> : null}
+        </Stack>
+      </Box>
+      {picking ? (
+        <ImagePickerDialog onClose={() => setPicking(false)} onPick={(img) => { setPicking(false); onChange(img.id, img.url ?? null); }} />
+      ) : null}
+    </Stack>
+  );
+}
+
+const usedText = (img: MusicImage) =>
+  (img.usedIn.length === 0 ? 'Henüz kullanılmıyor'
+    : img.usedIn.length <= 2 ? img.usedIn.join(', ')
+      : `${img.usedIn.slice(0, 2).join(', ')} ve ${img.usedIn.length - 2} yer daha`);
+
+/** Daha önce yüklenen görseller. Aynı görsel birden çok şarkıda kullanılabilir (albüm kapağı gibi). */
+export function ImagePickerDialog({ onClose, onPick }: { onClose: () => void; onPick: (img: MusicImage) => void }) {
+  const [q, setQ] = useState('');
+  const term = useDeferredValue(q.trim());
+  const { data, isLoading, error, hasNextPage, fetchNextPage, isFetchingNextPage } = useInfiniteQuery({
+    queryKey: ['music', 'images', term],
+    queryFn: ({ pageParam }) => musicService.images(term || undefined, pageParam),
+    initialPageParam: 0,
+    getNextPageParam: (last) => ((last.page + 1) * last.size < last.total ? last.page + 1 : undefined),
+    staleTime: 0,
+  });
+  const images = data?.pages.flatMap((p) => p.items) ?? [];
+
+  return (
+    <Dialog open onClose={onClose} maxWidth="md" fullWidth>
+      <DialogTitle>Yüklenenlerden Seç</DialogTitle>
+      <DialogContent>
+        <TextField size="small" fullWidth autoFocus label="Ara" placeholder="Şarkı, sanatçı, koleksiyon ya da dosya adı" value={q}
+          onChange={(e) => setQ(e.target.value)} sx={{ mt: 1, mb: 2 }} />
+        {isLoading ? <LinearProgress /> : null}
+        {error ? <Alert severity="error">{musicError(error, 'Görseller alınamadı')}</Alert> : null}
+        {!isLoading && !error && images.length === 0 ? (
+          <Typography color="text.secondary">{term ? 'Aramanıza uyan görsel yok.' : 'Henüz görsel yüklenmedi.'}</Typography>
+        ) : null}
+        <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))' }}>
+          {images.map((img) => (
+            <ButtonBase key={img.id} onClick={() => onPick(img)} title={img.filename}
+              aria-label={`Bu görseli seç: ${img.usedIn.join(', ') || img.filename || ''}`}
+              sx={{
+                display: 'flex', flexDirection: 'column', alignItems: 'stretch', justifyContent: 'flex-start', textAlign: 'left', borderRadius: 2, p: 0.75, border: 1, borderColor: 'divider',
+                '&:hover, &:focus-visible': { borderColor: 'primary.main', bgcolor: 'action.hover' },
+              }}>
+              <Box sx={{ width: '100%', aspectRatio: '1 / 1', borderRadius: 1.5, overflow: 'hidden', bgcolor: 'action.hover' }}>
+                {img.url ? (
+                  <Box component="img" src={img.url} alt="" loading="lazy" decoding="async"
+                    sx={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                ) : null}
+              </Box>
+              <Typography variant="caption" color={img.usedIn.length ? 'text.primary' : 'text.secondary'}
+                sx={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', mt: 0.75, lineHeight: 1.35 }}>
+                {usedText(img)}
+              </Typography>
+            </ButtonBase>
+          ))}
+        </Box>
+        {hasNextPage ? (
+          <Stack alignItems="center" sx={{ mt: 2 }}>
+            <Button disabled={isFetchingNextPage} onClick={() => void fetchNextPage()}>Daha Fazla Göster</Button>
+          </Stack>
+        ) : null}
+      </DialogContent>
+      <DialogActions><Button onClick={onClose}>Vazgeç</Button></DialogActions>
+    </Dialog>
+  );
+}
