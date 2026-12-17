@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link as RouterLink, useHref, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  Avatar, Box, Button, Chip, MenuItem, Stack, TextField, Tooltip, Typography,
+  Avatar, Box, Button, Chip, IconButton, Link, MenuItem, Paper, Stack, TextField, Tooltip, Typography,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import PlaylistAddIcon from '@mui/icons-material/PlaylistAdd';
@@ -11,6 +11,7 @@ import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import RadioButtonUncheckedIcon from '@mui/icons-material/RadioButtonUnchecked';
 import MusicNoteIcon from '@mui/icons-material/MusicNote';
 import ClearIcon from '@mui/icons-material/Close';
+import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import { PageContainer, PageHeader } from '../../components/Page';
 import { DataTable } from '../../components/Data';
 import {
@@ -18,12 +19,16 @@ import {
 } from '../../services/musicService';
 import { fmtDate, useDictionaries, useMusicCaps, WorkStatusChip } from './musicUi';
 import AddSongDialog from './AddSongDialog';
+import AddToListDialog from './AddToListDialog';
+
+const workHref = (id: string, tab?: string) => `/music/works/${id}${tab ? `?sekme=${tab}` : ''}`;
 
 type ReadinessFilter = '' | 'ready' | 'missing_audio' | 'missing_rights' | 'lyrics_unpub';
 
 /** NartMusic › Şarkılar: arama, halk, durum ve hazırlık süzme; hızlı sekme geçişleri. */
 export default function NartMusicWorks() {
   const navigate = useNavigate();
+  const worksHref = useHref('/music/works');
   const { canEdit } = useMusicCaps();
   const { data: dict } = useDictionaries();
   const [params, setParams] = useSearchParams();
@@ -35,14 +40,17 @@ export default function NartMusicWorks() {
     const v = params.get('soz');
     return v === 'var' ? 'with' : v === 'yok' ? 'without' : '';
   });
+  const [genre, setGenre] = useState(() => params.get('kategori') ?? '');
   const [page, setPage] = useState(1);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [listing, setListing] = useState(false);
   // `yukle` eski bağlantılar için; ikisi de aynı pencereyi açar.
   const [adding, setAdding] = useState(() => params.get('yeni') === '1' || params.get('yukle') === '1');
 
   const { data, isLoading } = useQuery({
-    queryKey: ['music', 'works', q, ethnos, status, lyrics, page],
+    queryKey: ['music', 'works', q, ethnos, status, lyrics, genre, page],
     queryFn: () => musicService.works({
-      q: q || undefined, ethnos: ethnos || undefined, status: status || undefined, lyrics: lyrics || undefined, page: page - 1, size: 20,
+      q: q || undefined, ethnos: ethnos || undefined, status: status || undefined, lyrics: lyrics || undefined, genre: genre || undefined, page: page - 1, size: 20,
     }),
   });
 
@@ -61,13 +69,14 @@ export default function NartMusicWorks() {
     });
   }, [data?.items, readiness]);
 
-  const hasFilters = !!(q || ethnos || status || readiness || lyrics);
+  const hasFilters = !!(q || ethnos || status || readiness || lyrics || genre);
   const clearFilters = () => {
     setQ('');
     setEthnos('');
     setStatus('');
     setReadiness('');
     setLyrics('');
+    setGenre('');
     setPage(1);
   };
 
@@ -122,6 +131,17 @@ export default function NartMusicWorks() {
         <TextField
           size="small"
           select
+          label="Kategori"
+          value={genre}
+          onChange={(e) => { setGenre(e.target.value); setPage(1); }}
+          sx={{ minWidth: 170 }}
+        >
+          <MenuItem value="">Hepsi</MenuItem>
+          {dict?.genres.map((g) => <MenuItem key={g.code} value={g.code}>{g.name_tr}</MenuItem>)}
+        </TextField>
+        <TextField
+          size="small"
+          select
           label="Durum"
           value={status}
           onChange={(e) => { setStatus(e.target.value); setPage(1); }}
@@ -163,7 +183,20 @@ export default function NartMusicWorks() {
         ) : null}
       </Stack>
 
+      {canEdit && selected.length > 0 ? (
+        <Paper variant="outlined" sx={{ px: 2, py: 1, mb: 1.5, borderColor: 'primary.main' }}>
+          <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" useFlexGap>
+            <Typography variant="body2" fontWeight={700}>{selected.length} şarkı seçildi</Typography>
+            <Button variant="contained" size="small" startIcon={<PlaylistAddIcon />} onClick={() => setListing(true)}>Kategoriye ya da Listeye Ekle</Button>
+            <Button size="small" onClick={() => setSelected([])}>Seçimi Bırak</Button>
+          </Stack>
+        </Paper>
+      ) : null}
+
       <DataTable<WorkSummary>
+        selectable={canEdit}
+        selectedIds={selected}
+        onSelectionChange={(ids) => setSelected(ids.map(String))}
         columns={[
           {
             id: 'title',
@@ -174,7 +207,10 @@ export default function NartMusicWorks() {
                 <MusicNoteIcon fontSize="small" />
               </Avatar>
               <Box sx={{ minWidth: 0 }}>
-                <Typography fontWeight={600} noWrap>{w.title}</Typography>
+                <Link component={RouterLink} to={workHref(w.id)} color="inherit" underline="hover" fontWeight={600} noWrap
+                  sx={{ display: 'block' }} onClick={(e) => e.stopPropagation()}>
+                  {w.title}
+                </Link>
                 {otherTitle(w) ? (
                   <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block' }}>{otherTitle(w)}</Typography>
                 ) : null}
@@ -231,10 +267,15 @@ export default function NartMusicWorks() {
             hideOnMobile: true,
             render: (w) => (
               <Stack direction="row" spacing={0.5} onClick={(e) => e.stopPropagation()}>
-                <Button size="small" sx={{ minWidth: 0, px: 1 }} onClick={() => navigate(`/music/works/${w.id}?sekme=sozler`)}>Söz</Button>
-                <Button size="small" sx={{ minWidth: 0, px: 1 }} onClick={() => navigate(`/music/works/${w.id}?sekme=kayitlar`)}>Kayıt</Button>
-                <Button size="small" sx={{ minWidth: 0, px: 1 }} onClick={() => navigate(`/music/works/${w.id}?sekme=kaynak`)}>İzin</Button>
-                <Button size="small" sx={{ minWidth: 0, px: 1 }} onClick={() => navigate(`/music/works/${w.id}?sekme=yayin`)}>Yayın</Button>
+                <Button size="small" sx={{ minWidth: 0, px: 1 }} component={RouterLink} to={workHref(w.id, 'sozler')}>Söz</Button>
+                <Button size="small" sx={{ minWidth: 0, px: 1 }} component={RouterLink} to={workHref(w.id, 'kayitlar')}>Kayıt</Button>
+                <Button size="small" sx={{ minWidth: 0, px: 1 }} component={RouterLink} to={workHref(w.id, 'kaynak')}>İzin</Button>
+                <Button size="small" sx={{ minWidth: 0, px: 1 }} component={RouterLink} to={workHref(w.id, 'yayin')}>Yayın</Button>
+                <Tooltip title="Yeni Sekmede Aç">
+                  <IconButton size="small" component={RouterLink} to={workHref(w.id)} target="_blank" rel="noopener" aria-label={`${w.title}: yeni sekmede aç`}>
+                    <OpenInNewIcon fontSize="small" />
+                  </IconButton>
+                </Tooltip>
               </Stack>
             ),
           },
@@ -243,7 +284,8 @@ export default function NartMusicWorks() {
         data={filteredItems}
         loading={isLoading}
         getRowKey={(w) => w.id}
-        onRowClick={(w) => navigate(`/music/works/${w.id}`)}
+        onRowClick={(w) => navigate(workHref(w.id))}
+        getRowHref={(w) => `${worksHref}/${w.id}`}
         pagination={data && data.total > 20 ? { page, pageSize: 20, total: data.total, onPageChange: setPage } : undefined}
         emptyState={{
           title: 'Şarkı yok',
@@ -251,6 +293,7 @@ export default function NartMusicWorks() {
         }}
       />
 
+      {listing ? <AddToListDialog workIds={selected} onClose={() => setListing(false)} onDone={() => { setListing(false); setSelected([]); }} /> : null}
       {adding ? (
         <AddSongDialog onClose={closeAdd} onCreated={(id, tab) => navigate(`/music/works/${id}?sekme=${tab}`)} />
       ) : null}

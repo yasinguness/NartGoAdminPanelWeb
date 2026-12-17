@@ -1,13 +1,15 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import {
-  Autocomplete, Box, Button, Checkbox, Chip, FormControlLabel, IconButton, Link, MenuItem, Paper, Stack, TextField, Typography,
+  Autocomplete, Box, Button, Checkbox, CircularProgress, FormControlLabel, IconButton, Link, MenuItem, Paper, Stack, TextField, Typography, alpha,
 } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/DeleteOutline';
 import UpIcon from '@mui/icons-material/KeyboardArrowUp';
 import DownIcon from '@mui/icons-material/KeyboardArrowDown';
+import CheckCircleIcon from '@mui/icons-material/CheckCircle';
+import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import {
   CERTAINTY_LABEL, CREDIT_ROLE_LABEL, musicError, musicService,
   type CreditRole, type Person, type Title, type Work, type WorkInput,
@@ -19,54 +21,138 @@ const titleOf = (titles: Title[], script: Title['script']) => titles.find((t) =>
 const alternates = (titles: Title[], script: Title['script']) =>
   titles.filter((t) => t.script === script && !t.canonical).map((t) => t.text).join('\n');
 
-/** Bilgi: başlıklar, görseller, halk, lehçe, tür, bağlam, hikâye ve emek verenler. Yalnız başlık ve halk zorunlu. */
+const formOf = (work: Work) => ({
+  titleCyrl: work.titleCyrl ?? '', titleLatn: titleOf(work.titles, 'latn'), titlePron: titleOf(work.titles, 'pron_tr'),
+  altCyrl: alternates(work.titles, 'cyrl'), altLatn: alternates(work.titles, 'latn'),
+  ethnosCode: work.ethnosCode, dialectCode: work.dialectCode ?? '', subdialect: work.subdialect ?? '',
+  genres: work.genres, region: work.region ?? '', era: work.era ?? '', context: work.context ?? '',
+  isTraditional: work.isTraditional, infoCertainty: work.infoCertainty, storyTr: work.storyTr ?? '', storyEn: work.storyEn ?? '',
+});
+type Form = ReturnType<typeof formOf>;
+
+const inputOf = (f: Form, work: Work): WorkInput => {
+  const titles: Title[] = [];
+  const lines = (text: string) => text.split('\n').map((s) => s.trim()).filter(Boolean);
+  if (f.titleLatn.trim()) titles.push({ script: 'latn', text: f.titleLatn.trim(), canonical: true });
+  if (f.titlePron.trim()) titles.push({ script: 'pron_tr', text: f.titlePron.trim(), canonical: true });
+  lines(f.altCyrl).forEach((text) => titles.push({ script: 'cyrl', text, canonical: false }));
+  lines(f.altLatn).forEach((text) => titles.push({ script: 'latn', text, canonical: false }));
+  return {
+    titleCyrl: f.titleCyrl.trim() || null, ethnosCode: f.ethnosCode, dialectCode: f.dialectCode || null, subdialect: f.subdialect || null,
+    heritageVillageId: work.heritageVillageId ?? null, genres: f.genres, region: f.region || null, era: f.era || null,
+    context: f.context || null, isTraditional: f.isTraditional, infoCertainty: f.infoCertainty,
+    storyTr: f.storyTr || null, storyEn: f.storyEn || null, titles,
+  };
+};
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const hasTitle = (f: Form) => !!(f.titleCyrl.trim() || f.titleLatn.trim());
+
+/**
+ * Bilgi: başlıklar, görseller, halk, lehçe, tür, bağlam, hikâye ve emek verenler. Yalnız başlık ve halk zorunlu.
+ *
+ * Kendiliğinden kaydeder: yazı alanı bırakılınca, seçim yapılınca ve sekmeden çıkılınca. Yazarken kaydetmez, çünkü
+ * yayındaki şarkının yarım yazılmış başlığı uygulamada görünürdü.
+ */
 export default function WorkInfoTab({ work }: { work: Work }) {
   const qc = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
   const { canEdit } = useMusicCaps();
   const { data: dict } = useDictionaries();
 
-  const [f, setF] = useState(() => ({
-    titleCyrl: work.titleCyrl ?? '', titleLatn: titleOf(work.titles, 'latn'), titlePron: titleOf(work.titles, 'pron_tr'),
-    altCyrl: alternates(work.titles, 'cyrl'), altLatn: alternates(work.titles, 'latn'),
-    ethnosCode: work.ethnosCode, dialectCode: work.dialectCode ?? '', subdialect: work.subdialect ?? '',
-    genres: work.genres, region: work.region ?? '', era: work.era ?? '', context: work.context ?? '',
-    isTraditional: work.isTraditional, infoCertainty: work.infoCertainty, storyTr: work.storyTr ?? '', storyEn: work.storyEn ?? '',
-  }));
+  const [f, setF] = useState<Form>(() => formOf(work));
+  const [opened] = useState(f);
   const [saved, setSaved] = useState(f);
-  const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((p) => ({ ...p, [k]: v }));
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  // Kaydetme sekmeden çıkarken de çalışır; o an ekrandaki değerleri ref'lerden okur.
+  const ref = useRef({ f, saved, saving: false, again: false, now: false, canEdit, work });
+  ref.current.f = f;
+  ref.current.canEdit = canEdit;
+  ref.current.work = work;
+
+  const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((p) => ({ ...p, [k]: v }));
+  /** Seçim alanları: değişir değişmez kaydedilir. */
+  const choose = (patch: Partial<Form>) => { ref.current.now = true; setF((p) => ({ ...p, ...patch })); };
   const dialects = dict?.dialects.filter((d) => d.ethnos_code === f.ethnosCode) ?? [];
 
-  const save = useMutation({
-    mutationFn: () => {
-      const titles: Title[] = [];
-      if (f.titleLatn.trim()) titles.push({ script: 'latn', text: f.titleLatn.trim(), canonical: true });
-      if (f.titlePron.trim()) titles.push({ script: 'pron_tr', text: f.titlePron.trim(), canonical: true });
-      f.altCyrl.split('\n').map((s) => s.trim()).filter(Boolean).forEach((text) => titles.push({ script: 'cyrl', text, canonical: false }));
-      f.altLatn.split('\n').map((s) => s.trim()).filter(Boolean).forEach((text) => titles.push({ script: 'latn', text, canonical: false }));
-      const input: WorkInput = {
-        titleCyrl: f.titleCyrl.trim() || null, ethnosCode: f.ethnosCode, dialectCode: f.dialectCode || null, subdialect: f.subdialect || null,
-        genres: f.genres, region: f.region || null, era: f.era || null, context: f.context || null, isTraditional: f.isTraditional,
-        infoCertainty: f.infoCertainty, storyTr: f.storyTr || null, storyEn: f.storyEn || null, titles,
-      };
-      return musicService.updateWork(work.id, input);
-    },
-    onSuccess: (w) => {
-      setSaved(f);
-      qc.setQueryData(['music', 'work', work.id], w);
-      qc.invalidateQueries({ queryKey: ['music', 'works'] });
-      enqueueSnackbar('Şarkı bilgileri kaydedildi', { variant: 'success' });
-    },
-    onError: (e) => enqueueSnackbar(musicError(e), { variant: 'error' }),
-  });
+  const commit = async () => {
+    const r = ref.current;
+    const next = r.f;
+    if (!r.canEdit || same(next, r.saved) || !hasTitle(next)) return;
+    if (r.saving) { r.again = true; return; }
+    r.saving = true;
+    setSaving(true);
+    setFailed(null);
+    try {
+      const w = await musicService.updateWork(r.work.id, inputOf(next, r.work));
+      r.saved = next;
+      setSaved(next);
+      r.saving = false;
+      qc.setQueryData(['music', 'work', w.id], w);
+      void qc.invalidateQueries({ queryKey: ['music', 'works'] });
+      void qc.invalidateQueries({ queryKey: ['music', 'genres'] });
+    } catch (e) {
+      r.again = false;
+      setFailed(musicError(e));
+      enqueueSnackbar(`Şarkı bilgileri kaydedilemedi: ${musicError(e)}`, { variant: 'error' });
+    } finally {
+      r.saving = false;
+      setSaving(false);
+      if (r.again) { r.again = false; void commit(); }
+    }
+  };
+  const commitRef = useRef(commit);
+  commitRef.current = commit;
+
+  useEffect(() => {
+    if (!ref.current.now) return;
+    ref.current.now = false;
+    void commitRef.current();
+  }, [f]);
+
+  // Sunucudaki hâl değişince (kayıt sonrası ya da başka sekmeden) yalnız sizin değiştirmediğiniz alanlar tazelenir.
+  useEffect(() => {
+    const r = ref.current;
+    if (r.saving) return;
+    const fresh = formOf(work);
+    const was = r.saved;
+    r.saved = fresh;
+    setSaved(fresh);
+    setF((p) => {
+      const next = { ...p };
+      (Object.keys(fresh) as (keyof Form)[]).forEach((k) => {
+        if (same(p[k], was[k])) Object.assign(next, { [k]: fresh[k] });
+      });
+      return same(next, p) ? p : next;
+    });
+  }, [work]);
+
+  // Sekmeden ya da sayfadan çıkınca bekleyen değişiklik kaydedilir.
+  useEffect(() => () => {
+    const r = ref.current;
+    if (!r.canEdit || same(r.f, r.saved)) return;
+    if (!hasTitle(r.f)) {
+      enqueueSnackbar('Başlık boş kaldığı için son değişiklikler kaydedilmedi', { variant: 'warning' });
+      return;
+    }
+    void commitRef.current();
+  }, [enqueueSnackbar]);
+
+  const dirty = !same(f, saved);
+  useEffect(() => {
+    if (!dirty && !saving) return undefined;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty, saving]);
 
   const ro = !canEdit;
-  const dirty = JSON.stringify(f) !== JSON.stringify(saved);
   const grid3 = { display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: 'repeat(3, 1fr)' } } as const;
   const grid2 = { display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' } } as const;
 
   return (
-    <Stack spacing={3}>
+    <Stack spacing={3} onBlur={() => void commit()}>
       <Paper variant="outlined" sx={{ p: 3 }}>
         <Typography variant="subtitle1" fontWeight={700}>Başlıklar</Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
@@ -91,25 +177,26 @@ export default function WorkInfoTab({ work }: { work: Work }) {
         <Typography variant="subtitle1" fontWeight={700} sx={{ mb: 2 }}>Köken, Tür ve Bağlam</Typography>
         <Box sx={grid3}>
           <TextField select label="Halk" value={f.ethnosCode} disabled={ro}
-            onChange={(e) => setF((p) => ({ ...p, ethnosCode: e.target.value, dialectCode: '' }))}>
+            onChange={(e) => choose({ ethnosCode: e.target.value, dialectCode: '' })}>
             {dict?.ethnos.map((e) => <MenuItem key={e.code} value={e.code}>{e.name_tr}</MenuItem>)}
           </TextField>
-          <TextField select label="Lehçe" value={f.dialectCode} onChange={(e) => set('dialectCode', e.target.value)} disabled={ro || !dialects.length}>
+          <TextField select label="Lehçe" value={f.dialectCode} onChange={(e) => choose({ dialectCode: e.target.value })} disabled={ro || !dialects.length}>
             <MenuItem value="">Belirtilmedi</MenuItem>
             {dialects.map((d) => <MenuItem key={d.code} value={d.code}>{d.name_tr}</MenuItem>)}
           </TextField>
           <TextField label="Ağız" helperText="Örnek: Bjeduğ, Şapsığ" value={f.subdialect} onChange={(e) => set('subdialect', e.target.value)} disabled={ro} />
           <Autocomplete multiple options={dict?.genres.map((g) => g.code) ?? []} value={f.genres} disabled={ro}
             getOptionLabel={(c) => dict?.genres.find((g) => g.code === c)?.name_tr ?? c}
-            onChange={(_, v) => set('genres', v)} renderInput={(p) => <TextField {...p} label="Tür" />} />
+            onChange={(_, v) => choose({ genres: v })}
+            renderInput={(p) => <TextField {...p} label="Kategori (tür)" helperText="Örnek: Mahalli Qafeler, Şeşenler" />} />
           <TextField label="Bölge" value={f.region} onChange={(e) => set('region', e.target.value)} disabled={ro} />
           <TextField label="Dönem" value={f.era} onChange={(e) => set('era', e.target.value)} disabled={ro} />
           <TextField label="Söylendiği ortam" helperText="Örnek: düğün, cenaze, yas" value={f.context} onChange={(e) => set('context', e.target.value)} disabled={ro} />
           <TextField select label="Bilginin kesinliği" value={f.infoCertainty} disabled={ro}
-            onChange={(e) => set('infoCertainty', e.target.value as Work['infoCertainty'])}>
+            onChange={(e) => choose({ infoCertainty: e.target.value as Work['infoCertainty'] })}>
             {Object.entries(CERTAINTY_LABEL).map(([k, v]) => <MenuItem key={k} value={k}>{v}</MenuItem>)}
           </TextField>
-          <FormControlLabel control={<Checkbox checked={f.isTraditional} onChange={(e) => set('isTraditional', e.target.checked)} disabled={ro} />}
+          <FormControlLabel control={<Checkbox checked={f.isTraditional} onChange={(e) => choose({ isTraditional: e.target.checked })} disabled={ro} />}
             label="Geleneksel (anonim halk şarkısı)" />
         </Box>
       </Paper>
@@ -122,21 +209,40 @@ export default function WorkInfoTab({ work }: { work: Work }) {
         </Box>
       </Paper>
 
-      {canEdit ? (
-        <Stack direction="row" spacing={2} alignItems="center"
-          sx={dirty ? { position: 'sticky', bottom: 0, zIndex: 2, bgcolor: 'background.default', py: 1.5, px: 1, borderTop: 1, borderColor: 'divider' } : undefined}>
-          <Button variant="contained" disabled={!dirty || (!f.titleCyrl.trim() && !f.titleLatn.trim()) || save.isPending} onClick={() => save.mutate()}>Bilgileri Kaydet</Button>
-          {dirty ? (
-            <>
-              <Chip size="small" color="warning" variant="outlined" label="Kaydedilmemiş bilgi değişikliği" />
-              <Button onClick={() => setF(saved)}>Geri Al</Button>
-            </>
-          ) : null}
-        </Stack>
-      ) : null}
-
       <CreditsEditor subject="work" subjectId={work.id} credits={work.credits} />
+
+      {canEdit ? (
+        <SaveBar dirty={dirty} saving={saving} failed={failed} titleMissing={!hasTitle(f)} changed={!same(f, opened)}
+          onSave={() => void commit()} onUndo={() => choose(opened)} />
+      ) : null}
     </Stack>
+  );
+}
+
+/** Altta sabit durum satırı: kaydedildi mi, kaydediliyor mu, neden kaydedilmedi. */
+function SaveBar({ dirty, saving, failed, titleMissing, changed, onSave, onUndo }: {
+  dirty: boolean; saving: boolean; failed: string | null; titleMissing: boolean; changed: boolean; onSave: () => void; onUndo: () => void;
+}) {
+  const attention = dirty && !saving;
+  const text = saving ? 'Kaydediliyor'
+    : dirty && titleMissing ? 'Kaydedilmedi: Latin ya da Kiril başlıktan biri gerekli'
+      : dirty && failed ? `Kaydedilmedi: ${failed}`
+        : dirty ? 'Kaydedilmemiş değişiklik var'
+          : changed ? 'Değişiklikler kaydedildi' : 'Değişiklikler kendiliğinden kaydedilir';
+  return (
+    <Paper elevation={3} role="status" sx={(t) => ({
+      position: 'sticky', bottom: 12, zIndex: 3, px: 2, py: 1.25, borderRadius: 2, border: 1,
+      borderColor: attention ? 'warning.main' : 'divider',
+      backgroundImage: attention ? `linear-gradient(${alpha(t.palette.warning.main, 0.12)}, ${alpha(t.palette.warning.main, 0.12)})` : 'none',
+    })}>
+      <Stack direction="row" spacing={1.25} alignItems="center" sx={{ minHeight: 40 }}>
+        {saving ? <CircularProgress size={18} />
+          : attention ? <WarningAmberIcon fontSize="small" color="warning" /> : <CheckCircleIcon fontSize="small" color="success" />}
+        <Typography variant="body2" fontWeight={600} sx={{ flex: 1, minWidth: 0 }}>{text}</Typography>
+        {changed && !saving ? <Button onClick={onUndo}>Açtığım Hâline Döndür</Button> : null}
+        {attention ? <Button variant="contained" size="large" disabled={titleMissing} onClick={onSave}>Kaydet</Button> : null}
+      </Stack>
+    </Paper>
   );
 }
 
@@ -149,32 +255,51 @@ export function CreditsEditor({ subject, subjectId, credits }: {
   const { canEdit } = useMusicCaps();
   const initialRows = useMemo(() => credits.map((c) => ({ personId: c.personId, displayName: c.displayName, role: c.role })), [credits]);
   const [rows, setRows] = useState(initialRows);
+  const [saving, setSaving] = useState(false);
+  const sending = useRef(0);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
   const [search, setSearch] = useState('');
   const [role, setRole] = useState<CreditRole>('icraci');
   const { data: people } = useQuery({ queryKey: ['music', 'persons', search], queryFn: () => musicService.persons(search || undefined) });
   const options = useMemo(() => people?.items ?? [], [people]);
-  const dirty = JSON.stringify(rows) !== JSON.stringify(initialRows);
 
-  const save = useMutation({
-    mutationFn: () => {
-      const body = rows.map(({ personId, role: r }) => ({ personId, role: r }));
-      return subject === 'work'
-        ? musicService.setWorkCredits(subjectId, body)
-        : musicService.updateRecordingCredits(subjectId, body);
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['music'] });
-      enqueueSnackbar('Emek verenler kaydedildi', { variant: 'success' });
-    },
-    onError: (e) => enqueueSnackbar(musicError(e), { variant: 'error' }),
-  });
+  // Sunucudan yeni liste gelince (kayıt sonrası ya da başka sekmeden) ekrandaki liste tazelenir.
+  useEffect(() => { if (sending.current === 0) setRows(initialRows); }, [initialRows]);
+
+  /** Her ekleme, çıkarma, sıra ve tür değişikliği hemen kaydedilir; istekler sırayla gider. */
+  const apply = (next: typeof rows) => {
+    setRows(next);
+    setSaving(true);
+    sending.current += 1;
+    queue.current = queue.current.then(async () => {
+      const body = next.map(({ personId, role: r }) => ({ personId, role: r }));
+      try {
+        await (subject === 'work' ? musicService.setWorkCredits(subjectId, body) : musicService.updateRecordingCredits(subjectId, body));
+      } catch (e) {
+        enqueueSnackbar(`Emek verenler kaydedilemedi: ${musicError(e)}`, { variant: 'error' });
+        if (sending.current === 1) setRows(initialRef.current);
+      } finally {
+        sending.current -= 1;
+        if (sending.current === 0) {
+          setSaving(false);
+          void qc.invalidateQueries({ queryKey: ['music'] });
+        }
+      }
+    });
+  };
+  const initialRef = useRef(initialRows);
+  initialRef.current = initialRows;
 
   const add = async (p: Person | string | null) => {
     if (!p) return;
     if (typeof p === 'string' && !p.trim()) return;
     try {
       const person = typeof p === 'string' ? await musicService.createPerson({ displayName: p.trim() }) : p;
-      setRows((r) => [...r, { personId: person.id, displayName: person.displayName, role }]);
+      if (rows.some((r) => r.personId === person.id && r.role === role)) {
+        enqueueSnackbar(`${person.displayName} bu emek türüyle zaten listede`, { variant: 'info' });
+        return;
+      }
+      apply([...rows, { personId: person.id, displayName: person.displayName, role }]);
       setSearch('');
     } catch (e) {
       enqueueSnackbar(musicError(e), { variant: 'error' });
@@ -184,11 +309,9 @@ export function CreditsEditor({ subject, subjectId, credits }: {
   const move = (i: number, d: -1 | 1) => {
     const j = i + d;
     if (j < 0 || j >= rows.length) return;
-    setRows((all) => {
-      const next = [...all];
-      [next[i], next[j]] = [next[j], next[i]];
-      return next;
-    });
+    const next = [...rows];
+    [next[i], next[j]] = [next[j], next[i]];
+    apply(next);
   };
 
   return (
@@ -197,11 +320,11 @@ export function CreditsEditor({ subject, subjectId, credits }: {
         <Box>
           <Typography variant="subtitle1" fontWeight={700}>Emek Verenler (İsteğe Bağlı)</Typography>
           <Typography variant="caption" color="text.secondary">
-            Biyografi veya Kiril/Latin ad eklemek için{' '}
-            <Link component={RouterLink} to="/music/persons">Sanatçılar</Link> sayfasını kullanabilirsiniz.
+            Ekleme ve çıkarma hemen kaydedilir. Fotoğraf ve biyografi{' '}
+            <Link component={RouterLink} to="/music/persons" target="_blank">Sanatçılar</Link> sayfasından eklenir.
           </Typography>
         </Box>
-        {dirty ? <Chip size="small" color="warning" variant="outlined" label="Kaydedilmemiş değişiklik" /> : null}
+        {saving ? <Typography variant="caption" color="text.secondary">Kaydediliyor</Typography> : null}
       </Stack>
 
       <Stack spacing={1} sx={{ mb: 2 }}>
@@ -211,14 +334,14 @@ export function CreditsEditor({ subject, subjectId, credits }: {
             sx={{ p: 1, borderRadius: 1, bgcolor: 'action.hover' }}>
             <Typography sx={{ minWidth: 200, fontWeight: 500, flex: 1 }}>{r.displayName}</Typography>
             <TextField select size="small" value={r.role} disabled={!canEdit} sx={{ minWidth: 200, bgcolor: 'background.paper' }}
-              onChange={(e) => setRows((all) => all.map((x, j) => (j === i ? { ...x, role: e.target.value as CreditRole } : x)))}>
+              onChange={(e) => apply(rows.map((x, j) => (j === i ? { ...x, role: e.target.value as CreditRole } : x)))}>
               {Object.entries(CREDIT_ROLE_LABEL).map(([k, v]) => <MenuItem key={k} value={k}>{v}</MenuItem>)}
             </TextField>
             {canEdit ? (
               <Stack direction="row" spacing={0.25}>
                 <IconButton size="small" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Yukarı"><UpIcon fontSize="small" /></IconButton>
                 <IconButton size="small" disabled={i === rows.length - 1} onClick={() => move(i, 1)} aria-label="Aşağı"><DownIcon fontSize="small" /></IconButton>
-                <IconButton size="small" color="error" onClick={() => setRows((all) => all.filter((_, j) => j !== i))} aria-label="Kaldır">
+                <IconButton size="small" color="error" onClick={() => apply(rows.filter((_, j) => j !== i))} aria-label="Kaldır">
                   <DeleteIcon fontSize="small" />
                 </IconButton>
               </Stack>
@@ -236,12 +359,6 @@ export function CreditsEditor({ subject, subjectId, credits }: {
           <TextField select size="small" label="Emek türü" value={role} onChange={(e) => setRole(e.target.value as CreditRole)} sx={{ minWidth: 200 }}>
             {Object.entries(CREDIT_ROLE_LABEL).map(([k, v]) => <MenuItem key={k} value={k}>{v}</MenuItem>)}
           </TextField>
-          <Stack direction="row" spacing={1}>
-            <Button variant={dirty ? 'contained' : 'outlined'} disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
-              Emek Verenleri Kaydet
-            </Button>
-            {dirty ? <Button onClick={() => setRows(initialRows)}>Geri Al</Button> : null}
-          </Stack>
         </Stack>
       ) : null}
     </Paper>

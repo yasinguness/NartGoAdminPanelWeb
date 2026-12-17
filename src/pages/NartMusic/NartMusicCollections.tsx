@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type DragEvent } from 'react';
+import { useMemo, useState, type DragEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import {
@@ -18,6 +18,7 @@ import {
   type CollectionInput, type CollectionItem, type CollectionStatus, type MusicCollection, type WorkSummary,
 } from '../../services/musicService';
 import { useDictionaries, useMusicCaps, WorkStatusChip } from './musicUi';
+import { ImagePickerDialog, useImageUpload } from './ImageSlot';
 
 /**
  * NartMusic › Koleksiyonlar: uygulamadaki Keşfet düzeni.
@@ -482,39 +483,14 @@ function CoverField({ value, titlePreview, isTop, disabled, onChange, onBusy }: 
   value: string | null; titlePreview: string; isTop: boolean; disabled?: boolean;
   onChange: (id: string | null) => void; onBusy: (busy: boolean) => void;
 }) {
-  const { enqueueSnackbar } = useSnackbar();
-  const input = useRef<HTMLInputElement>(null);
-  const [pct, setPct] = useState<number | null>(null);
+  const { pct, open, input } = useImageUpload((id) => onChange(id), onBusy);
+  const [picking, setPicking] = useState(false);
   const { data: url } = useQuery({
     queryKey: ['music', 'media-url', value],
     queryFn: () => musicService.mediaUrl(value as string),
     enabled: !!value,
     staleTime: 10 * 60 * 1000,
   });
-
-  const pick = async (file: File | undefined) => {
-    if (!file) return;
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-      enqueueSnackbar('Kapak JPEG, PNG ya da WebP olmalı', { variant: 'error' });
-      return;
-    }
-    if (file.size > 10 * 1024 * 1024) {
-      enqueueSnackbar('Kapak en çok 10 MB olabilir', { variant: 'error' });
-      return;
-    }
-    onBusy(true);
-    setPct(0);
-    try {
-      const asset = await musicService.upload(file, 'cover', setPct);
-      onChange(asset.id);
-    } catch (e) {
-      enqueueSnackbar(musicError(e), { variant: 'error' });
-    } finally {
-      setPct(null);
-      onBusy(false);
-      if (input.current) input.current.value = '';
-    }
-  };
 
   return (
     <Box>
@@ -542,16 +518,17 @@ function CoverField({ value, titlePreview, isTop, disabled, onChange, onBusy }: 
         </Box>
       ) : null}
       {pct !== null ? <LinearProgress variant="determinate" value={pct} sx={{ mb: 1 }} /> : null}
-      <input ref={input} type="file" hidden accept="image/jpeg,image/png,image/webp"
-        onChange={(e) => void pick(e.target.files?.[0])} />
+      {input}
       <Stack direction="row" spacing={1}>
-        <Button size="small" variant="outlined" disabled={disabled || pct !== null} onClick={() => input.current?.click()}>
+        <Button size="small" variant="outlined" disabled={disabled || pct !== null} onClick={open}>
           {value ? 'Görseli Değiştir' : 'Görsel Yükle'}
         </Button>
+        <Button size="small" disabled={disabled || pct !== null} onClick={() => setPicking(true)}>Yüklenenlerden Seç</Button>
         {value ? (
           <Button size="small" color="error" disabled={disabled || pct !== null} onClick={() => onChange(null)}>Kaldır</Button>
         ) : null}
       </Stack>
+      {picking ? <ImagePickerDialog onClose={() => setPicking(false)} onPick={(img) => { onChange(img.id); setPicking(false); }} /> : null}
     </Box>
   );
 }

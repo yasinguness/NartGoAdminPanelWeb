@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
+import { useEffect, useState, type DragEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import {
@@ -12,6 +12,7 @@ import UploadIcon from '@mui/icons-material/CloudUpload';
 import { musicError, musicService, type MediaAsset, type Person, type Title } from '../../services/musicService';
 import { ConfirmDialog } from '../../components/Actions';
 import { useDictionaries } from './musicUi';
+import { ImagePickerDialog, useImageUpload } from './ImageSlot';
 import LyricsPasteFields from './work/LyricsPasteFields';
 import { saveLineTimes } from './work/lyricLink';
 import { checkPaste, EMPTY_PASTE, hasPaste, pasteBaseScript, pasteTimes, pasteToLines, type PasteTexts } from './work/lyricPaste';
@@ -56,7 +57,8 @@ export default function AddSongDialog({ onClose, onCreated }: {
   const [performerSearch, setPerformerSearch] = useState('');
   const [coverId, setCoverId] = useState<string | null>(null);
   const [coverPreview, setCoverPreview] = useState<string | null>(null);
-  const [coverPct, setCoverPct] = useState<number | null>(null);
+  const [pickingCover, setPickingCover] = useState(false);
+  const { pct: coverPct, open: openCover, input: coverInput } = useImageUpload((id, url) => { setCoverId(id); setCoverPreview(url); });
   const [saving, setSaving] = useState(false);
   const [titlePron, setTitlePron] = useState('');
   const [dialectCode, setDialectCode] = useState('');
@@ -65,7 +67,6 @@ export default function AddSongDialog({ onClose, onCreated }: {
   const [leaving, setLeaving] = useState(false);
   const [saved, setSaved] = useState<Saved>({});
   const [saveError, setSaveError] = useState<string | null>(null);
-  const coverInput = useRef<HTMLInputElement>(null);
 
   const { data: settings } = useQuery({ queryKey: ['music', 'settings'], queryFn: musicService.settings, staleTime: 60_000 });
   const dialects = dict?.dialects.filter((d) => d.ethnos_code === ethnosCode) ?? [];
@@ -143,29 +144,6 @@ export default function AddSongDialog({ onClose, onCreated }: {
       enqueueSnackbar(musicError(e, 'Dosya yüklenemedi'), { variant: 'error' });
     } finally {
       setAudioPct(null);
-    }
-  };
-
-  const pickCover = async (file?: File) => {
-    if (!file) return;
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-      enqueueSnackbar('Kapak JPEG, PNG ya da WebP olmalı', { variant: 'error' });
-      return;
-    }
-    if (file.size > 10 * 1024 * 1024) {
-      enqueueSnackbar('Kapak en çok 10 MB olabilir', { variant: 'error' });
-      return;
-    }
-    setCoverPct(0);
-    try {
-      const uploaded = await musicService.upload(file, 'cover', setCoverPct);
-      setCoverId(uploaded.id);
-      setCoverPreview(URL.createObjectURL(file));
-    } catch (e) {
-      enqueueSnackbar(musicError(e, 'Kapak yüklenemedi'), { variant: 'error' });
-    } finally {
-      setCoverPct(null);
-      if (coverInput.current) coverInput.current.value = '';
     }
   };
 
@@ -404,15 +382,19 @@ export default function AddSongDialog({ onClose, onCreated }: {
                       <Box component="img" src={coverPreview} alt="Kapak"
                         sx={{ width: 64, height: 64, borderRadius: 1, objectFit: 'cover', bgcolor: 'action.hover' }} />
                     ) : null}
-                    <input ref={coverInput} type="file" hidden accept="image/jpeg,image/png,image/webp"
-                      onChange={(e) => void pickCover(e.target.files?.[0])} />
-                    <Button size="small" variant="outlined" disabled={busy || opened} onClick={() => coverInput.current?.click()}>
+                    {coverInput}
+                    <Button size="small" variant="outlined" disabled={busy || opened} onClick={openCover}>
                       {coverId ? 'Kapağı Değiştir' : 'Kapak Yükle'}
                     </Button>
+                    <Button size="small" disabled={busy || opened} onClick={() => setPickingCover(true)}>Yüklenenlerden Seç</Button>
                     {coverId ? (
                       <Button size="small" color="error" disabled={busy || opened} onClick={() => { setCoverId(null); setCoverPreview(null); }}>Kaldır</Button>
                     ) : null}
                   </Stack>
+                  {pickingCover ? (
+                    <ImagePickerDialog onClose={() => setPickingCover(false)}
+                      onPick={(img) => { setCoverId(img.id); setCoverPreview(img.url ?? null); setPickingCover(false); }} />
+                  ) : null}
                   {coverPct !== null ? <LinearProgress variant="determinate" value={coverPct} sx={{ mt: 1 }} /> : null}
                 </Box>
               </Stack>

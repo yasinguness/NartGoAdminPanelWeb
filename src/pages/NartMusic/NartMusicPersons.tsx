@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import {
-  Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Stack, TextField, Tooltip, Typography,
+  Alert, Avatar, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Stack, TextField, Tooltip, Typography,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import EditIcon from '@mui/icons-material/EditOutlined';
@@ -13,6 +13,7 @@ import { DataTable } from '../../components/Data';
 import { ConfirmDialog } from '../../components/Actions';
 import { musicError, musicService, type Person, type PersonInput } from '../../services/musicService';
 import { useMusicCaps } from './musicUi';
+import { ImageSlot } from './ImageSlot';
 
 /** NartMusic › Sanatçılar & Emeği Geçenler: ozan, derleyen, seslendiren, çevirmen ve dil danışmanları. */
 export default function NartMusicPersons() {
@@ -72,12 +73,9 @@ export default function NartMusicPersons() {
             label: 'Kişi',
             render: (p) => (
               <Stack direction="row" spacing={1.5} alignItems="center">
-                <Box sx={{
-                  width: 34, height: 34, borderRadius: '50%', bgcolor: 'action.hover',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'text.secondary', flexShrink: 0,
-                }}>
+                <Avatar src={p.photoUrl} alt="" sx={{ width: 40, height: 40, bgcolor: 'action.hover', color: 'text.secondary' }}>
                   <PersonIcon fontSize="small" />
-                </Box>
+                </Avatar>
                 <Box sx={{ minWidth: 0 }}>
                   <Typography fontWeight={600} noWrap>{p.displayName}</Typography>
                   {(p.nameCyrl || p.nameLatn) ? (
@@ -180,7 +178,9 @@ function PersonDialog({ person, onClose }: { person: Person | null; onClose: () 
     nameLatn: person?.nameLatn ?? '',
     bioTr: person?.bioTr ?? '',
     bioEn: person?.bioEn ?? '',
+    photoAssetId: person?.photoAssetId ?? null,
   }));
+  const [photoUrl, setPhotoUrl] = useState<string | null>(person?.photoUrl ?? null);
 
   const save = useMutation({
     mutationFn: () => {
@@ -190,6 +190,7 @@ function PersonDialog({ person, onClose }: { person: Person | null; onClose: () 
         nameLatn: f.nameLatn?.trim() || null,
         bioTr: f.bioTr?.trim() || null,
         bioEn: f.bioEn?.trim() || null,
+        photoAssetId: f.photoAssetId ?? null,
       };
       return person ? musicService.updatePerson(person.id, payload) : musicService.createPerson(payload);
     },
@@ -206,7 +207,17 @@ function PersonDialog({ person, onClose }: { person: Person | null; onClose: () 
     <Dialog open onClose={onClose} maxWidth="sm" fullWidth>
       <DialogTitle>{person ? 'Kişiyi Düzenle' : 'Yeni Sanatçı / Emek Veren'}</DialogTitle>
       <DialogContent>
-        <Stack spacing={2} sx={{ mt: 1 }}>
+        <Stack spacing={2.5} sx={{ mt: 1 }}>
+          <ImageSlot
+            label="Fotoğraf (isteğe bağlı)"
+            hint="Uygulamada sanatçı sayfasının başında görünür. Yüzün ortada olduğu yatay ya da kare fotoğraf (en az 1000 piksel)."
+            url={photoUrl}
+            ratio="1 / 1"
+            width={120}
+            round
+            disabled={save.isPending}
+            onChange={(id, url) => { setF((p) => ({ ...p, photoAssetId: id })); setPhotoUrl(url); }}
+          />
           <TextField
             label="Görünen Ad"
             required
