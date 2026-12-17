@@ -106,7 +106,7 @@ export function ImagePickerDialog({ onClose, onPick }: { onClose: () => void; on
     <Dialog open onClose={onClose} maxWidth="md" fullWidth>
       <DialogTitle>Yüklenenlerden Seç</DialogTitle>
       <DialogContent>
-        <TextField size="small" fullWidth autoFocus label="Ara" placeholder="Şarkı, sanatçı, koleksiyon ya da dosya adı" value={q}
+        <TextField size="small" fullWidth autoFocus label="Ara" placeholder="Şarkı, sanatçı, liste ya da dosya adı" value={q}
           onChange={(e) => setQ(e.target.value)} sx={{ mt: 1, mb: 2 }} />
         {isLoading ? <LinearProgress /> : null}
         {error ? <Alert severity="error">{musicError(error, 'Görseller alınamadı')}</Alert> : null}
