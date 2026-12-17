@@ -40,8 +40,11 @@ import {
 } from './timingModel';
 import { VersionEditor } from '../work/LyricsTab';
 import AutoTimingDialog from './AutoTimingDialog';
-import { applyFinal, type FinalRow } from './autoTiming';
-import { autoAnswerKey } from './autoTimingStore';
+import LyricAddDialog from './LyricAddDialog';
+import { linkRecordingLyrics } from '../work/lyricLink';
+import { pasteBaseScript, pasteTimes, pasteToLines, type PasteTexts } from '../work/lyricPaste';
+import { applyFinal, finalRows, type FinalRow } from './autoTiming';
+import { autoAnswerKey, lyricAnswerKey } from './autoTimingStore';
 import { editLines, type LyricEdit } from './lyricDiff';
 import TimingPreview, { createClock, useClock, type PreviewLine } from './TimingPreview';
 import { downloadTextFile, exportTimingJson, exportTimingLrc, exportTimingSrt } from './subtitleExport';
@@ -127,7 +130,7 @@ export default function NartMusicTiming() {
   const [pendingLyricTarget, setPendingLyricTarget] = useState<string | null | undefined>(undefined);
   const [pendingDeleteLine, setPendingDeleteLine] = useState<number | null>(null);
   const [showShift, setShowShift] = useState(false);
-  // Kayıt listesindeki "Otomatik Zamanla" bu sayfayı ?otomatik=1 ile açar.
+  // Kayıt listesindeki "Otomatik Zamanla" bu sayfayı ?otomatik=1 ile açar; söz boşsa aynı yoldan Söz Ekle açılır.
   const [params, setParams] = useSearchParams();
   const [autoOpen, setAutoOpen] = useState(() => params.has('otomatik'));
   useEffect(() => { if (params.has('otomatik')) setParams({}, { replace: true }); }, [params, setParams]);
@@ -652,6 +655,44 @@ export default function NartMusicTiming() {
     enqueueSnackbar([text, rows ? 'Zamanlar stüdyoya yazıldı. Dinleyip düzeltin, sonra kaydedin.' : ''].filter(Boolean).join(' '), { variant: 'info' });
   };
 
+  /** Sözü olmayan kayda söz yazar: boş duran sürüm kullanılır, yoksa yenisi açılır. Zamanlar kaydedilmemiş değişiklik olarak gelir. */
+  const addLyrics = async (texts: PasteTexts, ends: ReadonlyMap<number, number>) => {
+    if (!recording) return;
+    setAutoSaving(true);
+    try {
+      const settings = await qc.fetchQuery({ queryKey: ['music', 'settings'], queryFn: musicService.settings, staleTime: 60_000 });
+      const baseScript = pasteBaseScript(texts, settings.primaryScript);
+      const spare = version ?? versions.find((v) => v.lines === 0);
+      let target = spare ? await musicService.lyricVersion(spare.id)
+        : await musicService.createLyricVersion(recording.workId, { label: versions.length ? `Sürüm ${versions.length + 1}` : 'Ana sürüm', baseScript });
+      void qc.invalidateQueries({ queryKey: ['music', 'lyric-versions', recording.workId] });
+      if (target.lines.length) throw new Error('Bu söz sürümüne siz buradayken satır eklenmiş. Sayfayı yenileyin.');
+      if (target.baseScript !== baseScript) target = await musicService.setLyricBaseScript(target.id, baseScript);
+      const v = await musicService.saveStudio(target.id, target.updatedAt, pasteToLines(texts));
+      const updated = recording.lyricVersionId === v.id ? recording : await linkRecordingLyrics(recording, v.id);
+      const next = await musicService.timing(id);
+      const times = pasteTimes(texts);
+      const rows = times && finalRows(v.lines.map((_, row) => ({
+        row, how: 'heard', start: times[row] ?? null, end: ends.get(times[row]) ?? null, conf: 3, heard: '',
+      })));
+      localStorage.removeItem(lyricAnswerKey(id));
+      localStorage.removeItem(draftKey(id, next.lockVersion));
+      setAutoOpen(false);
+      qc.setQueryData(['music', 'lyric-version', v.id], v);
+      qc.setQueryData(['music', 'timing', id], next);
+      qc.setQueryData(['music', 'recording', id], updated);
+      void qc.invalidateQueries({ queryKey: ['music', 'lyric-versions', v.workId] });
+      void qc.invalidateQueries({ queryKey: ['music', 'recordings', v.workId], refetchType: 'none' });
+      void qc.invalidateQueries({ queryKey: ['music', 'work', v.workId] });
+      load(next);
+      if (rows) apply((m) => applyFinal(m, v.lines.map((l) => l.id), rows));
+      setSel({ line: 0, word: null, edge: 'start' });
+      enqueueSnackbar(rows ? 'Söz kaydedildi, zamanlar stüdyoya yazıldı. Dinleyip düzeltin, sonra kaydedin.' : 'Söz kaydedildi. Şimdi satırları zamanlayın.', { variant: 'success' });
+    } catch (e) {
+      enqueueSnackbar(e instanceof Error && !('response' in e) ? e.message : musicError(e), { variant: 'error' });
+    } finally { setAutoSaving(false); }
+  };
+
   const requestSwitchLyrics = (nextVersionId: string | null) => {
     if (nextVersionId === (recording?.lyricVersionId ?? null)) return;
     if (nextVersionId === null || timedCount > 0 || dirty) {
@@ -766,11 +807,12 @@ export default function NartMusicTiming() {
             <Box>
               <Typography variant="h6" fontWeight={700}>Bu kayda bağlı söz yok</Typography>
               <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-                Kayıt sözsüz olarak kalabilir ya da şarkının bir söz sürümünü bağlayıp satırları düzenleyip zamanlayabilirsiniz.
+                Sözü ChatGPT'den alıp ya da elinizdekini yapıştırıp ekleyebilirsiniz. Yalnız müzikse böyle kalabilir.
               </Typography>
             </Box>
             {canEdit ? (
               <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ sm: 'center' }} flexWrap="wrap" useFlexGap>
+                <Button variant="contained" startIcon={<AddIcon />} disabled={!work} onClick={() => setAutoOpen(true)}>Söz Ekle</Button>
                 {versions.length > 0 ? (
                   <>
                     <TextField select size="small" label="Söz sürümü seçin" value={defaultPick}
@@ -781,15 +823,14 @@ export default function NartMusicTiming() {
                         </MenuItem>
                       ))}
                     </TextField>
-                    <Button variant="contained" disabled={!defaultPick || linkLyrics.isPending}
+                    <Button variant="outlined" disabled={!defaultPick || linkLyrics.isPending}
                       onClick={() => linkLyrics.mutate(defaultPick)}>
                       Sözü Bağla
                     </Button>
                   </>
                 ) : null}
-                <Button variant={versions.length ? 'outlined' : 'contained'} startIcon={<AddIcon />}
-                  disabled={createAndLinkLyrics.isPending} onClick={() => createAndLinkLyrics.mutate()}>
-                  Yeni Söz Oluştur ve Bağla
+                <Button disabled={createAndLinkLyrics.isPending} onClick={() => createAndLinkLyrics.mutate()}>
+                  Satır Satır Yaz
                 </Button>
                 <Button component={RouterLink} to={`/music/works/${recording.workId}?sekme=kayitlar`}>
                   Şarkıya Dön
@@ -850,6 +891,7 @@ export default function NartMusicTiming() {
               {timing.status === 'previewed' && !dirty
                 ? `Önizlendi${timing.previewedAt ? `, ${fmtDateTime(timing.previewedAt)}` : ''}. Kayıt bu haliyle yayına alınabilir.`
                 : errors.length > 0 ? `Kaydetmeden önce ${errors.length} hatayı düzeltin (sağdaki Kontrol listesi).`
+                  : !timing.lines.length ? 'Önce şarkının sözünü ekleyin.'
                   : !allTimed ? `${timing.lines.length - timedCount} satırın başlangıcı yok. Bütün satırlar zamanlanınca önizleyip onaylayın.`
                     : dirty ? 'Değişiklikleri kaydedin, sonra sesi baştan dinleyip onaylayın.'
                       : 'Sesi baştan sona önizlemede dinleyin; doğruysa "Önizledim, Onayla" deyin. Yayın için bu onay şart.'}
@@ -868,6 +910,21 @@ export default function NartMusicTiming() {
           ) : null}
           {timing.warnings.map((w) => <Alert key={w} severity="warning">{w}</Alert>)}
           {audioError ? <Alert severity="error">{musicError(audioError, 'Ses açılamadı')}</Alert> : null}
+
+          {canEdit && !timing.lines.length ? (
+            <Paper variant="outlined" sx={{ p: 2.5 }}>
+              <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems={{ md: 'center' }} justifyContent="space-between">
+                <Box>
+                  <Typography variant="h6" fontWeight={700}>Bu şarkının sözü henüz yok</Typography>
+                  <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                    ChatGPT sözü bulup zamanlarıyla yazsın ya da elinizdeki sözü yapıştırın. Kaydetmeden önce kontrol edersiniz.
+                  </Typography>
+                </Box>
+                <Button variant="contained" size="large" startIcon={<AddIcon />} sx={{ flexShrink: 0 }} disabled={!version || !work}
+                  onClick={() => { wsRef.current?.pause(); setAutoOpen(true); }}>Söz Ekle</Button>
+              </Stack>
+            </Paper>
+          ) : null}
 
           {canEdit && marks.length > 0 && timedCount === 0 && !draft ? (
             <Paper variant="outlined" sx={{ p: 2.5 }}>
@@ -1094,6 +1151,10 @@ export default function NartMusicTiming() {
           versionLabel={version.label} dirty={dirty} clock={clock} playing={playing} onToggle={() => void wsRef.current?.playPause()}
           onApply={(rows, edits, label) => void applyAuto(rows, edits, label)} onClose={() => { wsRef.current?.pause(); setAutoOpen(false); }}
         />
+      ) : null}
+      {autoOpen && canEdit && recording && work && (hasLyrics ? version && timing && !timing.lines.length : true) ? (
+        <LyricAddDialog recording={recording} work={work} durationMs={duration} audioUrl={audioUrl} fileName={baseFile} saving={autoSaving}
+          onSave={(texts, ends) => void addLyrics(texts, ends)} onClose={() => setAutoOpen(false)} />
       ) : null}
       {editLyrics && work && (
         <Dialog open maxWidth="lg" fullWidth onClose={closeLyrics}>
