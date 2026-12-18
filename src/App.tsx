@@ -42,7 +42,7 @@ const Login = lazy(() => import('./pages/Login'));
 import PrivateRoute from './components/PrivateRoute';
 import { useAuthStore } from './store/authStore';
 import { normalizeRole } from './config/roles';
-import { getLandingPath } from './config/workspaces';
+import { getLandingPath, NARTBUSINESS_ENABLED } from './config/workspaces';
 const WorkspaceSelect = lazy(() => import('./pages/WorkspaceSelect'));
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import InstagramCandidates from './pages/Events/InstagramCandidates';
@@ -185,8 +185,8 @@ function App() {
               <Routes>
               <Route path="/login" element={<Login />} />
 
-              {/* Panel seçimi — Layout dışında, kendi tam ekran kabuğu var */}
-              <Route path="/workspace" element={<PrivateRoute><WorkspaceSelect /></PrivateRoute>} />
+              {/* Panel seçimi — NartBusiness kapalıyken doğrudan NartGo/NartMusic'e yönlenir */}
+              <Route path="/workspace" element={<PrivateRoute>{NARTBUSINESS_ENABLED ? <WorkspaceSelect /> : <RoleLanding />}</PrivateRoute>} />
 
               {/* SeatMap standalone — Layout'suz, etkinlik sayfasındaki Koltuk Planı bölümünden çağrılır */}
               <Route path="/events/:eventId/seat-map/embed" element={<PrivateRoute><SeatMapLive /></PrivateRoute>} />
@@ -317,6 +317,11 @@ function App() {
                 <Route path="settings" element={<Settings />} />
                 <Route path="audit-log" element={<AuditLog />} />
                 <Route path="analytics" element={<AnalyticsDashboard />} />
+                {/* NartBusiness — geçici olarak kapalıyken tüm adresler NartGo/NartMusic inişine yönlenir */}
+                {!NARTBUSINESS_ENABLED ? (
+                  <Route path="nartbusiness/*" element={<RoleLanding />} />
+                ) : (
+                  <>
                 {/* NartBusiness (Sprint 7) */}
                 <Route path="nartbusiness/dashboard" element={<NbDashboard />} />
                 <Route path="nartbusiness/decision-board" element={<NbDecisionBoard />} />
@@ -362,6 +367,8 @@ function App() {
                 <Route path="nartbusiness/listing-referrals" element={<NbListingReferrals />} />
                 <Route path="nartbusiness/referrals" element={<NbReferralModeration />} />
                 <Route path="nartbusiness/questions" element={<NbQuestionModeration />} />
+                  </>
+                )}
               </Route>
 
               {/* Bilinmeyen path → rol-bilinçli landing (boş ekran yerine). */}

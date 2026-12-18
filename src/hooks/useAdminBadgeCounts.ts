@@ -4,6 +4,7 @@ import { nbAdminService } from '../services/nartbusiness/nbAdminService';
 import { emailTemplateService } from '../services/emailTemplateService';
 import { heritageVillageService } from '../services/heritageVillageService';
 import { deskQueueTotal, heritageDeskService } from '../services/heritageDeskService';
+import { NARTBUSINESS_ENABLED } from '../config/workspaces';
 
 /**
  * Admin "müdahale bekleyen" kuyruk sayıları — sidebar nav badge'lerini besler.
@@ -72,33 +73,41 @@ async function safe<T>(fn: () => Promise<T>, fallback: T): Promise<T> {
 
 async function fetchCounts(): Promise<AdminBadgeCounts> {
   const [stats, moderation, opinions, news, claims, emailFailed, tasksToday, heritage, desk] = await Promise.all([
-    // Üyelik dashboard istatistikleri — verification + members badge'lerini besler.
-    safe(async () => {
-      const s: any = await nbAdminService.getDashboardStats(BADGE_REQ);
-      return {
-        pendingVerification: Number(s?.pendingVerification ?? 0),
-        paymentPending: Number(s?.paymentPending ?? 0),
-      };
-    }, { pendingVerification: 0, paymentPending: 0 }),
+    // Üyelik dashboard istatistikleri — NartBusiness kapalıyken istek atılmaz.
+    NARTBUSINESS_ENABLED
+      ? safe(async () => {
+          const s: any = await nbAdminService.getDashboardStats(BADGE_REQ);
+          return {
+            pendingVerification: Number(s?.pendingVerification ?? 0),
+            paymentPending: Number(s?.paymentPending ?? 0),
+          };
+        }, { pendingVerification: 0, paymentPending: 0 })
+      : Promise.resolve({ pendingVerification: 0, paymentPending: 0 }),
     // Topluluk şikayet moderasyonu — açık (OPEN) kayıtlar
-    safe(async () => {
-      const res = await api.get<any>('/nb/admin/community/reports', { params: { limit: 100 }, ...BADGE_REQ });
-      const list = unwrap(res.data);
-      if (!Array.isArray(list)) return 0;
-      return list.filter((r: any) => (r?.status ?? 'OPEN') === 'OPEN').length;
-    }, 0),
+    NARTBUSINESS_ENABLED
+      ? safe(async () => {
+          const res = await api.get<any>('/nb/admin/community/reports', { params: { limit: 100 }, ...BADGE_REQ });
+          const list = unwrap(res.data);
+          if (!Array.isArray(list)) return 0;
+          return list.filter((r: any) => (r?.status ?? 'OPEN') === 'OPEN').length;
+        }, 0)
+      : Promise.resolve(0),
     // Üye görüşleri — onay bekleyen
-    safe(async () => {
-      const res = await api.get<any>('/nb/market/admin/opinions/pending', { params: { limit: 100 }, ...BADGE_REQ });
-      const list = unwrap(res.data);
-      return Array.isArray(list) ? list.length : 0;
-    }, 0),
+    NARTBUSINESS_ENABLED
+      ? safe(async () => {
+          const res = await api.get<any>('/nb/market/admin/opinions/pending', { params: { limit: 100 }, ...BADGE_REQ });
+          const list = unwrap(res.data);
+          return Array.isArray(list) ? list.length : 0;
+        }, 0)
+      : Promise.resolve(0),
     // Piyasa haberleri — onay bekleyen (hibrit moderasyon)
-    safe(async () => {
-      const res = await api.get<any>('/nb/market/admin/news/pending', { params: { limit: 100 }, ...BADGE_REQ });
-      const list = unwrap(res.data);
-      return Array.isArray(list) ? list.length : 0;
-    }, 0),
+    NARTBUSINESS_ENABLED
+      ? safe(async () => {
+          const res = await api.get<any>('/nb/market/admin/news/pending', { params: { limit: 100 }, ...BADGE_REQ });
+          const list = unwrap(res.data);
+          return Array.isArray(list) ? list.length : 0;
+        }, 0)
+      : Promise.resolve(0),
     // İşletme talepleri — PENDING toplam (size=1 ile sadece sayım)
     safe(async () => {
       const res = await api.get<any>('/businesses/admin/claims', { params: { status: 'PENDING', page: 0, size: 1 }, ...BADGE_REQ });
@@ -111,11 +120,13 @@ async function fetchCounts(): Promise<AdminBadgeCounts> {
       return Number(page?.totalElements ?? 0);
     }, 0),
     // Deneme Merkezi — bugün vadesi gelen ya da geçmiş açık görevler
-    safe(async () => {
-      const res = await api.get<unknown>('/nb/admin/tasks', { params: { scope: 'today' }, ...BADGE_REQ });
-      const list = unwrap(res.data);
-      return Array.isArray(list) ? list.length : 0;
-    }, 0),
+    NARTBUSINESS_ENABLED
+      ? safe(async () => {
+          const res = await api.get<unknown>('/nb/admin/tasks', { params: { scope: 'today' }, ...BADGE_REQ });
+          const list = unwrap(res.data);
+          return Array.isArray(list) ? list.length : 0;
+        }, 0)
+      : Promise.resolve(0),
     // Köy ve sülale: yönetici kararı bekleyen işler (köylü teyidi bekleyenler sayılmaz, kendiliğinden kesinleşir)
     safe(() => heritageVillageService.pendingSummary(BADGE_REQ), null),
     // Köy Masası: karar bekleyen fotoğraf, ses kaydı, kaldırma isteği ve gizlenen duyuru

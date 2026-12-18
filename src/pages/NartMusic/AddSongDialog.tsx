@@ -2,11 +2,20 @@ import { useEffect, useState, type DragEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import {
-  Alert, Autocomplete, Box, Button, Checkbox, Collapse, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel,
-  LinearProgress, MenuItem, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography,
+  Alert, Autocomplete, Box, Button, Checkbox, Chip, Collapse, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel,
+  IconButton, LinearProgress, MenuItem, Paper, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material';
+import CloseIcon from '@mui/icons-material/Close';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import LinkIcon from '@mui/icons-material/Link';
+import AudioFileIcon from '@mui/icons-material/AudioFileOutlined';
+import CheckCircleIcon from '@mui/icons-material/CheckCircle';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import LibraryMusicOutlinedIcon from '@mui/icons-material/LibraryMusicOutlined';
+import LyricsOutlinedIcon from '@mui/icons-material/LyricsOutlined';
+import MusicNoteOutlinedIcon from '@mui/icons-material/MusicNoteOutlined';
+import TuneOutlinedIcon from '@mui/icons-material/TuneOutlined';
+import ImageOutlinedIcon from '@mui/icons-material/ImageOutlined';
 import { alpha } from '@mui/material/styles';
 import UploadIcon from '@mui/icons-material/CloudUpload';
 import { musicError, musicService, type MediaAsset, type Person, type Title } from '../../services/musicService';
@@ -264,200 +273,326 @@ export default function AddSongDialog({ onClose, onCreated }: {
     else onClose();
   };
 
+  const extraSummary = [
+    coverId ? 'Kapak' : '',
+    genres.length ? `${genres.length} kategori` : '',
+    year ? year : '',
+    dialectCode ? (dialects.find((d) => d.code === dialectCode)?.name_tr ?? '') : '',
+    titlePron.trim() ? 'Okunuş' : '',
+  ].filter(Boolean);
+  const saveSummary = [
+    asset ? 'Ses' : '',
+    withLyrics ? 'söz' : '',
+    coverId ? 'kapak' : '',
+  ].filter(Boolean);
+
   return (
     <Dialog open onClose={close} maxWidth="md" fullWidth>
-      <DialogTitle>Şarkı Ekle</DialogTitle>
-      <DialogContent>
-        <Stack spacing={2} sx={{ mt: 1 }}>
-          <Typography variant="body2" color="text.secondary">
-            Başlık yeter; elinizde ses ya da söz varsa onu da ekleyin. Şarkı taslak açılır, siz yayınlayana kadar dinleyici görmez.
+      <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1.5, pr: 1.5, pb: 1.5 }}>
+        <Box sx={(t) => ({
+          width: 38, height: 38, borderRadius: 1.5,
+          bgcolor: alpha(t.palette.primary.main, 0.1), color: 'primary.main',
+          display: 'grid', placeItems: 'center', flexShrink: 0,
+        })}>
+          <LibraryMusicOutlinedIcon fontSize="small" />
+        </Box>
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Typography variant="h6" component="span" fontWeight={700}>Şarkı Ekle</Typography>
+          <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+            Başlık yeter; elinizde ses, söz ya da kapak varsa ekleyin. Taslak olarak açılır.
           </Typography>
-
-          <ToggleButtonGroup exclusive size="small" color="primary" value={source} disabled={busy || !!saved.recordingId}
-            onChange={(_, v) => { if (v) { setSource(v); setAsset(null); } }}>
-            <ToggleButton value="file"><UploadIcon fontSize="small" sx={{ mr: 0.75 }} />Dosyadan</ToggleButton>
-            <ToggleButton value="link"><LinkIcon fontSize="small" sx={{ mr: 0.75 }} />Linkten</ToggleButton>
-          </ToggleButtonGroup>
-
-          {source === 'file' ? (
-          <Box
-            onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
-            onDragLeave={() => setDragOver(false)}
-            onDrop={onDrop}
-            sx={(t) => ({
-              p: 2, borderRadius: 1.5, border: '1.5px dashed',
-              borderColor: dragOver ? 'primary.main' : asset ? 'success.main' : 'divider',
-              bgcolor: dragOver ? alpha(t.palette.primary.main, 0.06) : 'action.hover',
-            })}
+        </Box>
+        <IconButton aria-label="Kapat" disabled={busy} onClick={close}><CloseIcon /></IconButton>
+      </DialogTitle>
+      <DialogContent dividers>
+        <Stack spacing={2.5} sx={{ py: 0.5 }}>
+          {/* 1. Ses Kaynağı */}
+          <Section
+            icon={<AudioFileIcon fontSize="small" />}
+            title="Ses Kaynağı"
+            badge="İsteğe bağlı"
+            hint="Dosya yükleyebilir ya da YouTube / SoundCloud bağlantısından ses alabilirsiniz."
+            action={(
+              <ToggleButtonGroup
+                exclusive
+                size="small"
+                color="primary"
+                value={source}
+                disabled={busy || !!saved.recordingId}
+                onChange={(_, v) => { if (v) { setSource(v); setAsset(null); } }}
+              >
+                <ToggleButton value="file"><UploadIcon fontSize="small" sx={{ mr: 0.75 }} />Dosyadan</ToggleButton>
+                <ToggleButton value="link"><LinkIcon fontSize="small" sx={{ mr: 0.75 }} />Linkten</ToggleButton>
+              </ToggleButtonGroup>
+            )}
           >
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ sm: 'center' }} justifyContent="space-between">
-              <Box sx={{ minWidth: 0 }}>
-                <Typography variant="body2" fontWeight={600}>Ses Dosyası (isteğe bağlı)</Typography>
-                <Typography variant="caption" color="text.secondary">
-                  MP3, WAV, FLAC, M4A, OGG; en çok 200 MB. Dosyayı buraya sürükleyin veya seçin.
-                </Typography>
-                {asset ? (
-                  <Typography variant="body2" color="success.main" noWrap sx={{ mt: 0.5 }}>Yüklendi: {asset.originalFilename}</Typography>
-                ) : null}
+            {source === 'file' ? (
+              <Box
+                onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+                onDragLeave={() => setDragOver(false)}
+                onDrop={onDrop}
+                sx={(t) => ({
+                  p: 2.5,
+                  borderRadius: 2,
+                  border: '1.5px dashed',
+                  borderColor: dragOver ? 'primary.main' : asset ? 'success.main' : 'divider',
+                  bgcolor: dragOver
+                    ? alpha(t.palette.primary.main, 0.08)
+                    : asset ? alpha(t.palette.success.main, 0.05) : 'action.hover',
+                  transition: 'border-color .15s, background-color .15s',
+                })}
+              >
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ sm: 'center' }} justifyContent="space-between">
+                  <Stack direction="row" spacing={1.5} alignItems="center" sx={{ minWidth: 0 }}>
+                    <Box sx={(t) => ({
+                      width: 44, height: 44, borderRadius: 2, flexShrink: 0,
+                      bgcolor: asset ? alpha(t.palette.success.main, 0.14) : 'background.paper',
+                      color: asset ? 'success.main' : 'text.secondary',
+                      border: 1, borderColor: asset ? 'success.light' : 'divider',
+                      display: 'grid', placeItems: 'center',
+                    })}>
+                      {asset ? <CheckCircleIcon fontSize="small" /> : <UploadIcon fontSize="small" />}
+                    </Box>
+                    <Box sx={{ minWidth: 0 }}>
+                      <Typography variant="body2" fontWeight={600} noWrap>
+                        {asset ? asset.originalFilename : 'Ses dosyasını buraya sürükleyin veya seçin'}
+                      </Typography>
+                      <Typography variant="caption" color={asset ? 'success.main' : 'text.secondary'}>
+                        {asset ? 'Dosya yüklendi ve kayda hazır.' : 'MP3, WAV, FLAC, M4A, OGG · En çok 200 MB'}
+                      </Typography>
+                    </Box>
+                  </Stack>
+                  <Stack direction="row" spacing={1} alignItems="center" sx={{ flexShrink: 0 }}>
+                    {asset && !saved.recordingId ? (
+                      <IconButton size="small" color="error" aria-label="Yüklenen sesi kaldır" disabled={busy} onClick={() => setAsset(null)}>
+                        <DeleteOutlineIcon fontSize="small" />
+                      </IconButton>
+                    ) : null}
+                    <Button component="label" size="small" variant={asset ? 'outlined' : 'contained'} startIcon={<UploadIcon />} disabled={busy || !!saved.recordingId}>
+                      {asset ? 'Değiştir' : 'Dosya Seç'}
+                      <input hidden type="file" accept="audio/*" onChange={(e) => void pickAudio(e.target.files?.[0])} />
+                    </Button>
+                  </Stack>
+                </Stack>
+                {audioPct !== null ? <LinearProgress variant="determinate" value={audioPct} sx={{ mt: 1.5, borderRadius: 1 }} /> : null}
               </Box>
-              <Button component="label" variant="outlined" startIcon={<UploadIcon />} disabled={busy || !!saved.recordingId} sx={{ flexShrink: 0 }}>
-                {asset ? 'Değiştir' : 'Dosya Seç'}
-                <input hidden type="file" accept="audio/*" onChange={(e) => void pickAudio(e.target.files?.[0])} />
-              </Button>
-            </Stack>
-            {audioPct !== null ? <LinearProgress variant="determinate" value={audioPct} sx={{ mt: 1.5 }} /> : null}
-          </Box>
-          ) : (
-            <Stack spacing={1.5} sx={{ p: 2, borderRadius: 1.5, border: '1.5px dashed', borderColor: asset ? 'success.main' : 'divider', bgcolor: 'action.hover' }}>
-              <Alert severity="warning" variant="outlined">
-                Yalnız hakkı olan içeriği alın. YouTube ya da SoundCloud'daki bir şarkıyı izinsiz yayınlamak telif ihlalidir; seçtiğiniz hak durumu kayda yazılır.
-              </Alert>
-              <TextField label="YouTube ya da SoundCloud bağlantısı" placeholder="https://soundcloud.com/sanatci/sarki" value={link}
-                onChange={(e) => setLink(e.target.value)} disabled={busy}
-                helperText="SoundCloud'da yalnız indirmesi açık parçalar alınır" />
-              {infoUrl && info.isFetching ? <Typography variant="body2" color="text.secondary">Parçaya bakılıyor…</Typography> : null}
-              {infoUrl && info.isError && !info.isFetching ? <Alert severity="error">{musicError(info.error, 'Parçanın bilgisi alınamadı')}</Alert> : null}
-              {track ? (
-                <Box>
-                  <Typography variant="body2" fontWeight={600}>{track.title}</Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    {[track.uploader && `Yükleyen: ${track.uploader}`, track.durationMs && duration(track.durationMs)].filter(Boolean).join(' · ')}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    Lisans: {track.license ? LICENSES[track.license] ?? track.license : 'Belirtilmemiş'}
-                  </Typography>
-                  {track.blocked ? <Alert severity="error" sx={{ mt: 1 }}>{track.blocked}</Alert> : (
-                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
-                      Lisansı yükleyen kişi seçer; asıl hak sahibi olmayabilir. İzni siz doğrulayın.
-                    </Typography>
-                  )}
-                </Box>
-              ) : null}
-              <TextField select label="Hak durumu" value={linkRights} disabled={busy}
-                onChange={(e) => setLinkRights(e.target.value as LinkRights)}
-                helperText="Seçmeden ses alınmaz">
-                <MenuItem value="granted">Hak sahibinin izni var</MenuItem>
-                <MenuItem value="own_production">Kendi yapımımız</MenuItem>
-                <MenuItem value="public_domain">Kamu malı</MenuItem>
-              </TextField>
-              {linkRights === 'granted' ? (
-                <TextField label="İzni veren hak sahibi" placeholder="Sanatçı, yapımcı ya da kurum" value={rightsHolder}
-                  onChange={(e) => setRightsHolder(e.target.value)} disabled={busy} />
-              ) : null}
-              {linkRights === 'public_domain' ? (
-                <TextField label="Kamu malı gerekçesi" placeholder="Örnek: anonim halk ezgisi, kayıt 1950 öncesi" value={pdReason}
-                  onChange={(e) => setPdReason(e.target.value)} disabled={busy} multiline minRows={2} />
-              ) : null}
-              <Stack direction="row" spacing={1.5} alignItems="center">
-                <Button variant="outlined" startIcon={<LinkIcon />} disabled={!linkReady || busy || !!saved.recordingId} onClick={() => void fetchLink()}>
-                  {asset ? 'Yeniden Al' : 'Sesi Al'}
-                </Button>
-                {fetchingId ? <Typography variant="body2" color="text.secondary">Ses indiriliyor, bu bir iki dakika sürebilir…</Typography> : null}
-                {asset && !fetchingId ? (
-                  <Typography variant="body2" color="success.main" noWrap>Alındı: {asset.originalFilename}</Typography>
+            ) : (
+              <Stack spacing={1.5} sx={(t) => ({
+                p: 2, borderRadius: 2, border: '1px solid',
+                borderColor: asset ? 'success.main' : 'divider',
+                bgcolor: asset ? alpha(t.palette.success.main, 0.04) : 'action.hover',
+              })}>
+                <Alert severity="warning" variant="outlined">
+                  Yalnız hakkı olan içeriği alın. YouTube ya da SoundCloud'daki bir şarkıyı izinsiz yayınlamak telif ihlalidir; seçtiğiniz hak durumu kayda yazılır.
+                </Alert>
+                <TextField size="small" label="YouTube ya da SoundCloud bağlantısı" placeholder="https://soundcloud.com/sanatci/sarki" value={link}
+                  onChange={(e) => setLink(e.target.value)} disabled={busy}
+                  helperText="SoundCloud'da yalnız indirmesi açık parçalar alınır" />
+                {infoUrl && info.isFetching ? <LinearProgress sx={{ borderRadius: 1 }} /> : null}
+                {infoUrl && info.isError && !info.isFetching ? <Alert severity="error">{musicError(info.error, 'Parçanın bilgisi alınamadı')}</Alert> : null}
+                {track ? (
+                  <Paper variant="outlined" sx={{ p: 1.5, borderRadius: 1.5, bgcolor: 'background.paper' }}>
+                    <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25} alignItems={{ sm: 'flex-start' }} justifyContent="space-between">
+                      <Box sx={{ minWidth: 0 }}>
+                        <Typography variant="body2" fontWeight={700}>{track.title}</Typography>
+                        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.25 }}>
+                          {[track.uploader && `Yükleyen: ${track.uploader}`, track.durationMs && duration(track.durationMs)].filter(Boolean).join(' · ')}
+                        </Typography>
+                      </Box>
+                      <Chip
+                        size="small"
+                        variant="outlined"
+                        color={track.blocked ? 'error' : 'info'}
+                        label={track.license ? LICENSES[track.license] ?? track.license : 'Lisans belirtilmemiş'}
+                        sx={{ flexShrink: 0 }}
+                      />
+                    </Stack>
+                    {track.blocked ? <Alert severity="error" sx={{ mt: 1 }}>{track.blocked}</Alert> : (
+                      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.75 }}>
+                        Lisansı yükleyen kişi seçer; asıl hak sahibi olmayabilir. İzni siz doğrulayın.
+                      </Typography>
+                    )}
+                  </Paper>
                 ) : null}
+                <TextField size="small" select label="Hak durumu" value={linkRights} disabled={busy}
+                  onChange={(e) => setLinkRights(e.target.value as LinkRights)}
+                  helperText="Seçmeden ses alınmaz">
+                  <MenuItem value="granted">Hak sahibinin izni var</MenuItem>
+                  <MenuItem value="own_production">Kendi yapımımız</MenuItem>
+                  <MenuItem value="public_domain">Kamu malı</MenuItem>
+                </TextField>
+                {linkRights === 'granted' ? (
+                  <TextField size="small" label="İzni veren hak sahibi" placeholder="Sanatçı, yapımcı ya da kurum" value={rightsHolder}
+                    onChange={(e) => setRightsHolder(e.target.value)} disabled={busy} />
+                ) : null}
+                {linkRights === 'public_domain' ? (
+                  <TextField size="small" label="Kamu malı gerekçesi" placeholder="Örnek: anonim halk ezgisi, kayıt 1950 öncesi" value={pdReason}
+                    onChange={(e) => setPdReason(e.target.value)} disabled={busy} multiline minRows={2} />
+                ) : null}
+                <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" useFlexGap>
+                  <Button size="small" variant="outlined" startIcon={<LinkIcon />} disabled={!linkReady || busy || !!saved.recordingId} onClick={() => void fetchLink()}>
+                    {asset ? 'Yeniden Al' : 'Sesi Al'}
+                  </Button>
+                  {fetchingId ? <Typography variant="caption" color="text.secondary">Ses indiriliyor, bu bir iki dakika sürebilir…</Typography> : null}
+                  {asset && !fetchingId ? (
+                    <Chip size="small" color="success" variant="outlined" icon={<CheckCircleIcon />} label={`Alındı: ${asset.originalFilename}`} />
+                  ) : null}
+                </Stack>
+                {fetchingId ? <LinearProgress sx={{ borderRadius: 1 }} /> : null}
               </Stack>
-              {fetchingId ? <LinearProgress /> : null}
+            )}
+          </Section>
+
+          {/* 2. Temel Bilgiler */}
+          <Section
+            icon={<MusicNoteOutlinedIcon fontSize="small" />}
+            title="Temel Bilgiler"
+            badge="Zorunlu: Başlık"
+            hint="Latin ya da Kiril başlıktan biri yeter."
+          >
+            <Stack spacing={2}>
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+                <TextField fullWidth size="small" label="Başlık (Latin harfle)" disabled={opened}
+                  value={titleLatn} onChange={(e) => setTitleLatn(e.target.value)} />
+                <TextField fullWidth size="small" label="Başlık (Kiril)" disabled={opened} value={titleCyrl} onChange={(e) => setTitleCyrl(e.target.value)} />
+              </Stack>
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+                <Autocomplete<Person, false, false, true>
+                  fullWidth
+                  freeSolo
+                  options={people?.items ?? []}
+                  value={performer}
+                  getOptionLabel={(p) => (typeof p === 'string' ? p : p.displayName)}
+                  inputValue={performerSearch}
+                  onInputChange={(_, v, reason) => {
+                    setPerformerSearch(v);
+                    if (reason === 'input') setPerformer(v || null);
+                  }}
+                  onChange={(_, v) => setPerformer(v)}
+                  renderInput={(p) => (
+                    <TextField {...p} size="small" label="Seslendiren (isteğe bağlı)" helperText="Listede yoksa adını yazın; yeni sanatçı olarak eklenir" />
+                  )}
+                />
+                <TextField fullWidth size="small" select label="Halk" value={ethnosCode} disabled={opened}
+                  onChange={(e) => { setEthnosCode(e.target.value); setDialectCode(''); }}>
+                  {dict?.ethnos.map((e) => <MenuItem key={e.code} value={e.code}>{e.name_tr}</MenuItem>)}
+                </TextField>
+              </Stack>
+              <FormControlLabel
+                sx={{ mt: -0.5 }}
+                control={<Checkbox size="small" checked={isTraditional} disabled={opened} onChange={(e) => setIsTraditional(e.target.checked)} />}
+                label={<Typography variant="body2">Geleneksel (anonim halk şarkısı)</Typography>}
+              />
             </Stack>
-          )}
+          </Section>
 
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-            <TextField fullWidth label="Başlık (Latin harfle)" helperText="Latin ya da Kiril, biri yeter" disabled={opened}
-              value={titleLatn} onChange={(e) => setTitleLatn(e.target.value)} />
-            <TextField fullWidth label="Başlık (Kiril)" disabled={opened} value={titleCyrl} onChange={(e) => setTitleCyrl(e.target.value)} />
-          </Stack>
-
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-            <Autocomplete<Person, false, false, true>
-              fullWidth
-              freeSolo
-              options={people?.items ?? []}
-              value={performer}
-              getOptionLabel={(p) => (typeof p === 'string' ? p : p.displayName)}
-              inputValue={performerSearch}
-              onInputChange={(_, v, reason) => {
-                setPerformerSearch(v);
-                if (reason === 'input') setPerformer(v || null);
-              }}
-              onChange={(_, v) => setPerformer(v)}
-              renderInput={(p) => (
-                <TextField {...p} label="Seslendiren (isteğe bağlı)" helperText="Listede yoksa adını yazın; yeni sanatçı olarak eklenir" />
-              )}
-            />
-            <TextField fullWidth select label="Halk" value={ethnosCode} disabled={opened}
-              onChange={(e) => { setEthnosCode(e.target.value); setDialectCode(''); }}>
-              {dict?.ethnos.map((e) => <MenuItem key={e.code} value={e.code}>{e.name_tr}</MenuItem>)}
-            </TextField>
-          </Stack>
-
-          <Section title="Sözler (isteğe bağlı)" hint="Tek bir yazım yeterli. Çeviriyi daha sonra ekleyebilirsiniz.">
+          {/* 3. Sözler */}
+          <Section
+            icon={<LyricsOutlinedIcon fontSize="small" />}
+            title="Sözler"
+            badge="İsteğe bağlı"
+            hint="Tek bir yazım yeterli. Çeviri ve okunuşu daha sonra da ekleyebilirsiniz."
+          >
             <LyricsPasteFields value={lyrics} onChange={setLyrics} disabled={saving} minRows={6} ethnosCode={ethnosCode} dialectCode={dialectCode}
               stampNote={asset ? 'LRC zamanları ses kaydına satır satır yazılacak.' : 'Ses eklemediğiniz için yalnız söz alınır; zamanlar kaydedilmez.'} />
           </Section>
 
-          <Box>
-            <Button size="small" onClick={() => setDetails((v) => !v)} aria-expanded={details}
-              endIcon={<ExpandMoreIcon sx={{ transform: details ? 'rotate(180deg)' : 'none', transition: 'transform .15s' }} />}>
-              Diğer Bilgiler (kapak, tür, yıl, lehçe)
-            </Button>
+          {/* 4. Diğer Bilgiler */}
+          <Paper variant="outlined" sx={{ borderRadius: 2, overflow: 'hidden' }}>
+            <Box
+              role="button"
+              tabIndex={0}
+              aria-expanded={details}
+              onClick={() => setDetails((v) => !v)}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setDetails((v) => !v); } }}
+              sx={{
+                px: 2.5, py: 1.5, display: 'flex', alignItems: 'center', gap: 1.25, cursor: 'pointer',
+                bgcolor: details ? 'action.hover' : 'transparent',
+                '&:hover': { bgcolor: 'action.hover' },
+              }}
+            >
+              <TuneOutlinedIcon fontSize="small" color="action" />
+              <Typography variant="subtitle2" fontWeight={700} sx={{ flex: 1 }}>
+                Diğer Bilgiler
+                <Typography component="span" variant="caption" color="text.secondary" sx={{ ml: 1, fontWeight: 400 }}>
+                  kapak, kategori, yıl, lehçe, Türkçe okunuş
+                </Typography>
+              </Typography>
+              {extraSummary.length > 0 ? (
+                <Stack direction="row" spacing={0.5} sx={{ display: { xs: 'none', sm: 'flex' } }}>
+                  {extraSummary.map((item) => (
+                    <Chip key={item} size="small" color="primary" variant="outlined" label={item} sx={{ height: 20, fontSize: 11 }} />
+                  ))}
+                </Stack>
+              ) : null}
+              <ExpandMoreIcon fontSize="small" sx={{ color: 'text.secondary', transform: details ? 'rotate(180deg)' : 'none', transition: 'transform .15s' }} />
+            </Box>
             <Collapse in={details}>
-              <Stack spacing={2} sx={{ pt: 1.5 }}>
+              <Stack spacing={2} sx={{ p: 2.5, borderTop: 1, borderColor: 'divider' }}>
                 <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-                  <TextField fullWidth label="Başlığın Türkçe Okunuşu" value={titlePron} disabled={opened} onChange={(e) => setTitlePron(e.target.value)} />
+                  <TextField fullWidth size="small" label="Başlığın Türkçe Okunuşu" value={titlePron} disabled={opened} onChange={(e) => setTitlePron(e.target.value)} />
                   {dialects.length ? (
-                    <TextField fullWidth select label="Lehçe" value={dialectCode} disabled={opened} onChange={(e) => setDialectCode(e.target.value)}>
+                    <TextField fullWidth size="small" select label="Lehçe" value={dialectCode} disabled={opened} onChange={(e) => setDialectCode(e.target.value)}>
                       <MenuItem value="">Belirtilmedi</MenuItem>
                       {dialects.map((d) => <MenuItem key={d.code} value={d.code}>{d.name_tr}</MenuItem>)}
                     </TextField>
                   ) : null}
-                  <TextField label="Kayıt Yılı" type="number" value={year} disabled={!asset || !!saved.recordingId}
-                    onChange={(e) => setYear(e.target.value)} inputProps={{ min: 1800, max: 2100 }} sx={{ width: { sm: 180 }, flexShrink: 0 }} />
+                  <TextField size="small" label="Kayıt Yılı" type="number" value={year} disabled={!asset || !!saved.recordingId}
+                    onChange={(e) => setYear(e.target.value)} inputProps={{ min: 1800, max: 2100 }} sx={{ width: { sm: 160 }, flexShrink: 0 }} />
                 </Stack>
                 <Autocomplete
                   multiple
+                  size="small"
                   disabled={opened}
                   options={dict?.genres.map((g) => g.code) ?? []}
                   value={genres}
                   getOptionLabel={(c) => dict?.genres.find((g) => g.code === c)?.name_tr ?? c}
                   onChange={(_, v) => setGenres(v)}
-                  renderInput={(p) => <TextField {...p} label="Türler (isteğe bağlı)" />}
+                  renderInput={(p) => <TextField {...p} label="Kategoriler (isteğe bağlı)" placeholder="Tür seçin" />}
                 />
-                <Box>
-                  <Typography variant="body2" fontWeight={600} sx={{ mb: 0.75 }}>Kapak (isteğe bağlı)</Typography>
-                  <Stack direction="row" spacing={2} alignItems="center">
+                <Stack direction="row" spacing={2} alignItems="center">
+                  <Box sx={{
+                    width: 68, height: 68, borderRadius: 2, overflow: 'hidden', flexShrink: 0,
+                    bgcolor: 'action.hover', border: 1, borderColor: 'divider',
+                    display: 'grid', placeItems: 'center', color: 'text.disabled',
+                  }}>
                     {coverPreview ? (
-                      <Box component="img" src={coverPreview} alt="Kapak"
-                        sx={{ width: 64, height: 64, borderRadius: 1, objectFit: 'cover', bgcolor: 'action.hover' }} />
-                    ) : null}
+                      <Box component="img" src={coverPreview} alt="Kapak" sx={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                    ) : (
+                      <ImageOutlinedIcon fontSize="small" />
+                    )}
+                  </Box>
+                  <Box sx={{ flex: 1, minWidth: 0 }}>
+                    <Typography variant="body2" fontWeight={600}>Kapak Görseli</Typography>
+                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
+                      Kare görsel önerilir (en az 1000×1000).
+                    </Typography>
                     {coverInput}
-                    <Button size="small" variant="outlined" disabled={busy || opened} onClick={openCover}>
-                      {coverId ? 'Kapağı Değiştir' : 'Kapak Yükle'}
-                    </Button>
-                    <Button size="small" disabled={busy || opened} onClick={() => setPickingCover(true)}>Yüklenenlerden Seç</Button>
-                    {coverId ? (
-                      <Button size="small" color="error" disabled={busy || opened} onClick={() => { setCoverId(null); setCoverPreview(null); }}>Kaldır</Button>
-                    ) : null}
-                  </Stack>
+                    <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                      <Button size="small" variant="outlined" disabled={busy || opened} onClick={openCover}>
+                        {coverId ? 'Kapağı Değiştir' : 'Kapak Yükle'}
+                      </Button>
+                      <Button size="small" variant="outlined" disabled={busy || opened} onClick={() => setPickingCover(true)}>Yüklenenlerden Seç</Button>
+                      {coverId ? (
+                        <Button size="small" color="error" disabled={busy || opened} onClick={() => { setCoverId(null); setCoverPreview(null); }}>Kaldır</Button>
+                      ) : null}
+                    </Stack>
+                    {coverPct !== null ? <LinearProgress variant="determinate" value={coverPct} sx={{ mt: 1, borderRadius: 1 }} /> : null}
+                  </Box>
                   {pickingCover ? (
                     <ImagePickerDialog onClose={() => setPickingCover(false)}
                       onPick={(img) => { setCoverId(img.id); setCoverPreview(img.url ?? null); setPickingCover(false); }} />
                   ) : null}
-                  {coverPct !== null ? <LinearProgress variant="determinate" value={coverPct} sx={{ mt: 1 }} /> : null}
-                </Box>
+                </Stack>
               </Stack>
             </Collapse>
-          </Box>
-
-          <FormControlLabel
-            control={<Checkbox checked={isTraditional} disabled={opened} onChange={(e) => setIsTraditional(e.target.checked)} />}
-            label="Geleneksel (anonim halk şarkısı)"
-          />
+          </Paper>
 
           {saving ? <Alert severity="info">Şarkı açılıyor…</Alert> : null}
         </Stack>
       </DialogContent>
       {saveError ? (
-        <Alert severity="error" sx={{ mx: 3, mt: 1 }} action={opened ? (
+        <Alert severity="error" sx={{ mx: 3, mt: 1.5 }} action={opened ? (
           <Button color="inherit" size="small" onClick={() => onCreated(saved.workId!, 'bilgi')}>Şarkı Sayfasını Aç</Button>
         ) : undefined}>
           {opened
@@ -465,7 +600,16 @@ export default function AddSongDialog({ onClose, onCreated }: {
             : saveError}
         </Alert>
       ) : null}
-      <DialogActions>
+      <DialogActions sx={{ px: 3, py: 1.5, borderTop: 1, borderColor: 'divider' }}>
+        <Typography variant="caption" color={!hasTitle ? 'text.secondary' : lyricError ? 'error.main' : 'text.secondary'} sx={{ flex: 1 }}>
+          {!hasTitle
+            ? 'Eklemek için Latin ya da Kiril başlık yazın.'
+            : lyricError
+              ? 'Sözlerdeki hatayı düzeltin.'
+              : saveSummary.length
+                ? `${saveSummary.join(' + ')} taslak olarak kaydedilir.`
+                : 'Yalnız başlıkla taslak olarak açılır.'}
+        </Typography>
         <Button onClick={close} disabled={busy}>Vazgeç</Button>
         <Button variant="contained" disabled={!hasTitle || !!lyricError || busy} onClick={() => void save()}>
           {opened ? 'Yeniden Dene' : 'Şarkıyı Ekle'}
@@ -484,12 +628,30 @@ export default function AddSongDialog({ onClose, onCreated }: {
   );
 }
 
-function Section({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
+function Section({ icon, title, badge, hint, action, children }: {
+  icon: ReactNode; title: string; badge?: string; hint: string; action?: ReactNode; children: ReactNode;
+}) {
   return (
-    <Box>
-      <Typography variant="body2" fontWeight={600}>{title}</Typography>
-      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1.5 }}>{hint}</Typography>
+    <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 2 }}>
+      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ sm: 'center' }} justifyContent="space-between" sx={{ mb: 2 }}>
+        <Stack direction="row" spacing={1.25} alignItems="center" sx={{ minWidth: 0 }}>
+          <Box sx={{
+            width: 30, height: 30, borderRadius: 1.25, bgcolor: 'action.hover',
+            color: 'primary.main', display: 'grid', placeItems: 'center', flexShrink: 0,
+          }}>
+            {icon}
+          </Box>
+          <Box sx={{ minWidth: 0 }}>
+            <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+              <Typography variant="subtitle2" fontWeight={700}>{title}</Typography>
+              {badge ? <Chip size="small" variant="outlined" label={badge} sx={{ height: 20, fontSize: 11 }} /> : null}
+            </Stack>
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>{hint}</Typography>
+          </Box>
+        </Stack>
+        {action ? <Box sx={{ flexShrink: 0 }}>{action}</Box> : null}
+      </Stack>
       {children}
-    </Box>
+    </Paper>
   );
 }

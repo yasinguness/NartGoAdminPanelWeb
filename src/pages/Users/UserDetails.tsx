@@ -71,6 +71,7 @@ import { adminNotificationService } from '../../services/notification/adminNotif
 import { adminAuditService } from '../../services/admin/adminAuditService';
 import type { AdminAuditLogEntry } from '../../types/admin/adminAuditLog';
 import { nbAdminService } from '../../services/nartbusiness/nbAdminService';
+import { NARTBUSINESS_ENABLED } from '../../config/workspaces';
 import { heritageEditorService } from '../../services/heritageEditorService';
 import type { NbMember } from '../../services/nartbusiness/nbTypes';
 import { TIER_LABEL, STATUS_LABEL } from '../../utils/nbDisplay';
@@ -864,11 +865,15 @@ export default function UserDetails() {
                 </FormGrid>
               </PageSection>
 
-              <Divider sx={{ my: 4 }} />
-              {/* İlişkili veri: bu kullanıcının diğer modüllerdeki karşılığı. */}
-              <PageSection title="NartBusiness Üyeliği">
-                <NbMembershipCard userId={user.id} email={user.email} />
-              </PageSection>
+              {NARTBUSINESS_ENABLED ? (
+                <>
+                  <Divider sx={{ my: 4 }} />
+                  {/* İlişkili veri: bu kullanıcının diğer modüllerdeki karşılığı. */}
+                  <PageSection title="NartBusiness Üyeliği">
+                    <NbMembershipCard userId={user.id} email={user.email} />
+                  </PageSection>
+                </>
+              ) : null}
 
               <Divider sx={{ my: 4 }} />
               <PageSection title="Ortak Hafıza Yetkisi">

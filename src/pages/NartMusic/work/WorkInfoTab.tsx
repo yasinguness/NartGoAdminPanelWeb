@@ -3,13 +3,17 @@ import { Link as RouterLink } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import {
-  Autocomplete, Box, Button, Checkbox, CircularProgress, FormControlLabel, IconButton, Link, MenuItem, Paper, Stack, TextField, Typography, alpha,
+  Autocomplete, Avatar, Box, Button, Checkbox, CircularProgress, FormControlLabel, IconButton, Link, MenuItem, Paper, Stack, TextField, Typography, alpha,
 } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/DeleteOutline';
 import UpIcon from '@mui/icons-material/KeyboardArrowUp';
 import DownIcon from '@mui/icons-material/KeyboardArrowDown';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
+import TitleOutlinedIcon from '@mui/icons-material/TitleOutlined';
+import PublicOutlinedIcon from '@mui/icons-material/PublicOutlined';
+import MenuBookOutlinedIcon from '@mui/icons-material/MenuBookOutlined';
+import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined';
 import {
   CERTAINTY_LABEL, CREDIT_ROLE_LABEL, musicError, musicService,
   type CreditRole, type Person, type Title, type Work, type WorkInput,
@@ -153,11 +157,12 @@ export default function WorkInfoTab({ work }: { work: Work }) {
 
   return (
     <Stack spacing={3} onBlur={() => void commit()}>
-      <Paper variant="outlined" sx={{ p: 3 }}>
-        <Typography variant="subtitle1" fontWeight={700}>Başlıklar</Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-          Latin ya da Kiril başlıktan biri yeter. Uygulamada hangisinin önce görüneceği Erişim ve Ayarlar sayfasından seçilir.
-        </Typography>
+      <Paper variant="outlined" sx={{ p: 3, borderRadius: 2 }}>
+        <CardHeading
+          icon={<TitleOutlinedIcon fontSize="small" />}
+          title="Başlıklar"
+          subtitle="Latin ya da Kiril başlıktan biri yeter. Uygulamada hangisinin önce görüneceği Erişim ve Ayarlar sayfasından seçilir."
+        />
         <Box sx={grid3}>
           <TextField label="Latin harfle" helperText="Aramada ve bağlantı adresinde de kullanılır" value={f.titleLatn} onChange={(e) => set('titleLatn', e.target.value)} disabled={ro} />
           <TextField label="Kiril" value={f.titleCyrl} onChange={(e) => set('titleCyrl', e.target.value)} disabled={ro} />
@@ -173,8 +178,12 @@ export default function WorkInfoTab({ work }: { work: Work }) {
 
       <WorkVisualsCard work={work} />
 
-      <Paper variant="outlined" sx={{ p: 3 }}>
-        <Typography variant="subtitle1" fontWeight={700} sx={{ mb: 2 }}>Köken, Tür ve Bağlam</Typography>
+      <Paper variant="outlined" sx={{ p: 3, borderRadius: 2 }}>
+        <CardHeading
+          icon={<PublicOutlinedIcon fontSize="small" />}
+          title="Köken, Tür ve Bağlam"
+          subtitle="Şarkının ait olduğu halk, lehçe, kategori ve kültürel bağlam."
+        />
         <Box sx={grid3}>
           <TextField select label="Halk" value={f.ethnosCode} disabled={ro}
             onChange={(e) => choose({ ethnosCode: e.target.value, dialectCode: '' })}>
@@ -201,8 +210,12 @@ export default function WorkInfoTab({ work }: { work: Work }) {
         </Box>
       </Paper>
 
-      <Paper variant="outlined" sx={{ p: 3 }}>
-        <Typography variant="subtitle1" fontWeight={700} sx={{ mb: 2 }}>Şarkının Hikâyesi</Typography>
+      <Paper variant="outlined" sx={{ p: 3, borderRadius: 2 }}>
+        <CardHeading
+          icon={<MenuBookOutlinedIcon fontSize="small" />}
+          title="Şarkının Hikâyesi"
+          subtitle="Şarkının doğuşu, anlamı veya derlenme öyküsü (isteğe bağlı)."
+        />
         <Box sx={grid2}>
           <TextField label="Türkçe" multiline minRows={4} value={f.storyTr} onChange={(e) => set('storyTr', e.target.value)} disabled={ro} />
           <TextField label="İngilizce" multiline minRows={4} value={f.storyEn} onChange={(e) => set('storyEn', e.target.value)} disabled={ro} />
@@ -215,6 +228,24 @@ export default function WorkInfoTab({ work }: { work: Work }) {
         <SaveBar dirty={dirty} saving={saving} failed={failed} titleMissing={!hasTitle(f)} changed={!same(f, opened)}
           onSave={() => void commit()} onUndo={() => choose(opened)} />
       ) : null}
+    </Stack>
+  );
+}
+
+/** Bölüm kart başlığı: simge kutusu + başlık + açıklama. */
+function CardHeading({ icon, title, subtitle }: { icon: React.ReactNode; title: string; subtitle?: string }) {
+  return (
+    <Stack direction="row" spacing={1.25} alignItems="center" sx={{ mb: 2 }}>
+      <Box sx={(t) => ({
+        width: 34, height: 34, borderRadius: 1.5, bgcolor: alpha(t.palette.primary.main, 0.1),
+        color: 'primary.main', display: 'grid', placeItems: 'center', flexShrink: 0,
+      })}>
+        {icon}
+      </Box>
+      <Box sx={{ minWidth: 0 }}>
+        <Typography variant="subtitle1" fontWeight={700}>{title}</Typography>
+        {subtitle ? <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>{subtitle}</Typography> : null}
+      </Box>
     </Stack>
   );
 }
@@ -315,24 +346,37 @@ export function CreditsEditor({ subject, subjectId, credits }: {
   };
 
   return (
-    <Paper variant="outlined" sx={{ p: 3 }}>
+    <Paper variant="outlined" sx={{ p: 3, borderRadius: 2 }}>
       <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }} flexWrap="wrap" gap={1}>
-        <Box>
-          <Typography variant="subtitle1" fontWeight={700}>Emek Verenler (İsteğe Bağlı)</Typography>
-          <Typography variant="caption" color="text.secondary">
-            Ekleme ve çıkarma hemen kaydedilir. Fotoğraf ve biyografi{' '}
-            <Link component={RouterLink} to="/music/persons" target="_blank">Sanatçılar</Link> sayfasından eklenir.
-          </Typography>
-        </Box>
-        {saving ? <Typography variant="caption" color="text.secondary">Kaydediliyor</Typography> : null}
+        <Stack direction="row" spacing={1.25} alignItems="center">
+          <Box sx={(t) => ({
+            width: 34, height: 34, borderRadius: 1.5, bgcolor: alpha(t.palette.primary.main, 0.1),
+            color: 'primary.main', display: 'grid', placeItems: 'center', flexShrink: 0,
+          })}>
+            <GroupsOutlinedIcon fontSize="small" />
+          </Box>
+          <Box>
+            <Typography variant="subtitle1" fontWeight={700}>Emek Verenler (İsteğe Bağlı)</Typography>
+            <Typography variant="caption" color="text.secondary">
+              Ekleme ve çıkarma hemen kaydedilir. Fotoğraf ve biyografi{' '}
+              <Link component={RouterLink} to="/music/persons" target="_blank">Sanatçılar</Link> sayfasından eklenir.
+            </Typography>
+          </Box>
+        </Stack>
+        {saving ? <Typography variant="caption" color="text.secondary">Kaydediliyor…</Typography> : null}
       </Stack>
 
       <Stack spacing={1} sx={{ mb: 2 }}>
         {rows.length === 0 ? <Typography variant="body2" color="text.secondary">Henüz kimse eklenmedi.</Typography> : null}
         {rows.map((r, i) => (
           <Stack key={`${r.personId}-${r.role}-${i}`} direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ sm: 'center' }}
-            sx={{ p: 1, borderRadius: 1, bgcolor: 'action.hover' }}>
-            <Typography sx={{ minWidth: 200, fontWeight: 500, flex: 1 }}>{r.displayName}</Typography>
+            sx={{ p: 1.25, borderRadius: 1.5, border: 1, borderColor: 'divider', bgcolor: 'action.hover' }}>
+            <Stack direction="row" spacing={1.25} alignItems="center" sx={{ minWidth: 200, flex: 1 }}>
+              <Avatar sx={(t) => ({ width: 32, height: 32, fontSize: 13, fontWeight: 700, bgcolor: alpha(t.palette.primary.main, 0.14), color: 'primary.main' })}>
+                {r.displayName.slice(0, 1).toLocaleUpperCase('tr')}
+              </Avatar>
+              <Typography variant="body2" sx={{ fontWeight: 600 }}>{r.displayName}</Typography>
+            </Stack>
             <TextField select size="small" value={r.role} disabled={!canEdit} sx={{ minWidth: 200, bgcolor: 'background.paper' }}
               onChange={(e) => apply(rows.map((x, j) => (j === i ? { ...x, role: e.target.value as CreditRole } : x)))}>
               {Object.entries(CREDIT_ROLE_LABEL).map(([k, v]) => <MenuItem key={k} value={k}>{v}</MenuItem>)}

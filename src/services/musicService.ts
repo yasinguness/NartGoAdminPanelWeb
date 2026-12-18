@@ -590,6 +590,24 @@ export const musicService = {
   async removePilotMember(userId: string): Promise<PilotMember[]> {
     return unwrap(await api.delete(`${A}/pilot/${encodeURIComponent(userId)}`));
   },
+  async listeners(q: string, days: number, page: number): Promise<PageOf<Listener>> {
+    return unwrap(await api.get(`${A}/listeners`, { params: { q, days, page } }));
+  },
+  async listener(userId: string, days: number): Promise<ListenerStats> {
+    return unwrap(await api.get(`${A}/listeners/${encodeURIComponent(userId)}`, { params: { days } }));
+  },
+  async playLogs(params: { userId?: string; eventType?: string; lyricsOn?: boolean; from: string; page: number }): Promise<PageOf<PlayLog>> {
+    return unwrap(await api.get(`${A}/play-logs`, { params }));
+  },
+  async wrappedPeriods(): Promise<WrappedPeriod[]> {
+    return unwrap(await api.get(`${A}/wrapped`));
+  },
+  async previewWrapped(userId: string, period: string): Promise<MusicWrapped> {
+    return unwrap(await api.get(`${A}/wrapped/${encodeURIComponent(userId)}`, { params: { period } }));
+  },
+  async publishWrapped(input: { periodKey: string; published: boolean }): Promise<{ listeners: number }> {
+    return unwrap(await api.post(`${A}/wrapped/publish`, input));
+  },
   async plays(days = 30): Promise<WorkPlays[]> {
     return unwrap(await api.get(`${A}/plays`, { params: { days } }));
   },
@@ -674,3 +692,24 @@ export const fmtMs = (ms?: number | null) => {
   return `${m}:${String(s).padStart(2, '0')}.${String(cs % 100).padStart(2, '0')}`;
 };
 export const COLLECTION_STATUS_LABEL: Record<CollectionStatus, string> = { draft: 'Taslak', published: 'Yayında', hidden: 'Gizli' };
+
+interface ListeningCounts {
+  userId: string; displayName?: string; plays: number; completes: number; lyricsOnPlays: number;
+  uniqueWorks: number; estimatedMinutes: number; activeDays: number; lastPlayedAt: string;
+}
+export interface Listener extends ListeningCounts { topGenre?: string; topEthnos?: string }
+interface ListeningTops {
+  topWorks: { workId: string; title: string; plays: number }[];
+  topArtists: { label: string; count: number }[];
+  topGenres: { label: string; count: number }[];
+}
+export interface ListenerStats extends ListeningCounts, ListeningTops { uniqueArtists: number }
+export interface PlayLog {
+  id: string; userId: string; displayName?: string; workId: string; workTitle: string; recordingId: string;
+  eventType: 'play' | 'complete'; lyricsOn: boolean; playedAt: string; durationMs?: number; source?: string;
+}
+export interface WrappedPeriod { periodKey: string; listeners: number; publishedListeners: number; updatedAt: string }
+export interface MusicWrapped extends ListeningTops {
+  periodLabel: string; persona: string; totalPlays: number; estimatedMinutes: number;
+  longestStreakDays: number; published: boolean; topHour?: number;
+}

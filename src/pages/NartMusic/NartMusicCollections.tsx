@@ -1,16 +1,20 @@
 import { useMemo, useState, type DragEvent } from 'react';
+import { Link as RouterLink } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import {
-  Alert, Autocomplete, Box, Button, Chip, IconButton, LinearProgress, List, ListItemText, Menu, MenuItem, Paper, Stack,
+  Alert, Autocomplete, Box, Button, Chip, IconButton, LinearProgress, Link, ListItemText, Menu, MenuItem, Paper, Stack,
   TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography, alpha,
 } from '@mui/material';
+import AddIcon from '@mui/icons-material/Add';
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import DragIcon from '@mui/icons-material/DragIndicator';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import HomeIcon from '@mui/icons-material/HomeOutlined';
+import PublicOutlinedIcon from '@mui/icons-material/PublicOutlined';
+import QueueMusicOutlinedIcon from '@mui/icons-material/QueueMusicOutlined';
 import { ConfirmDialog } from '../../components/Actions';
 import { PageContainer, PageHeader } from '../../components/Page';
 import {
@@ -109,6 +113,11 @@ export default function NartMusicCollections() {
           '&:hover': { bgcolor: (t) => alpha(t.palette.primary.main, selected ? 0.12 : 0.04) },
         }}>
         {canEdit ? <DragIcon fontSize="small" sx={{ color: 'text.disabled', cursor: 'grab', flexShrink: 0 }} /> : null}
+        {!depth ? (
+          isEthnos
+            ? <PublicOutlinedIcon sx={{ fontSize: 16, color: selected ? 'primary.main' : 'text.secondary', flexShrink: 0 }} />
+            : <QueueMusicOutlinedIcon sx={{ fontSize: 16, color: selected ? 'primary.main' : 'text.secondary', flexShrink: 0 }} />
+        ) : null}
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Stack direction="row" spacing={0.5} alignItems="center">
             <Typography fontWeight={isEthnos ? 700 : 500} variant="body2" noWrap>{c.nameTr}</Typography>
@@ -149,7 +158,7 @@ export default function NartMusicCollections() {
         breadcrumbs={[{ label: 'NartMusic', href: '/music' }, { label: 'Listeler' }]}
         actions={canEdit ? (
           <Stack direction="row" spacing={1} alignItems="center">
-            <Button variant="contained" sx={{ whiteSpace: 'nowrap' }} onClick={() => setTarget({ kind: 'new', parentId: null, list: true })}>
+            <Button variant="contained" startIcon={<AddIcon />} sx={{ whiteSpace: 'nowrap' }} onClick={() => setTarget({ kind: 'new', parentId: null, list: true })}>
               Liste Ekle
             </Button>
             <IconButton aria-label="Diğer işlemler" onClick={(e) => setMenu(e.currentTarget)}><MoreVertIcon /></IconButton>
@@ -175,13 +184,21 @@ export default function NartMusicCollections() {
       ) : null}
 
       <Paper variant="outlined" sx={{
-        display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(300px, 360px) 1fr' }, overflow: 'hidden',
+        display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(300px, 360px) 1fr' }, overflow: 'hidden', borderRadius: 2,
         visibility: data.length || target ? 'visible' : 'hidden',
       }}>
         <Box sx={(t) => ({ borderRight: { md: `1px solid ${t.palette.divider}` }, borderBottom: { xs: `1px solid ${t.palette.divider}`, md: 'none' }, py: 1 })}>
-          {lists.length ? <Typography variant="caption" color="text.secondary" sx={{ display: 'block', px: 2, py: 0.5 }}>Listeler</Typography> : null}
+          {lists.length ? (
+            <Typography variant="caption" fontWeight={700} color="text.secondary" sx={{ display: 'block', px: 2, py: 0.75, letterSpacing: 0.4 }}>
+              LİSTELER ({lists.length})
+            </Typography>
+          ) : null}
           {lists.map((c, i) => row(c, lists, i, 0))}
-          {tops.length ? <Typography variant="caption" color="text.secondary" sx={{ display: 'block', px: 2, pt: lists.length ? 1.5 : 0.5, pb: 0.5 }}>Halklar</Typography> : null}
+          {tops.length ? (
+            <Typography variant="caption" fontWeight={700} color="text.secondary" sx={{ display: 'block', px: 2, pt: lists.length ? 2 : 0.75, pb: 0.75, letterSpacing: 0.4 }}>
+              HALKLAR ({tops.length})
+            </Typography>
+          ) : null}
           {tops.map((t, ti) => (
             <Box key={t.id}>
               {row(t, tops, ti, 0)}
@@ -386,7 +403,7 @@ function CollectionEditor({ initial, parentId, isList, tops, childCount, canEdit
               <Button color="inherit" disabled={busy} onClick={() => save.mutate('hidden')}>Uygulamada Gizle</Button>
             ) : null}
             {initial ? (
-              <Button color="error" disabled={remove.isPending} onClick={() => setConfirmDelete(true)}>
+              <Button variant="outlined" color="error" disabled={remove.isPending} onClick={() => setConfirmDelete(true)}>
                 Sil
               </Button>
             ) : null}
@@ -466,29 +483,50 @@ function CollectionSongs({ collection, canEdit }: { collection: MusicCollection;
           renderInput={(p) => <TextField {...p} label="Şarkı ekle" placeholder="Şarkı adı yazın" />}
         />
       ) : null}
-      {shown.length === 0 && !isLoading ? <Typography variant="body2" color="text.secondary">Bu listede şarkı yok.</Typography> : null}
-      <List dense disablePadding>
-        {shown.map((it, i) => (
-          <Stack key={it.workId} direction="row" alignItems="center" spacing={1} sx={{ py: 0.5, borderBottom: 1, borderColor: 'divider' }}>
-            <Typography sx={{ width: 28 }} color="text.secondary">{i + 1}</Typography>
-            <Typography sx={{ flex: 1 }}>{it.title}</Typography>
-            <WorkStatusChip status={it.status} />
-            {canEdit ? (
-              <>
-                <IconButton size="small" aria-label="Yukarı taşı" disabled={i === 0} onClick={() => setItems(move(shown, i, -1))}>
-                  <ArrowUpwardIcon fontSize="small" />
-                </IconButton>
-                <IconButton size="small" aria-label="Aşağı taşı" disabled={i === shown.length - 1} onClick={() => setItems(move(shown, i, 1))}>
-                  <ArrowDownwardIcon fontSize="small" />
-                </IconButton>
-                <IconButton size="small" aria-label="Listeden çıkar" onClick={() => setItems(shown.filter((x) => x.workId !== it.workId))}>
-                  <DeleteOutlineIcon fontSize="small" />
-                </IconButton>
-              </>
-            ) : null}
-          </Stack>
-        ))}
-      </List>
+      {shown.length === 0 && !isLoading ? (
+        <Paper variant="outlined" sx={{ p: 3, textAlign: 'center', bgcolor: 'action.hover', borderStyle: 'dashed' }}>
+          <Typography variant="body2" color="text.secondary">Bu listede henüz şarkı yok. Yukarıdan şarkı arayıp ekleyebilirsiniz.</Typography>
+        </Paper>
+      ) : null}
+      {shown.length > 0 ? (
+        <Paper variant="outlined" sx={{ overflow: 'hidden', borderRadius: 1.5 }}>
+          {shown.map((it, i) => (
+            <Stack
+              key={it.workId}
+              direction="row"
+              alignItems="center"
+              spacing={1}
+              sx={{
+                px: 1.5, py: 0.85,
+                borderTop: i ? 1 : 0,
+                borderColor: 'divider',
+                '&:hover': { bgcolor: 'action.hover' },
+              }}
+            >
+              <Typography variant="caption" fontWeight={700} color="text.secondary" sx={{ width: 26, fontVariantNumeric: 'tabular-nums', textAlign: 'center' }}>
+                {i + 1}
+              </Typography>
+              <Link component={RouterLink} to={`/music/works/${it.workId}`} color="inherit" underline="hover" fontWeight={500} noWrap sx={{ flex: 1, minWidth: 0 }}>
+                {it.title}
+              </Link>
+              <WorkStatusChip status={it.status} />
+              {canEdit ? (
+                <Stack direction="row" spacing={0.25}>
+                  <IconButton size="small" aria-label="Yukarı taşı" disabled={i === 0} onClick={() => setItems(move(shown, i, -1))}>
+                    <ArrowUpwardIcon fontSize="small" />
+                  </IconButton>
+                  <IconButton size="small" aria-label="Aşağı taşı" disabled={i === shown.length - 1} onClick={() => setItems(move(shown, i, 1))}>
+                    <ArrowDownwardIcon fontSize="small" />
+                  </IconButton>
+                  <IconButton size="small" color="error" aria-label="Listeden çıkar" onClick={() => setItems(shown.filter((x) => x.workId !== it.workId))}>
+                    <DeleteOutlineIcon fontSize="small" />
+                  </IconButton>
+                </Stack>
+              ) : null}
+            </Stack>
+          ))}
+        </Paper>
+      ) : null}
       {shown.some((i) => i.status !== 'published') ? (
         <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
           Yayında olmayan şarkı uygulamada görünmez; yayına girince yerinde durur.

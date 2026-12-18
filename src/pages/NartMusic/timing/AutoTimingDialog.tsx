@@ -4,13 +4,15 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import {
   Alert, Box, Button, Checkbox, Chip, Collapse, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, IconButton, LinearProgress,
-  Link, Stack, Switch, Tab, Tabs, TextField, Tooltip, Typography,
+  Link, Paper, Stack, Switch, Tab, Tabs, TextField, Tooltip, Typography, alpha,
 } from '@mui/material';
+import AutoFixIcon from '@mui/icons-material/AutoFixHigh';
 import BackIcon from '@mui/icons-material/ArrowBack';
 import CloseIcon from '@mui/icons-material/Close';
 import CopyIcon from '@mui/icons-material/ContentCopyOutlined';
 import DownloadIcon from '@mui/icons-material/DownloadOutlined';
 import InfoIcon from '@mui/icons-material/InfoOutlined';
+import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import PauseIcon from '@mui/icons-material/Pause';
 import PlayIcon from '@mui/icons-material/PlayArrow';
 import { fmtMs, musicError, musicService, type AutoTimingJob, type Timing } from '../../../services/musicService';
@@ -191,16 +193,32 @@ export default function AutoTimingDialog({
 
   return (
     <Dialog open maxWidth="lg" fullWidth onClose={(_, why) => { if (why !== 'backdropClick') close(); }} PaperProps={{ sx: { height: { md: '88vh' } } }}>
-      <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1, pr: 1.5 }}>
-        {reviewing ? <IconButton size="small" aria-label="Hazırlığa dön" onClick={() => { onStop(); setStep('prepare'); }}><BackIcon /></IconButton> : null}
-        <Box sx={{ flex: 1 }}>{reviewing ? 'Sonucu Kontrol Et' : 'Otomatik Zamanla'}</Box>
+      <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1.25, pr: 1.5, pb: 1.5 }}>
+        {reviewing ? (
+          <IconButton size="small" aria-label="Hazırlığa dön" onClick={() => { onStop(); setStep('prepare'); }}><BackIcon /></IconButton>
+        ) : (
+          <Box sx={{ width: 34, height: 34, borderRadius: 1.5, bgcolor: 'action.hover', display: 'grid', placeItems: 'center', color: 'primary.main', flexShrink: 0 }}>
+            <AutoFixIcon fontSize="small" />
+          </Box>
+        )}
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Stack direction="row" spacing={1} alignItems="center">
+            <Typography variant="h6" component="span" fontWeight={700} noWrap>
+              {reviewing ? 'Sonucu Kontrol Et' : 'Otomatik Zamanla'}
+            </Typography>
+            <Chip size="small" variant="outlined" label={reviewing ? 'Adım 2 / 2' : 'Adım 1 / 2'} sx={{ height: 22 }} />
+          </Stack>
+          <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block' }}>
+            {reviewing ? 'Zamanları ve duyulan söz farklarını onaylayıp stüdyoya aktarın.' : 'Yapay zekâ şarkıyı dinler ve satır zamanlarını çıkarır.'}
+          </Typography>
+        </Box>
         <IconButton aria-label="Kapat" disabled={saving} onClick={close}><CloseIcon /></IconButton>
       </DialogTitle>
 
       {!reviewing ? (
         <DialogContent dividers>
-          <Stack spacing={3} sx={{ maxWidth: 760, mx: 'auto', py: 1 }}>
-            <Typography color="text.secondary">
+          <Stack spacing={3} sx={{ maxWidth: 780, mx: 'auto', py: 1 }}>
+            <Typography variant="body2" color="text.secondary">
               Yapay zekâ şarkıyı dinler, her satırın ne zaman söylendiğini ve yazılandan farklı söylenen kelimeleri bulur. Siz kontrol edip aktarırsınız.
             </Typography>
             <Box role="radiogroup" aria-label="Yöntem" sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.5 }}>
@@ -212,90 +230,102 @@ export default function AutoTimingDialog({
             </Box>
 
             {method === 'chat' ? (
-              <Stack spacing={2.5}>
-                <Step n={1} done={downloaded} title="Sesi indirin">
-                  <Button variant="outlined" startIcon={<DownloadIcon />} disabled={!audioUrl || downloading} onClick={() => void download()}>
-                    {downloading ? 'İndiriliyor…' : 'Sesi İndir'}
-                  </Button>
-                </Step>
-                <Step n={2} done={!!copied && !textChanged} title="Metni kopyalayın">
-                  <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-                    <Button variant="outlined" startIcon={<CopyIcon />} onClick={() => void copy()}>Metni Kopyala</Button>
-                    <Button startIcon={<InfoIcon />} aria-expanded={showPrompt} onClick={() => setShowPrompt((v) => !v)}>
-                      {showPrompt ? 'Metni Gizle' : 'Metni Göster'}
+              <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 2 }}>
+                <Stack spacing={1.5}>
+                  <Step n={1} done={downloaded} title="Sesi indirin">
+                    <Button variant="outlined" size="small" startIcon={<DownloadIcon />} disabled={!audioUrl || downloading} onClick={() => void download()}>
+                      {downloading ? 'İndiriliyor…' : downloaded ? 'Tekrar İndir' : 'Sesi İndir'}
                     </Button>
-                  </Stack>
-                  <Collapse in={showPrompt} unmountOnExit>
-                    <Stack spacing={1} sx={{ mt: 1.5 }}>
-                      <Typography variant="body2" color="text.secondary">
-                        ChatGPT'den her satırın başlangıcını, bitişini ve gerçekte ne duyduğunu ister; altında bu şarkının {rows.length} satırı numaralı olarak yer alır.
-                        İngilizce yazılıdır, olduğu gibi verin. Söz değişince metin de yenilenir.
-                      </Typography>
-                      <TextField multiline minRows={6} maxRows={12} fullWidth label="ChatGPT'ye Verilecek Metin" value={prompt}
-                        inputProps={{ readOnly: true, style: { fontFamily: 'monospace', fontSize: 12 } }} />
+                  </Step>
+                  <Step n={2} done={!!copied && !textChanged} title="Metni kopyalayın">
+                    <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                      <Button variant="outlined" size="small" startIcon={<CopyIcon />} onClick={() => void copy()}>
+                        {copied && !textChanged ? 'Tekrar Kopyala' : 'Metni Kopyala'}
+                      </Button>
+                      <Button size="small" startIcon={<InfoIcon />} aria-expanded={showPrompt} onClick={() => setShowPrompt((v) => !v)}>
+                        {showPrompt ? 'Metni Gizle' : 'Metni Göster'}
+                      </Button>
                     </Stack>
-                  </Collapse>
-                </Step>
-                <Step n={3} title="ChatGPT'ye gönderin">
-                  <Typography variant="body2" color="text.secondary">
-                    <Link href="https://chatgpt.com" target="_blank" rel="noreferrer">ChatGPT'yi açın</Link>, GPT-6.3 Astra'yı seçin, ses dosyasını ve metni aynı mesajda gönderin.
-                  </Typography>
-                </Step>
-                <Step n={4} done={!!chat} title="Zamanlama yanıtı">
-                  <Stack spacing={1}>
-                    <TextField multiline minRows={3} maxRows={6} fullWidth label="Zamanlama yanıtı (JSON)" placeholder="segments listesini içeren yanıtı buraya yapıştırın" value={answer}
-                      onChange={(e) => changeAnswer(e.target.value)} error={!!chatError}
-                      inputProps={{ 'aria-label': 'ChatGPT yanıtı', style: { fontFamily: 'monospace', fontSize: 12 } }} />
-                    {chatError ? <Alert severity="error">{chatError}</Alert> : null}
-                    {textChanged && answer ? (
-                      <Alert severity="warning">Metni kopyaladıktan sonra söz değişti, satır numaraları kaymış olabilir. Metni yeniden kopyalayıp gönderin.</Alert>
-                    ) : null}
-                  </Stack>
-                </Step>
-              </Stack>
-            ) : (
-              <Stack spacing={1.5}>
-                {status.isLoading ? <LinearProgress /> : status.error ? <Alert severity="error">{musicError(status.error)}</Alert>
-                  : !status.data?.enabled ? (
-                    <Alert severity="info">
-                      Bu yöntem, sunucu ayarlarına OpenAI anahtarı (MUSIC_OPENAI_API_KEY) eklenince açılır. O zamana kadar ChatGPT yöntemini kullanın.
-                    </Alert>
-                  ) : (
+                    <Collapse in={showPrompt} unmountOnExit>
+                      <Stack spacing={1} sx={{ mt: 1.5 }}>
+                        <Typography variant="body2" color="text.secondary">
+                          ChatGPT'den her satırın başlangıcını, bitişini ve gerçekte ne duyduğunu ister; altında bu şarkının {rows.length} satırı numaralı olarak yer alır.
+                          İngilizce yazılıdır, olduğu gibi verin. Söz değişince metin de yenilenir.
+                        </Typography>
+                        <TextField multiline minRows={6} maxRows={12} fullWidth label="ChatGPT'ye Verilecek Metin" value={prompt}
+                          inputProps={{ readOnly: true, style: { fontFamily: 'monospace', fontSize: 12 } }} />
+                      </Stack>
+                    </Collapse>
+                  </Step>
+                  <Step n={3} title="ChatGPT'ye gönderin">
                     <Typography variant="body2" color="text.secondary">
-                      Sonuç birkaç dakika içinde gelir, pencereyi kapatabilirsiniz.
-                      {minutes ? ` Ses girişi yaklaşık ${minutes} sent tutar; modelin yanıtı ayrıca ücretlenir.` : ''}
+                      <Link href="https://chatgpt.com" target="_blank" rel="noreferrer" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.35 }}>
+                        ChatGPT'yi açın <OpenInNewIcon sx={{ fontSize: 14 }} />
+                      </Link>, GPT-6.3 Astra'yı seçin, ses dosyasını ve metni aynı mesajda gönderin.
                     </Typography>
-                  )}
-                <Box>
-                  <Button variant="contained" disabled={!status.data?.enabled || running} onClick={() => start.mutate()}>
-                    {running ? 'Dinleniyor…' : job ? 'Yeniden Gönder' : 'Şarkıyı Gönder'}
-                  </Button>
-                </Box>
-                {running ? <LinearProgress /> : null}
-                {start.error ? <Alert severity="error">{musicError(start.error)}</Alert> : null}
-                {jobStale ? <Alert severity="warning">Bu sonuç sözün eski hâline ait. Yeniden gönderin.</Alert>
-                  : result.error ? <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => void result.refetch()}>Tekrar Dene</Button>}>{musicError(result.error)}</Alert>
-                    : result.data?.status === 'failed' ? <Alert severity="error">{result.data.message ?? 'OpenAI isteği tamamlanmadı.'}</Alert>
-                      : segments && !segments.length ? <Alert severity="warning">Hiçbir satır duyulmadı.</Alert> : null}
-              </Stack>
+                  </Step>
+                  <Step n={4} last done={!!chat} title="Zamanlama yanıtı">
+                    <Stack spacing={1}>
+                      <TextField multiline minRows={3} maxRows={6} fullWidth label="Zamanlama yanıtı (JSON)" placeholder="segments listesini içeren yanıtı buraya yapıştırın" value={answer}
+                        onChange={(e) => changeAnswer(e.target.value)} error={!!chatError}
+                        inputProps={{ 'aria-label': 'ChatGPT yanıtı', style: { fontFamily: 'monospace', fontSize: 12 } }} />
+                      {chatError ? <Alert severity="error">{chatError}</Alert> : null}
+                      {textChanged && answer ? (
+                        <Alert severity="warning">Metni kopyaladıktan sonra söz değişti, satır numaraları kaymış olabilir. Metni yeniden kopyalayıp gönderin.</Alert>
+                      ) : null}
+                    </Stack>
+                  </Step>
+                </Stack>
+              </Paper>
+            ) : (
+              <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 2 }}>
+                <Stack spacing={1.5}>
+                  {status.isLoading ? <LinearProgress /> : status.error ? <Alert severity="error">{musicError(status.error)}</Alert>
+                    : !status.data?.enabled ? (
+                      <Alert severity="info">
+                        Bu yöntem, sunucu ayarlarında OpenAI bağlantısı açıldığında etkinleşir. O zamana kadar ChatGPT yöntemini kullanabilirsiniz.
+                      </Alert>
+                    ) : (
+                      <Typography variant="body2" color="text.secondary">
+                        Sonuç birkaç dakika içinde gelir, pencereyi kapatabilirsiniz.
+                        {minutes ? ` Ses girişi yaklaşık ${minutes} sent tutar; modelin yanıtı ayrıca ücretlenir.` : ''}
+                      </Typography>
+                    )}
+                  <Box>
+                    <Button variant="contained" disabled={!status.data?.enabled || running} onClick={() => start.mutate()}>
+                      {running ? 'Dinleniyor…' : job ? 'Yeniden Gönder' : 'Şarkıyı Gönder'}
+                    </Button>
+                  </Box>
+                  {running ? <LinearProgress /> : null}
+                  {start.error ? <Alert severity="error">{musicError(start.error)}</Alert> : null}
+                  {jobStale ? <Alert severity="warning">Bu sonuç sözün eski hâline ait. Yeniden gönderin.</Alert>
+                    : result.error ? <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => void result.refetch()}>Tekrar Dene</Button>}>{musicError(result.error)}</Alert>
+                      : result.data?.status === 'failed' ? <Alert severity="error">{result.data.message ?? 'OpenAI isteği tamamlanmadı.'}</Alert>
+                        : segments && !segments.length ? <Alert severity="warning">Hiçbir satır duyulmadı.</Alert> : null}
+                </Stack>
+              </Paper>
             )}
           </Stack>
         </DialogContent>
       ) : (
         <>
-          <Box sx={{ px: 3, borderBottom: 1, borderColor: 'divider' }}>
-            <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap alignItems="center">
+          <Box sx={{ px: 3, pt: 1.5, borderBottom: 1, borderColor: 'divider', bgcolor: 'background.default' }}>
+            <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap alignItems="center" sx={{ mb: 1 }}>
               {(Object.keys(HOW) as PlacedHow[]).filter((h) => count(h)).map((h) => (
-                <Tooltip key={h} title={HOW[h].hint}><Chip size="small" variant="outlined" color={HOW[h].color} label={`${count(h)} ${HOW[h].label}`} /></Tooltip>
+                <Tooltip key={h} title={HOW[h].hint}>
+                  <Chip size="small" variant="outlined" color={HOW[h].color} label={`${count(h)} ${HOW[h].label}`} />
+                </Tooltip>
               ))}
               {match ? (
-                <Typography variant="body2" color="text.secondary">
-                  Şu anki zamanlamayla {match.near}/{match.lines} satır yarım saniye içinde aynı, ortanca fark {(match.medianMs / 1000).toFixed(2).replace('.', ',')} sn
-                </Typography>
+                <Chip
+                  size="small"
+                  variant="outlined"
+                  label={`Mevcutla uyum: ${match.near}/${match.lines} · ortanca ${(match.medianMs / 1000).toFixed(2).replace('.', ',')} sn`}
+                />
               ) : null}
             </Stack>
             <Stack direction="row" alignItems="center" justifyContent="space-between" flexWrap="wrap" useFlexGap>
-              <Tabs value={tab} onChange={(_, v: 'lines' | 'diffs') => setTab(v)}>
+              <Tabs value={tab} onChange={(_, v: 'lines' | 'diffs') => setTab(v)} sx={{ borderBottom: 0 }}>
                 <Tab value="lines" label={`Satırlar (${placement!.rows.length})`} />
                 <Tab value="diffs" label={openDiffs ? `Söz Farkları (${openDiffs})` : 'Söz Farkları'} />
               </Tabs>
@@ -306,7 +336,7 @@ export default function AutoTimingDialog({
             </Stack>
           </Box>
           <DialogContent sx={{ px: tab === 'lines' ? 0 : 3, py: tab === 'lines' ? 0 : 2 }}>
-            {placement!.dropped ? <Alert severity="warning" sx={{ m: 1 }}>{placement!.dropped} zaman kaydın süresini aştığı için atıldı. Yanıt başka bir kayda ait olabilir.</Alert> : null}
+            {placement!.dropped ? <Alert severity="warning" sx={{ m: 2 }}>{placement!.dropped} zaman kaydın süresini aştığı için atıldı. Yanıt başka bir kayda ait olabilir.</Alert> : null}
             {tab === 'diffs' ? (
               <LyricDiffPanel rows={rows} diffs={diffs} decisions={decisions} onDecide={setDecisions} kept={kept} onKeep={keep}
                 otherRecordings={otherRecordings} onListen={onListen} />
@@ -316,11 +346,16 @@ export default function AutoTimingDialog({
                   off={(p) => p.how === 'repeat' && skipped.has(key(p))}
                   onSwitch={(p) => setSkipped((s) => { const n = new Set(s); if (!n.delete(key(p))) n.add(key(p)); return n; })} />
                 {placement!.loose.length ? (
-                  <Box sx={{ px: 3, py: 1.5 }}>
-                    <Typography variant="body2" color="text.secondary">Hiçbir satıra uymayan sesler:</Typography>
-                    {placement!.loose.map((l, i) => (
-                      <Button key={i} size="small" startIcon={<PlayIcon />} sx={{ textTransform: 'none' }} onClick={() => onListen(l.start)}>{fmtMs(l.start)} {l.heard}</Button>
-                    ))}
+                  <Box sx={{ px: 3, py: 2, bgcolor: 'action.hover', borderTop: 1, borderColor: 'divider' }}>
+                    <Typography variant="caption" fontWeight={700} color="text.secondary" sx={{ display: 'block', mb: 1 }}>
+                      Hiçbir satıra uymayan sesler
+                    </Typography>
+                    <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap>
+                      {placement!.loose.map((l, i) => (
+                        <Chip key={i} size="small" variant="outlined" icon={<PlayIcon />}
+                          label={`${fmtMs(l.start)} · ${l.heard}`} onClick={() => onListen(l.start)} clickable />
+                      ))}
+                    </Stack>
                   </Box>
                 ) : null}
               </>
@@ -393,25 +428,76 @@ function ReviewLines({ rows, all, texts, marks, clock, playing, off, onSwitch, o
         const diff = old != null && p.start != null ? (p.start - old) / 1000 : null;
         const sounding = active && playing;
         return (
-          <Stack key={`${p.row}:${p.start}`} direction="row" spacing={1.5} alignItems="center"
-            sx={{ px: 3, py: 0.75, borderBottom: 1, borderColor: 'divider', bgcolor: sounding ? 'action.selected' : undefined }}>
+          <Stack
+            key={`${p.row}:${p.start}`}
+            direction="row"
+            spacing={1.5}
+            alignItems="center"
+            sx={(t) => ({
+              px: 2.5,
+              py: 1,
+              borderBottom: 1,
+              borderColor: 'divider',
+              borderLeft: 3,
+              borderLeftColor: sounding ? 'primary.main' : p.conf && p.conf < 3 ? 'warning.main' : 'transparent',
+              bgcolor: sounding ? alpha(t.palette.primary.main, 0.08) : 'transparent',
+              transition: 'background-color .12s',
+              '&:hover': { bgcolor: sounding ? alpha(t.palette.primary.main, 0.1) : 'action.hover' },
+            })}
+          >
             <IconButton size="small" color={sounding ? 'primary' : 'default'} disabled={p.start == null} onClick={() => (sounding ? onToggle() : onListen(p.start!))}
-              aria-label={sounding ? 'Durdur' : `${p.row + 1}. satırı dinle`}>{sounding ? <PauseIcon fontSize="small" /> : <PlayIcon fontSize="small" />}</IconButton>
-            <Typography variant="body2" sx={{ width: 58, flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>{p.start == null ? '' : fmtMs(p.start)}</Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ width: 24, flexShrink: 0, textAlign: 'right' }}>{p.row + 1}</Typography>
-            <Box sx={{ flex: 1, minWidth: 0, opacity: skipped ? 0.5 : 1 }}>
-              <Typography variant="body1" sx={{ textDecoration: skipped ? 'line-through' : 'none' }}>{texts[p.row].text}</Typography>
-              {p.conf && p.conf < 3 ? <Typography variant="body2" color="warning.main">Emin değil{p.heard ? `, duyduğu: ${p.heard}` : ''}</Typography> : null}
-              {p.how === 'shifted' || p.how === 'empty' ? <Typography variant="body2" color="text.secondary">{HOW[p.how].hint}</Typography> : null}
+              aria-label={sounding ? 'Durdur' : `${p.row + 1}. satırı dinle`}>
+              {sounding ? <PauseIcon fontSize="small" /> : <PlayIcon fontSize="small" />}
+            </IconButton>
+            <Typography variant="caption" sx={{
+              width: 56,
+              flexShrink: 0,
+              fontFamily: 'monospace',
+              fontVariantNumeric: 'tabular-nums',
+              color: p.start == null ? 'text.disabled' : 'text.primary',
+              bgcolor: p.start == null ? 'transparent' : 'action.hover',
+              px: 0.75,
+              py: 0.25,
+              borderRadius: 1,
+              textAlign: 'center',
+            }}>
+              {p.start == null ? '—' : fmtMs(p.start)}
+            </Typography>
+            <Typography variant="caption" color="text.secondary" sx={{ width: 24, flexShrink: 0, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+              {p.row + 1}
+            </Typography>
+            <Box sx={{ flex: 1, minWidth: 0, opacity: skipped ? 0.45 : 1 }}>
+              <Typography variant="body2" fontWeight={sounding ? 700 : 500} sx={{ textDecoration: skipped ? 'line-through' : 'none' }}>
+                {texts[p.row].text}
+              </Typography>
+              {p.conf && p.conf < 3 ? (
+                <Typography variant="caption" color="warning.main" sx={{ display: 'block' }}>
+                  Emin değil{p.heard ? ` · duyulan: ${p.heard}` : ''}
+                </Typography>
+              ) : null}
+              {p.how === 'shifted' || p.how === 'empty' ? (
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>{HOW[p.how].hint}</Typography>
+              ) : null}
             </Box>
+            {p.how !== 'heard' ? (
+              <Tooltip title={HOW[p.how].hint}>
+                <Chip size="small" variant="outlined" color={HOW[p.how].color} label={HOW[p.how].label} sx={{ height: 22, flexShrink: 0 }} />
+              </Tooltip>
+            ) : null}
             {diff != null && Math.abs(diff) > 0.5 ? (
               <Tooltip title="Şu anki zamandan farkı">
-                <Typography variant="body2" color="warning.main" sx={{ flexShrink: 0 }}>{diff > 0 ? '+' : ''}{diff.toFixed(1).replace('.', ',')} sn</Typography>
+                <Chip
+                  size="small"
+                  variant="outlined"
+                  color="warning"
+                  label={`${diff > 0 ? '+' : ''}${diff.toFixed(1).replace('.', ',')} sn`}
+                  sx={{ height: 22, flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}
+                />
               </Tooltip>
             ) : null}
             {p.how === 'repeat' ? (
               <FormControlLabel sx={{ flexShrink: 0, mr: 0 }} control={<Checkbox size="small" checked={!skipped} onChange={() => onSwitch(p)} />}
-                label={<Typography variant="body2">Tekrar, Söze Ekle</Typography>} />
+                label={<Typography variant="caption" fontWeight={600}>Söze Ekle</Typography>} />
             ) : null}
           </Stack>
         );

@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
-import { Box, Paper, Typography } from '@mui/material';
+import { Box, Chip, Paper, Stack, Typography, alpha } from '@mui/material';
+import PhotoLibraryOutlinedIcon from '@mui/icons-material/PhotoLibraryOutlined';
 import { musicError, musicService, type Work } from '../../../services/musicService';
 import { useMusicCaps } from '../musicUi';
 import { ImageSlot } from '../ImageSlot';
@@ -29,30 +30,52 @@ export default function WorkVisualsCard({ work }: { work: Work }) {
   const current = { coverAssetId: v.coverId ?? null, backgroundAssetId: v.backgroundId ?? null };
 
   return (
-    <Paper variant="outlined" sx={{ p: 3 }}>
-      <Typography variant="subtitle1" fontWeight={700}>Görseller</Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        İkisi de isteğe bağlı; seçilen görsel hemen kaydedilir. Görsel yoksa uygulama halkın rengiyle düz bir kart gösterir.
-      </Typography>
-      <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' } }}>
-        <ImageSlot
-          label="Kapak"
-          hint="Listelerde, şarkı sayfasında ve oynatıcıda görünür. Kare görsel (en az 1000×1000)."
-          url={v.coverUrl}
-          ratio="1 / 1"
-          width={180}
-          disabled={!canEdit || save.isPending}
-          onChange={(id) => save.mutate({ ...current, coverAssetId: id })}
-        />
-        <ImageSlot
-          label="Arka Plan"
-          hint="Oynatıcı ve söz ekranının arkasında, karartılarak görünür. Dikey görsel (en az 1080×1920)."
-          url={v.backgroundUrl}
-          ratio="9 / 16"
-          width={120}
-          disabled={!canEdit || save.isPending}
-          onChange={(id) => save.mutate({ ...current, backgroundAssetId: id })}
-        />
+    <Paper variant="outlined" sx={{ p: 3, borderRadius: 2 }}>
+      <Stack direction="row" spacing={1.25} alignItems="center" sx={{ mb: 2 }}>
+        <Box sx={(t) => ({
+          width: 34, height: 34, borderRadius: 1.5, bgcolor: alpha(t.palette.primary.main, 0.1),
+          color: 'primary.main', display: 'grid', placeItems: 'center', flexShrink: 0,
+        })}>
+          <PhotoLibraryOutlinedIcon fontSize="small" />
+        </Box>
+        <Box>
+          <Typography variant="subtitle1" fontWeight={700}>Görseller</Typography>
+          <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+            İkisi de isteğe bağlı; seçilen görsel hemen kaydedilir. Görsel yoksa uygulama halkın rengiyle düz bir kart gösterir.
+          </Typography>
+        </Box>
+      </Stack>
+      <Box sx={{ display: 'grid', gap: 2.5, gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' } }}>
+        <Box sx={{ p: 2, borderRadius: 2, border: 1, borderColor: 'divider', bgcolor: 'action.hover' }}>
+          <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1.25 }}>
+            <Typography variant="caption" fontWeight={700} color="text.secondary">Şarkı Kapağı</Typography>
+            <Chip size="small" variant="outlined" label="1:1 Kare" sx={{ height: 20, fontSize: 11 }} />
+          </Stack>
+          <ImageSlot
+            label="Kapak"
+            hint="Listelerde, şarkı sayfasında ve oynatıcıda görünür (en az 1000×1000)."
+            url={v.coverUrl}
+            ratio="1 / 1"
+            width={140}
+            disabled={!canEdit || save.isPending}
+            onChange={(id) => save.mutate({ ...current, coverAssetId: id })}
+          />
+        </Box>
+        <Box sx={{ p: 2, borderRadius: 2, border: 1, borderColor: 'divider', bgcolor: 'action.hover' }}>
+          <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1.25 }}>
+            <Typography variant="caption" fontWeight={700} color="text.secondary">Oynatıcı Arka Planı</Typography>
+            <Chip size="small" variant="outlined" label="9:16 Dikey" sx={{ height: 20, fontSize: 11 }} />
+          </Stack>
+          <ImageSlot
+            label="Arka Plan"
+            hint="Oynatıcı ve söz ekranının arkasında karartılarak görünür (en az 1080×1920)."
+            url={v.backgroundUrl}
+            ratio="9 / 16"
+            width={92}
+            disabled={!canEdit || save.isPending}
+            onChange={(id) => save.mutate({ ...current, backgroundAssetId: id })}
+          />
+        </Box>
       </Box>
     </Paper>
   );

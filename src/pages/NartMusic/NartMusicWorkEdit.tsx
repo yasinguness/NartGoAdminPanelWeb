@@ -3,12 +3,12 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import {
-  Alert, Box, Button, Chip, Paper, Skeleton, Stack, Tab, Tabs, Tooltip, Typography, alpha,
+  Alert, Box, Button, Chip, LinearProgress, Paper, Skeleton, Stack, Tab, Tabs, Tooltip, Typography, alpha,
 } from '@mui/material';
 import PhoneIphoneIcon from '@mui/icons-material/PhoneIphone';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
-import RadioButtonUncheckedIcon from '@mui/icons-material/RadioButtonUnchecked';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
+import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import { PageContainer, PageHeader } from '../../components/Page';
 import { ConfirmDialog } from '../../components/Actions';
 import { musicError, musicService, type Work } from '../../services/musicService';
@@ -82,11 +82,11 @@ export default function NartMusicWorkEdit() {
         actions={work ? (
           <Stack direction="row" spacing={1} alignItems="center">
             <WorkStatusChip status={work.status} />
-            <Button startIcon={<PhoneIphoneIcon />} onClick={() => setParams({ sekme: 'onizleme' }, { replace: true })}>
+            <Button variant="outlined" size="small" startIcon={<PhoneIphoneIcon />} onClick={() => setParams({ sekme: 'onizleme' }, { replace: true })}>
               Önizle
             </Button>
             {canEdit && work.status === 'draft' ? (
-              <Button color="error" disabled={remove.isPending} onClick={() => setConfirmDelete(true)}>
+              <Button color="error" variant="outlined" size="small" disabled={remove.isPending} onClick={() => setConfirmDelete(true)}>
                 Sil
               </Button>
             ) : null}
@@ -240,12 +240,28 @@ function WorkReadinessBar({ work, activeTab, onSelectTab, onOpenTiming }: {
     { key: 'kaynak', label: 'Kaynak ve İzin', done: sources.length > 0 || rights.some((r) => r.usable), onClick: () => onSelectTab('kaynak') },
   ];
 
+  const doneSteps = steps.filter((s) => s.state === 'done').length;
+  const optionalDone = optional.filter((o) => o.done).length;
+
   return (
-    <Paper variant="outlined" sx={{ p: 2, mb: 2.5 }}>
+    <Paper variant="outlined" sx={{ p: 2, mb: 2.5, borderRadius: 2 }}>
+      <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={2} sx={{ mb: 1.5 }} flexWrap="wrap" useFlexGap>
+        <Typography variant="caption" fontWeight={700} color="text.secondary">
+          Yayın Hazırlığı · {doneSteps}/{steps.length} adım hazır
+        </Typography>
+        <Box sx={{ flex: 1, minWidth: 120, maxWidth: 240 }}>
+          <LinearProgress
+            variant="determinate"
+            color={doneSteps === steps.length ? 'success' : 'primary'}
+            value={(doneSteps / steps.length) * 100}
+            sx={{ height: 6, borderRadius: 3 }}
+          />
+        </Box>
+      </Stack>
       <Box sx={{ display: 'grid', gap: 1, gridTemplateColumns: { xs: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' } }}>
-        {steps.map((s) => {
+        {steps.map((s, idx) => {
           const selected = activeTab === s.key;
-          const Icon = s.state === 'done' ? CheckCircleIcon : RadioButtonUncheckedIcon;
+          const isDone = s.state === 'done';
           return (
             <Tooltip key={s.key} title={s.tip}>
               <Box
@@ -257,26 +273,45 @@ function WorkReadinessBar({ work, activeTab, onSelectTab, onOpenTiming }: {
                   p: 1.25,
                   borderRadius: 1.5,
                   border: 1,
-                  borderColor: selected ? 'primary.main' : 'divider',
-                  bgcolor: selected ? alpha(t.palette.primary.main, 0.06) : 'background.paper',
+                  borderColor: selected ? 'primary.main' : isDone ? alpha(t.palette.success.main, 0.35) : 'divider',
+                  bgcolor: selected
+                    ? alpha(t.palette.primary.main, 0.06)
+                    : isDone ? alpha(t.palette.success.main, 0.04) : 'background.paper',
                   cursor: 'pointer',
                   transition: 'border-color .15s, background-color .15s',
-                  '&:hover': { borderColor: 'primary.main', bgcolor: alpha(t.palette.primary.main, 0.04) },
+                  '&:hover': { borderColor: 'primary.main', bgcolor: alpha(t.palette.primary.main, 0.05) },
                 })}
               >
-                <Stack direction="row" alignItems="center" spacing={0.75} sx={{ mb: 0.35 }}>
-                  <Icon fontSize="small" color={s.state === 'done' ? 'success' : 'disabled'} sx={{ fontSize: 16 }} />
-                  <Typography variant="caption" fontWeight={700} noWrap sx={{ flex: 1 }}>{s.num}. {s.label}</Typography>
-                  {s.key === 'onizleme' ? <ArrowForwardIcon sx={{ fontSize: 13, color: 'text.secondary' }} /> : null}
+                <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 0.4 }}>
+                  {isDone ? (
+                    <CheckCircleIcon color="success" sx={{ fontSize: 18, flexShrink: 0 }} />
+                  ) : (
+                    <Box sx={{
+                      width: 18, height: 18, borderRadius: '50%', fontSize: 11, fontWeight: 700, flexShrink: 0,
+                      display: 'grid', placeItems: 'center',
+                      border: 1.5, borderColor: selected ? 'primary.main' : 'text.disabled',
+                      color: selected ? 'primary.main' : 'text.secondary',
+                    }}>
+                      {s.num}
+                    </Box>
+                  )}
+                  <Typography variant="caption" fontWeight={700} noWrap sx={{ flex: 1 }}>{s.label}</Typography>
+                  {s.key === 'onizleme'
+                    ? <ArrowForwardIcon sx={{ fontSize: 13, color: 'text.secondary' }} />
+                    : idx < steps.length - 1
+                      ? <ChevronRightIcon sx={{ fontSize: 14, color: 'text.disabled', display: { xs: 'none', md: 'block' } }} />
+                      : null}
                 </Stack>
-                <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block' }}>{s.detail}</Typography>
+                <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block', pl: 3.25 }}>{s.detail}</Typography>
               </Box>
             </Tooltip>
           );
         })}
       </Box>
-      <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mt: 1.5 }}>
-        <Typography variant="caption" color="text.secondary" sx={{ mr: 0.5 }}>İsteğe bağlı:</Typography>
+      <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mt: 1.5, pt: 1.25, borderTop: 1, borderColor: 'divider' }}>
+        <Typography variant="caption" color="text.secondary" sx={{ mr: 0.5 }}>
+          İsteğe bağlı ({optionalDone}/{optional.length}):
+        </Typography>
         {optional.map((o) => (
           <OptionalChip key={o.key} done={o.done} onClick={o.onClick}>{o.label}</OptionalChip>
         ))}

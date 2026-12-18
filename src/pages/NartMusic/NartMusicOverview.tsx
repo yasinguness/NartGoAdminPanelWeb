@@ -335,7 +335,7 @@ export default function NartMusicOverview() {
           <Paper variant="outlined" sx={{ p: 3 }}>
             <Typography variant="subtitle1" fontWeight={700} gutterBottom>Yayın Akışı Rehberi</Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-              Bir şarkıyı dinleyiciye açmak için izlenen 5 adım. Her adım doğrudan ilgili ekrana gider.
+              Bir şarkıyı dinleyiciye açmak için izlenen 4 adım. Her adım doğrudan ilgili ekrana gider.
             </Typography>
             <Stack spacing={1.75}>
               {WORKFLOW_STEPS.map((s) => (

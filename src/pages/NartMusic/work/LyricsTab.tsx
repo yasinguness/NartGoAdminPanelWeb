@@ -582,6 +582,10 @@ export function VersionEditor({ work, version, onSaved, studio, initialLineId, o
             {studio && <Button size="small" variant="outlined" disabled={dirty} onClick={() => setStudioImport(true)}>LRC / TTML / CSV Aktar</Button>}
             {!studio && <>
               <Box sx={{ flex: 1 }} />
+              <ToggleButtonGroup size="small" exclusive value={viewMode} onChange={(_, v) => v && setViewMode(v)}>
+                <ToggleButton value="table" aria-label="Tablo görünümü"><TableRowsIcon fontSize="small" sx={{ mr: 0.5 }} />Tablo</ToggleButton>
+                <ToggleButton value="cards" aria-label="Kart görünümü"><ViewAgendaIcon fontSize="small" sx={{ mr: 0.5 }} />Kart</ToggleButton>
+              </ToggleButtonGroup>
               <Button size="small" onClick={() => setAdvanced((v) => !v)} aria-expanded={advanced}
                 endIcon={<ExpandMoreIcon sx={{ transform: advanced ? 'rotate(180deg)' : 'none', transition: 'transform .15s' }} />}>
                 Gelişmiş
@@ -617,10 +621,6 @@ export function VersionEditor({ work, version, onSaved, studio, initialLineId, o
                 <ToggleButton value="cyrl">Kiril</ToggleButton>
               </ToggleButtonGroup>
             </Tooltip>
-            <ToggleButtonGroup size="small" exclusive value={viewMode} onChange={(_, v) => v && setViewMode(v)}>
-              <ToggleButton value="cards" aria-label="Stüdyo kartları"><ViewAgendaIcon fontSize="small" sx={{ mr: 0.5 }} />Stüdyo</ToggleButton>
-              <ToggleButton value="table" aria-label="Tablo görünümü"><TableRowsIcon fontSize="small" sx={{ mr: 0.5 }} />Tablo</ToggleButton>
-            </ToggleButtonGroup>
             <Button size="small" variant="outlined" startIcon={<DownloadIcon />} onClick={(e) => setExportAnchor(e.currentTarget)}>
               Dışa Aktar
             </Button>
@@ -783,20 +783,34 @@ export function VersionEditor({ work, version, onSaved, studio, initialLineId, o
           })}
         </Stack>
       ) : (
-        <Paper variant="outlined">
-          <Box sx={{ display: { xs: 'none', md: 'grid' }, gridTemplateColumns: `210px 105px repeat(${visible.length}, minmax(0, 1fr))`, gap: 1, px: 2, py: 1, borderBottom: 1, borderColor: 'divider' }}>
-            <Typography variant="caption" color="text.secondary">Satır · Zaman</Typography>
-            <Typography variant="caption" color="text.secondary">Bölüm</Typography>
-            {visible.map((f) => <Typography key={f} variant="caption" color="text.secondary">{LAYER_LABEL[f]}</Typography>)}
+        <Paper variant="outlined" sx={{ overflow: 'hidden' }}>
+          <Box sx={{ display: { xs: 'none', md: 'grid' }, gridTemplateColumns: `218px 115px repeat(${visible.length}, minmax(0, 1fr))`, gap: 1, px: 2, py: 1.25, bgcolor: 'background.default', borderBottom: 1, borderColor: 'divider' }}>
+            <Typography variant="caption" fontWeight={700} color="text.secondary">Satır · Zaman</Typography>
+            <Typography variant="caption" fontWeight={700} color="text.secondary">Bölüm</Typography>
+            {visible.map((f) => (
+              <Typography key={f} variant="caption" fontWeight={700} color="text.secondary">
+                {f === baseField ? `${LAYER_LABEL[f]} (ana yazı)` : LAYER_LABEL[f]}
+              </Typography>
+            ))}
           </Box>
           {rows.map((r, i) => {
             const server = r.id ? byId.get(r.id) : undefined;
             const off = mismatchOf(r);
+            const active = activeKey === r.key;
+            const empty = !r.latn.trim() && !r.orig.trim();
             return (
-              <Box key={r.key} {...dropProps(r.key)} sx={{
-                display: 'grid', gridTemplateColumns: { xs: '1fr', md: `210px 105px repeat(${visible.length}, minmax(0, 1fr))` }, gap: 1, px: 2, py: 1,
-                borderBottom: 1, borderColor: 'divider', alignItems: 'start',
-              }}>
+              <Box key={r.key} {...dropProps(r.key)} sx={(t) => ({
+                display: 'grid',
+                gridTemplateColumns: { xs: '1fr', md: `218px 115px repeat(${visible.length}, minmax(0, 1fr))` },
+                gap: 1, px: 2, py: 1,
+                borderBottom: 1, borderColor: 'divider',
+                borderLeft: 3,
+                borderLeftColor: empty ? 'error.main' : active ? 'primary.main' : r.section === 'chorus' ? 'primary.light' : 'transparent',
+                bgcolor: active ? alpha(t.palette.primary.main, 0.04) : r.section === 'chorus' ? alpha(t.palette.primary.main, 0.015) : 'transparent',
+                alignItems: 'start',
+                transition: 'background-color .12s',
+                '&:hover': { bgcolor: active ? alpha(t.palette.primary.main, 0.06) : 'action.hover' },
+              })}>
                 {rowTools(r, i)}
                 <TextField select size="small" value={r.section} disabled={!canEdit} onChange={(e) => set(i, { section: e.target.value })}>
                   {Object.entries(SECTION_LABEL).map(([k, v]) => <MenuItem key={k} value={k}>{v}</MenuItem>)}
@@ -830,18 +844,32 @@ export function VersionEditor({ work, version, onSaved, studio, initialLineId, o
 
       {jsonRow >= 0 && <Alert severity="error">{jsonRow + 1}. satırda JSON var. {JSON_LYRIC_ERROR}</Alert>}
       {canEdit ? (
-        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap alignItems="center"
-          sx={dirty ? { position: 'sticky', bottom: 0, zIndex: 2, bgcolor: 'background.default', py: 1.5, px: 1, borderTop: 1, borderColor: 'divider' } : undefined}>
-          <Button startIcon={<AddIcon />} variant="outlined" onClick={() => add(rows.length)}>Satır Ekle</Button>
-          <Button variant="outlined" onClick={() => add(rows.length, 'chorus')}>Nakarat Satırı Ekle</Button>
-          <Button onClick={() => setPasteOpen(true)}>Sözleri Yapıştır</Button>
-          {fillable('latn') ? <Button onClick={() => fillEmpty('latn')}>Latin Yazıyı Kirilden Doldur</Button> : null}
-          {fillable('pron') ? <Button onClick={() => fillEmpty('pron')}>Türkçe Okunuşu Kirilden Doldur</Button> : null}
-          <Box sx={{ flex: 1 }} />
-          {dirty ? <Chip size="small" color="warning" variant="outlined" label="Kaydedilmemiş değişiklik" /> : null}
-          {dirty ? <Button onClick={() => { setRows(toRows(version.lines)); setSnapshot(null); setStamps({}); setSelectedRows([]); }}>Geri Al</Button> : null}
-          <Button variant="contained" disabled={!dirty || jsonRow >= 0 || incomplete || save.isPending} onClick={() => save.mutate()}>Sözleri Kaydet</Button>
-        </Stack>
+        <Paper
+          elevation={dirty ? 3 : 0}
+          variant={dirty ? 'elevation' : 'outlined'}
+          sx={(t) => ({
+            p: 1.5,
+            borderRadius: 2,
+            border: 1,
+            borderColor: dirty ? 'warning.main' : 'divider',
+            ...(dirty ? {
+              position: 'sticky', bottom: 12, zIndex: 3,
+              backgroundImage: `linear-gradient(${alpha(t.palette.warning.main, 0.08)}, ${alpha(t.palette.warning.main, 0.08)})`,
+            } : {}),
+          })}
+        >
+          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap alignItems="center">
+            <Button size="small" startIcon={<AddIcon />} variant="outlined" onClick={() => add(rows.length)}>Satır Ekle</Button>
+            <Button size="small" variant="outlined" onClick={() => add(rows.length, 'chorus')}>Nakarat Satırı</Button>
+            <Button size="small" onClick={() => setPasteOpen(true)}>Sözleri Yapıştır</Button>
+            {fillable('latn') ? <Button size="small" onClick={() => fillEmpty('latn')}>Kirilden Latin Doldur</Button> : null}
+            {fillable('pron') ? <Button size="small" onClick={() => fillEmpty('pron')}>Kirilden Okunuş Doldur</Button> : null}
+            <Box sx={{ flex: 1 }} />
+            {dirty ? <Chip size="small" color="warning" variant="outlined" label="Kaydedilmemiş değişiklik var" /> : null}
+            {dirty ? <Button size="small" onClick={() => { setRows(toRows(version.lines)); setSnapshot(null); setStamps({}); setSelectedRows([]); }}>Geri Al</Button> : null}
+            <Button variant="contained" disabled={!dirty || jsonRow >= 0 || incomplete || save.isPending} onClick={() => save.mutate()}>Sözleri Kaydet</Button>
+          </Stack>
+        </Paper>
       ) : null}
 
       {canEdit && rows.length > 0 && <Typography variant="caption" color="text.secondary">
@@ -942,11 +970,21 @@ function FirstLyrics({ work, version, importing, layeredText, onDirty, onImport,
   });
 
   return (
-    <Paper variant="outlined" sx={{ p: 2 }}>
-      <Typography fontWeight={700}>Sözleri Yapıştırın</Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        Kaydettiğiniz sözler şarkının ses kaydına bağlanır.
-      </Typography>
+    <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 2 }}>
+      <Stack direction="row" spacing={1.25} alignItems="center" sx={{ mb: 2 }}>
+        <Box sx={(t) => ({
+          width: 34, height: 34, borderRadius: 1.5, bgcolor: alpha(t.palette.primary.main, 0.1),
+          color: 'primary.main', display: 'grid', placeItems: 'center', flexShrink: 0,
+        })}>
+          <UploadIcon fontSize="small" />
+        </Box>
+        <Box>
+          <Typography variant="subtitle1" fontWeight={700}>Sözleri Yapıştırın</Typography>
+          <Typography variant="caption" color="text.secondary">
+            Kaydettiğiniz sözler şarkının ses kaydına kendiliğinden bağlanır.
+          </Typography>
+        </Box>
+      </Stack>
       <LyricsPasteFields value={texts} onChange={setTexts} disabled={save.isPending || importing} initialSplit={initial} ethnosCode={work.ethnosCode} dialectCode={work.dialectCode}
         stampNote={recordings.length ? 'LRC zamanları ses kaydına satır satır yazılacak.' : 'Bu şarkının sesi yok; yalnız söz alınır, zamanlar kaydedilmez.'} />
       <Stack direction="row" spacing={1} sx={{ mt: 2 }} flexWrap="wrap" useFlexGap>

@@ -19,6 +19,9 @@ import { nb } from '../theme/nbBrand';
 
 export type WorkspaceId = 'nartgo' | 'nartbusiness';
 
+/** NartBusiness geçici olarak kapalı; açıldığında `true` yapılır. */
+export const NARTBUSINESS_ENABLED = false;
+
 export interface Workspace {
     id: WorkspaceId;
     /** Kenar çubuğu ve seçim ekranındaki ad. */
@@ -100,9 +103,12 @@ export function workspaceForPath(pathname: string): Workspace {
  * hiç görmemeli.
  */
 export function workspacesForRoles(userRoles: string[]): Workspace[] {
+    const enabled = NARTBUSINESS_ENABLED
+        ? WORKSPACES
+        : WORKSPACES.filter((w) => w.id !== 'nartbusiness');
     const normalized = userRoles.map(normalizeRole);
-    if (normalized.includes(ROLES.ADMIN)) return WORKSPACES;
-    return WORKSPACES.filter((w) =>
+    if (normalized.includes(ROLES.ADMIN)) return enabled;
+    return enabled.filter((w) =>
         w.roles.some((r) => normalized.includes(normalizeRole(r))),
     );
 }

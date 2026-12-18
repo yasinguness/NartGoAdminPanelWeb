@@ -1,3 +1,4 @@
+import { ListeningPanel } from './ListeningPanel';
 import { useState } from 'react';
 import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -31,7 +32,8 @@ export default function NartMusicAccess() {
   const { canManage, canEdit } = useMusicCaps();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const tab = params.get('sekme') === 'istatistik' ? 'istatistik' : 'erisim';
+  const section = params.get('sekme');
+  const tab = section === 'istatistik' || (canManage && (section === 'dinleyiciler' || section === 'loglar' || section === 'wrapped')) ? section : 'erisim';
 
   const [days, setDays] = useState(30);
   const [picked, setPicked] = useState<UserDTO | null>(null);
@@ -112,13 +114,18 @@ export default function NartMusicAccess() {
       />
 
       <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 3 }}>
-        <Tabs value={tab} onChange={(_, v) => setParams({ sekme: v }, { replace: true })}>
+        <Tabs variant="scrollable" scrollButtons="auto" value={tab} onChange={(_, v) => setParams({ sekme: v }, { replace: true })}>
           <Tab value="erisim" label={`Erişim & Deneme Listesi (${members.length})`} />
           <Tab value="istatistik" label="Dinleme İstatistikleri" />
+          {canManage && <Tab value="dinleyiciler" label="Dinleyiciler" />}
+          {canManage && <Tab value="loglar" label="Dinleme kayıtları" />}
+          {canManage && <Tab value="wrapped" label="Wrapped" />}
         </Tabs>
       </Box>
 
-      {tab === 'erisim' ? (
+      {tab === 'dinleyiciler' || tab === 'loglar' || tab === 'wrapped' ? (
+        <ListeningPanel key={tab} section={tab} />
+      ) : tab === 'erisim' ? (
         <>
           {accessQ.isLoading ? <LinearProgress /> : null}
           {accessQ.error ? <Alert severity="error">{musicError(accessQ.error, 'Erişim bilgisi alınamadı')}</Alert> : null}
@@ -248,7 +255,7 @@ export default function NartMusicAccess() {
               <Box>
                 <Typography variant="subtitle1" fontWeight={700}>Şarkı Bazında Dinleme Sayıları</Typography>
                 <Typography variant="body2" color="text.secondary">
-                  10 saniyeden uzun dinleme sayılır; aynı kişinin aynı kaydı 10 dakika içinde yeniden açması bir kez sayılır. Kimin dinlediği saklanmaz.
+                  10 saniyeden uzun dinleme sayılır; aynı kişinin aynı kaydı 10 dakika içinde yeniden açması bir kez sayılır. Kişi bazlı kayıtları yalnızca yöneticiler görebilir.
                 </Typography>
               </Box>
               <TextField select size="small" label="Dönem" value={days} onChange={(e) => setDays(Number(e.target.value))} sx={{ minWidth: 140 }}>

@@ -1,13 +1,15 @@
 import { useState } from 'react';
 import { useSnackbar } from 'notistack';
 import {
-  Alert, Box, Button, Collapse, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Link, Stack, TextField, Typography,
+  Alert, Box, Button, Chip, Collapse, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Link, Paper, Stack, TextField, Typography,
 } from '@mui/material';
 import BackIcon from '@mui/icons-material/ArrowBack';
 import CloseIcon from '@mui/icons-material/Close';
 import CopyIcon from '@mui/icons-material/ContentCopyOutlined';
 import DownloadIcon from '@mui/icons-material/DownloadOutlined';
 import InfoIcon from '@mui/icons-material/InfoOutlined';
+import OpenInNewIcon from '@mui/icons-material/OpenInNew';
+import LyricsOutlinedIcon from '@mui/icons-material/LyricsOutlined';
 import type { Recording, Work } from '../../../services/musicService';
 import LyricsPasteFields from '../work/LyricsPasteFields';
 import { lineRanges, lyricPrompt, parseLyricAnswer, type LyricAnswer } from '../work/lyricAnswer';
@@ -88,15 +90,31 @@ export default function LyricAddDialog({ recording, work, durationMs, audioUrl, 
 
   return (
     <Dialog open maxWidth="lg" fullWidth onClose={(_, why) => { if (why !== 'backdropClick') close(); }} PaperProps={{ sx: { height: { md: '88vh' } } }}>
-      <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1, pr: 1.5 }}>
-        {chat && reviewing ? <IconButton size="small" aria-label="Geri" disabled={saving} onClick={() => setReviewing(false)}><BackIcon /></IconButton> : null}
-        <Box sx={{ flex: 1 }}>{chat && reviewing ? 'Sözü Kontrol Et' : 'Söz Ekle'}</Box>
+      <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1.25, pr: 1.5, pb: 1.5 }}>
+        {chat && reviewing ? (
+          <IconButton size="small" aria-label="Geri" disabled={saving} onClick={() => setReviewing(false)}><BackIcon /></IconButton>
+        ) : (
+          <Box sx={{ width: 34, height: 34, borderRadius: 1.5, bgcolor: 'action.hover', display: 'grid', placeItems: 'center', color: 'primary.main', flexShrink: 0 }}>
+            <LyricsOutlinedIcon fontSize="small" />
+          </Box>
+        )}
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Stack direction="row" spacing={1} alignItems="center">
+            <Typography variant="h6" component="span" fontWeight={700} noWrap>
+              {chat && reviewing ? 'Sözü Kontrol Et' : 'Söz Ekle'}
+            </Typography>
+            <Chip size="small" variant="outlined" label={chat ? (reviewing ? 'Adım 2 / 2' : 'Adım 1 / 2') : 'Hızlı yapıştırma'} sx={{ height: 22 }} />
+          </Stack>
+          <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block' }}>
+            {work.title}
+          </Typography>
+        </Box>
         <IconButton aria-label="Kapat" disabled={saving} onClick={close}><CloseIcon /></IconButton>
       </DialogTitle>
 
       <DialogContent dividers>
         {!(chat && reviewing) ? (
-          <Stack spacing={3} sx={{ maxWidth: 760, mx: 'auto', py: 1 }}>
+          <Stack spacing={3} sx={{ maxWidth: 780, mx: 'auto', py: 1 }}>
             <Box role="radiogroup" aria-label="Yöntem" sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.5 }}>
               <MethodCard selected={chat} onSelect={() => setMethod('chat')} title="ChatGPT'den Al" note="Ek ücret yok"
                 text="Sözü internette arar, bulamazsa şarkıyı dinleyip yazar. Yanıtını buraya yapıştırırsınız." />
@@ -104,44 +122,50 @@ export default function LyricAddDialog({ recording, work, durationMs, audioUrl, 
                 text="Bir siteden, kitaptan ya da dosyadan aldığınız sözü yapıştırırsınız." />
             </Box>
             {chat ? (
-              <Stack spacing={2.5}>
-                <Step n={1} done={downloaded} title="Sesi indirin">
-                  <Button variant="outlined" startIcon={<DownloadIcon />} disabled={!audioUrl || downloading} onClick={() => void download()}>
-                    {downloading ? 'İndiriliyor…' : 'Sesi İndir'}
-                  </Button>
-                </Step>
-                <Step n={2} done={copied} title="Metni kopyalayın">
-                  <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-                    <Button variant="outlined" startIcon={<CopyIcon />} onClick={() => void copy()}>Metni Kopyala</Button>
-                    <Button startIcon={<InfoIcon />} aria-expanded={showPrompt} onClick={() => setShowPrompt((v) => !v)}>
-                      {showPrompt ? 'Metni Gizle' : 'Metni Göster'}
+              <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 2 }}>
+                <Stack spacing={1.5}>
+                  <Step n={1} done={downloaded} title="Sesi indirin">
+                    <Button variant="outlined" size="small" startIcon={<DownloadIcon />} disabled={!audioUrl || downloading} onClick={() => void download()}>
+                      {downloading ? 'İndiriliyor…' : downloaded ? 'Tekrar İndir' : 'Sesi İndir'}
                     </Button>
-                  </Stack>
-                  <Collapse in={showPrompt} unmountOnExit>
-                    <Stack spacing={1} sx={{ mt: 1.5 }}>
-                      <Typography variant="body2" color="text.secondary">
-                        Şarkının adını ve söyleyeni verir; her dizenin zamanını, Latin ve Kiril yazısını, Türkçesini ve sözün nereden alındığını ister.
-                        İngilizce yazılıdır, olduğu gibi verin.
-                      </Typography>
-                      <TextField multiline minRows={6} maxRows={12} fullWidth label="ChatGPT'ye Verilecek Metin" value={prompt}
-                        inputProps={{ readOnly: true, style: { fontFamily: 'monospace', fontSize: 12 } }} />
+                  </Step>
+                  <Step n={2} done={copied} title="Metni kopyalayın">
+                    <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                      <Button variant="outlined" size="small" startIcon={<CopyIcon />} onClick={() => void copy()}>
+                        {copied ? 'Tekrar Kopyala' : 'Metni Kopyala'}
+                      </Button>
+                      <Button size="small" startIcon={<InfoIcon />} aria-expanded={showPrompt} onClick={() => setShowPrompt((v) => !v)}>
+                        {showPrompt ? 'Metni Gizle' : 'Metni Göster'}
+                      </Button>
                     </Stack>
-                  </Collapse>
-                </Step>
-                <Step n={3} title="ChatGPT'ye gönderin">
-                  <Typography variant="body2" color="text.secondary">
-                    <Link href="https://chatgpt.com" target="_blank" rel="noreferrer">ChatGPT'yi açın</Link>, GPT-6.3 Astra'yı seçin, ses dosyasını ve metni aynı mesajda gönderin.
-                  </Typography>
-                </Step>
-                <Step n={4} done={!!found} title="Yanıtı yapıştırın">
-                  <Stack spacing={1}>
-                    <TextField multiline minRows={3} maxRows={6} fullWidth placeholder="ChatGPT'nin yanıtının tamamını buraya yapıştırın" value={answer}
-                      onChange={(e) => changeAnswer(e.target.value)} error={!!error}
-                      inputProps={{ 'aria-label': 'ChatGPT yanıtı', style: { fontFamily: 'monospace', fontSize: 12 } }} />
-                    {error ? <Alert severity="error">{error}</Alert> : null}
-                  </Stack>
-                </Step>
-              </Stack>
+                    <Collapse in={showPrompt} unmountOnExit>
+                      <Stack spacing={1} sx={{ mt: 1.5 }}>
+                        <Typography variant="body2" color="text.secondary">
+                          Şarkının adını ve söyleyeni verir; her dizenin zamanını, Latin ve Kiril yazısını, Türkçesini ve sözün nereden alındığını ister.
+                          İngilizce yazılıdır, olduğu gibi verin.
+                        </Typography>
+                        <TextField multiline minRows={6} maxRows={12} fullWidth label="ChatGPT'ye Verilecek Metin" value={prompt}
+                          inputProps={{ readOnly: true, style: { fontFamily: 'monospace', fontSize: 12 } }} />
+                      </Stack>
+                    </Collapse>
+                  </Step>
+                  <Step n={3} title="ChatGPT'ye gönderin">
+                    <Typography variant="body2" color="text.secondary">
+                      <Link href="https://chatgpt.com" target="_blank" rel="noreferrer" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.35 }}>
+                        ChatGPT'yi açın <OpenInNewIcon sx={{ fontSize: 14 }} />
+                      </Link>, GPT-6.3 Astra'yı seçin, ses dosyasını ve metni aynı mesajda gönderin.
+                    </Typography>
+                  </Step>
+                  <Step n={4} last done={!!found} title="Yanıtı yapıştırın">
+                    <Stack spacing={1}>
+                      <TextField multiline minRows={3} maxRows={6} fullWidth placeholder="ChatGPT'nin yanıtının tamamını buraya yapıştırın" value={answer}
+                        onChange={(e) => changeAnswer(e.target.value)} error={!!error}
+                        inputProps={{ 'aria-label': 'ChatGPT yanıtı', style: { fontFamily: 'monospace', fontSize: 12 } }} />
+                      {error ? <Alert severity="error">{error}</Alert> : null}
+                    </Stack>
+                  </Step>
+                </Stack>
+              </Paper>
             ) : null}
           </Stack>
         ) : found ? (

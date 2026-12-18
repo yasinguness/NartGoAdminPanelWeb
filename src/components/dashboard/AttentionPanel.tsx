@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Box, Chip, Paper, Stack, Typography } from '@mui/material';
 import ArrowIcon from '@mui/icons-material/ArrowForward';
 import { nbAdminService, type NbAttention } from '../../services/nartbusiness/nbAdminService';
+import { NARTBUSINESS_ENABLED } from '../../config/workspaces';
 import { businessClaimService } from '../../services/business/businessClaimService';
 import { featuredAdminService, type FeaturedList } from '../../services/business/featuredAdminService';
 import { storeActivityService, type Overview } from '../../services/nartstore/storeActivityService';
@@ -107,30 +108,32 @@ export default function AttentionPanel() {
           urgency: 'critical', to: '/ops/jobs' });
       }),
 
-      nbAdminService.getDashboardAttention(7, PANEL_REQ).then((nb: NbAttention | null) => {
-        if (!nb) return;
-        push({ key: 'nb-submitted', n: nb.submitted, title: 'NartBusiness başvurusu karar bekliyor',
-          urgency: 'today', to: '/nartbusiness/decision-board' });
-        push({ key: 'nb-info', n: nb.needsInfo, title: 'Başvuruda eksik bilgi bekleniyor',
-          urgency: 'today', to: '/nartbusiness/decision-board' });
-        const overdue = nb.deadlines.filter((d) => (d.daysLeft ?? 0) < 0).length;
-        push({ key: 'nb-deadline', n: nb.deadlines.length,
-          title: `NartBusiness üyeliği ${nb.withinDays} gün içinde bitiyor`,
-          hint: overdue ? `${overdue} tanesi gecikmiş` : 'hatırlatma gönderilebilir',
-          urgency: overdue ? 'today' : 'week', to: '/nartbusiness/trial-center' });
-        push({ key: 'nb-expired', n: nb.approvedExpired, title: 'Onaylı ama ödeme süresi geçmiş üyelik',
-          urgency: 'today', to: '/nartbusiness/trial-center' });
-      }),
+      ...(NARTBUSINESS_ENABLED ? [
+        nbAdminService.getDashboardAttention(7, PANEL_REQ).then((nb: NbAttention | null) => {
+          if (!nb) return;
+          push({ key: 'nb-submitted', n: nb.submitted, title: 'NartBusiness başvurusu karar bekliyor',
+            urgency: 'today', to: '/nartbusiness/decision-board' });
+          push({ key: 'nb-info', n: nb.needsInfo, title: 'Başvuruda eksik bilgi bekleniyor',
+            urgency: 'today', to: '/nartbusiness/decision-board' });
+          const overdue = nb.deadlines.filter((d) => (d.daysLeft ?? 0) < 0).length;
+          push({ key: 'nb-deadline', n: nb.deadlines.length,
+            title: `NartBusiness üyeliği ${nb.withinDays} gün içinde bitiyor`,
+            hint: overdue ? `${overdue} tanesi gecikmiş` : 'hatırlatma gönderilebilir',
+            urgency: overdue ? 'today' : 'week', to: '/nartbusiness/trial-center' });
+          push({ key: 'nb-expired', n: nb.approvedExpired, title: 'Onaylı ama ödeme süresi geçmiş üyelik',
+            urgency: 'today', to: '/nartbusiness/trial-center' });
+        }),
 
-      nbAdminService.listTalentApplications('NEW', PANEL_REQ).then((rows) =>
-        push({ key: 'nb-talent-new', n: rows.length, title: 'Aranmayı bekleyen iş arayan aday',
-          hint: 'adayı 2 iş günü içinde arayıp teyit edin',
-          urgency: 'today', to: '/nartbusiness/talent' })),
+        nbAdminService.listTalentApplications('NEW', PANEL_REQ).then((rows) =>
+          push({ key: 'nb-talent-new', n: rows.length, title: 'Aranmayı bekleyen iş arayan aday',
+            hint: 'adayı 2 iş günü içinde arayıp teyit edin',
+            urgency: 'today', to: '/nartbusiness/talent' })),
 
-      nbAdminService.listPendingPerks(PANEL_REQ).then((perks) =>
-        push({ key: 'nb-perks', n: perks.length, title: 'Teyit bekleyen üye ayrıcalığı',
-          hint: 'üyeyi arayıp gerçekten üyelere özel olduğunu sorun',
-          urgency: 'week', to: '/nartbusiness/perks' })),
+        nbAdminService.listPendingPerks(PANEL_REQ).then((perks) =>
+          push({ key: 'nb-perks', n: perks.length, title: 'Teyit bekleyen üye ayrıcalığı',
+            hint: 'üyeyi arayıp gerçekten üyelere özel olduğunu sorun',
+            urgency: 'week', to: '/nartbusiness/perks' })),
+      ] : []),
 
       businessClaimService.getClaims({ status: 'PENDING', page: 0, size: 1 }, PANEL_REQ).then((p) =>
         push({ key: 'claims', n: p?.totalElements ?? 0, title: 'İşletme sahiplenme talebi',

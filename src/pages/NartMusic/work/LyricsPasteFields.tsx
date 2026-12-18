@@ -1,6 +1,10 @@
 import { useDeferredValue, useMemo, useRef, useState } from 'react';
-import { Alert, Box, Button, Chip, MenuItem, Stack, Tab, Tabs, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Chip, Stack, Tab, Tabs, TextField, Typography, alpha } from '@mui/material';
+import AddIcon from '@mui/icons-material/Add';
+import CheckCircleIcon from '@mui/icons-material/CheckCircle';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import UploadIcon from '@mui/icons-material/UploadFile';
+import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh';
 import { containsLyricJson, detectScript, JSON_LYRIC_ERROR } from './lyricInput';
 import { BLANK_LINE } from './lyricTime';
 import LyricAuditPanel from './LyricAuditPanel';
@@ -94,14 +98,44 @@ export default function LyricsPasteFields({ value, onChange, existing = 0, disab
         Her satıra bir dize yazın. Düz metin veya zaman etiketli metin (LRC) yapıştırabilirsiniz.
       </Typography>
       <Stack direction="row" alignItems="center" flexWrap="wrap" useFlexGap gap={1}>
-        <Tabs value={active} onChange={(_, f: PasteField) => choose(f)} variant="scrollable" scrollButtons="auto"
-          aria-label="Söz yazımı ve çeviriler" sx={{ maxWidth: '100%', flex: '1 1 220px' }}>
-          {tabs.map((f) => <Tab key={f} value={f} label={labels[f] + (value[f].trim() ? ' •' : '')} />)}
+        <Tabs
+          value={active}
+          onChange={(_, f: PasteField) => choose(f)}
+          variant="scrollable"
+          scrollButtons="auto"
+          aria-label="Söz yazımı ve çeviriler"
+          sx={{ maxWidth: '100%', flex: '1 1 240px', minHeight: 40, '& .MuiTab-root': { minHeight: 40, py: 0.75, px: 1.5 } }}
+        >
+          {tabs.map((f) => {
+            const hasText = !!value[f].trim();
+            return (
+              <Tab
+                key={f}
+                value={f}
+                icon={hasText ? <CheckCircleIcon sx={{ fontSize: 15, color: 'success.main' }} /> : undefined}
+                iconPosition="end"
+                label={labels[f]}
+              />
+            );
+          })}
         </Tabs>
-        {extras.length > 0 && <TextField select size="small" label="Çeviri veya okunuş" value="" sx={{ minWidth: 195 }}
-          disabled={disabled} onChange={(e) => choose(e.target.value as PasteField)}>
-          {extras.map((f) => <MenuItem key={f} value={f}>{labels[f]}</MenuItem>)}
-        </TextField>}
+        {extras.length > 0 && (
+          <Stack direction="row" spacing={0.5} alignItems="center" flexWrap="wrap" useFlexGap>
+            {extras.map((f) => (
+              <Chip
+                key={f}
+                size="small"
+                variant="outlined"
+                icon={<AddIcon />}
+                label={labels[f]}
+                disabled={disabled}
+                clickable
+                onClick={() => choose(f)}
+                sx={{ height: 28, borderStyle: 'dashed' }}
+              />
+            ))}
+          </Stack>
+        )}
       </Stack>
       <TextField multiline fullWidth minRows={minRows} maxRows={18} label={labels[active]} value={value[active]} disabled={disabled}
         placeholder={active === 'latn' ? 'Noberey maxweri heyra\nWek’e soğakwari sa' : hints[active]}
@@ -119,27 +153,59 @@ export default function LyricsPasteFields({ value, onChange, existing = 0, disab
           select(field);
           onChange({ ...value, [field]: text });
         }}
-        inputProps={{ spellCheck: false, autoCorrect: 'off', autoCapitalize: 'off' }} />
+        inputProps={{ spellCheck: false, autoCorrect: 'off', autoCapitalize: 'off', style: { lineHeight: 1.65 } }} />
       {inputError && <Alert severity="error" onClose={() => setInputError('')}>{inputError}</Alert>}
       <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
-        {parsed.lines.length > 0 && <Chip size="small" label={`${parsed.lines.length} dize · ${parsed.stamped ? 'Zamanlı (LRC)' : 'Düz metin'}`} />}
+        {parsed.lines.length > 0 && (
+          <Chip
+            size="small"
+            color={parsed.stamped ? 'info' : 'default'}
+            variant="outlined"
+            label={`${parsed.lines.length} dize · ${parsed.stamped ? 'Zamanlı (LRC)' : 'Düz metin'}`}
+          />
+        )}
         <input ref={fileRef} hidden type="file" accept=".lrc,.txt" onChange={(e) => void readFile(e.target.files?.[0])} />
-        <Button size="small" startIcon={<UploadIcon />} disabled={disabled} onClick={() => fileRef.current?.click()}>TXT veya LRC aç</Button>
+        <Button size="small" variant="outlined" startIcon={<UploadIcon />} disabled={disabled} onClick={() => fileRef.current?.click()}>
+          TXT / LRC Aç
+        </Button>
+        {value[active].trim() ? (
+          <Button
+            size="small"
+            color="inherit"
+            startIcon={<DeleteOutlineIcon />}
+            disabled={disabled}
+            onClick={() => { setInputError(''); onChange({ ...value, [active]: '' }); }}
+          >
+            Alanı Temizle
+          </Button>
+        ) : null}
+        <Box sx={{ flex: 1 }} />
         {convertible && !value.latn.trim() ? (
-          <Button size="small" variant="outlined" disabled={disabled} onClick={() => fill('latn')}>Latin Yazıyı Kirilden Doldur</Button>
+          <Button size="small" variant="outlined" startIcon={<AutoFixHighIcon />} disabled={disabled} onClick={() => fill('latn')}>
+            Kirilden Latin Doldur
+          </Button>
         ) : null}
         {convertible && !value.pron.trim() ? (
-          <Button size="small" variant="outlined" disabled={disabled} onClick={() => fill('pron')}>Türkçe Okunuşu Kirilden Doldur</Button>
+          <Button size="small" variant="outlined" startIcon={<AutoFixHighIcon />} disabled={disabled} onClick={() => fill('pron')}>
+            Kirilden Okunuş Doldur
+          </Button>
         ) : null}
       </Stack>
       {preview.length > 1 && !check.error && (
         <Box>
-          <Typography variant="subtitle2">Satır eşleşmeleri</Typography>
-          <Typography variant="caption" color="text.secondary">Boş satırlar atlanır. Eksik karşılık için o satıra - yazın.</Typography>
-          <Box sx={{ overflow: 'auto', maxHeight: 215, mt: 1, border: 1, borderColor: 'divider', borderRadius: 1,
+          <Stack direction="row" justifyContent="space-between" alignItems="baseline" sx={{ mb: 0.75 }} flexWrap="wrap" gap={1}>
+            <Typography variant="subtitle2" fontWeight={700}>Satır Eşleşmeleri</Typography>
+            <Typography variant="caption" color="text.secondary">Boş satırlar atlanır. Eksik karşılık için o satıra - yazın.</Typography>
+          </Stack>
+          <Box sx={(t) => ({
+            overflow: 'auto', maxHeight: 240, border: 1, borderColor: 'divider', borderRadius: 1.5,
             '& table': { width: '100%', borderCollapse: 'collapse', typography: 'body2' },
-            '& th, & td': { textAlign: 'left', verticalAlign: 'top', p: 1, borderBottom: 1, borderColor: 'divider', overflowWrap: 'anywhere' },
-            '& thead th': { position: 'sticky', top: 0, bgcolor: 'background.paper' } }}>
+            '& th, & td': { textAlign: 'left', verticalAlign: 'top', px: 1.25, py: 0.85, borderBottom: 1, borderColor: 'divider', overflowWrap: 'anywhere' },
+            '& thead th': { position: 'sticky', top: 0, bgcolor: 'background.default', fontSize: 12, fontWeight: 700, color: 'text.secondary', zIndex: 1 },
+            '& tbody tr:nth-of-type(even)': { bgcolor: alpha(t.palette.action.hover, 0.5) },
+            '& tbody tr:hover': { bgcolor: 'action.hover' },
+            '& tbody th': { width: 38, fontFamily: 'monospace', color: 'text.secondary', fontWeight: 600 },
+          })}>
             <table aria-label="Satır eşleşmeleri">
               <thead><tr><th>#</th>{preview.map(({ field }) => <th key={field}>{labels[field]}</th>)}</tr></thead>
               <tbody>{Array.from({ length: Math.max(...preview.map((p) => p.lines.length)) }, (_, i) => (

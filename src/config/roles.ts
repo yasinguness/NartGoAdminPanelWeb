@@ -302,8 +302,8 @@ export function getDefaultPath(roles: string[]): string {
   if (n.includes(ROLES.ASSOCIATION)) return '/associations';
   if (n.includes(ROLES.NART_VILLAGE_EDITOR)) return '/heritage/locations';
   if (n.some((r) => r === ROLES.MUSIC_ADMIN || r === ROLES.MUSIC_EDITOR || r === ROLES.RIGHTS_OFFICER)) return '/music';
-  // Yalnızca NB rolü olan kullanıcı /dashboard'a giremez → NB dashboard'a indir.
-  if (isNbOnlyRole(n)) return '/nartbusiness/dashboard';
+  // NartBusiness geçici olarak kapalı → NB-only kullanıcı güvenli NartGo sayfasına iner.
+  if (isNbOnlyRole(n)) return '/my-events';
   return '/my-events';
 }
 
