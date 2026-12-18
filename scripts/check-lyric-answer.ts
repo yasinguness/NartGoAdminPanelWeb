@@ -3,6 +3,19 @@ import assert from 'node:assert/strict';
 import { isLyricAnswer, lineRanges, lyricPrompt, parseLyricAnswer } from '../src/pages/NartMusic/work/lyricAnswer.ts';
 import { readStampedLyrics, splitLayeredLrc } from '../src/pages/NartMusic/work/lyricTime.ts';
 
+import { conflictingTimes, containsLyricJson, detectScript } from '../src/pages/NartMusic/work/lyricInput.ts';
+
+const timing = { title: 'Şarkı', note: '', segments: [{ line: 1, start: 5.7, end: 9.3, heard: 'Noberey' }] };
+for (const text of [JSON.stringify(timing), JSON.stringify(timing, null, 2), '"segments": [', '{', JSON.stringify(timing.segments)]) {
+  assert.ok(containsLyricJson(text));
+}
+assert.ok(!containsLyricJson('[Nakarat]\n[00:05.70] Noberey maxweri heyra\nWek’e soğakwari sa'));
+assert.equal(detectScript('[00:05.70] Си гум'), 'orig');
+assert.equal(detectScript('Wek’e soğakwari sa'), 'latn');
+assert.ok(conflictingTimes([[5700, 9700], [5700, 9800]]));
+assert.ok(conflictingTimes([[5700], [5700, 9700]]));
+assert.ok(!conflictingTimes([[5700, 9700], [5700, 9700]]));
+
 const wrap = (o: unknown) => `Buldum [1]:\n\`\`\`json\n${JSON.stringify(o, null, 1)}\n\`\`\`\nBitti.`;
 const line = (start: number | null, latn: string, rest: object = {}) => ({ start, end: start == null ? null : start + 3, latn, orig: '', tr: '', from: 'web', ...rest });
 

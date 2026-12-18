@@ -1,9 +1,10 @@
+import { conflictingTimes, containsLyricJson, JSON_LYRIC_ERROR } from './lyricInput';
 import { LAYER_LABEL, type LineInput, type Script } from '../../../services/musicService';
 import { auditLyrics, fixMixedWords, type AuditFinding } from './lyricAudit';
 import { convertLine, isWestern, type ScriptTarget } from './lyricScript';
 import { BLANK_LINE, lrcTime, readStampedLyrics, splitLayeredLrc } from './lyricTime';
 
-/** Toplu söz yapıştırma: yazılar ve çeviriler yan yana kutularda, her satır bir dize. */
+/** Toplu söz yapıştırma: yazılar ve çeviriler ayrı sekmelerde, her satır bir dize. */
 export const PASTE_FIELDS = ['latn', 'orig', 'tr', 'pron', 'en'] as const;
 export type PasteField = (typeof PASTE_FIELDS)[number];
 export type PasteTexts = Record<PasteField, string>;
@@ -20,10 +21,10 @@ export function layeredPaste(content: string, base: PasteTexts = EMPTY_PASTE): {
 }
 
 /** Boş satırlar atlanır; LRC yapıştırılırsa baştaki zaman etiketleri metinden ayrılır. */
-export function pasteLines(text: string): { lines: string[]; stamped: boolean; error?: string } {
+export function pasteLines(text: string): { lines: string[]; stamped: boolean; times?: number[]; error?: string } {
   try {
     const timed = readStampedLyrics(text);
-    if (timed) return { lines: timed.map((l) => l.text), stamped: true };
+    if (timed) return { lines: timed.map((l) => l.text), times: timed.map((l) => l.ms), stamped: true };
   } catch (e) {
     return { lines: [], stamped: false, error: (e as Error).message };
   }
@@ -37,10 +38,15 @@ export const hasPaste = (t: PasteTexts) => PASTE_FIELDS.some((f) => t[f].trim())
  * `warning` durdurmaz. `existing`: sözde zaten bulunan satır sayısı.
  */
 export function checkPaste(t: PasteTexts, existing = 0): { error?: string; warning?: string; stamped: boolean } {
+  if (PASTE_FIELDS.some((f) => containsLyricJson(t[f]))) return { error: JSON_LYRIC_ERROR, stamped: false };
   const parsed = PASTE_FIELDS.map((f) => ({ f, ...pasteLines(t[f]) }));
   const stamped = parsed.some((p) => p.stamped);
   const broken = parsed.find((p) => p.error);
   if (broken) return { error: `${LAYER_LABEL[broken.f]}: ${broken.error}`, stamped };
+  if (parsed.some((p) => p.lines.some(containsLyricJson))) return { error: JSON_LYRIC_ERROR, stamped };
+  if (conflictingTimes(parsed.flatMap((p) => p.times ? [p.times] : []))) {
+    return { error: 'Metinlerin LRC zamanları farklı. Zaman etiketlerini tek bir sekmede bırakın veya tüm sekmelerde eşitleyin.', stamped };
+  }
   const filled = parsed.filter((p) => p.lines.length);
   if (!filled.length) return { stamped };
   const count = (f: PasteField) => parsed.find((p) => p.f === f)!.lines.length;
@@ -76,7 +82,7 @@ export function pasteTimes(t: PasteTexts): number[] | null {
   return null;
 }
 
-/** Latin ile Türkçe çeviri kutularını yer değiştirir; zaman etiketleri ana sütunda kalır. */
+/** Latin ile Türkçe çeviri metinlerini yer değiştirir; zaman etiketleri ana sütunda kalır. */
 export function swapLatinTurkish(t: PasteTexts): PasteTexts {
   const times = pasteTimes(t);
   const latn = pasteLines(t.latn).lines;

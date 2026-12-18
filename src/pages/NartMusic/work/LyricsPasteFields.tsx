@@ -1,17 +1,25 @@
 import { useDeferredValue, useMemo, useRef, useState } from 'react';
-import { Alert, Box, Button, Stack, TextField } from '@mui/material';
+import { Alert, Box, Button, Chip, MenuItem, Stack, Tab, Tabs, TextField, Typography } from '@mui/material';
 import UploadIcon from '@mui/icons-material/UploadFile';
-import { LAYER_LABEL } from '../../../services/musicService';
+import { containsLyricJson, detectScript, JSON_LYRIC_ERROR } from './lyricInput';
+import { BLANK_LINE } from './lyricTime';
 import LyricAuditPanel from './LyricAuditPanel';
 import { isLyricAnswer, parseLyricAnswer } from './lyricAnswer';
 import {
-  auditPaste, canConvert, checkPaste, fillFromCyrillic, fixPasteAlphabet, hasPaste, layeredPaste, pasteLines, swapLatinTurkish, type PasteField, type PasteTexts,
+  auditPaste, canConvert, checkPaste, fillFromCyrillic, fixPasteAlphabet, hasPaste, layeredPaste, PASTE_FIELDS, pasteLines, swapLatinTurkish, type PasteField, type PasteTexts,
 } from './lyricPaste';
 
-const MAIN: PasteField[] = ['latn', 'orig', 'tr'];
-const EXTRA: PasteField[] = ['pron', 'en'];
+const labels: Record<PasteField, string> = {
+  latn: 'Latin', orig: 'Kiril', tr: 'Türkçe çeviri', pron: 'Türkçe okunuş', en: 'İngilizce çeviri',
+};
+const hints: Record<PasteField, string> = {
+  latn: 'Şarkının söylendiği dilde, Latin harfleriyle yazın.',
+  orig: 'Şarkının söylendiği dilde, Kiril harfleriyle yazın.',
+  tr: 'Her dizenin Türkçe anlamını aynı satıra yazın.',
+  pron: 'Dizelerin nasıl söylendiğini Türkçe harflerle yazın.',
+  en: 'Her dizenin İngilizce anlamını aynı satıra yazın.',
+};
 
-/** Latin, Kiril ve çeviri kutuları yan yana; satır sayıları anında karşılaştırılır. */
 export default function LyricsPasteFields({ value, onChange, existing = 0, disabled, minRows = 8, stampNote, initialSplit, ethnosCode, dialectCode, boxesOnly }: {
   value: PasteTexts; onChange: (v: PasteTexts) => void; existing?: number; disabled?: boolean; minRows?: number;
   /** Metinde LRC zamanı varsa ne olacağını söyleyen cümle. */
@@ -23,52 +31,57 @@ export default function LyricsPasteFields({ value, onChange, existing = 0, disab
   /** Kutular dolu açılıyor; tek metinden ayırma alanı gösterilmez. */
   boxesOnly?: boolean;
 }) {
-  const [more, setMore] = useState(() => EXTRA.some((f) => value[f].trim()));
+  const [selected, select] = useState<PasteField | null>(null);
   const [split, setSplit] = useState<{ skipped: number } | null>(initialSplit ?? null);
-  const [quick, setQuick] = useState('');
-  const [full, setFull] = useState(false);
-  const [answerError, setAnswerError] = useState('');
+  const [inputError, setInputError] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
-  // Aynı zamanı paylaşan satırlar varsa (tek dosyada Latin, Kiril, Türkçe) metin kendi kutularına dağıtılır.
-  const put = (f: PasteField, text: string) => {
-    const layered = layeredPaste(text, { ...value, [f]: '' });
-    if (!layered) { onChange({ ...value, [f]: text }); return; }
-    if (layered.texts.en) setMore(true);
-    setSplit({ skipped: layered.skipped });
-    onChange(layered.texts);
-  };
-  // Tek alan: çok yazılı LRC kutulara ayrılır; tek yazılı metin harfine göre ilk boş kutuya gider, dolu kutu ezilmez.
-  const distribute = (text: string) => {
+  const active = selected ?? PASTE_FIELDS.find((f) => value[f].trim()) ?? 'latn';
+  const filled = PASTE_FIELDS.filter((f) => value[f].trim());
+  const tabs = PASTE_FIELDS.filter((f) => f === 'latn' || f === 'orig' || f === active || filled.includes(f));
+  const extras = PASTE_FIELDS.filter((f) => !tabs.includes(f));
+  const parsed = pasteLines(value[active]);
+  const preview = filled.map((f) => ({ field: f, lines: pasteLines(value[f]).lines }));
+  const choose = (field: PasteField) => { select(field); setInputError(''); };
+
+  const load = (text: string) => {
+    setInputError('');
     if (!text.trim()) return;
-    // ChatGPT'nin "Söz Ekle" yanıtı burada da kutulara ayrılır.
-    if (isLyricAnswer(text)) {
+    if (!boxesOnly && isLyricAnswer(text)) {
+      if (hasPaste(value)) { setInputError('Söz yanıtını almak için önce mevcut metinleri temizleyin.'); return; }
       try {
-        if (hasPaste(value)) { setQuick(text); setFull(true); return; }
-        onChange(parseLyricAnswer(text).texts);
-        setQuick('');
-        setAnswerError('');
-      } catch (e) { setQuick(text); setAnswerError((e as Error).message); }
+        const answer = parseLyricAnswer(text);
+        select(null);
+        onChange(answer.texts);
+      } catch (e) { setInputError((e as Error).message); }
       return;
     }
-    const targets: PasteField[] = /[\u0400-\u04FF]/.test(text) ? ['orig'] : ['latn', 'tr'];
-    const target = layeredPaste(text) ? 'latn' : targets.find((f) => !value[f].trim());
-    if (!target) { setQuick(text); setFull(true); return; }
-    setQuick('');
-    setFull(false);
-    put(target, text);
+    if (containsLyricJson(text)) { setInputError(JSON_LYRIC_ERROR); return; }
+    const layered = layeredPaste(text);
+    if (layered) {
+      if (hasPaste(value)) { setInputError('Bu LRC birden fazla yazım içeriyor. Mevcut metinleri korumak için dosya alınmadı.'); return; }
+      select(null);
+      setSplit({ skipped: layered.skipped });
+      onChange(layered.texts);
+      return;
+    }
+    const target = selected ?? (hasPaste(value) ? active : detectScript(text));
+    if (value[target].trim()) { setInputError('Bu alan dolu. Dosyadan almak için önce alanı temizleyin.'); return; }
+    if (!hasPaste(value)) setSplit(null);
+    select(target);
+    onChange({ ...value, [target]: text });
   };
   const readFile = async (file?: File) => {
     if (!file) return;
-    distribute(await file.text());
+    try { load(await file.text()); }
+    catch { setInputError('Dosya okunamadı. Metni doğrudan yapıştırabilirsiniz.'); }
     if (fileRef.current) fileRef.current.value = '';
   };
-  const fields = more ? [...MAIN, ...EXTRA] : MAIN;
   const check = checkPaste(value, existing);
   const convertible = !!value.orig.trim() && canConvert(ethnosCode, dialectCode, value.orig);
   const western = !!value.orig.trim() && ethnosCode === 'circassian' && !convertible;
   const [drafted, setDrafted] = useState(false);
   const fill = (target: 'latn' | 'pron') => {
-    if (target === 'pron') setMore(true);
+    choose(target);
     setDrafted(true);
     onChange(fillFromCyrillic(value, target));
   };
@@ -77,45 +90,72 @@ export default function LyricsPasteFields({ value, onChange, existing = 0, disab
 
   return (
     <Stack spacing={1.5}>
-      {boxesOnly ? null : (
-        <TextField multiline minRows={2} maxRows={4} fullWidth disabled={disabled} value={quick} error={full || !!answerError}
-          label="LRC'yi ya da sözü buraya yapıştırın"
-          placeholder="Latin, Kiril ve Türkçe tek metinde olabilir; aşağıdaki kutulara kendiliğinden ayrılır."
-          helperText={full ? 'Aşağıdaki kutu dolu. Önce onu boşaltın ya da metni doğrudan istediğiniz kutuya yapıştırın.' : answerError || undefined}
-          InputLabelProps={{ shrink: true }}
-          onPaste={(e) => { e.preventDefault(); distribute(e.clipboardData.getData('text/plain')); }}
-          onChange={(e) => { setFull(false); setAnswerError(''); if (e.target.value.includes('\n')) distribute(e.target.value); else setQuick(e.target.value); }}
-          inputProps={{ spellCheck: false, autoCorrect: 'off', autoCapitalize: 'off' }} />
-      )}
-      <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr', md: 'repeat(3, minmax(0, 1fr))' } }}>
-        {fields.map((f) => {
-          const count = pasteLines(value[f]).lines.length;
-          return (
-            <TextField key={f} multiline minRows={minRows} maxRows={18} label={LAYER_LABEL[f]} value={value[f]} disabled={disabled}
-              onChange={(e) => put(f, e.target.value)}
-              helperText={count ? `${count} satır` : f === 'latn' || f === 'orig' ? 'İkisinden biri yeter' : 'İsteğe bağlı'}
-              inputProps={{ spellCheck: false, autoCorrect: 'off', autoCapitalize: 'off' }} />
-          );
-        })}
-      </Box>
-      <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+      <Typography variant="body2" color="text.secondary">
+        Her satıra bir dize yazın. Düz metin veya zaman etiketli metin (LRC) yapıştırabilirsiniz.
+      </Typography>
+      <Stack direction="row" alignItems="center" flexWrap="wrap" useFlexGap gap={1}>
+        <Tabs value={active} onChange={(_, f: PasteField) => choose(f)} variant="scrollable" scrollButtons="auto"
+          aria-label="Söz yazımı ve çeviriler" sx={{ maxWidth: '100%', flex: '1 1 220px' }}>
+          {tabs.map((f) => <Tab key={f} value={f} label={labels[f] + (value[f].trim() ? ' •' : '')} />)}
+        </Tabs>
+        {extras.length > 0 && <TextField select size="small" label="Çeviri veya okunuş" value="" sx={{ minWidth: 195 }}
+          disabled={disabled} onChange={(e) => choose(e.target.value as PasteField)}>
+          {extras.map((f) => <MenuItem key={f} value={f}>{labels[f]}</MenuItem>)}
+        </TextField>}
+      </Stack>
+      <TextField multiline fullWidth minRows={minRows} maxRows={18} label={labels[active]} value={value[active]} disabled={disabled}
+        placeholder={active === 'latn' ? 'Noberey maxweri heyra\nWek’e soğakwari sa' : hints[active]}
+        InputLabelProps={{ shrink: true }} helperText={hints[active]}
+        onPaste={(e) => {
+          const text = e.clipboardData.getData('text/plain');
+          if (value[active].trim() && !containsLyricJson(text)) return;
+          e.preventDefault();
+          load(text);
+        }}
+        onChange={(e) => {
+          setInputError('');
+          const text = e.target.value;
+          const field = !selected && !hasPaste(value) ? detectScript(text) : active;
+          select(field);
+          onChange({ ...value, [field]: text });
+        }}
+        inputProps={{ spellCheck: false, autoCorrect: 'off', autoCapitalize: 'off' }} />
+      {inputError && <Alert severity="error" onClose={() => setInputError('')}>{inputError}</Alert>}
+      <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+        {parsed.lines.length > 0 && <Chip size="small" label={`${parsed.lines.length} dize · ${parsed.stamped ? 'Zamanlı (LRC)' : 'Düz metin'}`} />}
         <input ref={fileRef} hidden type="file" accept=".lrc,.txt" onChange={(e) => void readFile(e.target.files?.[0])} />
-        <Button size="small" startIcon={<UploadIcon />} disabled={disabled} onClick={() => fileRef.current?.click()}>Bilgisayardan Dosya Seç</Button>
+        <Button size="small" startIcon={<UploadIcon />} disabled={disabled} onClick={() => fileRef.current?.click()}>TXT veya LRC aç</Button>
         {convertible && !value.latn.trim() ? (
           <Button size="small" variant="outlined" disabled={disabled} onClick={() => fill('latn')}>Latin Yazıyı Kirilden Doldur</Button>
         ) : null}
         {convertible && !value.pron.trim() ? (
           <Button size="small" variant="outlined" disabled={disabled} onClick={() => fill('pron')}>Türkçe Okunuşu Kirilden Doldur</Button>
         ) : null}
-        {!more ? (
-          <Button size="small" disabled={disabled} onClick={() => setMore(true)}>Türkçe Okunuş ve İngilizce Çeviri Ekle</Button>
-        ) : null}
       </Stack>
-      {split ? (
+      {preview.length > 1 && !check.error && (
+        <Box>
+          <Typography variant="subtitle2">Satır eşleşmeleri</Typography>
+          <Typography variant="caption" color="text.secondary">Boş satırlar atlanır. Eksik karşılık için o satıra - yazın.</Typography>
+          <Box sx={{ overflow: 'auto', maxHeight: 215, mt: 1, border: 1, borderColor: 'divider', borderRadius: 1,
+            '& table': { width: '100%', borderCollapse: 'collapse', typography: 'body2' },
+            '& th, & td': { textAlign: 'left', verticalAlign: 'top', p: 1, borderBottom: 1, borderColor: 'divider', overflowWrap: 'anywhere' },
+            '& thead th': { position: 'sticky', top: 0, bgcolor: 'background.paper' } }}>
+            <table aria-label="Satır eşleşmeleri">
+              <thead><tr><th>#</th>{preview.map(({ field }) => <th key={field}>{labels[field]}</th>)}</tr></thead>
+              <tbody>{Array.from({ length: Math.max(...preview.map((p) => p.lines.length)) }, (_, i) => (
+                <tr key={i}><th scope="row">{i + 1}</th>{preview.map(({ field, lines }) => (
+                  <td key={field}>{!lines[i] || lines[i] === BLANK_LINE ? '—' : lines[i]}</td>
+                ))}</tr>
+              ))}</tbody>
+            </table>
+          </Box>
+        </Box>
+      )}
+      {split && filled.length > 0 ? (
         <Alert severity="info" action={(
-          <Button color="inherit" size="small" disabled={disabled} onClick={() => onChange(swapLatinTurkish(value))}>Latin ile Türkçeyi Değiştir</Button>
+          <Button color="inherit" size="small" disabled={disabled || !!check.error} onClick={() => onChange(swapLatinTurkish(value))}>Latin ile Türkçeyi Değiştir</Button>
         )}>
-          Yazılar kutulara ayrıldı. Latin ve Türkçe doğru kutuda mı, bakın; karşılığı olmayan satırda “-” durur.
+          Aynı zamandaki dizeler eşleştirildi. Latin yazımı ve Türkçe çeviriyi kontrol edin.
           {split.skipped ? ` ${split.skipped} satır hiçbir kutuya uymadığı için alınmadı.` : ''}
         </Alert>
       ) : null}

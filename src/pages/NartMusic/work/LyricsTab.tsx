@@ -1,3 +1,4 @@
+import { containsLyricJson, JSON_LYRIC_ERROR } from './lyricInput';
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -396,6 +397,11 @@ export function VersionEditor({ work, version, onSaved, studio, initialLineId, o
     onFocus: () => setActiveKey(rows[i].key),
     onPaste: (e: React.ClipboardEvent) => {
       const text = e.clipboardData.getData('text/plain');
+      if (canEdit && containsLyricJson(text)) {
+        e.preventDefault();
+        enqueueSnackbar(JSON_LYRIC_ERROR, { variant: 'error' });
+        return;
+      }
       if (!canEdit || !/^\s*\[\d+:/.test(text) && !text.includes('\n')) return;
       e.preventDefault();
       paste(field, text, i);
@@ -472,6 +478,7 @@ export function VersionEditor({ work, version, onSaved, studio, initialLineId, o
   const mismatches = rows.filter((r) => mismatchOf(r).length > 0).length;
   // Enter ile açılan son boş satır henüz bir dize değildir.
   const saveRows = rows.filter((r, i) => i !== rows.length - 1 || r.id || FIELDS.some((f) => r[f].trim()));
+  const jsonRow = saveRows.findIndex((r) => FIELDS.some((f) => containsLyricJson(r[f])));
   const incomplete = saveRows.some((r) => !r.latn.trim() && !r.orig.trim());
   const baseSlug = work.slug || work.title;
 
@@ -821,6 +828,7 @@ export function VersionEditor({ work, version, onSaved, studio, initialLineId, o
         </Paper>
       )}
 
+      {jsonRow >= 0 && <Alert severity="error">{jsonRow + 1}. satırda JSON var. {JSON_LYRIC_ERROR}</Alert>}
       {canEdit ? (
         <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap alignItems="center"
           sx={dirty ? { position: 'sticky', bottom: 0, zIndex: 2, bgcolor: 'background.default', py: 1.5, px: 1, borderTop: 1, borderColor: 'divider' } : undefined}>
@@ -832,7 +840,7 @@ export function VersionEditor({ work, version, onSaved, studio, initialLineId, o
           <Box sx={{ flex: 1 }} />
           {dirty ? <Chip size="small" color="warning" variant="outlined" label="Kaydedilmemiş değişiklik" /> : null}
           {dirty ? <Button onClick={() => { setRows(toRows(version.lines)); setSnapshot(null); setStamps({}); setSelectedRows([]); }}>Geri Al</Button> : null}
-          <Button variant="contained" disabled={!dirty || incomplete || save.isPending} onClick={() => save.mutate()}>Sözleri Kaydet</Button>
+          <Button variant="contained" disabled={!dirty || jsonRow >= 0 || incomplete || save.isPending} onClick={() => save.mutate()}>Sözleri Kaydet</Button>
         </Stack>
       ) : null}
 
@@ -937,7 +945,7 @@ function FirstLyrics({ work, version, importing, layeredText, onDirty, onImport,
     <Paper variant="outlined" sx={{ p: 2 }}>
       <Typography fontWeight={700}>Sözleri Yapıştırın</Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        Her satıra bir dize. Kutular satır satır eşlenir, boş satırlar atlanır. Söz, şarkının ses kaydına kendiliğinden bağlanır.
+        Kaydettiğiniz sözler şarkının ses kaydına bağlanır.
       </Typography>
       <LyricsPasteFields value={texts} onChange={setTexts} disabled={save.isPending || importing} initialSplit={initial} ethnosCode={work.ethnosCode} dialectCode={work.dialectCode}
         stampNote={recordings.length ? 'LRC zamanları ses kaydına satır satır yazılacak.' : 'Bu şarkının sesi yok; yalnız söz alınır, zamanlar kaydedilmez.'} />
@@ -1028,7 +1036,7 @@ function PasteDialog({ work, existing, layeredText, onClose, onPaste }: { work: 
       <DialogTitle>Sözleri Yapıştır</DialogTitle>
       <DialogContent>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-          Her satıra bir dize. Doldurduğunuz kutular mevcut {existing} satıra baştan sırayla yazılır; boş kutuların yazısı değişmez.
+          Eklediğiniz metin mevcut {existing} satıra baştan sırayla uygulanır. Diğer metinler korunur.
         </Typography>
         <LyricsPasteFields value={texts} onChange={setTexts} existing={existing} minRows={10} initialSplit={initial} ethnosCode={work.ethnosCode} dialectCode={work.dialectCode} />
       </DialogContent>

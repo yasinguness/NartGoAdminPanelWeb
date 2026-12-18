@@ -1,3 +1,4 @@
+import { containsLyricJson } from '../work/lyricInput';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
@@ -176,6 +177,18 @@ export default function AutoTimingDialog({
     onClose();
   };
 
+  if (rows.some((r) => [r.text, r.latn, r.orig, r.pron].some(containsLyricJson))) {
+    return (
+      <Dialog open onClose={onClose}>
+        <DialogTitle>Önce şarkı sözlerini düzeltin</DialogTitle>
+        <DialogContent>
+          <Alert severity="error">Kayıtlı sözlerde JSON bulundu. Sözleri düzenleyip her satıra bir dize yazın. Ardından zamanlama yanıtını bu ekrana yapıştırın.</Alert>
+        </DialogContent>
+        <DialogActions><Button onClick={onClose}>Kapat</Button></DialogActions>
+      </Dialog>
+    );
+  }
+
   return (
     <Dialog open maxWidth="lg" fullWidth onClose={(_, why) => { if (why !== 'backdropClick') close(); }} PaperProps={{ sx: { height: { md: '88vh' } } }}>
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1, pr: 1.5 }}>
@@ -228,9 +241,9 @@ export default function AutoTimingDialog({
                     <Link href="https://chatgpt.com" target="_blank" rel="noreferrer">ChatGPT'yi açın</Link>, GPT-6.3 Astra'yı seçin, ses dosyasını ve metni aynı mesajda gönderin.
                   </Typography>
                 </Step>
-                <Step n={4} done={!!chat} title="Yanıtı yapıştırın">
+                <Step n={4} done={!!chat} title="Zamanlama yanıtı">
                   <Stack spacing={1}>
-                    <TextField multiline minRows={3} maxRows={6} fullWidth placeholder="ChatGPT'nin yanıtının tamamını buraya yapıştırın" value={answer}
+                    <TextField multiline minRows={3} maxRows={6} fullWidth label="Zamanlama yanıtı (JSON)" placeholder="segments listesini içeren yanıtı buraya yapıştırın" value={answer}
                       onChange={(e) => changeAnswer(e.target.value)} error={!!chatError}
                       inputProps={{ 'aria-label': 'ChatGPT yanıtı', style: { fontFamily: 'monospace', fontSize: 12 } }} />
                     {chatError ? <Alert severity="error">{chatError}</Alert> : null}
