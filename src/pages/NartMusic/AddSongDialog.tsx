@@ -17,6 +17,20 @@ import LyricsPasteFields from './work/LyricsPasteFields';
 import { saveLineTimes } from './work/lyricLink';
 import { checkPaste, EMPTY_PASTE, hasPaste, pasteBaseScript, pasteTimes, pasteToLines, type PasteTexts } from './work/lyricPaste';
 
+/** SoundCloud'da yükleyenin seçtiği lisans. */
+const LICENSES: Record<string, string> = {
+  'all-rights-reserved': 'Tüm hakları saklı',
+  'no-rights-reserved': 'Hak talep edilmiyor',
+  'cc-by': 'CC BY (ad belirtilir)',
+  'cc-by-sa': 'CC BY-SA (ad belirtilir, aynı lisansla paylaşılır)',
+  'cc-by-nd': 'CC BY-ND (ad belirtilir, değiştirilemez)',
+  'cc-by-nc': 'CC BY-NC (ad belirtilir, ticari kullanılamaz)',
+  'cc-by-nc-sa': 'CC BY-NC-SA (ad belirtilir, ticari kullanılamaz, aynı lisansla paylaşılır)',
+  'cc-by-nc-nd': 'CC BY-NC-ND (ad belirtilir, ticari kullanılamaz, değiştirilemez)',
+};
+const isSoundCloud = (url: string) => /^https?:\/\/([a-z]+\.)?soundcloud\.com\/./i.test(url.trim());
+const duration = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
+
 type LinkRights = '' | 'granted' | 'own_production' | 'public_domain';
 
 /** Dosya adından başlık önerisi: uzantı, baştaki sıra numarası ve alt çizgiler atılır. */
@@ -104,7 +118,21 @@ export default function AddSongDialog({ onClose, onCreated }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fetchingId]);
 
-  const linkReady = !!link.trim() && !!linkRights
+  // SoundCloud parçasının bilgisi bağlantı yapıştırılınca gelir; indirmesi kapalıysa ses alınmaz.
+  const [infoUrl, setInfoUrl] = useState('');
+  useEffect(() => {
+    const url = isSoundCloud(link) ? link.trim() : '';
+    const t = window.setTimeout(() => setInfoUrl(url), url ? 500 : 0);
+    return () => window.clearTimeout(t);
+  }, [link]);
+  const info = useQuery({
+    queryKey: ['music', 'link-info', infoUrl], queryFn: () => musicService.linkInfo(infoUrl),
+    enabled: source === 'link' && !!infoUrl, retry: false, staleTime: 5 * 60_000,
+  });
+  const track = infoUrl && infoUrl === link.trim() ? info.data : undefined;
+  const linkOk = !isSoundCloud(link) || (!!track && !track.blocked);
+
+  const linkReady = !!link.trim() && linkOk && !!linkRights && !!linkRights
     && (linkRights !== 'granted' || !!rightsHolder.trim())
     && (linkRights !== 'public_domain' || !!pdReason.trim());
 
@@ -248,7 +276,7 @@ export default function AddSongDialog({ onClose, onCreated }: {
           <ToggleButtonGroup exclusive size="small" color="primary" value={source} disabled={busy || !!saved.recordingId}
             onChange={(_, v) => { if (v) { setSource(v); setAsset(null); } }}>
             <ToggleButton value="file"><UploadIcon fontSize="small" sx={{ mr: 0.75 }} />Dosyadan</ToggleButton>
-            <ToggleButton value="link"><LinkIcon fontSize="small" sx={{ mr: 0.75 }} />YouTube Linkinden</ToggleButton>
+            <ToggleButton value="link"><LinkIcon fontSize="small" sx={{ mr: 0.75 }} />Linkten</ToggleButton>
           </ToggleButtonGroup>
 
           {source === 'file' ? (
@@ -282,10 +310,29 @@ export default function AddSongDialog({ onClose, onCreated }: {
           ) : (
             <Stack spacing={1.5} sx={{ p: 2, borderRadius: 1.5, border: '1.5px dashed', borderColor: asset ? 'success.main' : 'divider', bgcolor: 'action.hover' }}>
               <Alert severity="warning" variant="outlined">
-                Yalnız hakkı olan içeriği alın. YouTube'daki bir şarkıyı izinsiz yayınlamak telif ihlalidir; seçtiğiniz hak durumu kayda yazılır.
+                Yalnız hakkı olan içeriği alın. YouTube ya da SoundCloud'daki bir şarkıyı izinsiz yayınlamak telif ihlalidir; seçtiğiniz hak durumu kayda yazılır.
               </Alert>
-              <TextField label="YouTube bağlantısı" placeholder="https://www.youtube.com/watch?v=…" value={link}
-                onChange={(e) => setLink(e.target.value)} disabled={busy} />
+              <TextField label="YouTube ya da SoundCloud bağlantısı" placeholder="https://soundcloud.com/sanatci/sarki" value={link}
+                onChange={(e) => setLink(e.target.value)} disabled={busy}
+                helperText="SoundCloud'da yalnız indirmesi açık parçalar alınır" />
+              {infoUrl && info.isFetching ? <Typography variant="body2" color="text.secondary">Parçaya bakılıyor…</Typography> : null}
+              {infoUrl && info.isError && !info.isFetching ? <Alert severity="error">{musicError(info.error, 'Parçanın bilgisi alınamadı')}</Alert> : null}
+              {track ? (
+                <Box>
+                  <Typography variant="body2" fontWeight={600}>{track.title}</Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    {[track.uploader && `Yükleyen: ${track.uploader}`, track.durationMs && duration(track.durationMs)].filter(Boolean).join(' · ')}
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    Lisans: {track.license ? LICENSES[track.license] ?? track.license : 'Belirtilmemiş'}
+                  </Typography>
+                  {track.blocked ? <Alert severity="error" sx={{ mt: 1 }}>{track.blocked}</Alert> : (
+                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+                      Lisansı yükleyen kişi seçer; asıl hak sahibi olmayabilir. İzni siz doğrulayın.
+                    </Typography>
+                  )}
+                </Box>
+              ) : null}
               <TextField select label="Hak durumu" value={linkRights} disabled={busy}
                 onChange={(e) => setLinkRights(e.target.value as LinkRights)}
                 helperText="Seçmeden ses alınmaz">

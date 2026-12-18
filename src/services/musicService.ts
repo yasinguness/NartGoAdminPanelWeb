@@ -85,6 +85,11 @@ export interface RecordingInput {
 }
 
 export type MediaKind = 'audio_original' | 'cover' | 'evidence';
+export interface LinkInfo {
+  source: 'youtube' | 'soundcloud'; url: string; title: string | null; uploader: string | null;
+  durationMs: number | null; license: string | null; blocked: string | null;
+}
+
 export interface MediaAsset {
   id: string; kind: string; status: MediaStatus; originalFilename?: string; contentType?: string; durationMs?: number;
   sizeBytes?: number; loudnessLufs?: number; processingError?: string; createdAt: string;
@@ -374,7 +379,11 @@ export const musicService = {
     await putWithProgress(ticket.uploadUrl, file, contentType, onProgress);
     return unwrap(await api.post(`${A}/media/${ticket.assetId}/complete`));
   },
-  /** YouTube bağlantısından ses: hak durumu zorunlu; indirme arka planda, durum media(id) ile izlenir. */
+  /** İndirmeden önce bağlantının bilgisi; SoundCloud'da parça adı, lisans ve alınamıyorsa nedeni gelir. */
+  async linkInfo(url: string): Promise<LinkInfo> {
+    return unwrap(await api.get(`${A}/media/link-info`, { params: { url } }));
+  },
+  /** YouTube ya da SoundCloud bağlantısından ses: hak durumu zorunlu; indirme arka planda, durum media(id) ile izlenir. */
   async fromLink(input: {
     url: string; rightsStatus: 'granted' | 'own_production' | 'public_domain'; rightsHolder?: string | null; publicDomainReason?: string | null;
   }): Promise<MediaAsset> {
