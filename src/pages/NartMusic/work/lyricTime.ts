@@ -1,5 +1,5 @@
 import type { Timing } from '../../../services/musicService.ts';
-import { emptyMarks, marksFrom, toSaveLines, validate } from '../timing/timingModel.ts';
+import { emptyMarks, marksFrom, toSaveLines, validate, type LineMark } from '../timing/timingModel.ts';
 
 export function lrcTime(ms: number) {
   const minutes = String(Math.floor(ms / 60000)).padStart(2, '0');
@@ -9,23 +9,76 @@ export function lrcTime(ms: number) {
 }
 
 export function parseTime(value: string) {
-  const m = /^\[?(\d+):([0-5]\d)(?:[.,](\d{1,3}))?\]?$/.exec(value.trim());
+  const m = /^\[?(\d+):([0-5]?\d)(?:[.,:](\d{1,3}))?\]?$/.exec(value.trim());
   return m ? Number(m[1]) * 60000 + Number(m[2]) * 1000 + Number((m[3] ?? '').padEnd(3, '0')) : NaN;
 }
 
-/** Tabloda düz LRC yapıştırma. Ayrıntılı kelime zamanları dosya aktarıcısında işlenir. */
-export function readStampedLyrics(input: string) {
-  const lines = input.trim().split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-  if (!lines.some(l => /^\[\d+:/.test(l))) return null;
-  const result: { ms: number; text: string }[] = [];
-  for (const line of lines) {
-    if (/^\[(ar|al|ti|au|by|re|ve|length):[^\]]*\]$/i.test(line)) continue;
-    const tags = line.match(/^(?:\[\d+:[0-5]\d(?:[.,]\d{1,3})?\])+/)?.[0];
-    if (!tags || /<\d+:/.test(line)) throw new Error('Bu LRC için “LRC / TTML / CSV Aktar” seçeneğini kullanın.');
-    const text = line.slice(tags.length).trim();
-    if (text) for (const tag of tags.match(/\[[^\]]+\]/g)!) result.push({ ms: parseTime(tag), text });
-  }
-  return result.sort((a, b) => a.ms - b.ms);
+export interface StampedLine {
+  ms: number;
+  text: string;
+  source: number;
+  end?: number;
+  words?: { s: number; e: number | null }[];
+}
+
+/** Aynı okuyucu yapıştırma, dosya ve stüdyo için kullanılır. Boş zaman etiketi önceki dizenin bitişidir. */
+export function readStampedLyrics(input: string): StampedLine[] | null {
+  const lines = input.split(/\r?\n/);
+  if (!lines.some(l => /^\s*\[\d+:/.test(l))) return null;
+  const result: StampedLine[] = [];
+  const offset = Number(input.match(/^\s*\[offset:\s*([+-]?\d+)\s*\]\s*$/im)?.[1] ?? 0);
+  lines.forEach((raw, source) => {
+    const line = raw.trim();
+    if (!line || /^\[[a-z#][\w#-]*:.*\]$/i.test(line) || /^```(?:lrc)?$/i.test(line)) return;
+    const fail = (reason: string) => new Error(`${source + 1}. satır: ${reason}`);
+    const tags = line.match(/^(?:\[\d+:[0-5]?\d(?:[.,:]\d{1,3})?\]\s*)+/)?.[0];
+    if (!tags) throw fail('Satırın başına [00:12.40] biçiminde zaman yazın.');
+    const starts = [...tags.matchAll(/\[([^\]]+)\]/g)].map(t => parseTime(t[1]));
+    const body = line.slice(tags.length).trim();
+    const points = [...body.matchAll(/<(\d+:[0-5]?\d(?:[.,:]\d{1,3})?)>/g)];
+    if (/<\d+:/.test(body.replace(/<\d+:[0-5]?\d(?:[.,:]\d{1,3})?>/g, ''))) throw fail('Kelime zamanı <00:12.40> biçiminde olmalı.');
+    const lead = body.slice(0, points[0]?.index ?? body.length).trim();
+    const pieces = points.map((point, i) => ({
+      time: parseTime(point[1]),
+      word: body.slice(point.index! + point[0].length, points[i + 1]?.index).trim(),
+    }));
+    const text = [lead, ...pieces.map(p => p.word)].filter(Boolean).join(' ');
+    const marked = pieces.filter(p => p.word);
+    for (const start of starts) {
+      const ms = start + offset;
+      if (ms < 0) throw fail('Zaman kaydın başlangıcından önce.');
+      const entry: StampedLine = { ms, text, source };
+      const delta = ms - starts[0];
+      if (marked.length && !lead && marked.every(p => !/\s/.test(p.word))) {
+        entry.words = pieces.flatMap((p, i) => {
+          if (!p.word) return [];
+          const s = p.time + delta;
+          const e = pieces[i + 1] ? pieces[i + 1].time + delta : null;
+          if (s < ms || (e != null && e <= s)) throw fail('Kelime zamanlarını ve sırasını kontrol edin.');
+          return [{ s, e }];
+        });
+      }
+      const last = pieces[pieces.length - 1];
+      if (last && !last.word && text) entry.end = last.time + delta;
+      result.push(entry);
+    }
+  });
+  result.sort((a, b) => a.ms - b.ms);
+  return result.filter((row, i) => {
+    if (!row.text) return false;
+    const next = result[i + 1];
+    if (next && !next.text && next.ms > row.ms && row.end == null) row.end = next.ms;
+    return true;
+  });
+}
+
+/** Kelimeleri yalnız metin ve kelime sayısı uyuştuğunda zamanla. */
+export function stampedMark(mark: LineMark, line: StampedLine, text: string): LineMark {
+  const same = line.text.trim() === text.trim() && line.words?.length === mark.words.length;
+  return {
+    ...mark, start: line.ms, end: line.end ?? null,
+    words: mark.words.map((_, i) => same ? { ...line.words![i] } : { s: null, e: null }),
+  };
 }
 
 /** Bir yazıda karşılığı olmayan satırın yerini tutar; kaydedilirken o yazı boş kalır. */
@@ -78,7 +131,7 @@ export function needsTimingSync(timing: Timing, rows: TimeRow[], edits: Record<s
   return false;
 }
 
-export function buildTimes(timing: Timing, rows: TimeRow[], edits: Record<string, string>) {
+export function buildTimes(timing: Timing, rows: TimeRow[], edits: Record<string, string>, imported: Record<string, StampedLine> = {}) {
   const original = marksFrom(timing.lines.map(l => ({ ...l, wordCount: l.words.length })));
   const byId = new Map(timing.lines.map((l, i) => [l.lineId, { line: l, mark: original[i] }]));
   const marks = rows.map(r => {
@@ -90,6 +143,8 @@ export function buildTimes(timing: Timing, rows: TimeRow[], edits: Record<string
     const start = input === undefined ? source.start : input.trim() ? parseTime(input) : null;
     if (start !== null && !Number.isFinite(start)) throw new Error('Zamanı [00:15.00] biçiminde girin.');
     if (start == null) return blank;
+    const lrc = imported[r.key];
+    if (lrc && start === lrc.ms) return stampedMark(blank, lrc, text);
     const delta = start - (source.start ?? start);
     const words = old?.line.text.trim() === text ? source.words : blank.words;
     return { lineId: r.key, start, end: source.end == null ? null : source.end + delta,

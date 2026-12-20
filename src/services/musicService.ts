@@ -470,8 +470,8 @@ export const musicService = {
   },
   async saveStudio(id: string, expectedUpdate: string, lines: LineInput[] | null, timing?: {
     recordingId: string; lockVersion: number; rows: { row: number; startMs: number; endMs: number; words: WordTime[] }[];
-  }): Promise<LyricVersion> {
-    return unwrap(await api.put(`${A}/lyric-versions/${id}/studio`, { expectedUpdate, lines, timing }));
+  }, baseScript?: Script): Promise<LyricVersion> {
+    return unwrap(await api.put(`${A}/lyric-versions/${id}/studio`, { expectedUpdate, lines, timing, baseScript }));
   },
   async saveLyricLines(id: string, lines: LineInput[]): Promise<LyricVersion> {
     return unwrap(await api.put(`${A}/lyric-versions/${id}/lines`, { lines }));

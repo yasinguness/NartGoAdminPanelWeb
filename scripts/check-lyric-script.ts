@@ -5,7 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { auditLyrics, type AuditRow } from '../src/pages/NartMusic/work/lyricAudit.ts';
+import { auditLyrics, moveCyrillic, type AuditRow } from '../src/pages/NartMusic/work/lyricAudit.ts';
 import { convertLine, fixPalochka, isWestern, type ScriptTarget } from '../src/pages/NartMusic/work/lyricScript.ts';
 
 const bundle = process.argv[2];
@@ -41,6 +41,12 @@ if (bundle) {
 const line = (p: Partial<AuditRow>): AuditRow => ({ latn: '', orig: '', pron: '', tr: '', en: '', ...p });
 const kinds = (rows: AuditRow[], compareScripts = true) => auditLyrics(rows, { compareScripts }).map((f) => `${f.row}:${f.kind}`);
 
+const misplaced = Array.from({ length: 32 }, (_, i) => ({ ...line({ latn: 'Нарт ' + i, tr: 'Çeviri' }), id: i }));
+assert.equal(kinds(misplaced).filter(k => k.endsWith(':alphabet')).length, 32);
+assert.deepEqual(misplaced.map(moveCyrillic), misplaced.map(r => ({ ...r, latn: '', orig: r.latn })));
+for (const unchanged of [line({ latn: 'Нарт', orig: 'Си' }), line({ latn: 'Си Nana' })]) {
+  assert.equal(moveCyrillic(unchanged), unchanged);
+}
 assert.equal(convertLine('Надирэ дахэ', 'latn'), 'Nâdira dâxa');
 assert.equal(convertLine('Си гум илъ, уей!', 'pron'), 'Si gum yilh, wey!');
 assert.equal(convertLine('КъесхьэжьэнутИ', 'latn')[0], 'Q');

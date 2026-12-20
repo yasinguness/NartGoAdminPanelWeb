@@ -24,7 +24,7 @@ import { useDictionaries } from './musicUi';
 import { ImagePickerDialog, useImageUpload } from './ImageSlot';
 import LyricsPasteFields from './work/LyricsPasteFields';
 import { saveLineTimes } from './work/lyricLink';
-import { checkPaste, EMPTY_PASTE, hasPaste, pasteBaseScript, pasteTimes, pasteToLines, type PasteTexts } from './work/lyricPaste';
+import { checkPaste, EMPTY_PASTE, hasPaste, pasteBaseScript, pasteTiming, pasteToLines, type PasteTexts } from './work/lyricPaste';
 
 /** SoundCloud'da yükleyenin seçtiği lisans. */
 const LICENSES: Record<string, string> = {
@@ -235,7 +235,7 @@ export default function AddSongDialog({ onClose, onCreated }: {
         else await musicService.setWorkCredits(done.workId, credits);
       }
       // LRC ile gelen zamanlar: yazılamazsa şarkı yine tamamdır, zamanlama sonradan yapılabilir.
-      const times = withLyrics ? pasteTimes(lyrics) : null;
+      const times = withLyrics ? pasteTiming(lyrics) : null;
       if (times && done.recordingId && done.versionId) {
         try {
           await saveLineTimes(done.recordingId, done.versionId, times);

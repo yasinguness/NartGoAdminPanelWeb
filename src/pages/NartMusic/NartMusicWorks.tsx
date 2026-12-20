@@ -1,3 +1,4 @@
+import { QuickPublish } from './work/PublishTab';
 import { useMemo, useState } from 'react';
 import { Link as RouterLink, useHref, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -29,7 +30,7 @@ type ReadinessFilter = '' | 'ready' | 'missing_audio' | 'missing_rights' | 'lyri
 export default function NartMusicWorks() {
   const navigate = useNavigate();
   const worksHref = useHref('/music/works');
-  const { canEdit } = useMusicCaps();
+  const { canEdit, canRights } = useMusicCaps();
   const { data: dict } = useDictionaries();
   const [params, setParams] = useSearchParams();
   const [q, setQ] = useState('');
@@ -270,7 +271,8 @@ export default function NartMusicWorks() {
                 <Button size="small" sx={{ minWidth: 0, px: 1 }} component={RouterLink} to={workHref(w.id, 'sozler')}>Söz</Button>
                 <Button size="small" sx={{ minWidth: 0, px: 1 }} component={RouterLink} to={workHref(w.id, 'kayitlar')}>Kayıt</Button>
                 <Button size="small" sx={{ minWidth: 0, px: 1 }} component={RouterLink} to={workHref(w.id, 'kaynak')}>İzin</Button>
-                <Button size="small" sx={{ minWidth: 0, px: 1 }} component={RouterLink} to={workHref(w.id, 'yayin')}>Yayın</Button>
+                {canRights && w.status !== 'archived' ? <QuickPublish workId={w.id} /> :
+                  <Button size="small" sx={{ minWidth: 0, px: 1 }} component={RouterLink} to={workHref(w.id, 'yayin')}>Yayın</Button>}
                 <Tooltip title="Yeni Sekmede Aç">
                   <IconButton size="small" component={RouterLink} to={workHref(w.id)} target="_blank" rel="noopener" aria-label={`${w.title}: yeni sekmede aç`}>
                     <OpenInNewIcon fontSize="small" />

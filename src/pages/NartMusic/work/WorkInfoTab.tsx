@@ -1,3 +1,4 @@
+import { QuickPublish } from './PublishTab';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -225,9 +226,9 @@ export default function WorkInfoTab({ work }: { work: Work }) {
       <CreditsEditor subject="work" subjectId={work.id} credits={work.credits} />
 
       {canEdit ? (
-        <SaveBar dirty={dirty} saving={saving} failed={failed} titleMissing={!hasTitle(f)} changed={!same(f, opened)}
+        <SaveBar work={work} dirty={dirty} saving={saving} failed={failed} titleMissing={!hasTitle(f)} changed={!same(f, opened)}
           onSave={() => void commit()} onUndo={() => choose(opened)} />
-      ) : null}
+      ) : <QuickPublish work={work} />}
     </Stack>
   );
 }
@@ -251,8 +252,8 @@ function CardHeading({ icon, title, subtitle }: { icon: React.ReactNode; title: 
 }
 
 /** Altta sabit durum satırı: kaydedildi mi, kaydediliyor mu, neden kaydedilmedi. */
-function SaveBar({ dirty, saving, failed, titleMissing, changed, onSave, onUndo }: {
-  dirty: boolean; saving: boolean; failed: string | null; titleMissing: boolean; changed: boolean; onSave: () => void; onUndo: () => void;
+function SaveBar({ work, dirty, saving, failed, titleMissing, changed, onSave, onUndo }: {
+  work: Work; dirty: boolean; saving: boolean; failed: string | null; titleMissing: boolean; changed: boolean; onSave: () => void; onUndo: () => void;
 }) {
   const attention = dirty && !saving;
   const text = saving ? 'Kaydediliyor'
@@ -271,6 +272,7 @@ function SaveBar({ dirty, saving, failed, titleMissing, changed, onSave, onUndo 
           : attention ? <WarningAmberIcon fontSize="small" color="warning" /> : <CheckCircleIcon fontSize="small" color="success" />}
         <Typography variant="body2" fontWeight={600} sx={{ flex: 1, minWidth: 0 }}>{text}</Typography>
         {changed && !saving ? <Button onClick={onUndo}>Açtığım Hâline Döndür</Button> : null}
+        <QuickPublish work={work} disabled={dirty || saving || !!failed} />
         {attention ? <Button variant="contained" size="large" disabled={titleMissing} onClick={onSave}>Kaydet</Button> : null}
       </Stack>
     </Paper>

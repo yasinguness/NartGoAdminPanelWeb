@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
+import { Link as RouterLink, useLocation } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import {
@@ -30,6 +30,37 @@ export default function PublishTab({ work }: { work: Work }) {
   );
 }
 
+/** Düzenleyiciden ayrılmadan aynı yayın kontrollerini aç. Yalnız kaydedilmiş veri yayınlanır. */
+export function QuickPublish({ work, workId, recording, disabled }: {
+  work?: Work; workId?: string; recording?: Recording; disabled?: boolean;
+}) {
+  const { canRights } = useMusicCaps();
+  const location = useLocation();
+  const [openedAt, setOpenedAt] = useState<string | null>(null);
+  const open = openedAt === location.key && !disabled;
+  const detail = useQuery({
+    queryKey: ['music', 'work', workId], queryFn: () => musicService.work(workId!), enabled: !!workId && open && canRights,
+  });
+  const selected = work ?? detail.data;
+  if (!canRights || work?.status === 'archived' || (!work && !workId && !recording)) return null;
+  const close = () => setOpenedAt(null);
+  return (
+    <>
+      <Button size="small" variant="contained" disabled={disabled} onClick={() => setOpenedAt(location.key)}>
+        {recording?.status === 'published' ? 'Yeniden Yayınla' : 'Yayına Al'}
+      </Button>
+      {open && <Dialog open onClose={close} fullWidth maxWidth="md">
+        <DialogTitle>Yayın kontrolü{selected ? ' · ' + selected.title : ''}</DialogTitle>
+        <DialogContent dividers>
+          {recording ? <RecordingPublish r={recording} /> : selected ? <PublishTab work={selected} />
+            : detail.isError ? <Alert severity="error">{musicError(detail.error)}</Alert> : 'Şarkı yükleniyor…'}
+        </DialogContent>
+        <DialogActions><Button onClick={close}>{workId ? 'Listeye Dön' : 'Düzenlemeye Dön'}</Button></DialogActions>
+      </Dialog>}
+    </>
+  );
+}
+
 /** Eksik şartın düzeltileceği yer: sekme ya da zamanlama editörü. */
 function fixTarget(code: string, recordingId?: string): { label: string; to: string } | null {
   if ((code === 'timing_not_previewed' || code === 'timing_missing') && recordingId) {
@@ -44,7 +75,7 @@ function fixTarget(code: string, recordingId?: string): { label: string; to: str
   return null;
 }
 
-function GateItems({ items, recordingId, blocking }: { items: GateCheck['missing']; recordingId?: string; blocking: boolean }) {
+function GateItems({ items, recordingId, blocking, workId }: { workId?: string; items: GateCheck['missing']; recordingId?: string; blocking: boolean }) {
   return (
     <List dense disablePadding>
       {items.map((m) => {
@@ -52,7 +83,7 @@ function GateItems({ items, recordingId, blocking }: { items: GateCheck['missing
         return (
           <ListItem key={m.code + m.message} disableGutters
             secondaryAction={fix ? (
-              <Button size="small" variant={blocking ? 'outlined' : 'text'} endIcon={<ArrowForwardIcon />} component={RouterLink} to={fix.to}>
+              <Button size="small" variant={blocking ? 'outlined' : 'text'} endIcon={<ArrowForwardIcon />} component={RouterLink} to={workId && fix.to.startsWith('?') ? '/music/works/' + workId + fix.to : fix.to}>
                 {fix.label}
               </Button>
             ) : undefined}>
@@ -68,7 +99,7 @@ function GateItems({ items, recordingId, blocking }: { items: GateCheck['missing
   );
 }
 
-function GateList({ check, recordingId }: { check?: GateCheck; recordingId?: string }) {
+function GateList({ check, recordingId, workId }: { workId?: string; check?: GateCheck; recordingId?: string }) {
   if (!check) return null;
   const warnings = check.warnings ?? [];
   return (
@@ -78,13 +109,13 @@ function GateList({ check, recordingId }: { check?: GateCheck; recordingId?: str
       ) : (
         <>
           <Typography variant="body2" fontWeight={600} sx={{ mb: 0.5 }}>Yayını durduran ({check.missing.length})</Typography>
-          <GateItems items={check.missing} recordingId={recordingId} blocking />
+          <GateItems items={check.missing} workId={workId} recordingId={recordingId} blocking />
         </>
       )}
       {warnings.length ? (
         <Box sx={{ mt: 1.5 }}>
           <Typography variant="caption" color="text.secondary" fontWeight={600}>İsteğe bağlı, yayını durdurmaz</Typography>
-          <GateItems items={warnings} recordingId={recordingId} blocking={false} />
+          <GateItems items={warnings} workId={workId} recordingId={recordingId} blocking={false} />
         </Box>
       ) : null}
     </Box>
@@ -159,7 +190,7 @@ function RecordingPublish({ r }: { r: Recording }) {
   const { enqueueSnackbar } = useSnackbar();
   const { canRights } = useMusicCaps();
   const [asking, setAsking] = useState(false);
-  const { data: check } = useQuery({ queryKey: ['music', 'gate', r.id, r.updatedAt], queryFn: () => musicService.publishCheck(r.id) });
+  const { data: check, isFetching, isError, refetch } = useQuery({ staleTime: 0, queryKey: ['music', 'gate', r.id, r.updatedAt], queryFn: () => musicService.publishCheck(r.id) });
   const { data: pub } = useQuery({ queryKey: ['music', 'publication', r.id, r.updatedAt], queryFn: () => musicService.publication(r.id) });
   const done = (msg: string) => () => { qc.invalidateQueries({ queryKey: ['music'] }); enqueueSnackbar(msg, { variant: 'success' }); setAsking(false); };
   const fail = (e: unknown) => enqueueSnackbar(musicError(e), { variant: 'error' });
@@ -178,11 +209,11 @@ function RecordingPublish({ r }: { r: Recording }) {
           <Stack direction="row" spacing={1} alignItems="flex-start">
             {r.status === 'published' ? (
               <>
-                {check?.ok ? <Button variant="outlined" disabled={publish.isPending} onClick={() => publish.mutate()}>Yeniden Yayınla</Button> : null}
+                {check?.ok ? <Button variant="outlined" disabled={isFetching || isError || publish.isPending} onClick={() => publish.mutate()}>Yeniden Yayınla</Button> : null}
                 <Button color="error" variant="outlined" onClick={() => setAsking(true)}>Yayından Kaldır</Button>
               </>
             ) : (
-              <Button variant="contained" disabled={!check?.ok || publish.isPending} onClick={() => publish.mutate()}>Yayına Al</Button>
+              <Button variant="contained" disabled={isFetching || isError || !check?.ok || publish.isPending} onClick={() => publish.mutate()}>Yayına Al</Button>
             )}
           </Stack>
         ) : null}
@@ -192,7 +223,8 @@ function RecordingPublish({ r }: { r: Recording }) {
           Kayıtta yapılan değişiklikler yeniden yayınlanana kadar dinleyiciye görünmez.
         </Typography>
       ) : null}
-      <GateList check={check} recordingId={r.id} />
+      {isError && <Alert severity="error" action={<Button onClick={() => void refetch()}>Tekrar Dene</Button>}>Yayın şartları alınamadı.</Alert>}
+      <GateList check={check} workId={r.workId} recordingId={r.id} />
       <History pub={pub} canRollback={canRights} onRollback={(v) => rollback.mutate(v)} busy={rollback.isPending} />
       {!canRights ? <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>Yayın kararını hak sorumlusu verir.</Typography> : null}
       {asking ? <ReasonDialog title="Kaydı Yayından Kaldır" busy={unpublish.isPending} onClose={() => setAsking(false)} onConfirm={(x) => unpublish.mutate(x)} /> : null}
@@ -205,7 +237,7 @@ function LyricsOnlyPublish({ work }: { work: Work }) {
   const { enqueueSnackbar } = useSnackbar();
   const { canRights } = useMusicCaps();
   const [asking, setAsking] = useState(false);
-  const { data: check } = useQuery({ queryKey: ['music', 'lyrics-gate', work.id, work.updatedAt], queryFn: () => musicService.lyricsPublishCheck(work.id) });
+  const { data: check, isFetching, isError, refetch } = useQuery({ staleTime: 0, queryKey: ['music', 'lyrics-gate', work.id, work.updatedAt], queryFn: () => musicService.lyricsPublishCheck(work.id) });
   const { data: pub } = useQuery({ queryKey: ['music', 'lyrics-pub', work.id, work.updatedAt], queryFn: () => musicService.lyricsPublication(work.id) });
   const done = (msg: string) => () => { qc.invalidateQueries({ queryKey: ['music'] }); enqueueSnackbar(msg, { variant: 'success' }); setAsking(false); };
   const fail = (e: unknown) => enqueueSnackbar(musicError(e), { variant: 'error' });
@@ -224,14 +256,15 @@ function LyricsOnlyPublish({ work }: { work: Work }) {
         </Box>
         {canRights ? (
           <Stack direction="row" spacing={1} alignItems="flex-start">
-            <Button variant={live ? 'outlined' : 'contained'} disabled={!check?.ok || publish.isPending} onClick={() => publish.mutate()}>
+            <Button variant={live ? 'outlined' : 'contained'} disabled={isFetching || isError || !check?.ok || publish.isPending} onClick={() => publish.mutate()}>
               {live ? 'Yeniden Yayınla' : 'Sözü Yayına Al'}
             </Button>
             {live ? <Button color="error" variant="outlined" onClick={() => setAsking(true)}>Yayından Kaldır</Button> : null}
           </Stack>
         ) : null}
       </Stack>
-      <GateList check={check} />
+      {isError && <Alert severity="error" action={<Button onClick={() => void refetch()}>Tekrar Dene</Button>}>Yayın şartları alınamadı.</Alert>}
+      <GateList check={check} workId={work.id} />
       <History pub={pub} canRollback={false} onRollback={() => undefined} />
       {asking ? <ReasonDialog title="Sözü Yayından Kaldır" busy={unpublish.isPending} onClose={() => setAsking(false)} onConfirm={(x) => unpublish.mutate(x)} /> : null}
     </Paper>

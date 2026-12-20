@@ -174,12 +174,13 @@ check('lrcTime ve parseTime dönüşümü', () => {
 check('readStampedLyrics düz LRC başlıkları atlar, çoklu etiketi ayırır ve sıralar', () => {
   assert.equal(readStampedLyrics('Sadece düz satır\nİkinci satır'), null);
   const parsed = readStampedLyrics('[ti:Şarkı]\n[ar:Sanatçı]\n[00:20.00][00:05.50]Nakarat\n[00:12.00]İlk kıta');
-  assert.deepEqual(parsed, [
+  assert.deepEqual(parsed?.map(({ ms, text }) => ({ ms, text })), [
     { ms: 5500, text: 'Nakarat' },
     { ms: 12000, text: 'İlk kıta' },
     { ms: 20000, text: 'Nakarat' },
   ]);
-  assert.throws(() => readStampedLyrics('[00:10.00]<00:10.50>Kelime'), /LRC \/ TTML \/ CSV Aktar/);
+  assert.throws(() => readStampedLyrics('[00:10.00]Bir\n[00:88]İki'), /2\. satır/);
+  assert.throws(() => readStampedLyrics('[00:10.00]<00:09.50>Kelime'), /Kelime zamanlarını/);
 });
 
 check('splitLayeredLrc aynı zamanlı satırları Latin, Kiril ve Türkçe sütunlarına ayırır, hizayı korur', () => {
@@ -217,6 +218,16 @@ const sampleTiming: Timing = {
     },
   ],
 };
+
+check('kelime zamanlı LRC: etiketler metne girmez, zamanlar kayda geçer', () => {
+  const timed = readStampedLyrics('[offset:+100]\n[lang:tr]\n[00:01:00]<00:01,10>Bir <00:02.30>iki<00:03.20>\n[00:04]Üç dört\n[00:07]')!;
+  assert.deepEqual(timed.map(l => l.text), ['Bir iki', 'Üç dört']);
+  const rows = timed.map((l, i) => ({ key: String(i), orig: '', latn: l.text }));
+  assert.deepEqual(buildTimes(sampleTiming, rows, { 0: '[00:01.10]', 1: '[00:04.10]' }, { 0: timed[0], 1: timed[1] }), [
+    { row: 0, startMs: 1100, endMs: 3300, words: [{ i: 0, s: 1200, e: 2400 }, { i: 1, s: 2400, e: 3300 }] },
+    { row: 1, startMs: 4100, endMs: 7100, words: [] },
+  ]);
+});
 
 check('buildTimes kelime zamanlarını metin aynıysa kaydırır, değiştiyse sıfırlar', () => {
   const rows = [

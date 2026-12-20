@@ -26,6 +26,13 @@ const TO_CYRL: Record<string, string> = { a: 'а', c: 'с', e: 'е', o: 'о', p:
 const TO_LATN = Object.fromEntries(Object.entries(TO_CYRL).map(([l, c]) => [c, l]));
 
 const filled = (t: string) => !!t.trim() && t.trim() !== BLANK_LINE;
+/** Yalnız tamamı Kiril olan dizeleri taşı. Farklı bir Kiril metnini asla ezme. */
+export function moveCyrillic<T extends Pick<AuditRow, 'latn' | 'orig'>>(row: T): T {
+  const text = row.latn.trim();
+  if (!CYRL.test(text) || LATN.test(text) || (filled(row.orig) && row.orig.trim() !== text)) return row;
+  return { ...row, orig: text, latn: '' };
+}
+
 const wordsOf = (t: string) => t.trim().split(/[\s,.\-–—]+/).filter((w) => /\p{L}/u.test(w));
 
 /** Aynı kelimede iki alfabenin harfleri varsa görünüşü aynı olan harfleri kelimenin alfabesine çevirir. */

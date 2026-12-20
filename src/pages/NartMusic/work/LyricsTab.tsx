@@ -1,3 +1,4 @@
+import { QuickPublish } from './PublishTab';
 import { containsLyricJson, JSON_LYRIC_ERROR } from './lyricInput';
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
@@ -7,7 +8,7 @@ import {
   Alert, Box, Button, Checkbox, Chip, Collapse, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, LinearProgress, Menu, MenuItem,
   Paper, Stack, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography, alpha,
 } from '@mui/material';
-import { buildTimes, BLANK_LINE, lrcTime, needsTimingSync, parseTime, readStampedLyrics, splitLayeredLrc } from './lyricTime';
+import { buildTimes, BLANK_LINE, lrcTime, needsTimingSync, parseTime, readStampedLyrics, splitLayeredLrc, type StampedLine } from './lyricTime';
 import DragIcon from '@mui/icons-material/DragIndicator';
 import AddIcon from '@mui/icons-material/Add';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
@@ -30,10 +31,10 @@ import { fmtDateTime, recordingLabel, useMusicCaps } from '../musicUi';
 import { downloadTextFile, exportLyricsCsv } from '../timing/subtitleExport';
 import ImportDialog from './ImportDialog';
 import { linkedMessage, linkRecordingLyrics, linkToBareRecordings, saveLineTimes, withoutLyrics } from './lyricLink';
-import { canConvert, checkPaste, EMPTY_PASTE, hasPaste, layeredPaste, PASTE_FIELDS, pasteBaseScript, pasteLines, pasteTimes, pasteToLines, type PasteTexts } from './lyricPaste';
+import { canConvert, checkPaste, EMPTY_PASTE, hasPaste, layeredPaste, PASTE_FIELDS, pasteBaseScript, pasteLines, pasteTiming, pasteToLines, type PasteTexts } from './lyricPaste';
 import LyricsPasteFields from './LyricsPasteFields';
 import LyricAuditPanel from './LyricAuditPanel';
-import { auditLyrics, fixMixedWords, type AuditFinding } from './lyricAudit';
+import { auditLyrics, fixMixedWords, moveCyrillic, type AuditFinding } from './lyricAudit';
 import { convertLine, type ScriptTarget } from './lyricScript';
 
 /**
@@ -91,6 +92,7 @@ export default function LyricsTab({ work }: { work: Work }) {
   const { data: settings } = useQuery({ queryKey: ['music', 'settings'], queryFn: musicService.settings, staleTime: 60_000 });
 
   const refresh = (v?: LyricVersion) => {
+    if (v && !v.lines.length) setEditorDirty(false);
     if (v) qc.setQueryData(['music', 'lyric-version', v.id], v);
     qc.invalidateQueries({ queryKey: ['music', 'lyric-versions', work.id] });
     qc.invalidateQueries({ queryKey: ['music', 'work', work.id] });
@@ -236,6 +238,8 @@ export function VersionEditor({ work, version, onSaved, studio, initialLineId, o
   const { enqueueSnackbar } = useSnackbar();
   const { canEdit } = useMusicCaps();
   const [rows, setRows] = useState<Row[]>(() => toRows(version.lines));
+  const [editing, setEditing] = useState<{ row: Row; field: Field } | null>(null);
+  const [removing, setRemoving] = useState<string[]>([]);
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('table');
   const baseField = fieldOf(version.baseScript);
   const otherField: Field = baseField === 'latn' ? 'orig' : 'latn';
@@ -259,6 +263,7 @@ export function VersionEditor({ work, version, onSaved, studio, initialLineId, o
   const [audioId, setAudioId] = useState(recordingId ?? version.usedByRecordings[0] ?? '');
   const audio = useRef<HTMLAudioElement>(null);
   const [stream, setStream] = useState(false);
+  const [imported, setImported] = useState<Record<string, StampedLine>>({});
   const [stamps, setStamps] = useState<Record<string, string>>({});
   const [snapshot, setSnapshot] = useState<Timing | null>(null);
   const [selectedRows, setSelectedRows] = useState<string[]>([]);
@@ -305,18 +310,21 @@ export function VersionEditor({ work, version, onSaved, studio, initialLineId, o
         id: r.id, section: r.section, latn: r.latn.trim() || null, orig: r.orig.trim() || null,
         pron: r.pron.trim() || null, tr: r.tr.trim() || null, en: r.en.trim() || null,
       }));
-      const times = timing && needsTimingSync(timing, saveRows, stamps) ? {
-        recordingId: timing.recordingId, lockVersion: timing.lockVersion, rows: buildTimes(timing, saveRows, stamps),
+      const target = timing && nextBase ? { ...timing, baseScript: nextBase } : timing;
+      const times = target && needsTimingSync(target, saveRows, stamps) ? {
+        recordingId: target.recordingId, lockVersion: target.lockVersion, rows: buildTimes(target, saveRows, stamps, imported),
       } : undefined;
-      return musicService.saveStudio(version.id, version.updatedAt, lyricsDirty ? lines : null, times);
+      return musicService.saveStudio(version.id, version.updatedAt, lyricsDirty ? lines : null, times, nextBase);
     },
     onSuccess: async (v) => {
-      await qc.invalidateQueries({ queryKey: ['music', 'timing', audioId], refetchType: studio ? 'none' : 'active' });
+      await Promise.all(version.usedByRecordings.map(id =>
+        qc.invalidateQueries({ queryKey: ['music', 'timing', id], refetchType: studio ? 'none' : 'active' })));
+      void qc.invalidateQueries({ queryKey: ['music', 'gate'] });
       qc.invalidateQueries({ queryKey: ['music', 'recordings', work.id] });
-      setSnapshot(null); setStamps({}); onSaved(v);
+      setSnapshot(null); setStamps({}); setImported({}); onSaved(v);
       enqueueSnackbar('Değişiklikler kaydedildi', { variant: 'success' });
     },
-    onError: (e) => enqueueSnackbar(musicError(e), { variant: 'error' }),
+    onError: (e) => enqueueSnackbar(e instanceof Error && !('response' in e) ? e.message : musicError(e), { variant: 'error' }),
   });
   const approve = useMutation({
     mutationFn: ({ kind, lang, ok }: { kind: LayerKind; lang?: string; ok: boolean }) => musicService.approveLayerKind(version.id, kind, lang, ok),
@@ -443,6 +451,7 @@ export function VersionEditor({ work, version, onSaved, studio, initialLineId, o
     try {
       const next = [...rows];
       const times = { ...stamps };
+      const lrc = { ...imported };
       let hasTimes = false;
       let any = false;
       for (const field of PASTE_FIELDS) {
@@ -457,12 +466,15 @@ export function VersionEditor({ work, version, onSaved, studio, initialLineId, o
           const row = next[index] ?? emptyRow();
           next[index] = value === BLANK_LINE ? row : { ...row, [field]: value };
           // İkinci alfabenin metni mevcut kayıt zamanını değiştirmez.
-          if (timed && (field === baseField || !(row.key in times ? times[row.key] : stampValue(row)))) times[row.key] = lrcTime(timed[i].ms);
+          if (timed && (field === baseField || !(row.key in times ? times[row.key] : stampValue(row)))) {
+            times[row.key] = lrcTime(timed[i].ms);
+            lrc[row.key] = timed[i];
+          }
         });
       }
       if (!any) return false;
       setRows(next);
-      if (hasTimes && timing) { setStamps(times); setSnapshot(timing); }
+      if (hasTimes && timing) { setStamps(times); setImported(lrc); setSnapshot(timing); }
       return true;
     } catch (error) {
       enqueueSnackbar(error instanceof Error ? error.message : musicError(error), { variant: 'error' });
@@ -478,6 +490,9 @@ export function VersionEditor({ work, version, onSaved, studio, initialLineId, o
   const mismatches = rows.filter((r) => mismatchOf(r).length > 0).length;
   // Enter ile açılan son boş satır henüz bir dize değildir.
   const saveRows = rows.filter((r, i) => i !== rows.length - 1 || r.id || FIELDS.some((f) => r[f].trim()));
+  const nextBase: Script | undefined = lyricsDirty && saveRows.length > 0 &&
+    saveRows.every(r => !r[baseField].trim() && r[otherField].trim())
+    ? (baseField === 'latn' ? 'cyrl' : 'latn') : undefined;
   const jsonRow = saveRows.findIndex((r) => FIELDS.some((f) => containsLyricJson(r[f])));
   const incomplete = saveRows.some((r) => !r.latn.trim() && !r.orig.trim());
   const baseSlug = work.slug || work.title;
@@ -500,7 +515,7 @@ export function VersionEditor({ work, version, onSaved, studio, initialLineId, o
     ...r, orig: fixMixedWords(r.orig, 'cyrl'), latn: fixMixedWords(r.latn, 'latn'), pron: fixMixedWords(r.pron, 'latn'),
   })));
   const goTo = (f: AuditFinding) => {
-    const row = rows[f.row];
+    const row = rows.find(r => r.key === lateRows[f.row]?.key);
     if (!row) return;
     setShown((cur) => FIELDS.filter((x) => cur.includes(x) || x === f.field));
     setActiveKey(row.key);
@@ -509,6 +524,24 @@ export function VersionEditor({ work, version, onSaved, studio, initialLineId, o
       el?.scrollIntoView({ block: 'center' });
       el?.focus({ preventScroll: true });
     }, 0);
+  };
+
+  const movable = rows.filter(r => moveCyrillic(r) !== r).length;
+  const removeRows = () => {
+    const kept = rows.filter(r => !removing.includes(r.key));
+    setRows(kept);
+    setImported(prev => Object.fromEntries(Object.entries(prev).filter(([key]) => !removing.includes(key))));
+    setStamps(prev => Object.fromEntries(Object.entries(prev).filter(([key]) => !removing.includes(key))));
+    setSelectedRows([]);
+    if (!kept.some(r => r.key === activeKey)) setActiveKey(kept[0]?.key);
+    setEditing(null);
+    setRemoving([]);
+  };
+  const editingIndex = rows.findIndex(r => r.key === editing?.row.key);
+  const editingJson = editing && FIELDS.some(f => containsLyricJson(editing.row[f]));
+  const editFinding = (f: AuditFinding) => {
+    const row = rows.find(r => r.key === lateRows[f.row]?.key);
+    if (row) setEditing({ row, field: f.field });
   };
 
   const rowTools = (r: Row, i: number) => (
@@ -579,6 +612,9 @@ export function VersionEditor({ work, version, onSaved, studio, initialLineId, o
               onChange={(_, v: Field[]) => setShown(v.length ? v : [baseField])}>
               {FIELDS.map(f => <ToggleButton key={f} value={f}>{LAYER_LABEL[f]}</ToggleButton>)}
             </ToggleButtonGroup>
+            {!studio && (audioId ? recordings.find(r => r.id === audioId) : version.workDefault) && (
+              <QuickPublish work={work} recording={recordings.find(r => r.id === audioId)} disabled={dirty || save.isPending} />
+            )}
             {studio && <Button size="small" variant="outlined" disabled={dirty} onClick={() => setStudioImport(true)}>LRC / TTML / CSV Aktar</Button>}
             {!studio && <>
               <Box sx={{ flex: 1 }} />
@@ -592,8 +628,18 @@ export function VersionEditor({ work, version, onSaved, studio, initialLineId, o
               </Button>
             </>}
           </Stack>
+          {canEdit && rows.length > 0 && <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+            <Button size="small" startIcon={<AddIcon />} onClick={() => add(rows.length)}>Satır Ekle</Button>
+            {movable > 0 && <Button size="small" variant="outlined" onClick={() => {
+              setRows(rs => rs.map(moveCyrillic));
+              setShown(cur => FIELDS.filter(f => cur.includes(f) || f === 'orig' || f === 'latn'));
+            }}>Latin alanındaki {movable} Kiril satırını taşı</Button>}
+            <Box sx={{ flex: 1 }} />
+            <Button size="small" color="error" onClick={() => setRemoving(rows.map(r => r.key))}>Tüm Sözleri Sil</Button>
+          </Stack>}
           {selectedRows.length > 0 && canEdit && <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap" useFlexGap>
             <Typography variant="caption">{selectedRows.length} satır seçili</Typography>
+            <Button size="small" color="error" onClick={() => setRemoving(selectedRows)}>Seçilenleri Sil</Button>
             {['chorus', 'intro', 'verse', 'bridge', 'spoken'].map(section => <Button size="small" key={section}
               onClick={() => { setRows(rs => rs.map(r => selectedRows.includes(r.key) ? { ...r, section } : r)); setSelectedRows([]); }}>
               {section === 'chorus' ? 'Nakarat yap' : SECTION_LABEL[section]}
@@ -675,12 +721,38 @@ export function VersionEditor({ work, version, onSaved, studio, initialLineId, o
       )}
 
       <Menu open={!!rowMenu} anchorEl={rowMenu?.anchor} onClose={() => setRowMenu(null)}>
+        <MenuItem onClick={() => { setEditing({ row: rows[menuIndex], field: baseField }); setRowMenu(null); }}>Satırı düzenle</MenuItem>
         <MenuItem onClick={() => { add(menuIndex + 1); setRowMenu(null); }}>Altına satır ekle</MenuItem>
         <MenuItem disabled={menuIndex <= 0} onClick={() => { move(menuIndex, -1); setRowMenu(null); }}>Yukarı taşı</MenuItem>
         <MenuItem disabled={menuIndex === rows.length - 1} onClick={() => { move(menuIndex, 1); setRowMenu(null); }}>Aşağı taşı</MenuItem>
-        <MenuItem onClick={() => { setRows(rs => rs.filter(r => r.key !== rowMenu?.key));
-          setSelectedRows(keys => keys.filter(k => k !== rowMenu?.key)); setRowMenu(null); }}>Satırı sil</MenuItem>
+        <MenuItem onClick={() => { if (rowMenu) setRemoving([rowMenu.key]); setRowMenu(null); }}>Satırı sil</MenuItem>
       </Menu>
+      {editing && canEdit && <Dialog open onClose={() => setEditing(null)} fullWidth maxWidth="sm">
+        <DialogTitle>{editingIndex + 1}. satırı düzenle</DialogTitle>
+        <DialogContent dividers>
+          <Stack spacing={2}>
+            {FIELDS.map(f => <TextField key={f} label={LAYER_LABEL[f]} autoFocus={editing.field === f} multiline
+              value={editing.row[f]} onChange={e => setEditing({ ...editing, row: { ...editing.row, [f]: e.target.value } })} />)}
+            {moveCyrillic(editing.row) !== editing.row && <Button onClick={() =>
+              setEditing({ ...editing, row: moveCyrillic(editing.row) })}>Kiril alanına taşı</Button>}
+            {editingJson && <Alert severity="error">{JSON_LYRIC_ERROR}</Alert>}
+            {!editing.row.orig.trim() && !editing.row.latn.trim() && <Alert severity="warning">Latin veya Kiril söz girin ya da satırı silin.</Alert>}
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button color="error" onClick={() => setRemoving([editing.row.key])}>Satırı Sil</Button>
+          <Box sx={{ flex: 1 }} />
+          <Button onClick={() => setEditing(null)}>Vazgeç</Button>
+          <Button variant="contained" disabled={!!editingJson || (!editing.row.orig.trim() && !editing.row.latn.trim())}
+            onClick={() => { set(editingIndex, editing.row); setEditing(null); }}>Uygula</Button>
+        </DialogActions>
+      </Dialog>}
+      <ConfirmDialog open={removing.length > 0} onClose={() => setRemoving([])} onConfirm={removeRows}
+        title={removing.length === rows.length ? 'Bu sürümün tüm sözleri silinsin mi?' : 'Seçilen satırlar silinsin mi?'}
+        message={`“${version.label}” sürümünden ${removing.length} satır tüm yazı ve çevirileriyle kaldırılacak. ` +
+          (version.usedByRecordings.length ? `Bu satırların ${version.usedByRecordings.length} bağlı kayıttaki zamanları da silinecek. ` : '') +
+          'Ses dosyaları ve diğer sürümler korunur. Değişiklik “Sözleri Kaydet” ile işlenir. Kaydetmeden önce geri alabilirsiniz.'}
+        confirmText="Sil" severity="error" />
       {mismatches ? (
         <Alert severity="info">
           {mismatches} satırda {LAYER_LABEL[otherField]} ya da okunuşun kelime sayısı ana yazıyla ({SCRIPT_LABEL[version.baseScript]}) aynı değil.
@@ -688,13 +760,13 @@ export function VersionEditor({ work, version, onSaved, studio, initialLineId, o
         </Alert>
       ) : null}
 
-      <LyricAuditPanel findings={findings} disabled={!canEdit} onFixAlphabet={canEdit ? fixAlphabet : undefined} onGo={goTo} />
+      <LyricAuditPanel findings={findings} disabled={!canEdit} onFixAlphabet={canEdit ? fixAlphabet : undefined} onGo={goTo} onEdit={canEdit ? editFinding : undefined} />
 
       {/* Satırlar */}
       {rows.length === 0 ? (
         <Paper variant="outlined" sx={{ p: 4, textAlign: 'center' }}>
           <Typography color="text.secondary" sx={{ mb: 2 }}>
-            Henüz satır yok. Dizeleri toplu yapıştırın (Latin ya da Kiril), tek tek satır ekleyin ya da LRC/TTML/CSV dosyasından aktarın.
+            {version.lines.length ? 'Tüm satırlar kaldırıldı. Silmeyi tamamlamak için “Sözleri Kaydet”e, iptal etmek için “Geri Al”a basın.' : 'Henüz satır yok.'}
           </Typography>
           {canEdit ? (
             <Stack direction="row" spacing={1} justifyContent="center">
@@ -842,6 +914,7 @@ export function VersionEditor({ work, version, onSaved, studio, initialLineId, o
         </Paper>
       )}
 
+      {nextBase && <Alert severity="info">Ana yazı boş kaldı. Kaydedince zamanlama için {SCRIPT_LABEL[nextBase]} kullanılacak.</Alert>}
       {jsonRow >= 0 && <Alert severity="error">{jsonRow + 1}. satırda JSON var. {JSON_LYRIC_ERROR}</Alert>}
       {canEdit ? (
         <Paper
@@ -866,7 +939,7 @@ export function VersionEditor({ work, version, onSaved, studio, initialLineId, o
             {fillable('pron') ? <Button size="small" onClick={() => fillEmpty('pron')}>Kirilden Okunuş Doldur</Button> : null}
             <Box sx={{ flex: 1 }} />
             {dirty ? <Chip size="small" color="warning" variant="outlined" label="Kaydedilmemiş değişiklik var" /> : null}
-            {dirty ? <Button size="small" onClick={() => { setRows(toRows(version.lines)); setSnapshot(null); setStamps({}); setSelectedRows([]); }}>Geri Al</Button> : null}
+            {dirty ? <Button size="small" onClick={() => { setRows(toRows(version.lines)); setSnapshot(null); setStamps({}); setImported({}); setSelectedRows([]); }}>Geri Al</Button> : null}
             <Button variant="contained" disabled={!dirty || jsonRow >= 0 || incomplete || save.isPending} onClick={() => save.mutate()}>Sözleri Kaydet</Button>
           </Stack>
         </Paper>
@@ -950,7 +1023,7 @@ function FirstLyrics({ work, version, importing, layeredText, onDirty, onImport,
       let linked: Recording[] | null = null;
       try { linked = await linkToBareRecordings(work.id, target.id); } catch { /* aşağıda bildirilir */ }
       const fresh = await musicService.lyricVersion(target.id);
-      const times = pasteTimes(texts);
+      const times = pasteTiming(texts, fresh.baseScript);
       let timeError: string | null = null;
       if (times && fresh.usedByRecordings.length) {
         try {

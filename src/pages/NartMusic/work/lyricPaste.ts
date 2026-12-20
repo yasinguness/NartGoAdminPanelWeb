@@ -2,7 +2,7 @@ import { conflictingTimes, containsLyricJson, JSON_LYRIC_ERROR } from './lyricIn
 import { LAYER_LABEL, type LineInput, type Script } from '../../../services/musicService';
 import { auditLyrics, fixMixedWords, type AuditFinding } from './lyricAudit';
 import { convertLine, isWestern, type ScriptTarget } from './lyricScript';
-import { BLANK_LINE, lrcTime, readStampedLyrics, splitLayeredLrc } from './lyricTime';
+import { BLANK_LINE, lrcTime, readStampedLyrics, splitLayeredLrc, type StampedLine } from './lyricTime';
 
 /** Toplu söz yapıştırma: yazılar ve çeviriler ayrı sekmelerde, her satır bir dize. */
 export const PASTE_FIELDS = ['latn', 'orig', 'tr', 'pron', 'en'] as const;
@@ -72,15 +72,18 @@ export function checkPaste(t: PasteTexts, existing = 0): { error?: string; warni
 const text = (line?: string) => (!line || line === BLANK_LINE ? null : line);
 
 /** LRC yapıştırıldıysa satır başına başlangıç zamanı (ms); zaman yoksa null. */
-export function pasteTimes(t: PasteTexts): number[] | null {
-  for (const f of PASTE_FIELDS) {
+export function pasteTiming(t: PasteTexts, base?: Script): StampedLine[] | null {
+  const first = base === 'cyrl' ? 'orig' : 'latn';
+  for (const f of [first, ...PASTE_FIELDS.filter(key => key !== first)] as PasteField[]) {
     try {
       const timed = readStampedLyrics(t[f]);
-      if (timed?.length) return timed.map((l) => l.ms);
+      if (timed?.length) return timed;
     } catch { return null; }
   }
   return null;
 }
+
+export const pasteTimes = (t: PasteTexts) => pasteTiming(t)?.map(l => l.ms) ?? null;
 
 /** Latin ile Türkçe çeviri metinlerini yer değiştirir; zaman etiketleri ana sütunda kalır. */
 export function swapLatinTurkish(t: PasteTexts): PasteTexts {

@@ -9,7 +9,7 @@ import { splitLayeredLrc } from './lyricTime';
 import UploadIcon from '@mui/icons-material/UploadFile';
 import { recordingLabel } from '../musicUi';
 import {
-  fmtMs, musicError, musicService, type ImportFormat, type ImportPreview, SCRIPT_LABEL, type LyricVersion, type Script,
+  fmtMs, musicError, musicService, type ImportFormat, type ImportPreview, SCRIPT_LABEL, type LyricVersion, type Script, type Timing,
 } from '../../../services/musicService';
 
 /**
@@ -44,6 +44,8 @@ export default function ImportDialog({ workId, version, onClose, onApplied, onLa
   const target = layer === 'latn' ? 'latn' : 'orig';
   const [content, setContent] = useState('');
   const [recordingId, setRecordingId] = useState(version.usedByRecordings.length === 1 ? version.usedByRecordings[0] : '');
+  const [includeTimes, setIncludeTimes] = useState(false);
+  const [prior, setPrior] = useState<Timing | null>(null);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -53,29 +55,46 @@ export default function ImportDialog({ workId, version, onClose, onApplied, onLa
   // Tek dosyada birden çok yazı: sunucu aynı zamanlı satırları ayrı dize sayar, bu yüzden yapıştırma kutularına yönlendirilir.
   const layered = format === 'lrc' && !!splitLayeredLrc(content);
 
-  const input = () => ({ format, content, lyricVersionId: version.id, recordingId: layer ? null : recordingId || null });
+  const input = () => ({ format, content, lyricVersionId: version.id, recordingId: layer && !includeTimes ? null : recordingId || null });
   const dry = useMutation({
-    mutationFn: () => musicService.importLyrics(input(), true),
-    onSuccess: (p) => { setPreview(p); setError(null); },
+    mutationFn: async () => {
+      const request = input();
+      const [parsed, timing] = await Promise.all([
+        musicService.importLyrics(request, true),
+        request.recordingId && version.lines.length ? musicService.timing(request.recordingId) : null,
+      ]);
+      return { parsed, timing };
+    },
+    onSuccess: ({ parsed, timing }) => { setPreview(parsed); setPrior(timing); setError(null); },
     onError: (e) => { setPreview(null); setError(musicError(e)); },
   });
   const apply = useMutation({
     mutationFn: async () => {
-      if (!layer) return musicService.importLyrics(input(), false);
+      if (!layer && (!prior || format !== 'lrc')) return musicService.importLyrics(input(), false);
       if (!preview) throw new Error('Önce eşleşmeleri kontrol edin.');
       const latest = await musicService.lyricVersion(version.id);
       if (latest.updatedAt !== version.updatedAt || latest.lines.length !== preview.lines.length
           || latest.lines.some((l, i) => l.id !== version.lines[i]?.id)) {
         throw new Error('Söz satırları değişti. Güncel sürümü açıp eşleşmeleri tekrar kontrol edin.');
       }
-      await musicService.saveStudio(latest.id, latest.updatedAt, latest.lines.map((line, i) => ({
+      const lines = layer ? latest.lines.map((line, i) => ({
         id: line.id, section: line.section, orig: line.orig?.text, latn: line.latn?.text,
         pron: line.pron?.text, tr: line.tr?.text, en: line.en?.text, [target]: preview.lines[i].orig,
-      })));
+      })) : null;
+      const timing = prior && preview.appliesTiming ? {
+        recordingId: prior.recordingId, lockVersion: prior.lockVersion,
+        rows: preview.lines.map((l, row) => {
+          const base = layer === latest.baseScript ? l.orig : prior.lines[row]?.text;
+          const words = base?.trim() === l.orig?.trim() && l.words?.length === base?.trim().split(/\s+/).length
+            ? (l.words ?? []).map((word, i) => ({ i, s: word.s, e: word.e ?? l.endMs! })) : [];
+          return { row, startMs: l.startMs!, endMs: l.endMs!, words };
+        }),
+      } : undefined;
+      await musicService.saveStudio(latest.id, latest.updatedAt, lines, timing);
       return preview;
     },
     onSuccess: () => { enqueueSnackbar('Aktarıldı', { variant: 'success' }); onApplied(); onClose(); },
-    onError: (e) => setError(musicError(e)),
+    onError: (e) => setError(e instanceof Error && !('response' in e) ? e.message : musicError(e)),
   });
 
   const readFile = async (file?: File) => {
@@ -106,12 +125,12 @@ export default function ImportDialog({ workId, version, onClose, onApplied, onLa
                 <MenuItem value="timing">Yalnız zamanlama</MenuItem>
               </TextField>
             )}
-            {!layer && <TextField select label="Zamanı hangi kayda yazalım" value={recordingId} sx={{ flex: 1 }}
-              onChange={(e) => changed(() => setRecordingId(e.target.value))}
+            <TextField select label="Zamanı hangi kayda yazalım" value={layer && !includeTimes ? '' : recordingId} sx={{ flex: 1 }}
+              onChange={(e) => changed(() => { setRecordingId(e.target.value); setIncludeTimes(!!e.target.value); })}
               helperText={using.length ? 'Seçmezseniz yalnız metin aktarılır.' : 'Bu sürümü kullanan kayıt yok; yalnız metin aktarılır.'}>
               <MenuItem value="">Yalnız metin</MenuItem>
               {using.map((r) => <MenuItem key={r.id} value={r.id}>{recordingLabel(r, false)}</MenuItem>)}
-            </TextField>}
+            </TextField>
             <Box>
               <Button component="label" variant="outlined" startIcon={<UploadIcon />} sx={{ height: 56 }}>
                 Dosya Seç
@@ -129,7 +148,7 @@ export default function ImportDialog({ workId, version, onClose, onApplied, onLa
           ) : layer ? (
             <Alert severity="info">
               {SCRIPT_LABEL[layer]} metni, LRC zaman sırasına göre mevcut {version.lines.length} dizeyle eşleşir.
-              Aktarırken bu sütundaki metin güncellenir. Diğer yazılar ve kayıt zamanları korunur.
+              Diğer yazılar korunur. {includeTimes && recordingId ? 'Seçilen kaydın zamanları LRC ile değişir.' : 'Zamanları da almak için kayıt seçin.'}
             </Alert>
           ) : version.lines.length ? (
             <Alert severity="info">
@@ -145,12 +164,15 @@ export default function ImportDialog({ workId, version, onClose, onApplied, onLa
                 {preview.createsLines ? ' Satırlar oluşturulacak.' : ''}
                 {preview.appliesTiming ? (preview.hasWords ? ' Satır ve kelime zamanı yazılacak.' : ' Satır zamanı yazılacak.') : ' Zaman yazılmayacak.'}
               </Typography>
+              {preview.appliesTiming && prior?.lines.some(l => l.startMs != null) && <Alert severity="warning">
+                Bu kaydın mevcut zamanları değişecek. Metin veya kelime sayısı eşleşmezse yalnız satır zamanı alınır.
+              </Alert>}
               {preview.warnings.filter(w => !layer || (!w.includes('yalnız zaman alınır') && !w.startsWith('Kayıt seçilmedi;'))).map((w) => <Alert key={w} severity="warning">{w}</Alert>)}
               <Box sx={{ maxHeight: 280, overflow: 'auto', border: 1, borderColor: 'divider', borderRadius: 1 }}>
                 <Table size="small" stickyHeader>
                   <TableHead>
                     <TableRow>
-                      <TableCell>Satır</TableCell><TableCell>Başlangıç</TableCell><TableCell>Bitiş</TableCell>
+                      <TableCell>Satır</TableCell>{prior && <TableCell>Mevcut başlangıç</TableCell>}<TableCell>Başlangıç</TableCell><TableCell>Bitiş</TableCell>
                       {layer && <TableCell>{SCRIPT_LABEL[layer === 'latn' ? 'cyrl' : 'latn']} (mevcut)</TableCell>}
                       {layer && <TableCell>{SCRIPT_LABEL[layer]} (mevcut)</TableCell>}
                       <TableCell>{layer ? SCRIPT_LABEL[layer] + ' (dosya)' : 'Metin'}</TableCell><TableCell>Kelime</TableCell>
@@ -160,6 +182,7 @@ export default function ImportDialog({ workId, version, onClose, onApplied, onLa
                     {preview.lines.map((l, i) => (
                       <TableRow key={i}>
                         <TableCell>{layer ? i + 1 : l.sourceLine}</TableCell>
+                        {prior && <TableCell>{fmtMs(prior.lines[i]?.startMs)}</TableCell>}
                         <TableCell>{fmtMs(l.startMs)}</TableCell>
                         <TableCell>{fmtMs(l.endMs)}</TableCell>
                         {layer && <TableCell>{version.lines[i]?.[layer === 'latn' ? 'orig' : 'latn']?.text}</TableCell>}

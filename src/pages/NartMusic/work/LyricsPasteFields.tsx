@@ -6,11 +6,11 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import UploadIcon from '@mui/icons-material/UploadFile';
 import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh';
 import { containsLyricJson, detectScript, JSON_LYRIC_ERROR } from './lyricInput';
-import { BLANK_LINE } from './lyricTime';
+import { BLANK_LINE, lrcTime, readStampedLyrics } from './lyricTime';
 import LyricAuditPanel from './LyricAuditPanel';
 import { isLyricAnswer, parseLyricAnswer } from './lyricAnswer';
 import {
-  auditPaste, canConvert, checkPaste, fillFromCyrillic, fixPasteAlphabet, hasPaste, layeredPaste, PASTE_FIELDS, pasteLines, swapLatinTurkish, type PasteField, type PasteTexts,
+  auditPaste, canConvert, checkPaste, fillFromCyrillic, fixPasteAlphabet, hasPaste, layeredPaste, PASTE_FIELDS, pasteLines, pasteTiming, swapLatinTurkish, type PasteField, type PasteTexts,
 } from './lyricPaste';
 
 const labels: Record<PasteField, string> = {
@@ -43,6 +43,8 @@ export default function LyricsPasteFields({ value, onChange, existing = 0, disab
   const filled = PASTE_FIELDS.filter((f) => value[f].trim());
   const tabs = PASTE_FIELDS.filter((f) => f === 'latn' || f === 'orig' || f === active || filled.includes(f));
   const extras = PASTE_FIELDS.filter((f) => !tabs.includes(f));
+  const editor = useRef<HTMLTextAreaElement>(null);
+  const times = pasteTiming(value);
   const parsed = pasteLines(value[active]);
   const preview = filled.map((f) => ({ field: f, lines: pasteLines(value[f]).lines }));
   const choose = (field: PasteField) => { select(field); setInputError(''); };
@@ -137,7 +139,7 @@ export default function LyricsPasteFields({ value, onChange, existing = 0, disab
           </Stack>
         )}
       </Stack>
-      <TextField multiline fullWidth minRows={minRows} maxRows={18} label={labels[active]} value={value[active]} disabled={disabled}
+      <TextField inputRef={editor} multiline fullWidth minRows={minRows} maxRows={18} label={labels[active]} value={value[active]} disabled={disabled}
         placeholder={active === 'latn' ? 'Noberey maxweri heyra\nWek’e soğakwari sa' : hints[active]}
         InputLabelProps={{ shrink: true }} helperText={hints[active]}
         onPaste={(e) => {
@@ -191,7 +193,7 @@ export default function LyricsPasteFields({ value, onChange, existing = 0, disab
           </Button>
         ) : null}
       </Stack>
-      {preview.length > 1 && !check.error && (
+      {(preview.length > 1 || times) && !check.error && (
         <Box>
           <Stack direction="row" justifyContent="space-between" alignItems="baseline" sx={{ mb: 0.75 }} flexWrap="wrap" gap={1}>
             <Typography variant="subtitle2" fontWeight={700}>Satır Eşleşmeleri</Typography>
@@ -207,9 +209,11 @@ export default function LyricsPasteFields({ value, onChange, existing = 0, disab
             '& tbody th': { width: 38, fontFamily: 'monospace', color: 'text.secondary', fontWeight: 600 },
           })}>
             <table aria-label="Satır eşleşmeleri">
-              <thead><tr><th>#</th>{preview.map(({ field }) => <th key={field}>{labels[field]}</th>)}</tr></thead>
+              <thead><tr><th>#</th>{times && <th>Zaman</th>}{preview.map(({ field }) => <th key={field}>{labels[field]}</th>)}</tr></thead>
               <tbody>{Array.from({ length: Math.max(...preview.map((p) => p.lines.length)) }, (_, i) => (
-                <tr key={i}><th scope="row">{i + 1}</th>{preview.map(({ field, lines }) => (
+                <tr key={i}><th scope="row">{i + 1}</th>
+                  {times && <td>{times[i] ? lrcTime(times[i].ms) : '—'}{times[i]?.words && ' · Kelime zamanlı'}</td>}
+                  {preview.map(({ field, lines }) => (
                   <td key={field}>{!lines[i] || lines[i] === BLANK_LINE ? '—' : lines[i]}</td>
                 ))}</tr>
               ))}</tbody>
@@ -233,7 +237,21 @@ export default function LyricsPasteFields({ value, onChange, existing = 0, disab
       {western ? <Alert severity="info">Batı Çerkesçesi için Kirilden otomatik doldurma henüz yok; Latin yazıyı elle ekleyin.</Alert> : null}
       {check.error ? <Alert severity="error">{check.error}</Alert> : null}
       {check.warning ? <Alert severity="warning">{check.warning}</Alert> : null}
-      <LyricAuditPanel findings={findings} disabled={disabled} onFixAlphabet={() => onChange(fixPasteAlphabet(value))} />
+      <LyricAuditPanel findings={findings} disabled={disabled} onGo={disabled ? undefined : f => {
+        choose(f.field);
+        const text = value[f.field];
+        const lines = text.split('\n');
+        let source = lines.map((l, i) => l.trim() ? i : -1).filter(i => i >= 0)[f.row];
+        try { source = readStampedLyrics(text)?.[f.row]?.source ?? source; } catch { /* Hatalı LRC metnini yine aç. */ }
+        requestAnimationFrame(() => {
+          const el = editor.current;
+          if (!el) return;
+          const start = source == null ? text.length : lines.slice(0, source).reduce((n, l) => n + l.length + 1, 0);
+          el.focus();
+          el.setSelectionRange(start, start + (lines[source]?.length ?? 0));
+          el.scrollTop = (source ?? lines.length) * parseFloat(getComputedStyle(el).lineHeight) - el.clientHeight / 2;
+        });
+      }} onFixAlphabet={() => onChange(fixPasteAlphabet(value))} />
       {check.stamped && stampNote ? <Alert severity="info">{stampNote}</Alert> : null}
     </Stack>
   );

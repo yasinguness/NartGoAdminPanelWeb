@@ -17,7 +17,7 @@ import WorkInfoTab from './work/WorkInfoTab';
 import RecordingsTab from './work/RecordingsTab';
 import LyricsTab from './work/LyricsTab';
 import SourcesRightsTab from './work/SourcesRightsTab';
-import PublishTab from './work/PublishTab';
+import PublishTab, { QuickPublish } from './work/PublishTab';
 import HistoryTab from './work/HistoryTab';
 import PreviewTab from './work/PreviewTab';
 
@@ -82,6 +82,7 @@ export default function NartMusicWorkEdit() {
         actions={work ? (
           <Stack direction="row" spacing={1} alignItems="center">
             <WorkStatusChip status={work.status} />
+            {['onizleme', 'gecmis', 'kaynak'].includes(tab) && <QuickPublish work={work} />}
             <Button variant="outlined" size="small" startIcon={<PhoneIphoneIcon />} onClick={() => setParams({ sekme: 'onizleme' }, { replace: true })}>
               Önizle
             </Button>

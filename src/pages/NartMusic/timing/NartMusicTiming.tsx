@@ -1,3 +1,5 @@
+import LrcTimingDialog from './LrcTimingDialog';
+import { QuickPublish } from '../work/PublishTab';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link as RouterLink, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -38,11 +40,12 @@ import {
   marksFrom, markWord, nudge, push, redo, shift, toSaveLines, undo, validate, wordEnd,
   type History, type LineMark, type Marks, type Target,
 } from './timingModel';
+import { stampedMark } from '../work/lyricTime';
 import { VersionEditor } from '../work/LyricsTab';
 import AutoTimingDialog from './AutoTimingDialog';
 import LyricAddDialog from './LyricAddDialog';
 import { linkRecordingLyrics } from '../work/lyricLink';
-import { pasteBaseScript, pasteTimes, pasteToLines, type PasteTexts } from '../work/lyricPaste';
+import { pasteBaseScript, pasteTiming, pasteToLines, type PasteTexts } from '../work/lyricPaste';
 import { applyFinal, finalRows, type FinalRow } from './autoTiming';
 import { autoAnswerKey, lyricAnswerKey } from './autoTimingStore';
 import { editLines, type LyricEdit } from './lyricDiff';
@@ -132,6 +135,7 @@ export default function NartMusicTiming() {
   const [showShift, setShowShift] = useState(false);
   // Kayıt listesindeki "Otomatik Zamanla" bu sayfayı ?otomatik=1 ile açar; söz boşsa aynı yoldan Söz Ekle açılır.
   const [params, setParams] = useSearchParams();
+  const [lrcOpen, setLrcOpen] = useState(false);
   const [autoOpen, setAutoOpen] = useState(() => params.has('otomatik'));
   useEffect(() => { if (params.has('otomatik')) setParams({}, { replace: true }); }, [params, setParams]);
   const [autoSaving, setAutoSaving] = useState(false);
@@ -345,7 +349,7 @@ export default function NartMusicTiming() {
   const keyRef = useRef<(e: KeyboardEvent) => void>(() => undefined);
   keyRef.current = (e: KeyboardEvent) => {
     const el = e.target as HTMLElement;
-    if (editLyrics || refreshLyrics || pendingLyricTarget !== undefined || pendingDeleteLine !== null
+    if (lrcOpen || editLyrics || refreshLyrics || pendingLyricTarget !== undefined || pendingDeleteLine !== null
         || el.closest('input:not([type="checkbox"]):not([type="range"]), textarea, [contenteditable="true"], [role="dialog"], [role="menu"], [role="listbox"]')) return;
     const mod = e.metaKey || e.ctrlKey;
     const key = e.key.toLowerCase();
@@ -671,9 +675,9 @@ export default function NartMusicTiming() {
       const v = await musicService.saveStudio(target.id, target.updatedAt, pasteToLines(texts));
       const updated = recording.lyricVersionId === v.id ? recording : await linkRecordingLyrics(recording, v.id);
       const next = await musicService.timing(id);
-      const times = pasteTimes(texts);
+      const times = pasteTiming(texts, baseScript);
       const rows = times && finalRows(v.lines.map((_, row) => ({
-        row, how: 'heard', start: times[row] ?? null, end: ends.get(times[row]) ?? null, conf: 3, heard: '',
+        row, how: 'heard', start: times[row]?.ms ?? null, end: ends.get(times[row]?.ms) ?? times[row]?.end ?? null, conf: 3, heard: '',
       })));
       localStorage.removeItem(lyricAnswerKey(id));
       localStorage.removeItem(draftKey(id, next.lockVersion));
@@ -685,7 +689,10 @@ export default function NartMusicTiming() {
       void qc.invalidateQueries({ queryKey: ['music', 'recordings', v.workId], refetchType: 'none' });
       void qc.invalidateQueries({ queryKey: ['music', 'work', v.workId] });
       load(next);
-      if (rows) apply((m) => applyFinal(m, v.lines.map((l) => l.id), rows));
+      if (rows && times) apply(m => applyFinal(m, v.lines.map(l => l.id), rows).map((mark, i) =>
+        times[i] && times[i].ms === mark.start
+          ? stampedMark(mark, { ...times[i], end: times[i].end ?? mark.end ?? undefined }, next.lines[i].text)
+          : mark));
       setSel({ line: 0, word: null, edge: 'start' });
       enqueueSnackbar(rows ? 'Söz kaydedildi, zamanlar stüdyoya yazıldı. Dinleyip düzeltin, sonra kaydedin.' : 'Söz kaydedildi. Şimdi satırları zamanlayın.', { variant: 'success' });
     } catch (e) {
@@ -761,8 +768,12 @@ export default function NartMusicTiming() {
           { label: title || 'Şarkı', href: recording ? `/music/works/${recording.workId}?sekme=kayitlar` : undefined },
           { label: 'Kayıt Stüdyosu' },
         ]}
-        actions={timing ? (
-          <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+        actions={!timing && recording ? <QuickPublish work={work} recording={recording} /> : undefined}
+      />
+      {timing && (
+          <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap
+            sx={{ position: 'sticky', top: { xs: 56, sm: 64 }, zIndex: 4, bgcolor: 'background.paper', borderRadius: 1, p: 1, mb: 1 }}>
+            <QuickPublish work={work} recording={recording} disabled={dirty || !!draft || save.isPending || previewed.isPending || !!conflict || refreshLyrics} />
             <Chip
               size="small"
               variant="outlined"
@@ -798,8 +809,7 @@ export default function NartMusicTiming() {
               </>
             ) : null}
           </Stack>
-        ) : undefined}
-      />
+      )}
 
       {recording && !hasLyrics ? (
         <Paper variant="outlined" sx={{ p: 3 }}>
@@ -868,6 +878,11 @@ export default function NartMusicTiming() {
                     disabled={!work || !version || save.isPending || previewed.isPending || !!draft}
                     onClick={() => { wsRef.current?.pause(); setLyricsDirty(false); setEditLyrics(version ?? null); }}>
                     Toplu Düzenle / İçe Aktar
+                  </Button>
+                  <Button size="small" variant="outlined"
+                    disabled={!marks.length || save.isPending || previewed.isPending || !!draft || loadedLock == null}
+                    onClick={() => { wsRef.current?.pause(); setLrcOpen(true); }}>
+                    LRC ile Zamanla
                   </Button>
                   {timedCount ? (
                     <Button size="small" variant="outlined" startIcon={<AutoFixIcon />}
@@ -1142,6 +1157,15 @@ export default function NartMusicTiming() {
         <DialogContent>{refreshFailed ? 'Zamanlama yenilenemedi.' : 'Zamanlama güncelleniyor…'}</DialogContent>
         {refreshFailed && <DialogActions><Button onClick={() => void reloadLyrics()}>Tekrar dene</Button></DialogActions>}
       </Dialog>
+      {lrcOpen && canEdit && timing && <LrcTimingDialog timing={timing} marks={marks}
+        onListen={ms => { seek(ms); void wsRef.current?.play(); }}
+        onClose={() => { wsRef.current?.pause(); setLrcOpen(false); }}
+        onApply={next => {
+          wsRef.current?.pause();
+          apply(() => next);
+          setLrcOpen(false);
+          enqueueSnackbar('LRC zamanları stüdyoya aktarıldı. Dinleyip kontrol ettikten sonra kaydedin.', { variant: 'success' });
+        }} />}
       {autoOpen && canEdit && !draft && version && timing?.lines.length && loadedLock != null ? (
         <AutoTimingDialog
           recordingId={id} timing={timing} marks={marks} durationMs={duration} audioUrl={audioUrl} fileName={baseFile} saving={autoSaving}

@@ -5,8 +5,8 @@ import { AUDIT_LABEL, type AuditFinding } from './lyricAudit';
 const SHORT = 5;
 
 /** Söz denetiminin bulduğu satırlar. Kaydı ve yayını durdurmaz; sorun yoksa hiç görünmez. */
-export default function LyricAuditPanel({ findings, onFixAlphabet, onGo, disabled }: {
-  findings: AuditFinding[]; onFixAlphabet?: () => void; onGo?: (f: AuditFinding) => void; disabled?: boolean;
+export default function LyricAuditPanel({ findings, onFixAlphabet, onGo, onEdit, disabled }: {
+  findings: AuditFinding[]; onFixAlphabet?: () => void; onGo?: (f: AuditFinding) => void; onEdit?: (f: AuditFinding) => void; disabled?: boolean;
 }) {
   const [all, setAll] = useState(false);
   if (!findings.length) return null;
@@ -24,10 +24,11 @@ export default function LyricAuditPanel({ findings, onFixAlphabet, onGo, disable
       </Stack>
       <Stack component="ul" spacing={0.5} sx={{ listStyle: 'none', p: 0, m: 0, mt: 1 }}>
         {shown.map((f) => (
-          <Stack component="li" key={`${f.row}:${f.kind}:${f.field}`} direction="row" spacing={1} alignItems="baseline">
-            <Typography variant="body2" sx={{ flex: 1 }}>
+          <Stack component="li" key={`${f.row}:${f.kind}:${f.field}`} direction="row" spacing={1} alignItems="baseline" flexWrap="wrap" useFlexGap>
+            <Typography variant="body2" sx={{ flex: 1, minWidth: 160 }}>
               <Box component="span" fontWeight={600}>{f.row + 1}. satır, {AUDIT_LABEL[f.kind]}:</Box> {f.message}
             </Typography>
+            {onEdit && <Button size="small" disabled={disabled} sx={{ py: 0 }} onClick={() => onEdit(f)}>Düzenle</Button>}
             {onGo ? <Button size="small" sx={{ flexShrink: 0, py: 0 }} onClick={() => onGo(f)}>Satıra Git</Button> : null}
           </Stack>
         ))}

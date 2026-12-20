@@ -1,3 +1,4 @@
+import { QuickPublish } from './PublishTab';
 import { useRef, useState, type DragEvent } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -193,6 +194,7 @@ function RecordingCard({ r, all, onEdit }: { r: Recording; all: Recording[]; onE
               {r.lyricVersionId ? 'Zamanlama Stüdyosu' : 'Söz & Zamanlama'}
             </Button>
           ) : null}
+          <QuickPublish recording={r} />
           {canEdit ? <Button size="small" variant="outlined" onClick={onEdit}>Düzenle</Button> : null}
           <IconButton size="small" aria-label="Diğer işlemler" onClick={(e) => setMenu(e.currentTarget)}>
             <MoreIcon fontSize="small" />
