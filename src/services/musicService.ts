@@ -400,17 +400,6 @@ export const musicService = {
   }): Promise<MediaAsset> {
     return unwrap(await api.post(`${A}/media/from-link`, input));
   },
-  /** SoundCloud çalma listesi ya da profili: parçalar ve her birinin alınıp alınamayacağı. Ses inmez. */
-  async collectionInfo(url: string): Promise<CollectionInfo> {
-    return unwrap(await api.get(`${A}/media/collection-info`, { params: { url } }));
-  },
-  /** Seçilen parçaları indirmeye başlatır; her biri tek parça kurallarından geçer, durum media(id) ile izlenir. */
-  async fromCollection(input: {
-    url: string; trackUrls: string[]; rightsStatus?: 'granted' | 'own_production' | 'public_domain';
-    rightsHolder?: string | null; publicDomainReason?: string | null;
-  }): Promise<CollectionStarted> {
-    return unwrap(await api.post(`${A}/media/from-collection`, input));
-  },
   async media(id: string): Promise<MediaAsset> {
     return unwrap(await api.get(`${A}/media/${id}`));
   },

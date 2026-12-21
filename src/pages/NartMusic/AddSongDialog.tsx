@@ -378,7 +378,7 @@ export default function AddSongDialog({ onClose, onCreated }: {
                   <Paper variant="outlined" sx={{ p: 1.5, borderRadius: 1.5, bgcolor: 'background.paper' }}>
                     <Typography variant="body2" fontWeight={700}>{track.title}</Typography>
                     <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.25 }}>
-                      {[track.uploader && `Yükleyen: ${track.uploader}`, track.durationMs && duration(track.durationMs)].filter(Boolean).join(' · ')}
+                      {[track.uploader && `Yükleyen: ${track.uploader}`, track.durationMs && duration(track.durationMs), track.license && licenseLabel(track.license)].filter(Boolean).join(' · ')}
                     </Typography>
                     {track.blocked && <Alert severity="warning" sx={{ mt: 1 }}>{track.blocked}</Alert>}
                     <Button size="small" sx={{ mt: 1 }} disabled={busy || !!saved.recordingId} onClick={() => {

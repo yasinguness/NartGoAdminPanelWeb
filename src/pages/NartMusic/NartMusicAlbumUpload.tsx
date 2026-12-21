@@ -17,14 +17,15 @@ import PlayIcon from '@mui/icons-material/PlayArrow';
 import UploadIcon from '@mui/icons-material/CloudUpload';
 import { PageContainer, PageHeader, PageSection } from '../../components/Page';
 import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard';
-import { musicError, musicService, type CollectionInput, type MediaStatus, type Person, type Title } from '../../services/musicService';
+import { musicError, musicService, type CollectionInput, type SoundCloudCollection, type Person, type Title } from '../../services/musicService';
 import { hasCyrillic, isAudioFile, MAX_AUDIO, readAudioTags, resolvePerson, titleFromFile, withAudioType } from './audioTags';
 import { ImageSlot } from './ImageSlot';
 import ListPicker from './ListPicker';
 import { useDictionaries, useMusicCaps } from './musicUi';
-import { matchFiles, waitForAudio } from './soundCloudImport';
+import { matchFiles, waitForAudio } from './albumAudio';
 import PersonField from './PersonField';
-import SoundCloudImport, { type ImportedTrack } from './SoundCloudImport';
+import { licenseLabel } from './linkRights';
+import SoundCloudImport from './SoundCloudImport';
 
 /** Bir parçanın tamamlanan adımları: hata sonrası yeniden denemede kaldığı yerden sürer. */
 interface Saved { assetId?: string; workId?: string; cover?: boolean; recordingId?: string; credited?: boolean; inAlbum?: boolean }
@@ -33,11 +34,8 @@ interface Track {
   key: string; file?: File; url?: string; blocked?: string | null; existing?: boolean; selected: boolean;
   phase?: string; title: string; artist: string; durationMs?: number;
   status: RowStatus; pct: number; error?: string; saved: Saved;
-  /** SoundCloud'dan gelen parçanın kaynağı ve sunucudaki indirme durumu. */
-  sourceUrl?: string; download?: MediaStatus; downloadError?: string;
+  license?: string | null;
 }
-/** İndirme bitmedi: ses depoda değil. Dönüştürme (processing) kaydı engellemez; bitince kayda geriye dönük yazılır. */
-const downloading = (t: Track) => !t.file && (t.download === 'pending');
 
 const fileKey = (f: File) => `${f.name}-${f.size}-${f.lastModified}`;
 const TYPES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -62,7 +60,6 @@ export default function NartMusicAlbumUpload() {
   const { data: collections } = useQuery({ queryKey: ['music', 'collections'], queryFn: musicService.collections });
 
   const [tracks, setTracks] = useState<Track[]>([]);
-  const [link, setLink] = useState('');
   const selected = tracks.filter((t) => t.selected);
   const [name, setName] = useState('');
   const [nameNative, setNameNative] = useState('');
@@ -120,28 +117,23 @@ export default function NartMusicAlbumUpload() {
     }
   };
 
-  const analyze = async () => {
-    setReading(true);
-    try {
-      const result = await musicService.soundCloudCollection(link.trim());
-      if (!result.tracks.length) {
-        enqueueSnackbar('Listede parça bulunamadı.', { variant: 'warning' });
-        return;
-      }
-      setName(result.title.slice(0, 120));
-      setArtist(result.uploader || null);
-      setTracks(result.tracks.map((t) => ({
-        key: t.url, url: t.url, title: t.title || '', durationMs: t.durationMs ?? undefined,
-        artist: t.uploader && t.uploader !== result.uploader ? t.uploader : '',
-        blocked: t.blocked, existing: !!t.existingAssetId, selected: !t.blocked && !t.existingAssetId,
-        status: 'waiting', pct: 0, saved: {},
-      })));
-      if (result.truncated) enqueueSnackbar('İlk 100 parça gösteriliyor.', { variant: 'warning' });
-    } catch (e) {
-      enqueueSnackbar(musicError(e, 'Liste okunamadı'), { variant: 'error' });
-    } finally {
-      setReading(false);
+  const addCollection = (result: SoundCloudCollection) => {
+    const seen = new Set(tracks.map((t) => t.key));
+    const fresh = result.tracks.filter((t) => !seen.has(t.url));
+    if (!fresh.length) {
+      enqueueSnackbar('Listede eklenecek yeni parça yok.', { variant: 'info' });
+      return;
     }
+    if (!name.trim()) setName(result.title.slice(0, 120));
+    if (!artist) setArtist(result.uploader || null);
+    const main = (typeof artist === 'string' ? artist : artist?.displayName) || result.uploader;
+    setTracks((old) => [...old, ...fresh.map((t): Track => ({
+      key: t.url, url: t.url, title: t.title || '', durationMs: t.durationMs ?? undefined,
+      artist: t.uploader && t.uploader !== main ? t.uploader : '', license: t.license,
+      blocked: t.blocked, existing: !!t.existingAssetId, selected: !t.blocked && !t.existingAssetId,
+      status: 'waiting', pct: 0, saved: {},
+    }))]);
+    if (result.truncated) enqueueSnackbar('İlk 100 parça gösteriliyor.', { variant: 'warning' });
   };
 
   const addFiles = async (files: File[], target?: string) => {
@@ -202,44 +194,6 @@ export default function NartMusicAlbumUpload() {
 
   const patch = (key: string, p: Partial<Track>) => setTracks((list) => list.map((t) => (t.key === key ? { ...t, ...p } : t)));
 
-  // SoundCloud'dan gelen parçaların indirme durumunu izle. Hazır ya da hatalı olunca bırakılır.
-  const watching = tracks.filter((t) => !t.file && t.saved.assetId && (t.download === 'pending' || t.download === 'uploaded' || t.download === 'processing'))
-    .map((t) => `${t.key}:${t.saved.assetId}`).join(',');
-  useEffect(() => {
-    if (!watching) return;
-    const timer = window.setInterval(async () => {
-      for (const pair of watching.split(',')) {
-        const [key, id] = pair.split(':');
-        try {
-          const a = await musicService.media(id);
-          patch(key, { download: a.status, downloadError: a.status === 'failed' ? a.processingError ?? 'İndirilemedi.' : undefined,
-            ...(a.durationMs ? { durationMs: a.durationMs } : {}) });
-        } catch { /* bir sonraki turda yeniden denenir */ }
-      }
-    }, 3000);
-    return () => window.clearInterval(timer);
-  }, [watching]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const addImported = (rows: ImportedTrack[], meta: { title: string; uploader: string | null }) => {
-    setTracks((list) => [...list, ...rows.map((r): Track => ({
-      key: r.assetId, title: r.title, artist: '', durationMs: r.durationMs ?? undefined,
-      status: 'waiting', pct: 0, saved: { assetId: r.assetId }, sourceUrl: r.url, download: 'pending',
-    }))]);
-    // Albüm adı ve sanatçısı boşsa listenin adı ve yükleyeni önerilir; elle düzeltilebilir.
-    if (!name.trim() && meta.title) setName(meta.title);
-    if (!artist && meta.uploader) setArtist(meta.uploader);
-    enqueueSnackbar(`${rows.length} parça inmeye başladı`, { variant: 'success' });
-  };
-
-  const retryDownload = async (t: Track) => {
-    if (!t.saved.assetId) return;
-    try {
-      await musicService.retryMedia(t.saved.assetId);
-      patch(t.key, { download: 'pending', downloadError: undefined });
-    } catch (e) {
-      enqueueSnackbar(musicError(e, 'Yeniden denenemedi'), { variant: 'error' });
-    }
-  };
   const moveTo = (from: number, to: number) => setTracks((list) => {
     if (from < 0 || to < 0 || to >= list.length || from === to) return list;
     const out = [...list];
@@ -346,7 +300,7 @@ export default function NartMusicAlbumUpload() {
   );
 
   const reset = () => {
-    setLink(''); setTracks([]); setName(''); setNameNative(''); setArtist(null); setYear(''); setDescription(''); setCover(null); setListIds([]);
+    setTracks([]); setName(''); setNameNative(''); setArtist(null); setYear(''); setDescription(''); setCover(null); setListIds([]);
     setGenres([]); setIsTraditional(false); setAlbumId(null); setFinished(false); setError(null);
   };
 
@@ -388,19 +342,7 @@ export default function NartMusicAlbumUpload() {
     <PageContainer>
       {header}
       {guard}
-      {!tracks.length && <Paper variant="outlined" sx={{ p: 2, mb: 2 }}>
-        <Stack spacing={1.5}>
-          <Typography fontWeight={600}>SoundCloud bağlantısından</Typography>
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
-            <TextField fullWidth size="small" label="Albüm, çalma listesi veya profil bağlantısı" disabled={locked}
-              value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://soundcloud.com/hesap/sets/album" />
-            <Button variant="contained" sx={{ flexShrink: 0 }} disabled={locked || !link.trim()} onClick={() => void analyze()}>
-              {reading && link ? 'Analiz ediliyor…' : 'Parçaları Getir'}
-            </Button>
-          </Stack>
-          <Typography variant="caption" color="text.secondary">Tek parça için Şarkı Ekle → Linkten seçeneğini kullanın. Tam ses akışı bulunmayan parçalar için kendi dosyanızı ekleyebilirsiniz.</Typography>
-        </Stack>
-      </Paper>}
+      <SoundCloudImport disabled={locked || opened} onReading={setReading} onResult={addCollection} />
       <audio ref={audioRef} hidden onEnded={stopPlaying} />
 
       <Box
@@ -427,14 +369,6 @@ export default function NartMusicAlbumUpload() {
         </Stack>
         {reading ? <LinearProgress sx={{ mt: 2, borderRadius: 1 }} /> : null}
       </Box>
-
-      <Paper variant="outlined" sx={{ p: 2, mb: 2.5, borderRadius: 2 }}>
-        <Typography fontWeight={600} sx={{ mb: 0.25 }}>SoundCloud bağlantısından</Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-          Çalma listesinin ya da sanatçı profilinin bağlantısını verin; parçalar listelenir, seçtikleriniz sunucuya iner ve bu albüme eklenir.
-        </Typography>
-        <SoundCloudImport disabled={locked} onStarted={addImported} />
-      </Paper>
 
       {tracks.length > 0 ? (
         <Stack spacing={2.5}>
@@ -520,11 +454,6 @@ export default function NartMusicAlbumUpload() {
                       <Typography variant="caption" color="text.secondary" sx={{ width: 40, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{clock(t.durationMs)}</Typography>
                       {t.status === 'done' ? <CheckCircleIcon color="success" fontSize="small" titleAccess="Eklendi" /> : null}
                       {t.status === 'saving' ? <Chip size="small" label="Kaydediliyor" /> : null}
-                      {!t.file && t.status !== 'done' && t.download === 'pending' ? <Chip size="small" label="İniyor" /> : null}
-                      {!t.file && t.status !== 'done' && (t.download === 'uploaded' || t.download === 'processing') ? <Chip size="small" variant="outlined" label="İndi · dönüştürülüyor" /> : null}
-                      {!t.file && t.download === 'failed' && !t.saved.recordingId ? (
-                        <Button size="small" color="error" onClick={() => void retryDownload(t)} disabled={saving}>Yeniden Dene</Button>
-                      ) : null}
                       <IconButton size="small" aria-label="Yukarı taşı" disabled={locked || i === 0} onClick={() => moveTo(i, i - 1)}><ArrowUpwardIcon fontSize="small" /></IconButton>
                       <IconButton size="small" aria-label="Aşağı taşı" disabled={locked || i === tracks.length - 1} onClick={() => moveTo(i, i + 1)}><ArrowDownwardIcon fontSize="small" /></IconButton>
                       <IconButton size="small" color="error" aria-label="Parçayı çıkar" disabled={fixed || opened}
@@ -534,6 +463,7 @@ export default function NartMusicAlbumUpload() {
                     </Stack>
                     {t.url && <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mt: 1 }}>
                       <Chip size="small" label={t.file?.name || (t.blocked ? 'Dosya gerekli' : 'SoundCloud')} />
+                      {t.license && <Typography variant="caption" color="text.secondary">{licenseLabel(t.license)}</Typography>}
                       {t.existing && <Chip size="small" color="warning" label="Daha önce alındı" />}
                       {!t.file && t.blocked && <Typography variant="caption">{t.blocked}</Typography>}
                       {t.file && !opened && <Button size="small" disabled={locked} onClick={() => {
@@ -550,9 +480,6 @@ export default function NartMusicAlbumUpload() {
                     {t.status === 'uploading' && <Typography variant="caption">{t.phase || (t.file ? `Yükleniyor %${t.pct}` : 'Ses alınıyor')}</Typography>}
                     {t.status === 'uploading' ? <LinearProgress variant={t.phase || !t.file ? 'indeterminate' : 'determinate'} value={t.pct} sx={{ mt: 1, borderRadius: 1 }} /> : null}
                     {t.error ? <Typography variant="caption" color="error" sx={{ display: 'block', mt: 0.5, pl: 9 }}>{t.error}</Typography> : null}
-                    {!t.file && t.download === 'failed' && t.downloadError ? (
-                      <Typography variant="caption" color="error" sx={{ display: 'block', mt: 0.5, pl: 9 }}>SoundCloud: {t.downloadError}</Typography>
-                    ) : null}
                   </Box>
                 );
               })}
