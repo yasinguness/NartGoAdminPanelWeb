@@ -675,6 +675,9 @@ export const musicService = {
   async publishWrapped(input: { periodKey: string; published: boolean }): Promise<{ listeners: number }> {
     return unwrap(await api.post(`${A}/wrapped/publish`, input));
   },
+  async listeningOverview(days: number): Promise<ListeningOverviewData> {
+    return unwrap(await api.get(`${A}/listening/overview`, { params: { days } }));
+  },
   async plays(days = 30): Promise<WorkPlays[]> {
     return unwrap(await api.get(`${A}/plays`, { params: { days } }));
   },
@@ -771,9 +774,25 @@ interface ListeningTops {
   topGenres: { label: string; count: number }[];
 }
 export interface ListenerStats extends ListeningCounts, ListeningTops { uniqueArtists: number }
+/** repeat: 10 dakika içinde yeniden dinleme; sayıya girmez, süresi sayılır. */
+export type PlayEventType = 'play' | 'complete' | 'repeat';
+export const PLAY_EVENT_LABEL: Record<PlayEventType, string> = { play: 'Dinleme', complete: 'Tamamlama', repeat: 'Tekrar' };
+const PLAY_SOURCE_LABEL: Record<string, string> = {
+  discover: 'Keşfet', search: 'Arama', library: 'Kitaplığım', playlist: 'Oynatma Listesi', album: 'Albüm',
+  collection: 'NartMusic Listesi', artist: 'Sanatçı Sayfası', song: 'Şarkı Sayfası', radio: 'Otomatik Devam', car: 'Araç',
+  other: 'Diğer', mobile: 'Eski Uygulama Sürümü', unknown: 'Bilinmiyor',
+};
+export const playSourceLabel = (source?: string | null) => (source ? PLAY_SOURCE_LABEL[source] ?? source : '—');
+export interface ListeningOverviewData {
+  days: number; listeners: number; plays: number; completes: number; minutes: number; minutesPerListener: number;
+  previousListeners: number; previousMinutes: number;
+  daily: { day: string; listeners: number; plays: number; minutes: number }[];
+  sources: { source: string; plays: number; minutes: number }[];
+  hourly: { hour: number; count: number }[];
+}
 export interface PlayLog {
   id: string; userId: string; displayName?: string; workId: string; workTitle: string; recordingId: string;
-  eventType: 'play' | 'complete'; lyricsOn: boolean; playedAt: string; durationMs?: number; source?: string;
+  eventType: PlayEventType; lyricsOn: boolean; playedAt: string; durationMs?: number; source?: string;
 }
 export interface WrappedPeriod { periodKey: string; listeners: number; publishedListeners: number; updatedAt: string }
 export interface MusicWrapped extends ListeningTops {

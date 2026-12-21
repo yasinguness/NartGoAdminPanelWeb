@@ -23,6 +23,8 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid,
   AreaChart, Area,
 } from 'recharts';
+import AppUsagePanel from './AppUsagePanel';
+import { screenLabel } from './screenLabels';
 import AdminShell from '../../components/AdminShell';
 import { useRole } from '../../hooks/useRole';
 import { darkAdmin } from '../../theme/darkAdmin';
@@ -92,11 +94,14 @@ export default function ProductAnalytics() {
     enabled: isAdmin,
   });
 
+  // Seçim yapılmadıysa en çok gerçekleşen olay gösterilir.
+  const effectiveSelected = selectedEvent ?? topQuery.data?.[0]?.eventName ?? null;
+
   const trendQuery = useQuery({
-    queryKey: ['product-analytics', 'daily-trend', selectedEvent, 30],
-    queryFn: () => productAnalyticsService.getDailyTrend(selectedEvent || '', 30),
+    queryKey: ['product-analytics', 'daily-trend', effectiveSelected, 30],
+    queryFn: () => productAnalyticsService.getDailyTrend(effectiveSelected || '', 30),
     staleTime: 120_000,
-    enabled: isAdmin && !!selectedEvent,
+    enabled: isAdmin && !!effectiveSelected,
   });
 
   const anyFetching =
@@ -135,9 +140,6 @@ export default function ProductAnalytics() {
 
   const eventOptions = useMemo(() => topEvents.map(e => e.eventName), [topEvents]);
   const maxEventCount = Math.max(...topEvents.map(e => e.count), 1);
-
-  // İlk render'da default seçili event: en popüler
-  const effectiveSelected = selectedEvent ?? eventOptions[0] ?? null;
 
   if (!isAdmin) return <Navigate to="/dashboard" replace />;
 
@@ -211,6 +213,8 @@ export default function ProductAnalytics() {
           </Typography>
         </Alert>
       )}
+
+      <Box sx={{ mb: 3 }}><AppUsagePanel days={days} /></Box>
 
       {/* KPI Cards */}
       <Grid container spacing={2} sx={{ mb: 3 }}>
@@ -397,6 +401,7 @@ export default function ProductAnalytics() {
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(0,0,0,0.06)" vertical={false} />
                   <XAxis
                     dataKey="screenName"
+                    tickFormatter={screenLabel}
                     tick={{ fontSize: 10, fill: darkAdmin.text.secondary }}
                     interval={0}
                     angle={-25}

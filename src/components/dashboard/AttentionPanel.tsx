@@ -20,6 +20,7 @@ import { ticketService } from '../../services/ticket/ticketService';
 import { api } from '../../services/api';
 import { jobMonitorService } from '../../services/jobMonitor/jobMonitorService';
 import { musicContributionService } from '../../services/musicContributionService';
+import { musicPlaylistService } from '../../services/musicPlaylistService';
 import { deskInstagramService } from '../../services/content/deskInstagramService';
 import { instagramInsightsService } from '../../services/events/instagramInsightsService';
 
@@ -197,6 +198,10 @@ export default function AttentionPanel() {
       musicContributionService.count(PANEL_REQ).then((m) =>
         push({ key: 'music-contributions', n: m.pending, title: 'İnceleme bekleyen topluluk katkısı',
           hint: 'söz, zamanlama, bilgi ya da müzik; kabul edin ya da geri çevirin', urgency: 'today', to: '/music/contributions' })),
+      // Dinleyicilerin herkese açık çalma listeleri: uygunsuz ad ya da kapak bildirimi.
+      musicPlaylistService.count(PANEL_REQ).then((m) =>
+        push({ key: 'music-playlists', n: m.reported, title: 'Bildirilen çalma listesi',
+          hint: 'adına ve kapağına bakın; uygunsuzsa yayından kaldırın', urgency: 'today', to: '/music/playlists' })),
 
       // Editör Masası (docs/plan/nartgo-editor-masasi.md): kuyrukta takılan/bekleyen paketler ve eşleşmemiş gönderiler.
       deskInstagramService.packages(PANEL_REQ).then((pkgs) => {

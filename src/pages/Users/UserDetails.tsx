@@ -1,3 +1,4 @@
+import AppUsagePanel from '../EngagementAnalytics/AppUsagePanel';
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
@@ -904,6 +905,13 @@ export default function UserDetails() {
 
           {/* ─── Tab 2: Activity Logs ─── */}
           <TabPanel value={tabValue} index={2}>
+            {id ? (
+              <Box sx={{ px: 3, mb: 3 }}>
+                <PageSection title="Uygulamada Geçirdiği Süre (Son 30 Gün)">
+                  <AppUsagePanel days={30} userId={id} />
+                </PageSection>
+              </Box>
+            ) : null}
             <Box sx={{ px: 3 }}>
               <PageSection
                 title="Son Oturum"

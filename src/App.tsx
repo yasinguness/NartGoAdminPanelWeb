@@ -29,6 +29,7 @@ const NartMusicApprovals = lazy(() => import('./pages/NartMusic/NartMusicApprova
 const NartMusicContributions = lazy(() => import('./pages/NartMusic/NartMusicContributions'));
 const NartMusicTiming = lazy(() => import('./pages/NartMusic/timing/NartMusicTiming'));
 const NartMusicCollections = lazy(() => import('./pages/NartMusic/NartMusicCollections'));
+const NartMusicPlaylists = lazy(() => import('./pages/NartMusic/NartMusicPlaylists'));
 const NartMusicAccess = lazy(() => import('./pages/NartMusic/NartMusicAccess'));
 const NartMusicGenres = lazy(() => import('./pages/NartMusic/NartMusicGenres'));
 const NartMusicPersons = lazy(() => import('./pages/NartMusic/NartMusicPersons'));
@@ -251,6 +252,7 @@ function App() {
                 <Route path="music/contributions" element={<NartMusicContributions />} />
                 <Route path="music/albums/yeni" element={<NartMusicAlbumUpload />} />
                 <Route path="music/collections" element={<NartMusicCollections />} />
+                <Route path="music/playlists" element={<NartMusicPlaylists />} />
                 <Route path="music/genres" element={<NartMusicGenres />} />
                 <Route path="music/access" element={<NartMusicAccess />} />
                 <Route path="music/persons" element={<NartMusicPersons />} />

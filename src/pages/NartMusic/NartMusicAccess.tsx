@@ -1,3 +1,4 @@
+import ListeningOverview from './ListeningOverview';
 import { ListeningPanel } from './ListeningPanel';
 import { useState } from 'react';
 import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
@@ -244,6 +245,14 @@ export default function NartMusicAccess() {
         </>
       ) : (
         <Stack spacing={2.5}>
+          <Box>
+              <TextField select size="small" label="Dönem" value={days} onChange={(e) => setDays(Number(e.target.value))} sx={{ minWidth: 140 }}>
+                <MenuItem value={7}>Son 7 Gün</MenuItem>
+                <MenuItem value={30}>Son 30 Gün</MenuItem>
+                <MenuItem value={90}>Son 90 Gün</MenuItem>
+              </TextField>
+          </Box>
+          <ListeningOverview days={days} />
           <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' } }}>
             <StatCard title="Toplam Dinleme" value={total.plays} subtitle={`Son ${days} gün`} loading={playsQ.isLoading} />
             <StatCard title="Sonuna Kadar Dinleme" value={`%${completeRate}`} subtitle={`${total.completes} tamamlanan`} color="success" loading={playsQ.isLoading} />
@@ -258,11 +267,6 @@ export default function NartMusicAccess() {
                   10 saniyeden uzun dinleme sayılır; aynı kişinin aynı kaydı 10 dakika içinde yeniden açması bir kez sayılır. Kişi bazlı kayıtları yalnızca yöneticiler görebilir.
                 </Typography>
               </Box>
-              <TextField select size="small" label="Dönem" value={days} onChange={(e) => setDays(Number(e.target.value))} sx={{ minWidth: 140 }}>
-                <MenuItem value={7}>Son 7 Gün</MenuItem>
-                <MenuItem value={30}>Son 30 Gün</MenuItem>
-                <MenuItem value={90}>Son 90 Gün</MenuItem>
-              </TextField>
             </Stack>
 
             {playsQ.isLoading ? <LinearProgress /> : null}
