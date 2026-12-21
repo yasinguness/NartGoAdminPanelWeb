@@ -90,6 +90,20 @@ export interface LinkInfo {
   durationMs: number | null; license: string | null; blocked: string | null;
 }
 
+/** SoundCloud çalma listesi ya da profilindeki bir parça. `blocked` doluysa alınamaz; `existingAssetId` doluysa daha önce alınmış. */
+export interface CollectionTrack {
+  url: string; title: string | null; uploader: string | null; durationMs: number | null; license: string | null;
+  blocked: string | null; existingAssetId: string | null;
+}
+export interface CollectionInfo {
+  kind: 'set' | 'profile'; url: string; title: string; uploader: string | null; total: number; truncated: boolean;
+  tracks: CollectionTrack[];
+}
+export interface CollectionStarted {
+  started: { url: string; assetId: string }[];
+  skipped: { url: string; reason: string }[];
+}
+
 export interface MediaAsset {
   id: string; kind: string; status: MediaStatus; originalFilename?: string; contentType?: string; durationMs?: number;
   sizeBytes?: number; loudnessLufs?: number; processingError?: string; createdAt: string;
@@ -391,6 +405,17 @@ export const musicService = {
     url: string; rightsStatus?: 'granted' | 'own_production' | 'public_domain'; rightsHolder?: string | null; publicDomainReason?: string | null;
   }): Promise<MediaAsset> {
     return unwrap(await api.post(`${A}/media/from-link`, input));
+  },
+  /** SoundCloud çalma listesi ya da profili: parçalar ve her birinin alınıp alınamayacağı. Ses inmez. */
+  async collectionInfo(url: string): Promise<CollectionInfo> {
+    return unwrap(await api.get(`${A}/media/collection-info`, { params: { url } }));
+  },
+  /** Seçilen parçaları indirmeye başlatır; her biri tek parça kurallarından geçer, durum media(id) ile izlenir. */
+  async fromCollection(input: {
+    url: string; trackUrls: string[]; rightsStatus?: 'granted' | 'own_production' | 'public_domain';
+    rightsHolder?: string | null; publicDomainReason?: string | null;
+  }): Promise<CollectionStarted> {
+    return unwrap(await api.post(`${A}/media/from-collection`, input));
   },
   async media(id: string): Promise<MediaAsset> {
     return unwrap(await api.get(`${A}/media/${id}`));

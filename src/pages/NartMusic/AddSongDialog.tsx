@@ -19,6 +19,7 @@ import ImageOutlinedIcon from '@mui/icons-material/ImageOutlined';
 import { alpha } from '@mui/material/styles';
 import UploadIcon from '@mui/icons-material/CloudUpload';
 import { musicError, musicService, type MediaAsset, type Person, type Title } from '../../services/musicService';
+import { licenseLabel } from './linkRights';
 import { ConfirmDialog } from '../../components/Actions';
 import { useDictionaries } from './musicUi';
 import { ImagePickerDialog, useImageUpload } from './ImageSlot';
@@ -373,6 +374,9 @@ export default function AddSongDialog({ onClose, onCreated }: {
                     <Typography variant="body2" fontWeight={700}>{track.title}</Typography>
                     <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.25 }}>
                       {[track.uploader && `Yükleyen: ${track.uploader}`, track.durationMs && duration(track.durationMs)].filter(Boolean).join(' · ')}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+                      Lisans: {licenseLabel(track.license)}
                     </Typography>
                     {track.blocked ? <Alert severity="error" sx={{ mt: 1 }}>{track.blocked}</Alert> : null}
                   </Paper>
