@@ -24,7 +24,7 @@ import { ConfirmDialog } from '../../components/Actions';
 import { useDictionaries } from './musicUi';
 import { ImagePickerDialog, useImageUpload } from './ImageSlot';
 import QueueMusicIcon from '@mui/icons-material/QueueMusicOutlined';
-import { titleFromFile } from './audioTags';
+import { hasCyrillic, titleFromFile, withAudioType } from './audioTags';
 import ListPicker from './ListPicker';
 import LyricsPasteFields from './work/LyricsPasteFields';
 import { saveLineTimes } from './work/lyricLink';
@@ -83,6 +83,10 @@ export default function AddSongDialog({ onClose, onCreated }: {
     queryFn: () => musicService.persons(performerSearch || undefined),
   });
 
+  const suggestTitle = (title: string) => {
+    if (!titleLatn.trim() && !titleCyrl.trim()) (hasCyrillic(title) ? setTitleCyrl : setTitleLatn)(title);
+  };
+
   // Bağlantıdan ses: dosya depoya inene kadar (pending) izlenir; inince başlık videonun adından önerilir.
   useEffect(() => {
     if (!fetchingId) return undefined;
@@ -99,7 +103,7 @@ export default function AddSongDialog({ onClose, onCreated }: {
         if (a.status !== 'pending') {
           setAsset(a);
           setFetchingId(null);
-          if (!titleLatn.trim() && !titleCyrl.trim() && a.originalFilename) setTitleLatn(titleFromFile(a.originalFilename));
+          if (a.originalFilename) suggestTitle(titleFromFile(a.originalFilename));
           return;
         }
       } catch {
@@ -112,7 +116,7 @@ export default function AddSongDialog({ onClose, onCreated }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fetchingId]);
 
-  // SoundCloud parçasının bilgisi bağlantı yapıştırılınca gelir; indirmesi kapalıysa ses alınmaz.
+  // SoundCloud parçasının bilgisi bağlantı yapıştırılınca gelir.
   const [infoUrl, setInfoUrl] = useState('');
   useEffect(() => {
     const url = isSoundCloud(link) ? link.trim() : '';
@@ -131,7 +135,8 @@ export default function AddSongDialog({ onClose, onCreated }: {
   const fetchLink = async () => {
     setFetching(true);
     try {
-      const a = await musicService.fromLink({ url: link.trim() });
+      const a = await musicService.fromLink({ url: track?.url ?? link.trim() });
+      if (track?.title) suggestTitle(track.title);
       setAsset(null);
       setFetchingId(a.id);
     } catch (e) {
@@ -144,17 +149,17 @@ export default function AddSongDialog({ onClose, onCreated }: {
   const pickAudio = async (file?: File) => {
     if (!file) return;
     if (!file.type.startsWith('audio/') && !/\.(mp3|wav|flac|m4a|ogg|aac)$/i.test(file.name)) {
-      enqueueSnackbar('Ses dosyası seçin (MP3, WAV, FLAC, M4A, OGG)', { variant: 'error' });
+      enqueueSnackbar('Ses dosyası seçin (MP3, WAV, FLAC, M4A, AAC, OGG)', { variant: 'error' });
       return;
     }
     if (file.size > 200 * 1024 * 1024) {
       enqueueSnackbar('Ses dosyası en çok 200 MB olabilir', { variant: 'error' });
       return;
     }
-    if (!titleLatn.trim() && !titleCyrl.trim()) setTitleLatn(titleFromFile(file.name));
+    suggestTitle(titleFromFile(file.name));
     setAudioPct(0);
     try {
-      setAsset(await musicService.upload(file, 'audio_original', setAudioPct));
+      setAsset(await musicService.upload(withAudioType(file), 'audio_original', setAudioPct));
     } catch (e) {
       enqueueSnackbar(musicError(e, 'Dosya yüklenemedi'), { variant: 'error' });
     } finally {
@@ -340,7 +345,7 @@ export default function AddSongDialog({ onClose, onCreated }: {
                         {asset ? asset.originalFilename : 'Ses dosyasını buraya sürükleyin veya seçin'}
                       </Typography>
                       <Typography variant="caption" color={asset ? 'success.main' : 'text.secondary'}>
-                        {asset ? 'Dosya yüklendi ve kayda hazır.' : 'MP3, WAV, FLAC, M4A, OGG · En çok 200 MB'}
+                        {asset ? 'Dosya yüklendi ve kayda hazır.' : 'MP3, WAV, FLAC, M4A, AAC, OGG · En çok 200 MB'}
                       </Typography>
                     </Box>
                   </Stack>
@@ -365,8 +370,8 @@ export default function AddSongDialog({ onClose, onCreated }: {
                 bgcolor: asset ? alpha(t.palette.success.main, 0.04) : 'action.hover',
               })}>
                 <TextField size="small" label="YouTube ya da SoundCloud bağlantısı" placeholder="https://soundcloud.com/sanatci/sarki" value={link}
-                  onChange={(e) => setLink(e.target.value)} disabled={busy}
-                  helperText="SoundCloud'da yalnız indirmesi açık parçalar alınır" />
+                  onChange={(e) => { setLink(e.target.value); setAsset(null); }} disabled={busy || !!saved.recordingId}
+                  helperText="SoundCloud bağlantısında orijinal dosya veya tam ses akışı aranır." />
                 {infoUrl && info.isFetching ? <LinearProgress sx={{ borderRadius: 1 }} /> : null}
                 {infoUrl && info.isError && !info.isFetching ? <Alert severity="error">{musicError(info.error, 'Parçanın bilgisi alınamadı')}</Alert> : null}
                 {track ? (
@@ -375,10 +380,12 @@ export default function AddSongDialog({ onClose, onCreated }: {
                     <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.25 }}>
                       {[track.uploader && `Yükleyen: ${track.uploader}`, track.durationMs && duration(track.durationMs)].filter(Boolean).join(' · ')}
                     </Typography>
-                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
-                      Lisans: {licenseLabel(track.license)}
-                    </Typography>
-                    {track.blocked ? <Alert severity="error" sx={{ mt: 1 }}>{track.blocked}</Alert> : null}
+                    {track.blocked && <Alert severity="warning" sx={{ mt: 1 }}>{track.blocked}</Alert>}
+                    <Button size="small" sx={{ mt: 1 }} disabled={busy || !!saved.recordingId} onClick={() => {
+                      if (track.title) suggestTitle(track.title);
+                      setSource('file');
+                      setAsset(null);
+                    }}>Başlığı kullan ve dosyadan yükle</Button>
                   </Paper>
                 ) : null}
                 <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" useFlexGap>

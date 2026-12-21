@@ -90,18 +90,9 @@ export interface LinkInfo {
   durationMs: number | null; license: string | null; blocked: string | null;
 }
 
-/** SoundCloud çalma listesi ya da profilindeki bir parça. `blocked` doluysa alınamaz; `existingAssetId` doluysa daha önce alınmış. */
-export interface CollectionTrack {
-  url: string; title: string | null; uploader: string | null; durationMs: number | null; license: string | null;
-  blocked: string | null; existingAssetId: string | null;
-}
-export interface CollectionInfo {
-  kind: 'set' | 'profile'; url: string; title: string; uploader: string | null; total: number; truncated: boolean;
-  tracks: CollectionTrack[];
-}
-export interface CollectionStarted {
-  started: { url: string; assetId: string }[];
-  skipped: { url: string; reason: string }[];
+export interface SoundCloudCollection {
+  url: string; kind: 'set' | 'profile'; title: string; uploader?: string; truncated: boolean;
+  tracks: (Omit<LinkInfo, 'source'> & { existingAssetId?: string })[];
 }
 
 export interface MediaAsset {
@@ -397,6 +388,9 @@ export const musicService = {
     return unwrap(await api.post(`${A}/media/${ticket.assetId}/complete`));
   },
   /** İndirmeden önce bağlantının bilgisi; SoundCloud'da parça adı, lisans ve alınamıyorsa nedeni gelir. */
+  async soundCloudCollection(url: string): Promise<SoundCloudCollection> {
+    return unwrap(await api.get(`${A}/media/collection-info`, { params: { url }, timeout: 150_000 }));
+  },
   async linkInfo(url: string): Promise<LinkInfo> {
     return unwrap(await api.get(`${A}/media/link-info`, { params: { url } }));
   },
