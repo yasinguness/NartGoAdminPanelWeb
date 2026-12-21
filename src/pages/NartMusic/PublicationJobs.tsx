@@ -38,7 +38,7 @@ export function PublicationActions({ publish, unpublish, disabled, albumId, enab
   const open = (action: PublicationRequest['action'], tracks: Target[]) => {
     submit.reset();
     setReason('');
-    setPublishAlbum(false);
+    setPublishAlbum(!!enableAlbum && canEdit && action === 'publish');
     setChoice({ requestId: crypto.randomUUID(), action, tracks });
   };
   const removing = choice?.action === 'unpublish';
@@ -115,7 +115,7 @@ export function PublicationHistory({ albumId }: { albumId?: string }) {
     {pending.map(j => <LinearProgress key={j.id} variant="determinate" aria-label="Yayın ilerlemesi"
       value={100 * (j.succeeded + j.failed + j.skipped) / Math.max(1, j.total)} />)}
     <Dialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth="sm">
-      <DialogTitle>Yayın işlerim</DialogTitle>
+      <DialogTitle>Yayın İşlerim</DialogTitle>
       <DialogContent dividers>
         {retry.isError && <Alert severity="error">{musicError(retry.error)}</Alert>}
         {current.map(job => <Stack key={job.id} spacing={0.75} sx={{ py: 1.5, borderBottom: 1, borderColor: 'divider' }}>
@@ -123,7 +123,7 @@ export function PublicationHistory({ albumId }: { albumId?: string }) {
           <Typography variant="body2">{active(job) ? 'Sürüyor · ' : ''}{job.succeeded} başarılı, {job.skipped} atlandı, {job.failed} hata</Typography>
           {job.error && <Alert severity="warning">{job.error}</Alert>}
           {job.items.filter(i => i.message).map(i => <Link key={i.workId} component={RouterLink} to={`/music/works/${i.workId}?sekme=yayin`}>
-            {i.title} — {i.message}</Link>)}
+            {i.title} · {i.message}</Link>)}
           {!active(job) && job.failed > 0 && <Button disabled={retry.isPending} onClick={() => retry.mutate(job.id)}>Başarısızları Yeniden Dene</Button>}
         </Stack>)}
       </DialogContent>

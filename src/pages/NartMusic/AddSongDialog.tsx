@@ -67,7 +67,7 @@ export default function AddSongDialog({ onClose, onCreated }: {
   const [coverId, setCoverId] = useState<string | null>(null);
   const [coverPreview, setCoverPreview] = useState<string | null>(null);
   const [pickingCover, setPickingCover] = useState(false);
-  const { pct: coverPct, open: openCover, input: coverInput } = useImageUpload((id, url) => { setCoverId(id); setCoverPreview(url); });
+  const { pct: coverPct, open: openCover, input: coverInput, edit: editCover } = useImageUpload((id, url) => { setCoverId(id); setCoverPreview(url); });
   const [listIds, setListIds] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [titlePron, setTitlePron] = useState('');
@@ -562,6 +562,7 @@ export default function AddSongDialog({ onClose, onCreated }: {
                         {coverId ? 'Kapağı Değiştir' : 'Kapak Yükle'}
                       </Button>
                       <Button size="small" variant="outlined" disabled={busy || opened} onClick={() => setPickingCover(true)}>Yüklenenlerden Seç</Button>
+                      {coverId ? <Button size="small" variant="outlined" disabled={busy || opened} onClick={() => editCover(coverId)}>Kadrajı Düzenle</Button> : null}
                       {coverId ? (
                         <Button size="small" color="error" disabled={busy || opened} onClick={() => { setCoverId(null); setCoverPreview(null); }}>Kaldır</Button>
                       ) : null}

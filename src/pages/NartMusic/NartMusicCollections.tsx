@@ -542,7 +542,10 @@ function CollectionSongs({ collection, canEdit, items, setItems }: {
     <>
       <Stack direction="row" alignItems="baseline" spacing={1} sx={{ mb: 1.5 }}>
         <Typography fontWeight={600}>Şarkılar</Typography>
-        <Typography variant="body2" color="text.secondary">{shown.length}</Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ flex: 1 }}>{shown.length}</Typography>
+        {canEdit && collection.kind === 'album' ? (
+          <Button size="small" variant="outlined" component={RouterLink} to={`/music/albums/yeni?album=${collection.id}`}>Parça Yükle</Button>
+        ) : null}
       </Stack>
       {isLoading ? <LinearProgress /> : null}
       {canEdit ? (
@@ -637,7 +640,7 @@ function CoverField({ value, titlePreview, isTop, isAlbum, disabled, onChange, o
   value: string | null; titlePreview: string; isTop: boolean; isAlbum: boolean; disabled?: boolean;
   onChange: (id: string | null) => void; onBusy: (busy: boolean) => void;
 }) {
-  const { pct, open, input } = useImageUpload((id) => onChange(id), onBusy);
+  const { pct, open, input, edit } = useImageUpload((id) => onChange(id), onBusy, isAlbum ? 'cover' : 'wide');
   const [picking, setPicking] = useState(false);
   const { data: url } = useQuery({
     queryKey: ['music', 'media-url', value],
@@ -651,9 +654,9 @@ function CoverField({ value, titlePreview, isTop, isAlbum, disabled, onChange, o
       {sectionLabel(isAlbum ? 'Albüm Kapağı' : 'Kapak & Mobil Kart Önizlemesi')}
       <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
         {isAlbum
-          ? 'Albüm kartında ve albüm sayfasında görünür. Kare görsel kullanın (en az 1000×1000). Şarkıların kendi kapağını değiştirmez.'
-          : `${isTop ? 'Uygulamanın önceki sürümlerindeki halk kartında görünür.' : 'Liste kartında ve liste sayfasının üstünde görünür.'} Yatay görsel kullanın (en az 1200×675); kartta ortası görünür, adı üstüne yazılır.`}{' '}
-        JPEG, PNG ya da WebP, en çok 10 MB.
+          ? 'Albüm kartında ve albüm sayfasında görünür. Kare görsel kullanın (en az 1000×1000). Kaydedince eski kapağı taşıyan ve kapağı olmayan şarkılara da yazılır.'
+          : `${isTop ? 'Uygulamanın önceki sürümlerindeki halk kartında görünür.' : 'Liste kartında ve liste sayfasının üstünde görünür.'} Yatay görsel kullanın (en az 1200×675); adı üstüne yazılır.`}{' '}
+        Yüklerken kadrajı siz ayarlarsınız; telefondaki kart pencerede görünür.
       </Typography>
       {value ? (
         <Box sx={{
@@ -675,10 +678,11 @@ function CoverField({ value, titlePreview, isTop, isAlbum, disabled, onChange, o
       ) : null}
       {pct !== null ? <LinearProgress variant="determinate" value={pct} sx={{ mb: 1 }} /> : null}
       {input}
-      <Stack direction="row" spacing={1}>
+      <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
         <Button size="small" variant="outlined" disabled={disabled || pct !== null} onClick={open}>
           {value ? 'Görseli Değiştir' : 'Görsel Yükle'}
         </Button>
+        {value ? <Button size="small" variant="outlined" disabled={disabled || pct !== null} onClick={() => edit(value)}>Kadrajı Düzenle</Button> : null}
         <Button size="small" disabled={disabled || pct !== null} onClick={() => setPicking(true)}>Yüklenenlerden Seç</Button>
         {value ? (
           <Button size="small" color="error" disabled={disabled || pct !== null} onClick={() => onChange(null)}>Kaldır</Button>

@@ -212,6 +212,7 @@ function PersonDialog({ person, onClose }: { person: Person | null; onClose: () 
             label="Fotoğraf (isteğe bağlı)"
             hint="Uygulamada sanatçı sayfasının başında görünür. Yüzün ortada olduğu yatay ya da kare fotoğraf (en az 1000 piksel)."
             url={photoUrl}
+            assetId={f.photoAssetId}
             ratio="1 / 1"
             width={120}
             round

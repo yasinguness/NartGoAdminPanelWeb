@@ -55,6 +55,7 @@ export default function WorkVisualsCard({ work }: { work: Work }) {
             label="Kapak"
             hint="Listelerde, şarkı sayfasında ve oynatıcıda görünür (en az 1000×1000)."
             url={v.coverUrl}
+            assetId={v.coverId}
             ratio="1 / 1"
             width={140}
             disabled={!canEdit || save.isPending}
@@ -70,6 +71,7 @@ export default function WorkVisualsCard({ work }: { work: Work }) {
             label="Arka Plan"
             hint="Oynatıcı ve söz ekranının arkasında karartılarak görünür (en az 1080×1920)."
             url={v.backgroundUrl}
+            assetId={v.backgroundId}
             ratio="9 / 16"
             width={92}
             disabled={!canEdit || save.isPending}

@@ -6,29 +6,51 @@ import {
 } from '@mui/material';
 import ImageOutlinedIcon from '@mui/icons-material/ImageOutlined';
 import { musicError, musicService, type MusicImage } from '../../services/musicService';
+import ImageCropDialog, { type ImageShape } from './ImageCropDialog';
 
 const TYPES = ['image/jpeg', 'image/png', 'image/webp'];
-const MAX = 10 * 1024 * 1024;
+/** Seçilen dosya kadrajda küçülür; sunucudaki 10 MB sınırına çıktı uyar. */
+const MAX = 40 * 1024 * 1024;
 
 /**
- * Görsel yükleme (kapak, arka plan, sanatçı, koleksiyon): tür ve boyut denetimi, ilerleme, imzalı yükleme.
- * `input` sayfaya konur, `open` dosya seçicisini açar; `onDone` dosya kimliği ve yerel önizleme adresiyle çağrılır.
+ * Görsel yükleme (kapak, arka plan, sanatçı, koleksiyon): tür ve boyut denetimi, kadraj, ilerleme, imzalı yükleme.
+ * `input` sayfaya konur (kadraj penceresini de taşır), `open` dosya seçicisini açar, `edit` yüklü görseli yeniden kadrajlar; `onDone` dosya kimliği ve yerel önizleme adresiyle çağrılır.
  */
-export function useImageUpload(onDone: (assetId: string, previewUrl: string) => void, onBusy?: (busy: boolean) => void) {
+export function useImageUpload(onDone: (assetId: string, previewUrl: string) => void, onBusy?: (busy: boolean) => void, shape: ImageShape = 'cover') {
   const { enqueueSnackbar } = useSnackbar();
   const ref = useRef<HTMLInputElement>(null);
   const [pct, setPct] = useState<number | null>(null);
+  const [cropping, setCropping] = useState<Blob | null>(null);
 
-  const pick = async (file: File | undefined) => {
+  const pick = (file: File | undefined) => {
+    if (ref.current) ref.current.value = '';
     if (!file) return;
     if (!TYPES.includes(file.type)) {
       enqueueSnackbar('Görsel JPEG, PNG ya da WebP olmalı', { variant: 'error' });
       return;
     }
     if (file.size > MAX) {
-      enqueueSnackbar('Görsel en çok 10 MB olabilir', { variant: 'error' });
+      enqueueSnackbar('Görsel en çok 40 MB olabilir', { variant: 'error' });
       return;
     }
+    setCropping(file);
+  };
+
+  const edit = async (assetId: string) => {
+    setPct(0);
+    onBusy?.(true);
+    try {
+      setCropping(await musicService.imageFile(assetId));
+    } catch (e) {
+      enqueueSnackbar(musicError(e, 'Görsel açılamadı'), { variant: 'error' });
+    } finally {
+      setPct(null);
+      onBusy?.(false);
+    }
+  };
+
+  const upload = async (file: File) => {
+    setCropping(null);
     setPct(0);
     onBusy?.(true);
     try {
@@ -39,20 +61,24 @@ export function useImageUpload(onDone: (assetId: string, previewUrl: string) => 
     } finally {
       setPct(null);
       onBusy?.(false);
-      if (ref.current) ref.current.value = '';
     }
   };
 
-  const input = <input ref={ref} type="file" hidden accept={TYPES.join(',')} onChange={(e) => void pick(e.target.files?.[0])} />;
-  return { pct, input, open: () => ref.current?.click() };
+  const input = (
+    <>
+      <input ref={ref} type="file" hidden accept={TYPES.join(',')} onChange={(e) => pick(e.target.files?.[0])} />
+      {cropping ? <ImageCropDialog source={cropping} shape={shape} onClose={() => setCropping(null)} onDone={(f) => void upload(f)} /> : null}
+    </>
+  );
+  return { pct, input, pick, edit: (assetId: string) => void edit(assetId), open: () => ref.current?.click() };
 }
 
-/** Önizlemeli görsel alanı: yeni yükle, daha önce yüklenenlerden seç, kaldır. */
-export function ImageSlot({ label, hint, url, ratio, width, round, disabled, onChange }: {
-  label: string; hint: string; url?: string | null; ratio: string; width: number; round?: boolean; disabled?: boolean;
+/** Önizlemeli görsel alanı: yeni yükle, kadrajı düzenle (`assetId` verilirse), daha önce yüklenenlerden seç, kaldır. */
+export function ImageSlot({ label, hint, url, assetId, ratio, width, round, disabled, onChange }: {
+  label: string; hint: string; url?: string | null; assetId?: string | null; ratio: string; width: number; round?: boolean; disabled?: boolean;
   onChange: (assetId: string | null, previewUrl: string | null) => void;
 }) {
-  const { pct, input, open } = useImageUpload(onChange);
+  const { pct, input, open, edit } = useImageUpload(onChange, undefined, round ? 'round' : ratio === '9 / 16' ? 'tall' : 'cover');
   const [picking, setPicking] = useState(false);
   const off = disabled || pct !== null;
 
@@ -73,6 +99,7 @@ export function ImageSlot({ label, hint, url, ratio, width, round, disabled, onC
         {input}
         <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
           <Button size="small" variant="outlined" disabled={off} onClick={open}>{url ? 'Yenisini Yükle' : 'Görsel Yükle'}</Button>
+          {assetId ? <Button size="small" variant="outlined" disabled={off} onClick={() => edit(assetId)}>Kadrajı Düzenle</Button> : null}
           <Button size="small" variant="outlined" disabled={off} onClick={() => setPicking(true)}>Yüklenenlerden Seç</Button>
           {url ? <Button size="small" color="error" disabled={off} onClick={() => onChange(null, null)}>Kaldır</Button> : null}
         </Stack>

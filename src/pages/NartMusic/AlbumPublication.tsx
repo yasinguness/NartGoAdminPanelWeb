@@ -17,8 +17,8 @@ export default function AlbumPublication({ id, visible, unsaved }: { id: string;
     queryFn: () => musicService.collection(id),
   });
   if (!data) return null;
-  const live = data.items.filter(i => i.publishedRecordings > 0);
-  const drafts = data.items.filter(i => i.status !== 'archived' && i.draftRecordings === 1 && i.publishedRecordings === 0);
+  const live = data.items.filter(i => (i.publishedRecordings ?? 0) > 0);
+  const drafts = data.items.filter(i => i.status !== 'archived' && i.draftRecordings === 1 && !i.publishedRecordings);
   const total = data.items.length;
   const published = data.items.filter(i => i.status === 'published').length;
   const percent = total ? Math.round(100 * live.length / total) : 0;

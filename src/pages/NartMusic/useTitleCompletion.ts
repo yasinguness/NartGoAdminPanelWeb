@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { musicService, type Script } from '../../services/musicService';
+import { musicError, musicService, type Script } from '../../services/musicService';
 import { missingTitle, type TitlePair } from './musicTitles';
 
 type Input = { title: string; target: Script };
@@ -8,6 +8,7 @@ type Input = { title: string; target: Script };
 export function useTitleCompletion(rows: TitlePair[], ethnos: string, dialect = '') {
   const [cache, setCache] = useState<Record<string, string>>({});
   const [status, setStatus] = useState<'off' | 'failed' | 'on'>('on');
+  const [reason, setReason] = useState('');
   const key = (item: Input) => JSON.stringify([ethnos, dialect, item]);
   const missing = rows.map(missingTitle).filter((i): i is Input => !!i);
   const todo = [...new Map(missing.map((i) => [key(i), i])).values()].filter((i) => cache[key(i)] === undefined);
@@ -22,10 +23,13 @@ export function useTitleCompletion(rows: TitlePair[], ethnos: string, dialect = 
         const result = await musicService.transliterate(ethnos, dialect, items, controller.signal);
         if (controller.signal.aborted) return;
         if (!result.enabled) { setStatus('off'); return; }
+        if (result.problem) { setReason(result.problem); setStatus('failed'); return; }
         const entries = items.map((item, i) => [JSON.stringify([ethnos, dialect, item]), result.titles[i] ?? '']);
         setCache((old) => ({ ...old, ...Object.fromEntries(entries) }));
-      } catch {
-        if (!controller.signal.aborted) setStatus('failed');
+      } catch (e) {
+        if (controller.signal.aborted) return;
+        setReason(musicError(e, 'Yazım servisine ulaşılamadı.'));
+        setStatus('failed');
       }
     }, 650);
     return () => { window.clearTimeout(timer); controller.abort(); };
@@ -39,7 +43,7 @@ export function useTitleCompletion(rows: TitlePair[], ethnos: string, dialect = 
   }
   const message = !missing.length ? '' : pending ? 'İkinci yazım hazırlanıyor…'
     : status === 'off' ? 'Gemini yapılandırılmadı. İkinci yazımı elle ekleyebilirsiniz.'
-    : status === 'failed' ? 'Gemini yanıt vermedi. Tek yazımla kaydedebilirsiniz.'
+    : status === 'failed' ? `${reason} Tek yazımla da kaydedebilirsiniz.`
     : missing.some((i) => !cache[key(i)]) ? 'Bazı başlıklar için ikinci yazım bulunamadı.'
     : 'Gemini önerilerini kaydetmeden önce kontrol edin.';
   return { complete, pending, message, failed: status === 'failed', retry: () => setStatus('on') };

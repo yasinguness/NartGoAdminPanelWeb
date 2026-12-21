@@ -34,7 +34,7 @@ export const SCRIPT_LABEL: Record<Script, string> = { latn: 'Latin', cyrl: 'Kiri
 export interface WorkSummary {
   id: string; slug: string; title: string; titleCyrl?: string; titleLatn?: string; ethnosCode: string; status: WorkStatus;
   genres: string[]; recordings: number; publishedRecordings: number; hasAudio: boolean; audioRightsOk: boolean;
-  lyricsPublished: boolean; hasLyrics?: boolean; coverId?: string; coverUrl?: string; updatedAt: string;
+  lyricsPublished: boolean; hasLyrics?: boolean; hasArtist?: boolean; hasDuration?: boolean; processing?: boolean; draftRecordings?: number; coverId?: string; coverUrl?: string; updatedAt: string;
 }
 
 /** Şarkı kapağı (liste ve oynatıcı) ve arka plan (oynatıcı ve söz ekranı); bağlantılar süreli imzalı. */
@@ -234,14 +234,37 @@ export type CollectionStatus = 'draft' | 'published' | 'hidden';
 export interface CollectionRule { genres?: string[]; ethnos?: string | null; language?: string | null }
 export interface MusicCollection {
   id: string; parentId?: string; ethnosCode?: string; nameTr: string; nameNative?: string; nameEn?: string;
-  selection: 'manual' | 'tag_rule'; rule?: CollectionRule; sort: number; status: CollectionStatus; showOnHome: boolean; itemCount: number; publishedItemCount?: number;
+  selection: 'manual' | 'tag_rule'; rule?: CollectionRule; sort: number; status: CollectionStatus; showOnHome: boolean; itemCount: number; publishedItemCount?: number; publishedAudioCount?: number;
   /** Kapak görseli (cover türünde, hazır dosya). */
   coverAssetId?: string | null;
   /** Albümde sanatçı, yıl ve açıklama da olur; albüm halka bağlanmaz. */
   kind?: 'list' | 'album'; artistId?: string | null; artistName?: string | null; releaseYear?: number | null; description?: string | null;
 }
-export interface CollectionItem { workId: string; title: string; status: WorkStatus; sort: number }
+export interface CollectionItem {
+  workId: string; title: string; status: WorkStatus; sort: number; recordings?: number; publishedRecordings?: number; draftRecordings?: number;
+  hasAudio?: boolean; audioRightsOk?: boolean; lyricsPublished?: boolean; hasLyrics?: boolean; hasArtist?: boolean; hasDuration?: boolean;
+  hasCover?: boolean; processing?: boolean;
+}
 export interface CollectionDetail { collection: MusicCollection; items: CollectionItem[] }
+/** Albüme sunucuda aktarılacak parça: ses ya SoundCloud adresi ya da yüklenmiş dosyadır. */
+export interface AlbumImportTrack {
+  url?: string; assetId?: string; artistId?: string | null; ethnosCode: string; titleCyrl?: string | null; titleLatn?: string | null;
+  traditional: boolean; genres: string[]; listIds: string[];
+}
+export interface AlbumImportRow {
+  batch: string; position: number; title: string | null; state: 'queued' | 'running' | 'done' | 'reused' | 'failed'; message?: string | null; workId?: string | null;
+}
+
+/** Yayın işi sunucuda sırayla yürür; sayfa kapansa da sürer. */
+export interface PublicationRequest {
+  requestId: string; action: 'publish' | 'unpublish'; workIds: string[]; albumId?: string; publishAlbum: boolean; reason?: string;
+}
+export interface PublicationJob {
+  id: string; albumId?: string; action: PublicationRequest['action']; publishAlbum: boolean; status: 'pending' | 'running' | 'completed' | 'partial' | 'failed';
+  total: number; succeeded: number; failed: number; skipped: number; createdAt: string; error?: string | null;
+  items: { workId: string; title: string; status: 'pending' | 'succeeded' | 'failed' | 'skipped'; message?: string | null }[];
+}
+
 export interface CollectionInput {
   parentId?: string | null; ethnosCode?: string | null; nameTr: string; nameNative?: string | null; nameEn?: string | null;
   selection: 'manual' | 'tag_rule'; rule?: CollectionRule | null; status: CollectionStatus; showOnHome: boolean;
@@ -288,7 +311,7 @@ export const musicService = {
   },
 
   // ── şarkı ──
-  async works(params: { q?: string; ethnos?: string; status?: string; lyrics?: 'with' | 'without'; genre?: string; page?: number; size?: number }): Promise<PageOf<WorkSummary>> {
+  async works(params: { q?: string; ethnos?: string; status?: string; lyrics?: 'with' | 'without'; genre?: string; albumId?: string; artistId?: string; page?: number; size?: number }): Promise<PageOf<WorkSummary>> {
     return unwrap(await api.get(`${A}/works`, { params }));
   },
   async work(id: string): Promise<Work> {
@@ -387,15 +410,16 @@ export const musicService = {
     await putWithProgress(ticket.uploadUrl, file, contentType, onProgress);
     return unwrap(await api.post(`${A}/media/${ticket.assetId}/complete`));
   },
-  /** İndirmeden önce bağlantının bilgisi; SoundCloud'da parça adı, lisans ve alınamıyorsa nedeni gelir. */
+  /** Başlığın öbür yazıyla önerisi. `problem` doluysa öneri alınamamıştır. */
   async transliterate(ethnos: string, dialect: string, items: { title: string; target: Script }[], signal: AbortSignal) {
-    return unwrap<{ enabled: boolean; titles: string[] }>(await api.post(
+    return unwrap<{ enabled: boolean; titles: string[]; problem?: string | null }>(await api.post(
       `${A}/media/transliterate`, { ethnos, dialect, items }, { signal, timeout: 30_000 },
     ));
   },
   async soundCloudCollection(url: string): Promise<SoundCloudCollection> {
     return unwrap(await api.get(`${A}/media/collection-info`, { params: { url }, timeout: 150_000 }));
   },
+  /** İndirmeden önce bağlantının bilgisi; SoundCloud'da parça adı, lisans ve alınamıyorsa nedeni gelir. */
   async linkInfo(url: string): Promise<LinkInfo> {
     return unwrap(await api.get(`${A}/media/link-info`, { params: { url } }));
   },
@@ -414,6 +438,9 @@ export const musicService = {
   /** Daha önce yüklenen görseller, yeni önce. */
   async images(q?: string, page = 0, size = 18): Promise<PageOf<MusicImage>> {
     return unwrap(await api.get(`${A}/media/images`, { params: { q, page, size } }));
+  },
+  async imageFile(id: string): Promise<Blob> {
+    return (await api.get<Blob>(`${A}/media/${id}/image`, { responseType: 'blob', timeout: 60_000 })).data;
   },
   async mediaUrl(id: string): Promise<string> {
     return unwrap<{ url: string }>(await api.get(`${A}/media/${id}/url`)).url;
@@ -532,6 +559,26 @@ export const musicService = {
   // ── içe aktarma (LRC, TTML, CSV); dryRun yalnız önizler ──
   async importLyrics(input: { format: ImportFormat; content: string; lyricVersionId: string; recordingId?: string | null }, dryRun: boolean): Promise<ImportPreview> {
     return unwrap(await api.post(`${A}/import`, input, { params: { dryRun } }));
+  },
+
+  // ── albüm aktarımı ve toplu yayın (sunucuda sürer) ──
+  async startAlbumImport(albumId: string, input: { requestId: string; tracks: AlbumImportTrack[] }): Promise<AlbumImportRow[]> {
+    return unwrap(await api.post(`${A}/collections/${albumId}/imports`, input, { timeout: 60_000 }));
+  },
+  async albumImports(albumId: string): Promise<AlbumImportRow[]> {
+    return unwrap(await api.get(`${A}/collections/${albumId}/imports`));
+  },
+  async retryAlbumImport(albumId: string, batch: string): Promise<AlbumImportRow[]> {
+    return unwrap(await api.post(`${A}/collections/${albumId}/imports/${batch}/retry`));
+  },
+  async startPublicationJob(input: PublicationRequest): Promise<PublicationJob> {
+    return unwrap(await api.post(`${A}/publication-jobs`, input));
+  },
+  async publicationJobs(albumId?: string): Promise<PublicationJob[]> {
+    return unwrap(await api.get(`${A}/publication-jobs`, { params: { albumId } }));
+  },
+  async retryPublicationJob(id: string): Promise<PublicationJob> {
+    return unwrap(await api.post(`${A}/publication-jobs/${id}/retry`));
   },
 
   // ── yayın ──

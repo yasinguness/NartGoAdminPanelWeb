@@ -44,8 +44,13 @@ export function parseSong(raw: string, taggedArtist?: string) {
   };
 }
 
+/** Dosyada ad yokken yazılan "Unknown Title", "Track 6" gibi başlıklar: çevrilmez, editöre gösterilir. */
+export const isGenericTitle = (s: string) =>
+  /^(?:unknown|untitled|adsız|isimsiz|bilinmeyen|track|audio ?track|parça|şarkı|title)(?:\s+(?:title|track|song|parça|şarkı|ad))?\s*[-_#.]?\s*\d*$/iu.test(s.trim());
+
 export function missingTitle({ titleCyrl, titleLatn }: TitlePair) {
   const cyrl = titleCyrl.trim(), latn = titleLatn.trim();
+  if (isGenericTitle(cyrl || latn)) return null;
   if (cyrl && !latn && hasCyrillic(cyrl)) return { title: cyrl, target: 'latn' as const };
   if (latn && !cyrl && hasLatin(latn)) return { title: latn, target: 'cyrl' as const };
   return null;
