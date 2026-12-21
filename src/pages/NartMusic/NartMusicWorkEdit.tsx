@@ -16,14 +16,14 @@ import { useDictionaries, useMusicCaps, WorkStatusChip } from './musicUi';
 import WorkInfoTab from './work/WorkInfoTab';
 import RecordingsTab from './work/RecordingsTab';
 import LyricsTab from './work/LyricsTab';
-import SourcesRightsTab from './work/SourcesRightsTab';
+import SourcesTab from './work/SourcesTab';
 import PublishTab, { QuickPublish } from './work/PublishTab';
 import HistoryTab from './work/HistoryTab';
 import PreviewTab from './work/PreviewTab';
 
 /**
  * NartMusic › Şarkı düzenleme. Üstte yayın hazırlığı: üç zorunlu adım (söz ya da ses, önizleme, yayın) ve
- * isteğe bağlı eksikler. Kaynak, izin, kişiler, zamanlama ve görseller yayını durdurmaz (Teslimat 7).
+ * isteğe bağlı eksikler. Kaynak, kişiler, zamanlama ve görseller yayını durdurmaz (Teslimat 7).
  */
 const TABS = [
   { key: 'bilgi', label: 'Bilgi & Görseller' },
@@ -31,7 +31,7 @@ const TABS = [
   { key: 'kayitlar', label: 'Kayıt & Ses' },
   { key: 'onizleme', label: 'Telefon Önizlemesi' },
   { key: 'yayin', label: 'Yayın' },
-  { key: 'kaynak', label: 'Kaynak ve İzin' },
+  { key: 'kaynak', label: 'Kaynak' },
   { key: 'gecmis', label: 'Geçmiş' },
 ] as const;
 
@@ -121,7 +121,7 @@ export default function NartMusicWorkEdit() {
           {tab === 'bilgi' && <WorkInfoTab work={work} />}
           {tab === 'sozler' && <LyricsTab work={work} />}
           {tab === 'kayitlar' && <RecordingsTab work={work} />}
-          {tab === 'kaynak' && <SourcesRightsTab work={work} />}
+          {tab === 'kaynak' && <SourcesTab work={work} />}
           {tab === 'onizleme' && <PreviewTab work={work} />}
           {tab === 'yayin' && <PublishTab work={work} />}
           {tab === 'gecmis' && <HistoryTab workId={work.id} />}
@@ -159,10 +159,6 @@ function WorkReadinessBar({ work, activeTab, onSelectTab, onOpenTiming }: {
   const { data: versions = [] } = useQuery({
     queryKey: ['music', 'lyric-versions', work.id],
     queryFn: () => musicService.lyricVersions(work.id),
-  });
-  const { data: rights = [] } = useQuery({
-    queryKey: ['music', 'rights', work.id],
-    queryFn: () => musicService.workRights(work.id),
   });
   const { data: sources = [] } = useQuery({
     queryKey: ['music', 'sources', work.id],
@@ -238,7 +234,7 @@ function WorkReadinessBar({ work, activeTab, onSelectTab, onOpenTiming }: {
       onClick: () => (canCheckTiming && primaryRec ? onOpenTiming(primaryRec.id) : onSelectTab('kayitlar')),
     },
     { key: 'kisi', label: 'Kişiler', done: work.credits.length > 0, onClick: () => onSelectTab('bilgi') },
-    { key: 'kaynak', label: 'Kaynak ve İzin', done: sources.length > 0 || rights.some((r) => r.usable), onClick: () => onSelectTab('kaynak') },
+    { key: 'kaynak', label: 'Kaynak', done: sources.length > 0, onClick: () => onSelectTab('kaynak') },
   ];
 
   const doneSteps = steps.filter((s) => s.state === 'done').length;

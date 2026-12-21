@@ -240,7 +240,7 @@ function acceptHint(kind: ContributionKind): string {
   switch (kind) {
     case 'lyrics': return 'Kabul edince şarkıya onaylı söz sürümü açılır. Şarkının sözü yoksa varsayılan olur; yayın Yayın sekmesinden yapılır.';
     case 'timing': return 'Kabul edince zamanlama kayda taslak olarak yazılır; Zamanlama ekranında önizleyip onaylayın.';
-    case 'audio': return 'Kabul edince taslak kayıt açılır (gerekirse yeni şarkı ve sözü de); yayını Şarkıyı Aç ile yapın. Kaynak seçildiyse hak kaydı yazılır. Geri Çevir gönderiyi ve ses dosyasını tamamen siler, yalnız katkıcının sayacında kalır.';
+    case 'audio': return 'Kabul edince taslak kayıt açılır (gerekirse yeni şarkı ve sözü de); yayını Şarkıyı Aç ile yapın. Geri Çevir gönderiyi ve ses dosyasını tamamen siler, yalnız katkıcının sayacında kalır.';
     default: return 'Bilgi otomatik yazılmaz: uygun kısmı şarkının Bilgiler sekmesine siz ekleyin, kabul yalnız işaretler.';
   }
 }

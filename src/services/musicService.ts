@@ -232,6 +232,8 @@ export interface MusicCollection {
   selection: 'manual' | 'tag_rule'; rule?: CollectionRule; sort: number; status: CollectionStatus; showOnHome: boolean; itemCount: number;
   /** Kapak görseli (cover türünde, hazır dosya). */
   coverAssetId?: string | null;
+  /** Albümde sanatçı, yıl ve açıklama da olur; albüm halka bağlanmaz. */
+  kind?: 'list' | 'album'; artistId?: string | null; artistName?: string | null; releaseYear?: number | null; description?: string | null;
 }
 export interface CollectionItem { workId: string; title: string; status: WorkStatus; sort: number }
 export interface CollectionDetail { collection: MusicCollection; items: CollectionItem[] }
@@ -239,6 +241,7 @@ export interface CollectionInput {
   parentId?: string | null; ethnosCode?: string | null; nameTr: string; nameNative?: string | null; nameEn?: string | null;
   selection: 'manual' | 'tag_rule'; rule?: CollectionRule | null; status: CollectionStatus; showOnHome: boolean;
   coverAssetId?: string | null;
+  kind?: 'list' | 'album'; artistId?: string | null; releaseYear?: number | null; description?: string | null;
 }
 
 export function musicError(e: unknown, fallback = 'İşlem yapılamadı'): string {
@@ -385,7 +388,7 @@ export const musicService = {
   },
   /** YouTube ya da SoundCloud bağlantısından ses: hak durumu zorunlu; indirme arka planda, durum media(id) ile izlenir. */
   async fromLink(input: {
-    url: string; rightsStatus: 'granted' | 'own_production' | 'public_domain'; rightsHolder?: string | null; publicDomainReason?: string | null;
+    url: string; rightsStatus?: 'granted' | 'own_production' | 'public_domain'; rightsHolder?: string | null; publicDomainReason?: string | null;
   }): Promise<MediaAsset> {
     return unwrap(await api.post(`${A}/media/from-link`, input));
   },
@@ -567,6 +570,10 @@ export const musicService = {
   },
   async setCollectionItems(id: string, workIds: string[]): Promise<CollectionDetail> {
     return unwrap(await api.put(`${A}/collections/${id}/items`, { workIds }));
+  },
+  /** Şarkıları listenin ya da albümün sonuna ekler; zaten içinde olan atlanır. */
+  async addCollectionItems(id: string, workIds: string[]): Promise<CollectionDetail> {
+    return unwrap(await api.post(`${A}/collections/${id}/items`, { workIds }));
   },
   async reindexSearch(): Promise<{ works: number }> {
     return unwrap(await api.post(`${A}/search/reindex`));

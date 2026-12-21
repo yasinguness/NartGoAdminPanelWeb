@@ -17,10 +17,10 @@ import ImageIcon from '@mui/icons-material/ImageOutlined';
 import DownloadIcon from '@mui/icons-material/DownloadDoneOutlined';
 import { ConfirmDialog } from '../../../components/Actions';
 import {
-  fmtDuration, MEDIA_STATUS_LABEL, musicError, musicService, RIGHTS_STATUS_LABEL, type MediaAsset, type Recording,
+  fmtDuration, MEDIA_STATUS_LABEL, musicError, musicService, type MediaAsset, type Recording,
   type RecordingInput, type Work,
 } from '../../../services/musicService';
-import { MediaStatusChip, recordingLabel, RecordingStatusChip, RightsStatusChip, useMusicCaps } from '../musicUi';
+import { MediaStatusChip, recordingLabel, RecordingStatusChip, useMusicCaps } from '../musicUi';
 import { CreditsEditor } from './WorkInfoTab';
 
 /** Kayıtlar: bir şarkının sözlü kayıtları ve altyapıları (karaoke); ses orijinali yüklenir, teslim dosyası sunucuda üretilir. */
@@ -148,12 +148,10 @@ function RecordingCard({ r, all, onEdit }: { r: Recording; all: Recording[]; onE
               <Typography fontWeight={700}>{recordingLabel(r)}</Typography>
               <RecordingStatusChip status={r.status} />
               {r.originalStatus ? <MediaStatusChip status={r.originalStatus} /> : <Chip size="small" variant="outlined" label={mediaText} />}
-              <RightsStatusChip status={r.rightsStatus} />
               {r.downloadable ? <Chip size="small" variant="outlined" icon={<DownloadIcon />} label="Çevrimdışı" /> : null}
             </Stack>
             <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mt: 0.75 }}>
               {r.durationMs ? <Typography variant="caption" color="text.secondary">Süre: {fmtDuration(r.durationMs)}</Typography> : null}
-              <Typography variant="caption" color="text.secondary">Hak: {RIGHTS_STATUS_LABEL[r.rightsStatus] ?? r.rightsStatus}</Typography>
               {timingChipLabel ? (
                 <Chip
                   size="small"
@@ -351,7 +349,7 @@ function RecordingDialog({ work, recording, all, onClose }: { work: Work; record
 
           <FormControlLabel
             control={<Checkbox checked={downloadable} onChange={(e) => setDownloadable(e.target.checked)} />}
-            label="Çevrimdışı indirmeye izin ver (hak kapsamında çevrimdışı izni varsa)"
+            label="Çevrimdışı indirmeye izin ver"
           />
 
           {/* Ses Dosyası Sürükle-Bırak Alanı */}

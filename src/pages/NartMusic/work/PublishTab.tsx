@@ -17,8 +17,8 @@ import { fmtDateTime, recordingLabel, RecordingStatusChip, useMusicCaps } from '
 
 /**
  * Yayın: her kaydın yayın şartları, yayına alma, tek tık kaldırma, önceki yayına dönüş; ayrıca yalnız söz yayını.
- * Yalnız gerçek engeller (ses yok, izin reddedildi, açık itiraz) yayını durdurur; kaynak, izin ve zamanlama
- * isteğe bağlı eksik olarak altta listelenir.
+ * Yalnız gerçek engeller (ör. ses yok) yayını durdurur; kaynak ve zamanlama isteğe bağlı eksik olarak altta listelenir.
+ * İzin kaydı ve itiraz 2026-12-21'de kaldırıldı.
  */
 export default function PublishTab({ work }: { work: Work }) {
   const { data: recordings = [] } = useQuery({ queryKey: ['music', 'recordings', work.id], queryFn: () => musicService.recordings(work.id) });
@@ -69,9 +69,7 @@ function fixTarget(code: string, recordingId?: string): { label: string; to: str
   if (code === 'base_script_empty') return { label: 'Sözler', to: '?sekme=sozler' };
   if (code === 'audio_missing' || (code === 'lyrics_missing' && recordingId)) return { label: 'Kayıtlar', to: '?sekme=kayitlar' };
   if (code.startsWith('lyrics_') || code === 'pron_word_count') return { label: 'Sözler', to: '?sekme=sozler' };
-  if (code.includes('rights') || code.endsWith('_scope') || code === 'lyric_source' || code === 'dispute_open') {
-    return { label: 'Kaynak ve Hak', to: '?sekme=kaynak' };
-  }
+  if (code === 'lyric_source') return { label: 'Kaynak', to: '?sekme=kaynak' };
   return null;
 }
 

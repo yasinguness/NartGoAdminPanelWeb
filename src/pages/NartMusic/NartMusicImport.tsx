@@ -121,7 +121,7 @@ export default function NartMusicImport() {
       const existing = (await musicService.sources(src.citation)).find((x) => x.citation.trim() === src.citation.trim());
       ids[key] = existing?.id
         ?? (await musicService.createSource({ kind: src.kind, citation: src.citation, rightsHolder: src.rightsHolder ?? null,
-          note: 'Toplu aktarma ile eklendi. Yayından önce hak sahibinden yazılı izin alınmalı.' })).id;
+          note: 'Toplu aktarma ile eklendi.' })).id;
     }
     return ids;
   };

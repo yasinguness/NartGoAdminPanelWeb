@@ -1,5 +1,5 @@
 import { useMemo, useState, type DragEvent } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
+import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import {
@@ -14,18 +14,22 @@ import DragIcon from '@mui/icons-material/DragIndicator';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import HomeIcon from '@mui/icons-material/HomeOutlined';
 import PublicOutlinedIcon from '@mui/icons-material/PublicOutlined';
+import AlbumOutlinedIcon from '@mui/icons-material/AlbumOutlined';
 import QueueMusicOutlinedIcon from '@mui/icons-material/QueueMusicOutlined';
 import { ConfirmDialog } from '../../components/Actions';
 import { PageContainer, PageHeader } from '../../components/Page';
 import {
   COLLECTION_STATUS_LABEL, musicError, musicService,
-  type CollectionInput, type CollectionItem, type CollectionStatus, type MusicCollection, type WorkSummary,
+  type CollectionInput, type CollectionItem, type CollectionStatus, type MusicCollection, type Person, type WorkSummary,
 } from '../../services/musicService';
 import { useDictionaries, useMusicCaps, WorkStatusChip } from './musicUi';
+import { resolvePerson } from './audioTags';
 import { ImagePickerDialog, useImageUpload } from './ImageSlot';
+import PersonField from './PersonField';
 
 /**
  * NartMusic › Listeler (kodda koleksiyon): uygulamadaki Keşfet düzeni.
+ * Albümler ayrı grupta durur; yenisi Albüm Yükle ekranından açılır.
  * Solda listeler (halka bağlı olmayan) ve halk ağacı (halk kartı ve altındaki koleksiyonlar); sürükle-bırak veya oklarla sıralanır,
  * sağda seçilenin yerinde düzenlenmesi ve şarkıları.
  */
@@ -45,13 +49,19 @@ export default function NartMusicCollections() {
   const qc = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
   const { canEdit } = useMusicCaps();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
   const { data = [], isLoading, error } = useQuery({ queryKey: ['music', 'collections'], queryFn: musicService.collections });
-  const [target, setTarget] = useState<Target | null>(null);
+  const [target, setTarget] = useState<Target | null>(() => {
+    const id = params.get('liste');
+    return id ? { kind: 'existing', id } : null;
+  });
   const [menu, setMenu] = useState<HTMLElement | null>(null);
   const [drag, setDrag] = useState<MusicCollection | null>(null);
 
   const tops = data.filter((c) => !c.parentId && c.ethnosCode);
-  const lists = data.filter((c) => !c.parentId && !c.ethnosCode);
+  const lists = data.filter((c) => !c.parentId && !c.ethnosCode && c.kind !== 'album');
+  const albums = data.filter((c) => c.kind === 'album');
   const children = (id: string) => data.filter((c) => c.parentId === id);
   const current = target?.kind === 'existing' ? data.find((c) => c.id === target.id) ?? null : null;
   const activeTop = current
@@ -72,11 +82,12 @@ export default function NartMusicCollections() {
 
   /** Üst düzeyde listeler ve halklar ayrı gösterilir ama sunucu hepsinin sırasını birlikte ister. */
   const saveOrder = (c: MusicCollection, next: MusicCollection[]) => {
-    const all = c.parentId ? next : c.ethnosCode ? [...lists, ...next] : [...next, ...tops];
+    const all = c.parentId ? next : c.ethnosCode ? [...lists, ...albums, ...next]
+      : c.kind === 'album' ? [...lists, ...next, ...tops] : [...next, ...albums, ...tops];
     reorder.mutate({ parentId: c.parentId ?? null, ids: all.map((x) => x.id) });
   };
   const sameGroup = (a: MusicCollection, b: MusicCollection) =>
-    (a.parentId ?? null) === (b.parentId ?? null) && (!!a.parentId || !!a.ethnosCode === !!b.ethnosCode);
+    (a.parentId ?? null) === (b.parentId ?? null) && (!!a.parentId || (!!a.ethnosCode === !!b.ethnosCode && (a.kind === 'album') === (b.kind === 'album')));
 
   const drop = (over: MusicCollection, siblings: MusicCollection[]) => {
     if (!drag || drag.id === over.id || !sameGroup(drag, over)) return;
@@ -116,7 +127,9 @@ export default function NartMusicCollections() {
         {!depth ? (
           isEthnos
             ? <PublicOutlinedIcon sx={{ fontSize: 16, color: selected ? 'primary.main' : 'text.secondary', flexShrink: 0 }} />
-            : <QueueMusicOutlinedIcon sx={{ fontSize: 16, color: selected ? 'primary.main' : 'text.secondary', flexShrink: 0 }} />
+            : c.kind === 'album'
+              ? <AlbumOutlinedIcon sx={{ fontSize: 16, color: selected ? 'primary.main' : 'text.secondary', flexShrink: 0 }} />
+              : <QueueMusicOutlinedIcon sx={{ fontSize: 16, color: selected ? 'primary.main' : 'text.secondary', flexShrink: 0 }} />
         ) : null}
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Stack direction="row" spacing={0.5} alignItems="center">
@@ -128,7 +141,8 @@ export default function NartMusicCollections() {
           <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block' }}>
             {isEthnos
               ? (kids ? `${kids} liste` : 'Liste yok')
-              : `${c.itemCount} şarkı · ${c.selection === 'tag_rule' ? 'Etiket kuralı' : 'Elle'}`}
+              : c.kind === 'album' ? [c.artistName, c.releaseYear, `${c.itemCount} şarkı`].filter(Boolean).join(' · ')
+                : `${c.itemCount} şarkı · ${c.selection === 'tag_rule' ? 'Etiket kuralı' : 'Elle'}`}
           </Typography>
         </Box>
         {!isEthnos ? (
@@ -153,11 +167,14 @@ export default function NartMusicCollections() {
   return (
     <PageContainer>
       <PageHeader
-        title="Listeler"
-        subtitle="Yayına aldığınız ve yayında şarkısı olan her liste uygulamada Keşfet'teki Listeler bölümünde görünür. Sırayı değiştirmek için satırı sürükleyin veya ok düğmelerini kullanın."
-        breadcrumbs={[{ label: 'NartMusic', href: '/music' }, { label: 'Listeler' }]}
+        title="Listeler ve Albümler"
+        subtitle="Yayına aldığınız ve yayında şarkısı olan her liste ve albüm uygulamada Keşfet'te görünür. Sırayı değiştirmek için satırı sürükleyin veya ok düğmelerini kullanın."
+        breadcrumbs={[{ label: 'NartMusic', href: '/music' }, { label: 'Listeler ve Albümler' }]}
         actions={canEdit ? (
           <Stack direction="row" spacing={1} alignItems="center">
+            <Button variant="outlined" startIcon={<AlbumOutlinedIcon />} sx={{ whiteSpace: 'nowrap' }} onClick={() => navigate('/music/albums/yeni')}>
+              Albüm Yükle
+            </Button>
             <Button variant="contained" startIcon={<AddIcon />} sx={{ whiteSpace: 'nowrap' }} onClick={() => setTarget({ kind: 'new', parentId: null, list: true })}>
               Liste Ekle
             </Button>
@@ -194,8 +211,14 @@ export default function NartMusicCollections() {
             </Typography>
           ) : null}
           {lists.map((c, i) => row(c, lists, i, 0))}
-          {tops.length ? (
+          {albums.length ? (
             <Typography variant="caption" fontWeight={700} color="text.secondary" sx={{ display: 'block', px: 2, pt: lists.length ? 2 : 0.75, pb: 0.75, letterSpacing: 0.4 }}>
+              ALBÜMLER ({albums.length})
+            </Typography>
+          ) : null}
+          {albums.map((c, i) => row(c, albums, i, 0))}
+          {tops.length ? (
+            <Typography variant="caption" fontWeight={700} color="text.secondary" sx={{ display: 'block', px: 2, pt: lists.length || albums.length ? 2 : 0.75, pb: 0.75, letterSpacing: 0.4 }}>
               HALKLAR ({tops.length})
             </Typography>
           ) : null}
@@ -207,7 +230,7 @@ export default function NartMusicCollections() {
           ))}
         </Box>
         <Box sx={{ minWidth: 0 }}>
-          {target ? (
+          {target && (target.kind === 'new' || current) ? (
             <CollectionEditor key={target.kind === 'existing' ? target.id : `new-${target.list ? 'list' : target.parentId}`}
               initial={current} parentId={target.kind === 'new' ? target.parentId : current?.parentId ?? null}
               isList={current ? !current.parentId && !current.ethnosCode : target.kind === 'new' && !!target.list}
@@ -260,26 +283,37 @@ function CollectionEditor({ initial, parentId, isList, tops, childCount, canEdit
       status: initial?.status ?? 'draft',
       showOnHome: initial?.showOnHome ?? (isList || !!parentId),
       coverAssetId: initial?.coverAssetId ?? null,
+      kind: initial?.kind ?? 'list',
+      artistId: initial?.artistId ?? null,
+      releaseYear: initial?.releaseYear ?? null,
+      description: initial?.description ?? '',
     };
   };
   const [f, setF] = useState<CollectionInput>(blank);
   const [saved, setSaved] = useState<CollectionInput>(blank);
+  const isAlbum = initial?.kind === 'album';
+  const firstArtist = initial?.artistId ? ({ id: initial.artistId, displayName: initial.artistName ?? '', creditCount: 0 } as Person) : null;
+  const [artist, setArtist] = useState<Person | string | null>(firstArtist);
+  const [savedArtist, setSavedArtist] = useState<Person | string | null>(firstArtist);
   const [coverBusy, setCoverBusy] = useState(false);
   const set = (patch: Partial<CollectionInput>) => setF((x) => ({ ...x, ...patch }));
   const isTop = !f.parentId && !isList;
   const parent = tops.find((t) => t.id === f.parentId);
-  const dirty = !initial || JSON.stringify(f) !== JSON.stringify(saved);
+  const dirty = !initial || JSON.stringify(f) !== JSON.stringify(saved) || (isAlbum && artist !== savedArtist);
   const ethnosName = (code?: string | null) => dict?.ethnos.find((e) => e.code === code)?.name_tr ?? '';
-  const invalid = !f.nameTr.trim() || (isTop && !f.ethnosCode) || (f.selection === 'tag_rule' && !(f.rule?.genres?.length));
+  const invalid = !f.nameTr.trim() || (isTop && !f.ethnosCode) || (f.selection === 'tag_rule' && !(f.rule?.genres?.length))
+    || (!!f.releaseYear && (f.releaseYear < 1800 || f.releaseYear > 2100));
 
   const save = useMutation({
-    mutationFn: (status: CollectionStatus) => {
-      const body: CollectionInput = { ...f, status, rule: f.selection === 'tag_rule' ? f.rule : null };
+    mutationFn: async (status: CollectionStatus) => {
+      const body: CollectionInput = { ...f, artistId: isAlbum ? await resolvePerson(artist, new Map()) : null, status, rule: f.selection === 'tag_rule' ? f.rule : null };
       return initial ? musicService.updateCollection(initial.id, body) : musicService.createCollection(body);
     },
     onSuccess: (d, status) => {
       setF((x) => ({ ...x, status }));
       setSaved({ ...f, status });
+      setSavedArtist(artist);
+      if (isAlbum) qc.invalidateQueries({ queryKey: ['music', 'persons'] });
       qc.invalidateQueries({ queryKey: ['music', 'collections'] });
       qc.invalidateQueries({ queryKey: ['music', 'collection', d.collection.id] });
       const msg = status === 'published' && saved.status !== 'published' ? 'Yayına alındı'
@@ -302,7 +336,7 @@ function CollectionEditor({ initial, parentId, isList, tops, childCount, canEdit
   });
 
   const heading = initial ? f.nameTr || initial.nameTr : isTop ? 'Yeni halk' : 'Yeni liste';
-  const where = isTop ? 'Keşfet süzgecinden açılan halk sayfası' : isList ? "Keşfet'teki Listeler bölümünde" : `${parent?.nameTr ?? ''} altında`;
+  const where = isTop ? 'Keşfet süzgecinden açılan halk sayfası' : isAlbum ? 'Albüm' : isList ? "Keşfet'teki Listeler bölümünde" : `${parent?.nameTr ?? ''} altında`;
   const ro = !canEdit;
   const busy = save.isPending || coverBusy;
 
@@ -330,6 +364,17 @@ function CollectionEditor({ initial, parentId, isList, tops, childCount, canEdit
               onChange={(e) => set({ ethnosCode: e.target.value || null })}>
               {dict?.ethnos.map((e) => <MenuItem key={e.code} value={e.code}>{e.name_tr}</MenuItem>)}
             </TextField>
+          ) : isAlbum ? (
+            <>
+              <Stack direction={{ xs: 'column', xl: 'row' }} spacing={2}>
+                <PersonField label="Albüm sanatçısı" value={artist} onChange={setArtist} disabled={ro}
+                  helperText="Listede yoksa adını yazın; yeni sanatçı olarak eklenir" />
+                <TextField size="small" label="Yıl" type="number" value={f.releaseYear ?? ''} disabled={ro} sx={{ width: { xl: 140 }, flexShrink: 0 }}
+                  inputProps={{ min: 1800, max: 2100 }} onChange={(e) => set({ releaseYear: e.target.value ? Number(e.target.value) : null })} />
+              </Stack>
+              <TextField label="Açıklama" multiline minRows={2} value={f.description ?? ''} disabled={ro} inputProps={{ maxLength: 4000 }}
+                onChange={(e) => set({ description: e.target.value })} />
+            </>
           ) : isList ? null : (
             <TextField select label="Bağlı olduğu halk" value={f.parentId ?? ''} disabled={ro || childCount > 0}
               onChange={(e) => {
@@ -340,7 +385,7 @@ function CollectionEditor({ initial, parentId, isList, tops, childCount, canEdit
             </TextField>
           )}
 
-          <Box>
+          {isAlbum ? null : <Box>
             {sectionLabel('Şarkı seçimi')}
             <ToggleButtonGroup size="small" exclusive value={f.selection} disabled={ro} sx={segmented}
               onChange={(_, v) => { if (v) set({ selection: v }); }}>
@@ -361,9 +406,9 @@ function CollectionEditor({ initial, parentId, isList, tops, childCount, canEdit
             {initial && initial.selection === 'manual' && f.selection === 'tag_rule' && initial.itemCount > 0 ? (
               <Alert severity="warning" sx={{ mt: 1.5 }}>Elle seçilmiş {initial.itemCount} şarkı listeden çıkar.</Alert>
             ) : null}
-          </Box>
+          </Box>}
 
-          <CoverField value={f.coverAssetId ?? null} titlePreview={f.nameTr || 'Liste'} isTop={isTop} disabled={ro} onBusy={setCoverBusy}
+          <CoverField value={f.coverAssetId ?? null} titlePreview={f.nameTr || 'Liste'} isTop={isTop} isAlbum={isAlbum} disabled={ro} onBusy={setCoverBusy}
             onChange={(id) => set({ coverAssetId: id })} />
 
           {!isTop ? (
@@ -376,8 +421,8 @@ function CollectionEditor({ initial, parentId, isList, tops, childCount, canEdit
               </ToggleButtonGroup>
               <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
                 {f.showOnHome
-                  ? "Keşfet'te hem Listeler bölümünde kart olur hem de şarkılarıyla kendi bölümünü alır."
-                  : "Keşfet'te yalnız Listeler bölümünde kart olur."}
+                  ? `Keşfet'te hem ${isAlbum ? 'Albümler' : 'Listeler'} bölümünde kart olur hem de şarkılarıyla kendi bölümünü alır.`
+                  : `Keşfet'te yalnız ${isAlbum ? 'Albümler' : 'Listeler'} bölümünde kart olur.`}
               </Typography>
             </Box>
           ) : null}
@@ -397,7 +442,7 @@ function CollectionEditor({ initial, parentId, isList, tops, childCount, canEdit
                 </Button>
               </>
             )}
-            {initial && dirty ? <Button onClick={() => setF(saved)}>Geri Al</Button> : null}
+            {initial && dirty ? <Button onClick={() => { setF(saved); setArtist(savedArtist); }}>Geri Al</Button> : null}
             <Box sx={{ flex: 1 }} />
             {initial && f.status === 'published' ? (
               <Button color="inherit" disabled={busy} onClick={() => save.mutate('hidden')}>Uygulamada Gizle</Button>
@@ -421,10 +466,10 @@ function CollectionEditor({ initial, parentId, isList, tops, childCount, canEdit
         open={confirmDelete}
         onClose={() => setConfirmDelete(false)}
         onConfirm={() => remove.mutate()}
-        title={isTop ? 'Halkı Sil' : 'Listeyi Sil'}
+        title={isTop ? 'Halkı Sil' : isAlbum ? 'Albümü Sil' : 'Listeyi Sil'}
         message={isTop
           ? `"${initial?.nameTr ?? ''}" halk kartı silinsin mi? Önce altındaki listeler silinmeli. Şarkılar silinmez.`
-          : `"${initial?.nameTr ?? ''}" listesi silinsin mi? Şarkılar silinmez.`}
+          : `"${initial?.nameTr ?? ''}" ${isAlbum ? 'albümü' : 'listesi'} silinsin mi? Şarkılar silinmez.`}
         confirmText="Sil"
         severity="error"
         loading={remove.isPending}
@@ -485,7 +530,7 @@ function CollectionSongs({ collection, canEdit }: { collection: MusicCollection;
       ) : null}
       {shown.length === 0 && !isLoading ? (
         <Paper variant="outlined" sx={{ p: 3, textAlign: 'center', bgcolor: 'action.hover', borderStyle: 'dashed' }}>
-          <Typography variant="body2" color="text.secondary">Bu listede henüz şarkı yok. Yukarıdan şarkı arayıp ekleyebilirsiniz.</Typography>
+          <Typography variant="body2" color="text.secondary">Burada henüz şarkı yok. Yukarıdan şarkı arayıp ekleyebilirsiniz.</Typography>
         </Paper>
       ) : null}
       {shown.length > 0 ? (
@@ -543,8 +588,8 @@ function CollectionSongs({ collection, canEdit }: { collection: MusicCollection;
 }
 
 /** Kapak görseli: imzalı adresle özel bucket'a yüklenir, mobil kart önizlemesiyle gösterilir. */
-function CoverField({ value, titlePreview, isTop, disabled, onChange, onBusy }: {
-  value: string | null; titlePreview: string; isTop: boolean; disabled?: boolean;
+function CoverField({ value, titlePreview, isTop, isAlbum, disabled, onChange, onBusy }: {
+  value: string | null; titlePreview: string; isTop: boolean; isAlbum: boolean; disabled?: boolean;
   onChange: (id: string | null) => void; onBusy: (busy: boolean) => void;
 }) {
   const { pct, open, input } = useImageUpload((id) => onChange(id), onBusy);
@@ -558,14 +603,16 @@ function CoverField({ value, titlePreview, isTop, disabled, onChange, onBusy }: 
 
   return (
     <Box>
-      {sectionLabel('Kapak & Mobil Kart Önizlemesi')}
+      {sectionLabel(isAlbum ? 'Albüm Kapağı' : 'Kapak & Mobil Kart Önizlemesi')}
       <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-        {isTop ? 'Uygulamanın önceki sürümlerindeki halk kartında görünür.' : 'Liste kartında ve liste sayfasının üstünde görünür.'}{' '}
-        Yatay görsel kullanın (en az 1200×675); kartta ortası görünür, adı üstüne yazılır. JPEG, PNG ya da WebP, en çok 10 MB.
+        {isAlbum
+          ? 'Albüm kartında ve albüm sayfasında görünür. Kare görsel kullanın (en az 1000×1000). Şarkıların kendi kapağını değiştirmez.'
+          : `${isTop ? 'Uygulamanın önceki sürümlerindeki halk kartında görünür.' : 'Liste kartında ve liste sayfasının üstünde görünür.'} Yatay görsel kullanın (en az 1200×675); kartta ortası görünür, adı üstüne yazılır.`}{' '}
+        JPEG, PNG ya da WebP, en çok 10 MB.
       </Typography>
       {value ? (
         <Box sx={{
-          position: 'relative', width: '100%', maxWidth: 360, aspectRatio: '16 / 9', borderRadius: 2, overflow: 'hidden',
+          position: 'relative', width: '100%', maxWidth: isAlbum ? 200 : 360, aspectRatio: isAlbum ? '1 / 1' : '16 / 9', borderRadius: 2, overflow: 'hidden',
           bgcolor: '#0F1A14', mb: 1,
         }}>
           {url ? (
@@ -574,10 +621,10 @@ function CoverField({ value, titlePreview, isTop, disabled, onChange, onBusy }: 
           ) : null}
           <Box sx={{
             position: 'absolute', inset: 0,
-            background: 'linear-gradient(180deg, rgba(0,0,0,0) 40%, rgba(0,0,0,0.72) 100%)',
+            background: isAlbum ? 'none' : 'linear-gradient(180deg, rgba(0,0,0,0) 40%, rgba(0,0,0,0.72) 100%)',
             display: 'flex', alignItems: 'flex-end', p: 1.5,
           }}>
-            <Typography sx={{ color: '#fff', fontWeight: 700, fontSize: 15 }}>{titlePreview}</Typography>
+            <Typography sx={{ color: '#fff', fontWeight: 700, fontSize: 15 }}>{isAlbum ? '' : titlePreview}</Typography>
           </Box>
         </Box>
       ) : null}

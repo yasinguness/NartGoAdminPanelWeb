@@ -8,7 +8,6 @@ import QueueMusicIcon from '@mui/icons-material/QueueMusic';
 import RecordVoiceOverIcon from '@mui/icons-material/RecordVoiceOver';
 import RuleIcon from '@mui/icons-material/Rule';
 import AccountTreeIcon from '@mui/icons-material/AccountTree';
-import PolicyIcon from '@mui/icons-material/Policy';
 import HeadphonesIcon from '@mui/icons-material/Headphones';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
@@ -22,7 +21,7 @@ import { ACCESS_MODE_LABEL, musicService, type MusicCapability } from '../../ser
 
 const capabilityLabel: Record<MusicCapability, string> = {
   edit: 'şarkı, söz ve zamanlama düzenleme',
-  rights: 'hak kaydı ve yayın kararı',
+  rights: 'yayın kararı',
   manage: 'kapalı deneme ve erişim',
 };
 
@@ -52,7 +51,7 @@ const WORKFLOW_STEPS = [
   {
     step: '4',
     title: 'Önizleyip Yayına Alın',
-    desc: 'Telefon Önizlemesi ile uygulamadaki görünümü deneyin, sonra Yayın sekmesinden yayına alın. Zamanlama, kaynak ve izin isteğe bağlı.',
+    desc: 'Telefon Önizlemesi ile uygulamadaki görünümü deneyin, sonra Yayın sekmesinden yayına alın. Zamanlama ve kaynak isteğe bağlı.',
     to: '/music/works',
   },
 ];
@@ -63,11 +62,6 @@ export default function NartMusicOverview() {
   const caps = data?.capabilities ?? [];
   const canEdit = caps.includes('edit');
 
-  const { data: attention, isLoading: attLoading } = useQuery({
-    queryKey: ['music', 'rights-attention'],
-    queryFn: () => musicService.rightsAttention(),
-    enabled: !!data,
-  });
   const { data: pending = [], isLoading: pendLoading } = useQuery({
     queryKey: ['music', 'pending-layers', undefined, undefined],
     queryFn: () => musicService.pendingLayers({}),
@@ -89,33 +83,6 @@ export default function NartMusicOverview() {
 
   const todos = ([
     {
-      count: attention?.publishedWithoutRights.length ?? 0,
-      tone: 'error',
-      to: '/music/rights',
-      action: 'Hak Kontrolü',
-      text: 'kayıt yayında ama geçerli izni yok. Dinleyici bu kayıtları açamıyor.',
-    },
-    {
-      count: attention?.openDisputes.length ?? 0,
-      tone: 'error',
-      to: '/music/rights',
-      action: 'Karar Ver',
-      text: 'açık itiraz karar bekliyor.',
-    },
-    {
-      count: attention?.expiringSoon.length ?? 0,
-      tone: 'warning',
-      to: '/music/rights',
-      action: 'Hak Kontrolü',
-      text: 'kaydın izni 30 gün içinde doluyor.',
-    },
-    {
-      count: attention?.missingRights.length ?? 0,
-      to: '/music/rights',
-      action: 'Hak Kontrolü',
-      text: 'kaydın sesi hazır, hak kaydı girilmedi.',
-    },
-    {
       count: pendingLines,
       to: '/music/approvals',
       action: 'Onaylara Git',
@@ -129,7 +96,7 @@ export default function NartMusicOverview() {
     },
   ] as Todo[]).filter((t) => t.count > 0);
 
-  const listLoading = isLoading || attLoading || pendLoading;
+  const listLoading = isLoading || pendLoading;
   const topPlays = [...plays].sort((a, b) => b.plays - a.plays).slice(0, 5);
   const totalPlays = plays.reduce((a, p) => a + p.plays, 0);
 
@@ -170,14 +137,6 @@ export default function NartMusicOverview() {
           onClick={() => navigate('/music/approvals')}
         />
         <Chip
-          icon={<PolicyIcon />}
-          label="Hak Kontrolü"
-          color={(data?.openDisputes || data?.expiringRights) ? 'error' : 'default'}
-          variant="outlined"
-          clickable
-          onClick={() => navigate('/music/rights')}
-        />
-        <Chip
           icon={<AccountTreeIcon />}
           label="Listeler (Keşfet)"
           variant="outlined"
@@ -195,7 +154,7 @@ export default function NartMusicOverview() {
       </Stack>
 
       {/* KPI Kartları */}
-      <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', lg: 'repeat(4, 1fr)' }, mb: 3 }}>
+      <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', lg: 'repeat(2, 1fr)' }, mb: 3 }}>
         <StatCard
           title="Şarkı"
           value={sum(data?.works)}
@@ -209,21 +168,6 @@ export default function NartMusicOverview() {
           subtitle={`${data?.recordings?.published ?? 0} yayında`}
           loading={isLoading}
           onClick={() => navigate('/music/works')}
-        />
-        <StatCard
-          title="Açık İtiraz"
-          value={data?.openDisputes ?? 0}
-          color={data?.openDisputes ? 'error' : 'primary'}
-          loading={isLoading}
-          onClick={() => navigate('/music/rights')}
-        />
-        <StatCard
-          title="Süresi Dolan İzin"
-          value={data?.expiringRights ?? 0}
-          subtitle="30 gün içinde"
-          color={data?.expiringRights ? 'warning' : 'primary'}
-          loading={isLoading}
-          onClick={() => navigate('/music/rights')}
         />
       </Box>
 

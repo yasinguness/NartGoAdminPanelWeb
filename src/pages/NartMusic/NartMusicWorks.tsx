@@ -6,6 +6,7 @@ import {
   Avatar, Box, Button, Chip, IconButton, Link, MenuItem, Paper, Stack, TextField, Tooltip, Typography,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
+import AlbumIcon from '@mui/icons-material/AlbumOutlined';
 import PlaylistAddIcon from '@mui/icons-material/PlaylistAdd';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
@@ -24,7 +25,7 @@ import AddToListDialog from './AddToListDialog';
 
 const workHref = (id: string, tab?: string) => `/music/works/${id}${tab ? `?sekme=${tab}` : ''}`;
 
-type ReadinessFilter = '' | 'ready' | 'missing_audio' | 'missing_rights' | 'lyrics_unpub';
+type ReadinessFilter = '' | 'ready' | 'missing_audio' | 'lyrics_unpub';
 
 /** NartMusic › Şarkılar: arama, halk, durum ve hazırlık süzme; hızlı sekme geçişleri. */
 export default function NartMusicWorks() {
@@ -64,7 +65,6 @@ export default function NartMusicWorks() {
     return items.filter((w) => {
       if (readiness === 'ready') return w.hasAudio && (w.lyricsPublished || w.hasLyrics === false);
       if (readiness === 'missing_audio') return !w.hasAudio;
-      if (readiness === 'missing_rights') return w.hasAudio && !w.audioRightsOk;
       if (readiness === 'lyrics_unpub') return w.hasLyrics !== false && !w.lyricsPublished;
       return true;
     });
@@ -101,6 +101,9 @@ export default function NartMusicWorks() {
           <Stack direction="row" spacing={1} sx={{ '& .MuiButton-root': { whiteSpace: 'nowrap' } }}>
             <Button variant="outlined" startIcon={<PlaylistAddIcon />} onClick={() => navigate('/music/works/aktar')}>
               Toplu Aktar
+            </Button>
+            <Button variant="outlined" startIcon={<AlbumIcon />} onClick={() => navigate('/music/albums/yeni')}>
+              Albüm Yükle
             </Button>
             <Button variant="contained" startIcon={<AddIcon />} onClick={() => setAdding(true)}>
               Şarkı Ekle
@@ -176,7 +179,6 @@ export default function NartMusicWorks() {
           <MenuItem value="">Tümü</MenuItem>
           <MenuItem value="ready">Tamam (Ses + Söz)</MenuItem>
           <MenuItem value="missing_audio">Sesi Eksik</MenuItem>
-          <MenuItem value="missing_rights">İzin Bilgisi Girilmemiş</MenuItem>
           <MenuItem value="lyrics_unpub">Sözü Yayında Değil</MenuItem>
         </TextField>
         {hasFilters ? (
@@ -247,11 +249,6 @@ export default function NartMusicWorks() {
             render: (w) => (
               <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap>
                 <ReadinessPill ok={w.hasAudio} label="Ses" tip={w.hasAudio ? 'Hazır ses dosyası var' : 'Henüz hazır ses yok'} />
-                <ReadinessPill
-                  ok={w.hasAudio && w.audioRightsOk}
-                  label="İzin"
-                  tip={w.audioRightsOk ? 'Ses izni kayıtlı' : 'İzin bilgisi girilmemiş (isteğe bağlı, yayını durdurmaz)'}
-                />
                 {w.hasLyrics === false ? (
                   <Tooltip title="Sözü yok; yalnız müzik olarak yayınlanır">
                     <Chip size="small" variant="outlined" label="Sözsüz" sx={{ height: 24 }} />

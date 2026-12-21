@@ -22,32 +22,18 @@ import { musicError, musicService, type MediaAsset, type Person, type Title } fr
 import { ConfirmDialog } from '../../components/Actions';
 import { useDictionaries } from './musicUi';
 import { ImagePickerDialog, useImageUpload } from './ImageSlot';
+import QueueMusicIcon from '@mui/icons-material/QueueMusicOutlined';
+import { titleFromFile } from './audioTags';
+import ListPicker from './ListPicker';
 import LyricsPasteFields from './work/LyricsPasteFields';
 import { saveLineTimes } from './work/lyricLink';
 import { checkPaste, EMPTY_PASTE, hasPaste, pasteBaseScript, pasteTiming, pasteToLines, type PasteTexts } from './work/lyricPaste';
 
-/** SoundCloud'da yükleyenin seçtiği lisans. */
-const LICENSES: Record<string, string> = {
-  'all-rights-reserved': 'Tüm hakları saklı',
-  'no-rights-reserved': 'Hak talep edilmiyor',
-  'cc-by': 'CC BY (ad belirtilir)',
-  'cc-by-sa': 'CC BY-SA (ad belirtilir, aynı lisansla paylaşılır)',
-  'cc-by-nd': 'CC BY-ND (ad belirtilir, değiştirilemez)',
-  'cc-by-nc': 'CC BY-NC (ad belirtilir, ticari kullanılamaz)',
-  'cc-by-nc-sa': 'CC BY-NC-SA (ad belirtilir, ticari kullanılamaz, aynı lisansla paylaşılır)',
-  'cc-by-nc-nd': 'CC BY-NC-ND (ad belirtilir, ticari kullanılamaz, değiştirilemez)',
-};
 const isSoundCloud = (url: string) => /^https?:\/\/([a-z]+\.)?soundcloud\.com\/./i.test(url.trim());
 const duration = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
 
-type LinkRights = '' | 'granted' | 'own_production' | 'public_domain';
-
-/** Dosya adından başlık önerisi: uzantı, baştaki sıra numarası ve alt çizgiler atılır. */
-const titleFromFile = (name: string) =>
-  name.replace(/\.[^.]+$/, '').replace(/^\d+[\s._-]+/, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim();
-
 /** Kayıt sırasında tamamlanan adımlar: bir adım hata verirse yeniden denemede kaldığı yerden sürer. */
-interface Saved { workId?: string; cover?: boolean; versionId?: string; recordingId?: string; person?: { name: string; id: string } }
+interface Saved { workId?: string; cover?: boolean; versionId?: string; recordingId?: string; lists?: string[]; person?: { name: string; id: string } }
 
 /**
  * Şarkı Ekle: ses, başlık, seslendiren ve söz tek pencerede. Ses de söz de isteğe bağlı; hangisi varsa o kaydedilir.
@@ -63,9 +49,6 @@ export default function AddSongDialog({ onClose, onCreated }: {
   const [source, setSource] = useState<'file' | 'link'>('file');
   const [asset, setAsset] = useState<MediaAsset | null>(null);
   const [link, setLink] = useState('');
-  const [linkRights, setLinkRights] = useState<LinkRights>('');
-  const [rightsHolder, setRightsHolder] = useState('');
-  const [pdReason, setPdReason] = useState('');
   const [fetchingId, setFetchingId] = useState<string | null>(null);
   const [fetching, setFetching] = useState(false);
   const [audioPct, setAudioPct] = useState<number | null>(null);
@@ -82,6 +65,7 @@ export default function AddSongDialog({ onClose, onCreated }: {
   const [coverPreview, setCoverPreview] = useState<string | null>(null);
   const [pickingCover, setPickingCover] = useState(false);
   const { pct: coverPct, open: openCover, input: coverInput } = useImageUpload((id, url) => { setCoverId(id); setCoverPreview(url); });
+  const [listIds, setListIds] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [titlePron, setTitlePron] = useState('');
   const [dialectCode, setDialectCode] = useState('');
@@ -141,19 +125,12 @@ export default function AddSongDialog({ onClose, onCreated }: {
   const track = infoUrl && infoUrl === link.trim() ? info.data : undefined;
   const linkOk = !isSoundCloud(link) || (!!track && !track.blocked);
 
-  const linkReady = !!link.trim() && linkOk && !!linkRights && !!linkRights
-    && (linkRights !== 'granted' || !!rightsHolder.trim())
-    && (linkRights !== 'public_domain' || !!pdReason.trim());
+  const linkReady = !!link.trim() && linkOk;
 
   const fetchLink = async () => {
     setFetching(true);
     try {
-      const a = await musicService.fromLink({
-        url: link.trim(),
-        rightsStatus: linkRights as Exclude<LinkRights, ''>,
-        rightsHolder: rightsHolder.trim() || null,
-        publicDomainReason: pdReason.trim() || null,
-      });
+      const a = await musicService.fromLink({ url: link.trim() });
       setAsset(null);
       setFetchingId(a.id);
     } catch (e) {
@@ -234,6 +211,10 @@ export default function AddSongDialog({ onClose, onCreated }: {
         if (done.recordingId) await musicService.updateRecordingCredits(done.recordingId, credits);
         else await musicService.setWorkCredits(done.workId, credits);
       }
+      for (const id of listIds.filter((x) => !done.lists?.includes(x))) {
+        await musicService.addCollectionItems(id, [done.workId]);
+        done.lists = [...(done.lists ?? []), id];
+      }
       // LRC ile gelen zamanlar: yazılamazsa şarkı yine tamamdır, zamanlama sonradan yapılabilir.
       const times = withLyrics ? pasteTiming(lyrics) : null;
       if (times && done.recordingId && done.versionId) {
@@ -266,7 +247,7 @@ export default function AddSongDialog({ onClose, onCreated }: {
   const lyricError = checkPaste(lyrics).error;
   // Şarkı açıldıktan sonra kalan adım yeniden denenirken yalnız söz ve seslendiren değiştirilebilir.
   const opened = !!saved.workId;
-  const dirty = !!asset || hasTitle || withLyrics || !!coverId;
+  const dirty = !!asset || hasTitle || withLyrics || !!coverId || listIds.length > 0;
   const close = () => {
     if (busy) return;
     if (dirty) setLeaving(true);
@@ -382,9 +363,6 @@ export default function AddSongDialog({ onClose, onCreated }: {
                 borderColor: asset ? 'success.main' : 'divider',
                 bgcolor: asset ? alpha(t.palette.success.main, 0.04) : 'action.hover',
               })}>
-                <Alert severity="warning" variant="outlined">
-                  Yalnız hakkı olan içeriği alın. YouTube ya da SoundCloud'daki bir şarkıyı izinsiz yayınlamak telif ihlalidir; seçtiğiniz hak durumu kayda yazılır.
-                </Alert>
                 <TextField size="small" label="YouTube ya da SoundCloud bağlantısı" placeholder="https://soundcloud.com/sanatci/sarki" value={link}
                   onChange={(e) => setLink(e.target.value)} disabled={busy}
                   helperText="SoundCloud'da yalnız indirmesi açık parçalar alınır" />
@@ -392,42 +370,12 @@ export default function AddSongDialog({ onClose, onCreated }: {
                 {infoUrl && info.isError && !info.isFetching ? <Alert severity="error">{musicError(info.error, 'Parçanın bilgisi alınamadı')}</Alert> : null}
                 {track ? (
                   <Paper variant="outlined" sx={{ p: 1.5, borderRadius: 1.5, bgcolor: 'background.paper' }}>
-                    <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25} alignItems={{ sm: 'flex-start' }} justifyContent="space-between">
-                      <Box sx={{ minWidth: 0 }}>
-                        <Typography variant="body2" fontWeight={700}>{track.title}</Typography>
-                        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.25 }}>
-                          {[track.uploader && `Yükleyen: ${track.uploader}`, track.durationMs && duration(track.durationMs)].filter(Boolean).join(' · ')}
-                        </Typography>
-                      </Box>
-                      <Chip
-                        size="small"
-                        variant="outlined"
-                        color={track.blocked ? 'error' : 'info'}
-                        label={track.license ? LICENSES[track.license] ?? track.license : 'Lisans belirtilmemiş'}
-                        sx={{ flexShrink: 0 }}
-                      />
-                    </Stack>
-                    {track.blocked ? <Alert severity="error" sx={{ mt: 1 }}>{track.blocked}</Alert> : (
-                      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.75 }}>
-                        Lisansı yükleyen kişi seçer; asıl hak sahibi olmayabilir. İzni siz doğrulayın.
-                      </Typography>
-                    )}
+                    <Typography variant="body2" fontWeight={700}>{track.title}</Typography>
+                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.25 }}>
+                      {[track.uploader && `Yükleyen: ${track.uploader}`, track.durationMs && duration(track.durationMs)].filter(Boolean).join(' · ')}
+                    </Typography>
+                    {track.blocked ? <Alert severity="error" sx={{ mt: 1 }}>{track.blocked}</Alert> : null}
                   </Paper>
-                ) : null}
-                <TextField size="small" select label="Hak durumu" value={linkRights} disabled={busy}
-                  onChange={(e) => setLinkRights(e.target.value as LinkRights)}
-                  helperText="Seçmeden ses alınmaz">
-                  <MenuItem value="granted">Hak sahibinin izni var</MenuItem>
-                  <MenuItem value="own_production">Kendi yapımımız</MenuItem>
-                  <MenuItem value="public_domain">Kamu malı</MenuItem>
-                </TextField>
-                {linkRights === 'granted' ? (
-                  <TextField size="small" label="İzni veren hak sahibi" placeholder="Sanatçı, yapımcı ya da kurum" value={rightsHolder}
-                    onChange={(e) => setRightsHolder(e.target.value)} disabled={busy} />
-                ) : null}
-                {linkRights === 'public_domain' ? (
-                  <TextField size="small" label="Kamu malı gerekçesi" placeholder="Örnek: anonim halk ezgisi, kayıt 1950 öncesi" value={pdReason}
-                    onChange={(e) => setPdReason(e.target.value)} disabled={busy} multiline minRows={2} />
                 ) : null}
                 <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" useFlexGap>
                   <Button size="small" variant="outlined" startIcon={<LinkIcon />} disabled={!linkReady || busy || !!saved.recordingId} onClick={() => void fetchLink()}>
@@ -497,7 +445,17 @@ export default function AddSongDialog({ onClose, onCreated }: {
               stampNote={asset ? 'LRC zamanları ses kaydına satır satır yazılacak.' : 'Ses eklemediğiniz için yalnız söz alınır; zamanlar kaydedilmez.'} />
           </Section>
 
-          {/* 4. Diğer Bilgiler */}
+          {/* 4. Oynatma Listeleri */}
+          <Section
+            icon={<QueueMusicIcon fontSize="small" />}
+            title="Oynatma Listeleri"
+            badge="İsteğe bağlı"
+            hint="Şarkı işaretlediğiniz her listenin ve albümün sonuna eklenir. Uygulamada yayına girince görünür."
+          >
+            <ListPicker value={listIds} onChange={setListIds} disabled={saving} />
+          </Section>
+
+          {/* 5. Diğer Bilgiler */}
           <Paper variant="outlined" sx={{ borderRadius: 2, overflow: 'hidden' }}>
             <Box
               role="button"
@@ -609,6 +567,7 @@ export default function AddSongDialog({ onClose, onCreated }: {
               : saveSummary.length
                 ? `${saveSummary.join(' + ')} taslak olarak kaydedilir.`
                 : 'Yalnız başlıkla taslak olarak açılır.'}
+          {hasTitle && !lyricError && listIds.length ? ` Şarkı ${listIds.length} listeye eklenir.` : ''}
         </Typography>
         <Button onClick={close} disabled={busy}>Vazgeç</Button>
         <Button variant="contained" disabled={!hasTitle || !!lyricError || busy} onClick={() => void save()}>

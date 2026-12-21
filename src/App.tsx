@@ -25,7 +25,6 @@ const HeritageDesk = lazy(() => import('./pages/HeritageDesk/HeritageDesk'));
 const NartMusicOverview = lazy(() => import('./pages/NartMusic/NartMusicOverview'));
 const NartMusicWorks = lazy(() => import('./pages/NartMusic/NartMusicWorks'));
 const NartMusicWorkEdit = lazy(() => import('./pages/NartMusic/NartMusicWorkEdit'));
-const NartMusicRights = lazy(() => import('./pages/NartMusic/NartMusicRights'));
 const NartMusicApprovals = lazy(() => import('./pages/NartMusic/NartMusicApprovals'));
 const NartMusicContributions = lazy(() => import('./pages/NartMusic/NartMusicContributions'));
 const NartMusicTiming = lazy(() => import('./pages/NartMusic/timing/NartMusicTiming'));
@@ -33,6 +32,7 @@ const NartMusicCollections = lazy(() => import('./pages/NartMusic/NartMusicColle
 const NartMusicAccess = lazy(() => import('./pages/NartMusic/NartMusicAccess'));
 const NartMusicGenres = lazy(() => import('./pages/NartMusic/NartMusicGenres'));
 const NartMusicPersons = lazy(() => import('./pages/NartMusic/NartMusicPersons'));
+const NartMusicAlbumUpload = lazy(() => import('./pages/NartMusic/NartMusicAlbumUpload'));
 const NartMusicImport = lazy(() => import('./pages/NartMusic/NartMusicImport'));
 const HeritageVillages = lazy(() => import('./pages/HeritageVillages/HeritageVillages'));
 const NbAuditLog = lazy(() => import('./pages/NartBusiness/NbAuditLog'));
@@ -247,9 +247,9 @@ function App() {
                 <Route path="music/works" element={<NartMusicWorks />} />
                 <Route path="music/works/aktar" element={<NartMusicImport />} />
                 <Route path="music/works/:id" element={<NartMusicWorkEdit />} />
-                <Route path="music/rights" element={<NartMusicRights />} />
                 <Route path="music/approvals" element={<NartMusicApprovals />} />
                 <Route path="music/contributions" element={<NartMusicContributions />} />
+                <Route path="music/albums/yeni" element={<NartMusicAlbumUpload />} />
                 <Route path="music/collections" element={<NartMusicCollections />} />
                 <Route path="music/genres" element={<NartMusicGenres />} />
                 <Route path="music/access" element={<NartMusicAccess />} />
