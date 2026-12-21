@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { api } from '../api';
 import type { ApiResponse } from '../../types/api';
-import type { ArticleDto, ArticleCreateRequest, ArticleCategory, ArticleStatus } from '../../types/article/articleModel';
+import type { ArticleDto, ArticleCreateRequest, ArticleCategory, ArticleStatus, ArticleMediaDto } from '../../types/article/articleModel';
 
 interface PageResponse<T> {
   content: T[];
@@ -72,13 +72,15 @@ export const articleService = {
     return unwrapArticleResponse(response.data);
   },
 
-  updateArticle: async (id: string, payload: ArticleCreateRequest) => {
+  /** expectedVersion verilirse If-Match ile gider; sunucudaki sürüm farklıysa 409 (isStaleVersionError). */
+  updateArticle: async (id: string, payload: ArticleCreateRequest, expectedVersion?: number) => {
+    const config = expectedVersion != null ? { headers: { 'If-Match': `"${expectedVersion}"` } } : undefined;
     try {
-      const response = await api.put<ArticleDto | ApiResponse<ArticleDto>>(`/content/admin/articles/${id}`, payload);
+      const response = await api.put<ArticleDto | ApiResponse<ArticleDto>>(`/content/admin/articles/${id}`, payload, config);
       return unwrapArticleResponse(response.data);
     } catch (error) {
       if (axios.isAxiosError(error) && error.response?.status === 405) {
-        const response = await api.patch<ArticleDto | ApiResponse<ArticleDto>>(`/content/admin/articles/${id}`, payload);
+        const response = await api.patch<ArticleDto | ApiResponse<ArticleDto>>(`/content/admin/articles/${id}`, payload, config);
         return unwrapArticleResponse(response.data);
       }
       throw error;
@@ -116,5 +118,10 @@ export const articleService = {
 
   deleteMedia: async (articleId: string, mediaId: string) => {
     await api.delete(`/content/admin/articles/${articleId}/media/${mediaId}`);
+  },
+
+  reorderMedia: async (articleId: string, mediaIds: string[]) => {
+    const response = await api.put(`/content/admin/articles/${articleId}/media/order`, { mediaIds });
+    return (response.data?.data ?? response.data) as ArticleMediaDto[];
   },
 };

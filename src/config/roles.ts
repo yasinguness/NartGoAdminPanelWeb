@@ -102,6 +102,7 @@ export const ROLE_ROUTE_MAP: RouteAccess[] = [
   { path: '/events', roles: ORG, description: 'Etkinlik listesi ve etkinlik sayfası' },
   { path: '/event-categories', roles: ADMIN_ONLY, description: 'Etkinlik kategorileri' },
   { path: '/events/instagram-candidates', roles: ADMIN_ONLY, description: 'Instagram etkinlik adayları' },
+  { path: '/icerik-merkezi', roles: CONTENT, description: 'İçerik Merkezi: proje, kanal paketi, onay ve yayın sonucu (sunucu bayrağıyla)' },
   { path: '/editor-masasi', roles: CONTENT, description: 'Editör Masası: Desk, Instagram paylaşımı, performans, hesap analizi' },
   // Eski adresler Editör Masası sekmelerine yönlenir.
   { path: '/instagram-analytics', roles: CONTENT, description: '→ Editör Masası › Hesap' },
@@ -298,7 +299,7 @@ export function getDefaultPath(roles: string[]): string {
   const n = roles.map(normalizeRole);
   if (n.includes(ROLES.ADMIN)) return '/dashboard';
   if (hasOrganizerRole(n)) return '/events';
-  if (n.includes(ROLES.EDITOR)) return '/content';
+  if (n.includes(ROLES.EDITOR)) return '/editor-masasi';
   if (n.includes(ROLES.ASSOCIATION)) return '/associations';
   if (n.includes(ROLES.NART_VILLAGE_EDITOR)) return '/heritage/locations';
   if (n.some((r) => r === ROLES.MUSIC_ADMIN || r === ROLES.MUSIC_EDITOR || r === ROLES.RIGHTS_OFFICER)) return '/music';
@@ -328,7 +329,7 @@ export function getFallbackPath(roles: string[]): string {
   const n = roles.map(normalizeRole);
   if (n.includes(ROLES.ADMIN)) return '/dashboard';
   if (hasOrganizerRole(n)) return '/events';
-  if (n.includes(ROLES.EDITOR)) return '/content';
+  if (n.includes(ROLES.EDITOR)) return '/editor-masasi';
   if (n.includes(ROLES.ASSOCIATION)) return '/associations';
   if (n.includes(ROLES.NART_VILLAGE_EDITOR)) return '/heritage/locations';
   if (n.some((r) => r === ROLES.MUSIC_ADMIN || r === ROLES.MUSIC_EDITOR || r === ROLES.RIGHTS_OFFICER)) return '/music';

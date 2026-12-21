@@ -1,3 +1,4 @@
+import { ARTICLES_HOME } from './contentDraft';
 import { useEffect, useState, useMemo } from 'react';
 import {
   Box, Button, Chip, Card, Grid, Stack, Typography,
@@ -133,7 +134,7 @@ export default function ContentDetail() {
   useEffect(() => {
     if (article && isEditorOnly && !isOwner(article.author)) {
       enqueueSnackbar('Bu içeriği görüntüleme yetkiniz yok', { variant: 'error' });
-      navigate('/content');
+      navigate(ARTICLES_HOME);
     }
   }, [article, isEditorOnly, isOwner, enqueueSnackbar, navigate]);
 
@@ -144,7 +145,7 @@ export default function ContentDetail() {
     try {
       await deleteArticle(id);
       enqueueSnackbar('İçerik silindi', { variant: 'success' });
-      navigate('/content');
+      navigate(ARTICLES_HOME);
     } catch {
       enqueueSnackbar('Silme işlemi başarısız', { variant: 'error' });
     }
@@ -214,7 +215,7 @@ export default function ContentDetail() {
         <Stack alignItems="center" spacing={2} sx={{ py: 8 }}>
           <ArticleIcon sx={{ fontSize: 64, color: 'text.disabled' }} />
           <Typography variant="h6" color="text.secondary">İçerik bulunamadı</Typography>
-          <Button variant="outlined" startIcon={<BackIcon />} onClick={() => navigate('/content')}>
+          <Button variant="outlined" startIcon={<BackIcon />} onClick={() => navigate(ARTICLES_HOME)}>
             Listeye Dön
           </Button>
         </Stack>

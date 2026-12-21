@@ -20,7 +20,7 @@ interface ArticleStore {
   }) => Promise<void>;
   fetchArticle: (id: string) => Promise<ArticleDto | null>;
   createArticle: (payload: ArticleCreateRequest) => Promise<ArticleDto>;
-  updateArticle: (id: string, payload: ArticleCreateRequest) => Promise<ArticleDto>;
+  updateArticle: (id: string, payload: ArticleCreateRequest, expectedVersion?: number) => Promise<ArticleDto>;
   deleteArticle: (id: string) => Promise<void>;
   publishArticle: (id: string) => Promise<void>;
   archiveArticle: (id: string) => Promise<void>;
@@ -78,10 +78,10 @@ export const useArticleStore = create<ArticleStore>((set) => ({
     }
   },
 
-  updateArticle: async (id, payload) => {
+  updateArticle: async (id, payload, expectedVersion) => {
     try {
       set({ loading: true, error: null });
-      const data = await articleService.updateArticle(id, payload);
+      const data = await articleService.updateArticle(id, payload, expectedVersion);
       set((state) => ({
         articles: state.articles.map((a) => (a.id === id ? data : a)),
       }));

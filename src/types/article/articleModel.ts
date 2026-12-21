@@ -122,6 +122,8 @@ export interface ArticleDto {
   publishedAt?: string;
   createdAt?: string;
   updatedAt?: string;
+  /** Admin düzenleme sürümü; kayıtta If-Match ile geri gönderilir (eski sunucuda yok). */
+  version?: number;
 }
 
 export interface ArticleCreateRequest {

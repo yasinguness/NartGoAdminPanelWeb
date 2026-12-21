@@ -3,10 +3,10 @@ import {
   Box, Button, Chip, FormControl, Grid, InputLabel,
   MenuItem, Select, Stack, Switch, TextField, Typography, FormControlLabel,
   IconButton, LinearProgress, Divider, Paper, alpha,
-  Dialog, DialogTitle, DialogContent, DialogActions,
+  Dialog, DialogTitle, DialogContent, DialogActions, Alert,
 } from '@mui/material';
 import {
-  Save as SaveIcon, Publish as PublishIcon, ArrowBack as BackIcon, AddPhotoAlternate as AddPhotoIcon,
+  Save as SaveIcon, Publish as PublishIcon, ArrowBack as BackIcon,
   Visibility as PreviewIcon, Close as CloseIcon,
   Edit as EditIcon, Check as CheckMarkIcon,
   FiberManualRecord as DotIcon,
@@ -23,7 +23,7 @@ import {
   ArticleCategory, ArticleType, ArticleStatus,
   CATEGORY_LABELS, TYPE_LABELS,
 } from '../../types/article/articleModel';
-import type { ArticleCreateRequest, ArticleDto } from '../../types/article/articleModel';
+import type { ArticleCreateRequest, ArticleDto, ArticleMediaDto } from '../../types/article/articleModel';
 import RichContentEditor, { RichContentRenderer } from '../../components/RichContentEditor';
 import RichTextInput from '../../components/RichTextInput';
 import CoverImageEditor from '../../components/CoverImageEditor';
@@ -34,6 +34,11 @@ import {
   slugify, buildUploadPath, sanitizeHtml, isDataUrl, looksLikeHtml, htmlToBlocks, blocksToHtml, blocksToPlainText,
   hasMeaningfulBlockContent,
 } from './contentEditorUtils';
+import {
+  contentEditPath, saveLocalDraft, loadLocalDraft, clearLocalDraft, draftDiffers, isStaleVersionError, htmlToBlocksIssue, ARTICLES_HOME,
+} from './contentDraft';
+import type { LocalDraft } from './contentDraft';
+import GalleryEditor from './GalleryEditor';
 
 const initialForm: ArticleCreateRequest = {
   title: '', slug: '', summary: '', body: '',
@@ -67,19 +72,37 @@ export default function ContentEditor() {
   const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
   const [cropDialogState, setCropDialogState] = useState<{ file: File; title: string } | null>(null);
   const [editorMode, setEditorMode] = useState<'blocks' | 'html'>('blocks');
+  const [galleryMedia, setGalleryMedia] = useState<ArticleMediaDto[]>([]);
+  /** Bu cihazda son otomatik taslak zamanı (sunucuya kayıt değil). */
+  const [localSavedAt, setLocalSavedAt] = useState<number | null>(null);
+  const [localSaveFailed, setLocalSaveFailed] = useState(false);
+  /** Açılışta bulunan, sunucudakinden farklı yerel taslak. */
+  const [recoveryDraft, setRecoveryDraft] = useState<LocalDraft | null>(null);
+  const [conflictOpen, setConflictOpen] = useState(false);
   const initialFormRef = useRef<string>('');
+  const draftCheckedRef = useRef(false);
   const cropResolveRef = useRef<((file: File | null) => void) | null>(null);
 
   const useBlockEditor = form.contentType !== ArticleType.GALLERY;
 
+  /** Bu cihazda kalan taslak açılan içerikten farklıysa kurtarma bandını gösterir (oturum başına bir kez). */
+  const checkRecovery = useCallback((key: string | undefined, loaded: ArticleCreateRequest, blocks: ContentBlock[]) => {
+    if (draftCheckedRef.current) return;
+    draftCheckedRef.current = true;
+    const draft = loadLocalDraft(key);
+    if (draft && draftDiffers(draft, loaded, blocks)) setRecoveryDraft(draft);
+    else if (draft) clearLocalDraft(key);
+  }, []);
+
   const applyArticleToForm = useCallback((found: ArticleDto) => {
     if (isEditorOnly && !isOwner(found.author)) {
       enqueueSnackbar('Bu içeriği düzenleme yetkiniz yok', { variant: 'error' });
-      navigate('/content');
+      navigate(ARTICLES_HOME);
       return false;
     }
 
     setArticle(found);
+    setGalleryMedia([...(found.media || [])].sort((a, b) => a.orderIndex - b.orderIndex));
     const formData: ArticleCreateRequest = {
       title: found.title, slug: found.slug, summary: found.summary || '',
       body: found.body || '', contentType: found.contentType,
@@ -105,13 +128,13 @@ export default function ContentEditor() {
     }
     setForm(formData);
     setRichBlocks(nextBlocks);
-    if (formData.body && looksLikeHtml(formData.body)) {
-      setEditorMode('html');
-    }
+    const mode = formData.body && looksLikeHtml(formData.body) ? 'html' : 'blocks';
+    setEditorMode(mode);
     setAutoSlug(false);
     initialFormRef.current = JSON.stringify({ form: formData, richBlocks: nextBlocks });
+    checkRecovery(found.id, formData, nextBlocks);
     return true;
-  }, [enqueueSnackbar, isEditorOnly, isOwner, navigate]);
+  }, [enqueueSnackbar, isEditorOnly, isOwner, navigate, checkRecovery]);
 
   // ─── LIFECYCLE ────────────────────────────────────
   useEffect(() => {
@@ -120,7 +143,9 @@ export default function ContentEditor() {
       // so using the router state article would leave the editor empty.
       loadArticle(id);
     } else {
-      initialFormRef.current = JSON.stringify({ form: { ...initialForm, author: userEmail || '' }, richBlocks: [] });
+      const blank = { ...initialForm, author: userEmail || '' };
+      initialFormRef.current = JSON.stringify({ form: blank, richBlocks: [] });
+      checkRecovery(undefined, blank, []);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, isEdit]);
@@ -136,6 +161,130 @@ export default function ContentEditor() {
     const current = JSON.stringify({ form, richBlocks });
     setIsDirty(current !== initialFormRef.current);
   }, [form, richBlocks]);
+
+  // Otomatik taslak: değişiklik durunca 800 ms sonra bu cihaza yazılır; sunucuya yalnız düğmeyle kaydedilir.
+  useEffect(() => {
+    if (!isDirty || recoveryDraft) return;
+    const t = window.setTimeout(() => {
+      const at = saveLocalDraft(id, { baseVersion: article?.version ?? null, form, richBlocks, editorMode });
+      setLocalSaveFailed(at == null);
+      if (at != null) setLocalSavedAt(at);
+    }, 800);
+    return () => window.clearTimeout(t);
+  }, [form, richBlocks, editorMode, isDirty, id, article?.version, recoveryDraft]);
+
+  // Sunucu taslağı: yayında OLMAYAN kayıtlı makale 20 sn duraksamada sessizce sunucuya da yazılır, böylece
+  // başka bilgisayardan açınca görünür. Yayındaki makaleye otomatik yazılmaz (okura yarım metin gitmesin).
+  // Çakışmada (409) otomatik kayıt durur ve çakışma penceresi açılır; diğer hatalarda yerel taslak yeter.
+  const latestRef = useRef('');
+  latestRef.current = JSON.stringify({ form, richBlocks });
+  const autoSavingRef = useRef(false);
+  const [autoSaveStopped, setAutoSaveStopped] = useState(false);
+  useEffect(() => {
+    if (!isDirty || recoveryDraft || autoSaveStopped || !id || !article || article.status === ArticleStatus.PUBLISHED) return;
+    const t = window.setTimeout(async () => {
+      if (autoSavingRef.current || loading) return;
+      const body = useBlockEditor && editorMode === 'blocks' ? blocksToHtml(richBlocks) : form.body;
+      // validateForm uyarı gösterir; burada sessiz denetim: eksik ya da yüklenmemiş görselli metin sunucuya gitmez.
+      if (!form.title.trim() || !body?.trim() || isDataUrl(form.coverMedia?.originalUrl)
+        || richBlocks.some((b) => b.type === 'image' && isDataUrl(b.url))) return;
+      const snapshot = latestRef.current;
+      const payload = { ...form, body };
+      autoSavingRef.current = true;
+      try {
+        const saved = await updateArticle(id, payload, article.version);
+        if (saved) setArticle(saved);
+        initialFormRef.current = snapshot;
+        setLastSaved(new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }));
+        if (latestRef.current === snapshot) {
+          clearLocalDraft(id);
+          setLocalSavedAt(null);
+          setIsDirty(false);
+        }
+      } catch (error) {
+        if (isStaleVersionError(error)) {
+          setAutoSaveStopped(true);
+          handleSaveError(error, 'Kaydetme hatası');
+        }
+      } finally {
+        autoSavingRef.current = false;
+      }
+    }, 20000);
+    return () => window.clearTimeout(t);
+    // handleSaveError ve updateArticle her çizimde yeni; zamanlayıcıyı yalnız içerik değişimi yeniler.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form, richBlocks, editorMode, isDirty, id, article?.version, article?.status, recoveryDraft, autoSaveStopped]);
+
+  const restoreDraft = () => {
+    if (!recoveryDraft) return;
+    setForm(recoveryDraft.form);
+    setRichBlocks(recoveryDraft.richBlocks);
+    setEditorMode(recoveryDraft.editorMode);
+    setAutoSlug(false);
+    setRecoveryDraft(null);
+    enqueueSnackbar('Bu cihazdaki taslak geri yüklendi. Kaydetmeyi unutmayın.', { variant: 'info' });
+  };
+
+  const discardDraft = () => {
+    clearLocalDraft(id);
+    setRecoveryDraft(null);
+  };
+
+  /** Sunucuya başarılı kayıttan sonra: yerel taslak silinir, sürüm ve başlangıç durumu güncellenir. */
+  const markServerSaved = (saved: ArticleDto | undefined, payload: ArticleCreateRequest, key?: string) => {
+    if (saved) setArticle(saved);
+    clearLocalDraft(key);
+    setLocalSavedAt(null);
+    setLastSaved(new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }));
+    setIsDirty(false);
+    initialFormRef.current = JSON.stringify({ form: payload, richBlocks });
+  };
+
+  const handleSaveError = (error: unknown, fallback: string) => {
+    if (isStaleVersionError(error)) {
+      // Metin bu cihazda saklı kalsın: çakışma ekranından sonra kurtarma bandı geri getirir.
+      saveLocalDraft(id, { baseVersion: article?.version ?? null, form, richBlocks, editorMode });
+      setConflictOpen(true);
+      return;
+    }
+    enqueueSnackbar(fallback, { variant: 'error' });
+  };
+
+  const copyMyText = async () => {
+    const body = useBlockEditor && editorMode === 'blocks' ? blocksToHtml(richBlocks) : form.body || '';
+    try {
+      await navigator.clipboard.writeText(`${form.title}\n\n${form.summary || ''}\n\n${body}`);
+      enqueueSnackbar('Metniniz panoya kopyalandı', { variant: 'success' });
+    } catch {
+      enqueueSnackbar('Panoya kopyalanamadı', { variant: 'error' });
+    }
+  };
+
+  const openLatestVersion = () => {
+    setConflictOpen(false);
+    setAutoSaveStopped(false);
+    if (!id) return;
+    draftCheckedRef.current = false; // yeniden açılışta kurtarma bandı bu cihazdaki metni önerir
+    loadArticle(id);
+  };
+
+  /** Blok ↔ HTML: içerik diğer moda taşınır; HTML kayıpsız bloka dönmüyorsa geçiş engellenir. */
+  const switchEditorMode = (target: 'blocks' | 'html') => {
+    if (target === editorMode) return;
+    if (target === 'html') {
+      updateField('body', blocksToHtml(richBlocks));
+      setEditorMode('html');
+      return;
+    }
+    const html = form.body || '';
+    const issue = htmlToBlocksIssue(html);
+    if (issue) {
+      enqueueSnackbar(`${issue} İçerik kaybolmasın diye HTML modunda kalındı.`, { variant: 'warning' });
+      return;
+    }
+    setRichBlocks(htmlToBlocks(html));
+    setEditorMode('blocks');
+  };
 
   // Browser close warning
   useEffect(() => {
@@ -196,24 +345,21 @@ export default function ContentEditor() {
         body: useBlockEditor && editorMode === 'blocks' ? blocksToHtml(richBlocks) : form.body,
       };
       if (isEdit && id) {
-        await updateArticle(id, payload);
+        const saved = await updateArticle(id, payload, article?.version);
+        markServerSaved(saved, payload, id);
         enqueueSnackbar('Taslak kaydedildi', { variant: 'success' });
       } else {
         const created = await createArticle(payload);
         enqueueSnackbar('Taslak oluşturuldu', { variant: 'success' });
-        // Navigate to edit mode for the newly created draft so further edits update it
         if (created?.id) {
-          setIsDirty(false);
-          initialFormRef.current = JSON.stringify({ form: payload, richBlocks });
-          navigate(`/content/edit/${created.id}`, { replace: true });
+          markServerSaved(created, payload, undefined);
+          draftCheckedRef.current = true; // az önce kaydedilen metin için kurtarma bandı açılmasın
+          navigate(contentEditPath(created.id), { replace: true });
           return;
         }
       }
-      setLastSaved(new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }));
-      setIsDirty(false);
-      initialFormRef.current = JSON.stringify({ form: payload, richBlocks });
-    } catch {
-      enqueueSnackbar('Kaydetme hatası', { variant: 'error' });
+    } catch (error) {
+      handleSaveError(error, 'Kaydetme hatası');
     } finally {
       setLoading(false);
     }
@@ -234,17 +380,18 @@ export default function ContentEditor() {
         body: useBlockEditor && editorMode === 'blocks' ? blocksToHtml(richBlocks) : form.body,
       };
       if (isEdit && id) {
-        await updateArticle(id, payload);
+        const saved = await updateArticle(id, payload, article?.version);
+        markServerSaved(saved, payload, id);
         await articleService.publishArticle(id);
       } else {
         const created = await createArticle(payload);
+        markServerSaved(created, payload, undefined);
         if (created?.id) await articleService.publishArticle(created.id);
       }
       enqueueSnackbar('İçerik yayınlandı', { variant: 'success' });
-      setIsDirty(false);
-      navigate('/content');
-    } catch {
-      enqueueSnackbar('Yayınlama hatası', { variant: 'error' });
+      navigate(ARTICLES_HOME);
+    } catch (error) {
+      handleSaveError(error, 'Yayınlama hatası');
     } finally {
       setLoading(false);
     }
@@ -260,13 +407,13 @@ export default function ContentEditor() {
         ...form,
         body: useBlockEditor && editorMode === 'blocks' ? blocksToHtml(richBlocks) : form.body,
       };
-      await updateArticle(id, payload);
+      const saved = await updateArticle(id, payload, article?.version);
+      markServerSaved(saved, payload, id);
       await articleService.archiveArticle(id);
       enqueueSnackbar('İçerik yayından kaldırıldı', { variant: 'success' });
-      setIsDirty(false);
-      navigate('/content');
-    } catch {
-      enqueueSnackbar('Yayından kaldırma hatası', { variant: 'error' });
+      navigate(ARTICLES_HOME);
+    } catch (error) {
+      handleSaveError(error, 'Yayından kaldırma hatası');
     } finally {
       setLoading(false);
     }
@@ -299,7 +446,7 @@ export default function ContentEditor() {
   // ─── BACK HANDLER ─────────────────────────────────
   const handleBack = () => {
     if (isDirty) { setLeaveDialogOpen(true); return; }
-    navigate('/content');
+    navigate(ARTICLES_HOME);
   };
 
   const updateField = useCallback(<K extends keyof ArticleCreateRequest>(key: K, value: ArticleCreateRequest[K]) => {
@@ -392,11 +539,16 @@ export default function ContentEditor() {
                 <Typography variant="subtitle1" fontWeight={800}>{isEdit ? 'İçeriği Düzenle' : 'Yeni İçerik'}</Typography>
                 {isDirty && (
                   <Typography variant="caption" sx={{ color: '#D97706', fontWeight: 600, fontSize: 11, display: 'flex', alignItems: 'center', gap: 0.3 }}>
-                    <DotIcon sx={{ fontSize: 8 }} /> Kaydedilmemiş değişiklikler
+                    <DotIcon sx={{ fontSize: 8 }} /> Sunucuya kaydedilmedi
                   </Typography>
                 )}
               </Stack>
-              {lastSaved && <Typography variant="caption" color="text.secondary">Son kayıt: {lastSaved}</Typography>}
+              <Typography variant="caption" color={localSaveFailed ? 'error' : 'text.secondary'}>
+                {loading ? 'Kaydediliyor…'
+                  : isDirty && localSaveFailed ? 'Bu cihazda saklanamadı, kaydetmeden çıkmayın'
+                  : isDirty && localSavedAt ? `Bu cihazda saklandı ${new Date(localSavedAt).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}`
+                  : lastSaved ? `Sunucuya kaydedildi ${lastSaved}` : ''}
+              </Typography>
             </Box>
           </Stack>
 
@@ -428,6 +580,20 @@ export default function ContentEditor() {
 
       {/* ═══ MAIN CONTENT ═══ */}
       <Box sx={{ p: 4 }}>
+        {recoveryDraft && (
+          <Alert severity="warning" sx={{ mb: 3, borderRadius: 3 }}
+            action={(
+              <Stack direction="row" spacing={1}>
+                <Button size="small" color="inherit" onClick={discardDraft} sx={{ textTransform: 'none' }}>Sil</Button>
+                <Button size="small" variant="contained" color="warning" onClick={restoreDraft} sx={{ textTransform: 'none' }}>Geri yükle</Button>
+              </Stack>
+            )}>
+            Bu cihazda {new Date(recoveryDraft.savedAt).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })} tarihli,
+            sunucuya kaydedilmemiş bir taslak var.
+            {recoveryDraft.baseVersion != null && article?.version != null && recoveryDraft.baseVersion !== article.version
+              && ' Bu taslak, içeriğin daha eski bir sürümü üzerine yazılmıştı; geri yüklerseniz sonraki değişikliklerin üzerine yazılır.'}
+          </Alert>
+        )}
         <Grid container spacing={3}>
           {/* ═══ LEFT COLUMN ═══ */}
           <Grid item xs={12} lg={9}>
@@ -521,7 +687,7 @@ export default function ContentEditor() {
                       }}>
                         <Button
                           size="small"
-                          onClick={() => setEditorMode('blocks')}
+                          onClick={() => switchEditorMode('blocks')}
                           sx={{
                             borderRadius: 1.5, textTransform: 'none', fontWeight: 700, fontSize: 11, px: 1.5, py: 0.5,
                             bgcolor: editorMode === 'blocks' ? 'white' : 'transparent',
@@ -535,7 +701,7 @@ export default function ContentEditor() {
                         </Button>
                         <Button
                           size="small"
-                          onClick={() => setEditorMode('html')}
+                          onClick={() => switchEditorMode('html')}
                           sx={{
                             borderRadius: 1.5, textTransform: 'none', fontWeight: 700, fontSize: 11, px: 1.5, py: 0.5,
                             bgcolor: editorMode === 'html' ? 'white' : 'transparent',
@@ -595,11 +761,12 @@ export default function ContentEditor() {
 
                   {/* Gallery mode */}
                   {form.contentType === ArticleType.GALLERY && (
-                    <Paper elevation={0} sx={{ mt: 1.5, p: 3, borderRadius: 3, border: '2px dashed', borderColor: 'divider', textAlign: 'center' }}>
-                      <AddPhotoIcon sx={{ fontSize: 48, color: 'text.disabled', mb: 1 }} />
-                      <Typography variant="body2" fontWeight={600} color="text.secondary">Galeri görseli ekle</Typography>
-                      <Typography variant="caption" color="text.disabled">Birden fazla görsel seçebilirsiniz</Typography>
-                    </Paper>
+                    <GalleryEditor
+                      articleId={isEdit ? id : undefined}
+                      media={galleryMedia}
+                      onChange={setGalleryMedia}
+                      uploadImage={(file, prefix) => uploadImage(file, prefix)}
+                    />
                   )}
 
                 </Box>
@@ -1008,16 +1175,37 @@ export default function ContentEditor() {
         </DialogActions>
       </Dialog>
 
+      {/* ═══ SÜRÜM ÇAKIŞMASI (409) ═══ */}
+      <Dialog open={conflictOpen} onClose={() => setConflictOpen(false)} maxWidth="xs" fullWidth PaperProps={{ sx: { borderRadius: 4 } }}>
+        <DialogTitle sx={{ fontWeight: 700 }}>İçerik başka bir kayıtla değişti</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2" color="text.secondary">
+            Siz bu sayfayı açtıktan sonra içerik başka bir sekmede ya da başka bir editör tarafından kaydedildi.
+            Değişikliğinizin üzerine yazılmadı. Metniniz bu cihazda saklı.
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>
+            Güncel sürümü açtığınızda metninizi geri yükleme seçeneği görünür. İsterseniz önce metninizi kopyalayın.
+          </Typography>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={copyMyText} sx={{ textTransform: 'none', fontWeight: 600 }}>Metnimi kopyala</Button>
+          <Button variant="contained" onClick={openLatestVersion}
+            sx={{ textTransform: 'none', fontWeight: 700, borderRadius: 2, bgcolor: '#1a5c28', '&:hover': { bgcolor: '#155220' } }}>
+            Güncel sürümü aç
+          </Button>
+        </DialogActions>
+      </Dialog>
+
       {/* ═══ LEAVE DIALOG ═══ */}
       <Dialog open={leaveDialogOpen} onClose={() => setLeaveDialogOpen(false)} maxWidth="xs" fullWidth PaperProps={{ sx: { borderRadius: 4 } }}>
         <DialogTitle sx={{ fontWeight: 700 }}>Kaydedilmemiş değişiklikler var</DialogTitle>
         <DialogContent>
           <Typography variant="body2" color="text.secondary">
-            Yaptığınız değişiklikler kaydedilmedi. Sayfadan çıkmak istediğinize emin misiniz?
+            Değişiklikleriniz sunucuya kaydedilmedi. Çıkarsanız bu cihazda saklanan taslak, sayfayı yeniden açtığınızda geri yüklenebilir.
           </Typography>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={() => { setLeaveDialogOpen(false); navigate('/content'); }}
+          <Button onClick={() => { setLeaveDialogOpen(false); navigate(ARTICLES_HOME); }}
             sx={{ textTransform: 'none', color: '#DC2626', fontWeight: 600 }}>
             Çık (kaydetme)
           </Button>

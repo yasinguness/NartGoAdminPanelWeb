@@ -295,10 +295,30 @@
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename || 'indirme';
       document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-      // Gönderi paketi (slaytlar + açıklama) Instagram kuyruğuna da gider; paylaşım admin panelden yapılır.
-      if (/^nartgo-.+\.zip$/.test(filename || '')) queuePackage(blob, filename);
+      // İndirme yalnız indirir. Paket Instagram kuyruğuna ancak editör ayrıca isterse gider;
+      // kuyruğa almak da yayın değildir, paylaşım admin panelden onayla yapılır.
+      if (/^nartgo-.+\.zip$/.test(filename || '')) offerQueue(blob, filename);
     },
   };
+
+  function offerQueue(blob, filename) {
+    const b = document.createElement('div');
+    b.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:99999;color:#fff;padding:10px 12px 10px 16px;border-radius:8px;font:14px system-ui;max-width:90vw;background:#1f2a24;display:flex;gap:12px;align-items:center';
+    const t = document.createElement('span');
+    t.textContent = 'Paket indirildi. Instagram kuyruğuna da eklensin mi?';
+    const yes = document.createElement('button');
+    yes.textContent = 'Kuyruğa ekle';
+    yes.style.cssText = 'background:#2f7a48;color:#fff;border:0;border-radius:6px;padding:6px 10px;font:inherit;cursor:pointer';
+    const no = document.createElement('button');
+    no.textContent = 'Hayır';
+    no.style.cssText = 'background:transparent;color:#cfd8d2;border:0;padding:6px 8px;font:inherit;cursor:pointer';
+    const close = () => { clearTimeout(timer); b.remove(); };
+    yes.onclick = () => { close(); queuePackage(blob, filename); };
+    no.onclick = close;
+    b.append(t, yes, no);
+    document.body.append(b);
+    const timer = setTimeout(() => b.remove(), 20000);
+  }
 
   async function queuePackage(blob, filename) {
     try {

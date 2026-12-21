@@ -220,6 +220,27 @@ export default function AttentionPanel() {
           hint: '24 saatten uzun süredir kuyrukta', urgency: 'today', to: '/editor-masasi?tab=paylasim' });
       }),
 
+      // Instagram anahtarı: süresi dolarsa Desk kuyruğu da İçerik Merkezi de paylaşamaz (günde bir yoklanır).
+      api.get<{ state?: string; expiresAt?: string }>('/content/admin/desk/instagram/token-status', PANEL_REQ).then((r) => {
+        const t = r.data;
+        const until = t?.expiresAt ? new Date(t.expiresAt).toLocaleDateString('tr-TR') : '';
+        push({ key: 'ig-token-invalid', n: t?.state === 'INVALID' ? 1 : 0, title: 'Instagram anahtarı geçersiz',
+          hint: 'paylaşımlar başarısız olur; yeni uzun ömürlü anahtar alın', urgency: 'critical', to: '/editor-masasi?tab=projeler' });
+        push({ key: 'ig-token-expiring', n: t?.state === 'EXPIRING' ? 1 : 0, title: 'Instagram anahtarının süresi doluyor',
+          hint: until ? `${until} tarihinde; yenileyin` : 'yenileyin', urgency: 'today', to: '/editor-masasi?tab=projeler' });
+      }),
+
+      // İçerik Merkezi (docs/plan/nartgo-icerik-merkezi.md): insan gerektiren yayınlar. Kapalıyken uç 404, satır düşer.
+      api.get<{ unknown: number; failed: number; blocked: number }>('/content/admin/center/attention', PANEL_REQ).then((r) => {
+        const a = r.data;
+        push({ key: 'cc-unknown', n: a?.unknown ?? 0, title: 'Sonucu belirsiz yayın',
+          hint: 'kanalda yayına girip girmediğine bakıp uzlaştırın', urgency: 'critical', to: '/editor-masasi?tab=projeler' });
+        push({ key: 'cc-failed', n: a?.failed ?? 0, title: 'İçerik Merkezi yayını başarısız',
+          hint: 'hatayı okuyup yeniden deneyin', urgency: 'critical', to: '/editor-masasi?tab=projeler' });
+        push({ key: 'cc-blocked', n: a?.blocked ?? 0, title: 'Durdurulan yayın',
+          hint: 'paket onaydan sonra değişti; yeniden onaylayın', urgency: 'today', to: '/editor-masasi?tab=projeler' });
+      }),
+
       instagramInsightsService.performance(90, PANEL_REQ).then((perf) => {
         push({ key: 'desk-ig-unmatched', n: perf.unmatched, title: 'Desk ile eşleşmemiş Instagram gönderisi',
           hint: 'elle paylaşılmış; Performans sekmesinden eşleştirin', urgency: 'week', to: '/editor-masasi?tab=performans' });

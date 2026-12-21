@@ -75,10 +75,8 @@ const TicketCreationPage = lazy(() => import('./pages/Tickets/TicketCreationPage
 const RaffleLivePage = lazy(() => import('./pages/Event/RaffleLivePage'));
 const FeedVideos = lazy(() => import('./pages/Feeds/FeedVideos'));
 const Bulletins = lazy(() => import('./pages/Bulletins/Bulletins'));
-const ContentList = lazy(() => import('./pages/Content/ContentList'));
 const ContentDetail = lazy(() => import('./pages/Content/ContentDetail'));
 const ContentEditor = lazy(() => import('./pages/Content/ContentEditor'));
-const ContentIngest = lazy(() => import('./pages/Content/ContentIngest'));
 const GamificationSettings = lazy(() => import('./pages/Gamification/GamificationSettings'));
 const RaffleCampaigns = lazy(() => import('./pages/Raffle/RaffleCampaigns'));
 const SubMerchants = lazy(() => import('./pages/SubMerchants/SubMerchants'));
@@ -224,8 +222,8 @@ function App() {
                 <Route path="email-logs" element={<EmailLogs />} />
                 <Route path="feeds" element={<FeedVideos />} />
                 <Route path="bulletins" element={<Bulletins />} />
-                <Route path="content" element={<ContentList />} />
-                <Route path="content/ingest" element={<ContentIngest />} />
+                <Route path="content" element={<Navigate to="/editor-masasi?tab=makaleler" replace />} />
+                <Route path="content/ingest" element={<Navigate to="/editor-masasi?tab=kaynak" replace />} />
                 <Route path="content/new" element={<ContentEditor />} />
                 <Route path="content/:id" element={<ContentDetail />} />
                 <Route path="content/:id/edit" element={<ContentEditor />} />
@@ -295,6 +293,7 @@ function App() {
                 <Route path="event-categories" element={<EventCategories />} />
                 <Route path="events/instagram-candidates" element={<InstagramCandidates />} />
                 <Route path="editor-masasi" element={<EditorMasasi />} />
+                <Route path="icerik-merkezi" element={<Navigate to="/editor-masasi?tab=projeler" replace />} />
                 {/* Eski adresler Editör Masası sekmelerine (yer imleri, bildirim bağlantıları). */}
                 <Route path="editors-desk" element={<Navigate to="/editor-masasi?tab=plan" replace />} />
                 <Route path="instagram-queue" element={<Navigate to="/editor-masasi?tab=paylasim" replace />} />

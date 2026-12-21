@@ -38,8 +38,6 @@ import {
     EventSeat as EventSeatIcon,
     EventNote as EventCategoryIcon,
     CameraAlt as InstagramIcon,
-    Article as ArticleIcon,
-    CloudSync as CloudSyncIcon,
     EditNote as EditorsDeskIcon,
     Feed as FeedIcon,
     TrendingUp as TrendingUpIcon,
@@ -136,9 +134,9 @@ export const nartgoNavSections: NavSection[] = [
         title: 'İçerik & Yayın',
         allowedRoles: ['ADMIN', 'EDITOR'],
         items: [
-            { text: 'Makaleler & İçerikler', icon: <ArticleIcon />, path: '/content' },
-            { text: 'Dış Kaynaktan İçerik Çek', icon: <CloudSyncIcon />, path: '/content/ingest' },
-            // Editör Masası: Desk + Instagram paylaşım kuyruğu + performans + hesap analizi (sekmeli tek sayfa).
+            // Editör Masası içerikle ilgili her işin tek yeri (docs/plan/nartgo-icerik-merkezi.md §3b): Plan (Desk),
+            // Projeler, Makaleler, Dış Kaynak, Paylaşım, Performans, Hesap. /content, /content/ingest ve
+            // /icerik-merkezi adresleri sekmelere yönlenir.
             { text: 'Editör Masası', icon: <EditorsDeskIcon />, path: '/editor-masasi', allowedRoles: ['ADMIN', 'EDITOR'] },
             // ROLE_ROUTE_MAP'te ADMIN_ONLY; bölüm EDITOR'a açık olduğu için
             // öğe seviyesinde kısıtlı kalmalı, yoksa editör 403 alır.
