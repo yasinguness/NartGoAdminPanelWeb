@@ -388,6 +388,11 @@ export const musicService = {
     return unwrap(await api.post(`${A}/media/${ticket.assetId}/complete`));
   },
   /** İndirmeden önce bağlantının bilgisi; SoundCloud'da parça adı, lisans ve alınamıyorsa nedeni gelir. */
+  async transliterate(ethnos: string, dialect: string, items: { title: string; target: Script }[], signal: AbortSignal) {
+    return unwrap<{ enabled: boolean; titles: string[] }>(await api.post(
+      `${A}/media/transliterate`, { ethnos, dialect, items }, { signal, timeout: 30_000 },
+    ));
+  },
   async soundCloudCollection(url: string): Promise<SoundCloudCollection> {
     return unwrap(await api.get(`${A}/media/collection-info`, { params: { url }, timeout: 150_000 }));
   },

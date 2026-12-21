@@ -1,3 +1,4 @@
+import { useTitleCompletion } from '../useTitleCompletion';
 import { QuickPublish } from './PublishTab';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
@@ -153,6 +154,9 @@ export default function WorkInfoTab({ work }: { work: Work }) {
   }, [dirty, saving]);
 
   const ro = !canEdit;
+  // Eski eserler otomatik kaydedildiği için yalnız editörün uyguladığı öneri yazılır.
+  const completion = useTitleCompletion(canEdit ? [f] : [], f.ethnosCode, f.dialectCode);
+  const suggestion = completion.complete(f);
   const grid3 = { display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: 'repeat(3, 1fr)' } } as const;
   const grid2 = { display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' } } as const;
 
@@ -169,6 +173,15 @@ export default function WorkInfoTab({ work }: { work: Work }) {
           <TextField label="Kiril" value={f.titleCyrl} onChange={(e) => set('titleCyrl', e.target.value)} disabled={ro} />
           <TextField label="Türkçe okunuşu (isteğe bağlı)" value={f.titlePron} onChange={(e) => set('titlePron', e.target.value)} disabled={ro} />
         </Box>
+        {canEdit && completion.message && (
+          <Stack direction="row" alignItems="center" flexWrap="wrap" sx={{ mt: 1 }}>
+            <Typography variant="caption" color="text.secondary">{completion.message}</Typography>
+            {completion.failed && <Button size="small" onClick={completion.retry}>Yeniden dene</Button>}
+            {suggestion !== f && <Button size="small" onClick={() => choose({ titleLatn: suggestion.titleLatn, titleCyrl: suggestion.titleCyrl })}>
+              {f.titleLatn.trim() ? suggestion.titleCyrl : suggestion.titleLatn} yazımını ekle
+            </Button>}
+          </Stack>
+        )}
         <Box sx={{ ...grid2, mt: 2 }}>
           <TextField label="Başka Kiril yazımları" helperText="Her satıra bir yazım; aramada bulunur" multiline minRows={2}
             value={f.altCyrl} onChange={(e) => set('altCyrl', e.target.value)} disabled={ro} />

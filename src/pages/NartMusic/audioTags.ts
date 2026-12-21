@@ -4,11 +4,7 @@ import { musicService } from '../../services/musicService';
 export const MAX_AUDIO = 200 * 1024 * 1024;
 export const isAudioFile = (f: File) => f.type.startsWith('audio/') || /\.(mp3|wav|flac|m4a|ogg|opus|aac)$/i.test(f.name);
 
-/** Dosya adından başlık önerisi: uzantı, baştaki sıra numarası ve alt çizgiler atılır. */
-export const titleFromFile = (name: string) =>
-  name.replace(/\.[^.]+$/, '').replace(/^\d+[\s._-]+/, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim();
-
-export const hasCyrillic = (s: string) => /\p{Script=Cyrillic}/u.test(s);
+export const titleFromFile = (name: string) => name.replace(/\.[^.]+$/, '').trim();
 
 /** Tarayıcı bazı dosyaların türünü boş ya da farklı adla verir; sunucunun tanıdığı ada çevrilir. */
 const AUDIO_TYPE: Record<string, string> = {

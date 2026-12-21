@@ -1,4 +1,4 @@
-import { useEffect, useState, type DragEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import {
@@ -24,7 +24,9 @@ import { ConfirmDialog } from '../../components/Actions';
 import { useDictionaries } from './musicUi';
 import { ImagePickerDialog, useImageUpload } from './ImageSlot';
 import QueueMusicIcon from '@mui/icons-material/QueueMusicOutlined';
-import { hasCyrillic, titleFromFile, withAudioType } from './audioTags';
+import { parseSong } from './musicTitles';
+import { useTitleCompletion } from './useTitleCompletion';
+import { readAudioTags, resolvePerson, titleFromFile, withAudioType } from './audioTags';
 import ListPicker from './ListPicker';
 import LyricsPasteFields from './work/LyricsPasteFields';
 import { saveLineTimes } from './work/lyricLink';
@@ -83,9 +85,20 @@ export default function AddSongDialog({ onClose, onCreated }: {
     queryFn: () => musicService.persons(performerSearch || undefined),
   });
 
-  const suggestTitle = (title: string) => {
-    if (!titleLatn.trim() && !titleCyrl.trim()) (hasCyrillic(title) ? setTitleCyrl : setTitleLatn)(title);
-  };
+  const completion = useTitleCompletion([{ titleLatn, titleCyrl }], ethnosCode, dialectCode);
+  const display = completion.complete({ titleLatn, titleCyrl });
+  const edited = useRef({ title: false, artist: false });
+  const suggestTitle = useCallback((title: string, artist?: string) => {
+    const song = parseSong(title, artist);
+    if (!edited.current.title) {
+      setTitleLatn(song.titleLatn);
+      setTitleCyrl(song.titleCyrl);
+    }
+    if (!edited.current.artist) {
+      setPerformer(song.artist || null);
+      setPerformerSearch(song.artist);
+    }
+  }, []);
 
   // Bağlantıdan ses: dosya depoya inene kadar (pending) izlenir; inince başlık videonun adından önerilir.
   useEffect(() => {
@@ -103,7 +116,7 @@ export default function AddSongDialog({ onClose, onCreated }: {
         if (a.status !== 'pending') {
           setAsset(a);
           setFetchingId(null);
-          if (a.originalFilename) suggestTitle(titleFromFile(a.originalFilename));
+          if (!isSoundCloud(link) && a.originalFilename) suggestTitle(titleFromFile(a.originalFilename));
           return;
         }
       } catch {
@@ -113,8 +126,7 @@ export default function AddSongDialog({ onClose, onCreated }: {
     };
     void tick();
     return () => { stop = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fetchingId]);
+  }, [fetchingId, link, suggestTitle, enqueueSnackbar]);
 
   // SoundCloud parçasının bilgisi bağlantı yapıştırılınca gelir.
   const [infoUrl, setInfoUrl] = useState('');
@@ -128,6 +140,9 @@ export default function AddSongDialog({ onClose, onCreated }: {
     enabled: source === 'link' && !!infoUrl, retry: false, staleTime: 5 * 60_000,
   });
   const track = infoUrl && infoUrl === link.trim() ? info.data : undefined;
+  useEffect(() => {
+    if (source === 'link' && track?.title && !saved.workId) suggestTitle(track.title);
+  }, [source, track?.title, track?.url, saved.workId, suggestTitle]);
   const linkOk = !isSoundCloud(link) || (!!track && !track.blocked);
 
   const linkReady = !!link.trim() && linkOk;
@@ -136,7 +151,6 @@ export default function AddSongDialog({ onClose, onCreated }: {
     setFetching(true);
     try {
       const a = await musicService.fromLink({ url: track?.url ?? link.trim() });
-      if (track?.title) suggestTitle(track.title);
       setAsset(null);
       setFetchingId(a.id);
     } catch (e) {
@@ -156,9 +170,11 @@ export default function AddSongDialog({ onClose, onCreated }: {
       enqueueSnackbar('Ses dosyası en çok 200 MB olabilir', { variant: 'error' });
       return;
     }
-    suggestTitle(titleFromFile(file.name));
     setAudioPct(0);
     try {
+      const tags = await readAudioTags(file);
+      suggestTitle(tags.title || titleFromFile(file.name), tags.artist);
+      if (tags.year && !year) setYear(String(tags.year));
       setAsset(await musicService.upload(withAudioType(file), 'audio_original', setAudioPct));
     } catch (e) {
       enqueueSnackbar(musicError(e, 'Dosya yüklenemedi'), { variant: 'error' });
@@ -181,10 +197,10 @@ export default function AddSongDialog({ onClose, onCreated }: {
     try {
       if (!done.workId) {
         const titles: Title[] = [];
-        if (titleLatn.trim()) titles.push({ script: 'latn', text: titleLatn.trim(), canonical: true });
+        if (display.titleLatn.trim()) titles.push({ script: 'latn', text: display.titleLatn.trim(), canonical: true });
         if (titlePron.trim()) titles.push({ script: 'pron_tr', text: titlePron.trim(), canonical: true });
         done.workId = (await musicService.createWork({
-          titleCyrl: titleCyrl.trim() || null, ethnosCode, dialectCode: dialectCode || null, genres, isTraditional, titles,
+          titleCyrl: display.titleCyrl.trim() || null, ethnosCode, dialectCode: dialectCode || null, genres, isTraditional, titles,
         })).id;
       }
       if (coverId && !done.cover) {
@@ -209,7 +225,7 @@ export default function AddSongDialog({ onClose, onCreated }: {
       if (name) {
         let personId = typeof performer === 'object' && performer ? performer.id : done.person?.name === name ? done.person.id : null;
         if (!personId) {
-          personId = (await musicService.createPerson({ displayName: name })).id;
+          personId = (await resolvePerson(name, new Map()))!;
           done.person = { name, id: personId };
         }
         // Ses yoksa seslendiren şarkının kişilerine yazılır.
@@ -370,7 +386,7 @@ export default function AddSongDialog({ onClose, onCreated }: {
                 bgcolor: asset ? alpha(t.palette.success.main, 0.04) : 'action.hover',
               })}>
                 <TextField size="small" label="YouTube ya da SoundCloud bağlantısı" placeholder="https://soundcloud.com/sanatci/sarki" value={link}
-                  onChange={(e) => { setLink(e.target.value); setAsset(null); }} disabled={busy || !!saved.recordingId}
+                  onChange={(e) => { setLink(e.target.value); setAsset(null); if (!saved.workId) suggestTitle(''); }} disabled={busy || !!saved.recordingId}
                   helperText="SoundCloud bağlantısında orijinal dosya veya tam ses akışı aranır." />
                 {infoUrl && info.isFetching ? <LinearProgress sx={{ borderRadius: 1 }} /> : null}
                 {infoUrl && info.isError && !info.isFetching ? <Alert severity="error">{musicError(info.error, 'Parçanın bilgisi alınamadı')}</Alert> : null}
@@ -382,7 +398,8 @@ export default function AddSongDialog({ onClose, onCreated }: {
                     </Typography>
                     {track.blocked && <Alert severity="warning" sx={{ mt: 1 }}>{track.blocked}</Alert>}
                     <Button size="small" sx={{ mt: 1 }} disabled={busy || !!saved.recordingId} onClick={() => {
-                      if (track.title) suggestTitle(track.title);
+                      edited.current.title = true;
+                      if (performer) edited.current.artist = true;
                       setSource('file');
                       setAsset(null);
                     }}>Başlığı kullan ve dosyadan yükle</Button>
@@ -412,9 +429,12 @@ export default function AddSongDialog({ onClose, onCreated }: {
             <Stack spacing={2}>
               <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
                 <TextField fullWidth size="small" label="Başlık (Latin harfle)" disabled={opened}
-                  value={titleLatn} onChange={(e) => setTitleLatn(e.target.value)} />
-                <TextField fullWidth size="small" label="Başlık (Kiril)" disabled={opened} value={titleCyrl} onChange={(e) => setTitleCyrl(e.target.value)} />
+                  inputProps={{ maxLength: 240 }} value={display.titleLatn} onChange={(e) => { edited.current.title = true; setTitleLatn(e.target.value); }} />
+                <TextField fullWidth size="small" label="Başlık (Kiril)" disabled={opened} inputProps={{ maxLength: 240 }} value={display.titleCyrl} onChange={(e) => { edited.current.title = true; setTitleCyrl(e.target.value); }} />
               </Stack>
+              {completion.message && <Typography variant="caption" color="text.secondary" role="status">
+                {completion.message} {completion.failed && <Button size="small" onClick={completion.retry}>Yeniden dene</Button>}
+              </Typography>}
               <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
                 <Autocomplete<Person, false, false, true>
                   fullWidth
@@ -425,9 +445,9 @@ export default function AddSongDialog({ onClose, onCreated }: {
                   inputValue={performerSearch}
                   onInputChange={(_, v, reason) => {
                     setPerformerSearch(v);
-                    if (reason === 'input') setPerformer(v || null);
+                    if (reason === 'input') { edited.current.artist = true; setPerformer(v || null); }
                   }}
-                  onChange={(_, v) => setPerformer(v)}
+                  onChange={(_, v) => { edited.current.artist = true; setPerformer(v); }}
                   renderInput={(p) => (
                     <TextField {...p} size="small" label="Seslendiren (isteğe bağlı)" helperText="Listede yoksa adını yazın; yeni sanatçı olarak eklenir" />
                   )}
@@ -581,7 +601,7 @@ export default function AddSongDialog({ onClose, onCreated }: {
           {hasTitle && !lyricError && listIds.length ? ` Şarkı ${listIds.length} listeye eklenir.` : ''}
         </Typography>
         <Button onClick={close} disabled={busy}>Vazgeç</Button>
-        <Button variant="contained" disabled={!hasTitle || !!lyricError || busy} onClick={() => void save()}>
+        <Button variant="contained" disabled={!hasTitle || !!lyricError || busy || completion.pending} onClick={() => void save()}>
           {opened ? 'Yeniden Dene' : 'Şarkıyı Ekle'}
         </Button>
       </DialogActions>

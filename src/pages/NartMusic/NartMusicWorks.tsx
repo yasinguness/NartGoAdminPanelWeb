@@ -268,7 +268,7 @@ export default function NartMusicWorks() {
                 <Button size="small" sx={{ minWidth: 0, px: 1 }} component={RouterLink} to={workHref(w.id, 'sozler')}>Söz</Button>
                 <Button size="small" sx={{ minWidth: 0, px: 1 }} component={RouterLink} to={workHref(w.id, 'kayitlar')}>Kayıt</Button>
                 <Button size="small" sx={{ minWidth: 0, px: 1 }} component={RouterLink} to={workHref(w.id, 'kaynak')}>İzin</Button>
-                {canRights && w.status !== 'archived' ? <QuickPublish workId={w.id} /> :
+                {canRights && w.status !== 'archived' ? <QuickPublish summary={w} /> :
                   <Button size="small" sx={{ minWidth: 0, px: 1 }} component={RouterLink} to={workHref(w.id, 'yayin')}>Yayın</Button>}
                 <Tooltip title="Yeni Sekmede Aç">
                   <IconButton size="small" component={RouterLink} to={workHref(w.id)} target="_blank" rel="noopener" aria-label={`${w.title}: yeni sekmede aç`}>

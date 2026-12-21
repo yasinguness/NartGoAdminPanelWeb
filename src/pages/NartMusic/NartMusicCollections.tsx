@@ -1,3 +1,4 @@
+import PublishSwitch from './PublishSwitch';
 import { useMemo, useState, type DragEvent } from 'react';
 import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -430,25 +431,16 @@ function CollectionEditor({ initial, parentId, isList, tops, childCount, canEdit
 
         {canEdit ? (
           <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 3 }} flexWrap="wrap" useFlexGap>
-            {f.status === 'published' ? (
-              <Button variant="contained" disabled={busy || invalid || !dirty} onClick={() => save.mutate('published')}>Kaydet</Button>
-            ) : (
-              <>
-                <Button variant="outlined" disabled={busy || invalid || !dirty} onClick={() => save.mutate(f.status)}>
-                  {initial ? 'Kaydet' : 'Taslak Olarak Kaydet'}
-                </Button>
-                <Button variant="contained" disabled={busy || invalid} onClick={() => save.mutate('published')}>
-                  {f.status === 'hidden' ? 'Yeniden Yayına Al' : 'Yayına Al'}
-                </Button>
-              </>
-            )}
-            {initial && dirty ? <Button onClick={() => { setF(saved); setArtist(savedArtist); }}>Geri Al</Button> : null}
+            <Button variant={f.status === 'published' ? 'contained' : 'outlined'} disabled={busy || invalid || !dirty} onClick={() => save.mutate(f.status)}>
+              {initial ? 'Kaydet' : 'Taslak Olarak Kaydet'}
+            </Button>
+            <PublishSwitch label={heading + ' yayını'} live={f.status === 'published'}
+              disabled={coverBusy || invalid || remove.isPending} busy={save.isPending}
+              onToggle={() => save.mutate(f.status === 'published' ? 'hidden' : 'published')} />
+            {initial && dirty ? <Button disabled={busy} onClick={() => { setF(saved); setArtist(savedArtist); }}>Geri Al</Button> : null}
             <Box sx={{ flex: 1 }} />
-            {initial && f.status === 'published' ? (
-              <Button color="inherit" disabled={busy} onClick={() => save.mutate('hidden')}>Uygulamada Gizle</Button>
-            ) : null}
             {initial ? (
-              <Button variant="outlined" color="error" disabled={remove.isPending} onClick={() => setConfirmDelete(true)}>
+              <Button variant="outlined" color="error" disabled={busy || remove.isPending} onClick={() => setConfirmDelete(true)}>
                 Sil
               </Button>
             ) : null}
@@ -486,7 +478,7 @@ function CollectionSongs({ collection, canEdit }: { collection: MusicCollection;
     queryFn: () => musicService.collection(collection.id),
   });
   const [items, setItems] = useState<CollectionItem[] | null>(null);
-  const shown = items ?? data?.items ?? [];
+  const shown = useMemo(() => items ?? data?.items ?? [], [items, data?.items]);
   const dirty = items !== null;
   const [q, setQ] = useState('');
   const { data: found } = useQuery({

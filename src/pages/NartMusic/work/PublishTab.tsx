@@ -1,17 +1,19 @@
+import PublishSwitch from '../PublishSwitch';
 import { useState } from 'react';
 import { Link as RouterLink, useLocation } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import {
-  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, List, ListItem, ListItemIcon, ListItemText,
+  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, List, ListItem, ListItemIcon, ListItemText,
   MenuItem, Paper, Stack, TextField, Typography,
 } from '@mui/material';
+import CloseIcon from '@mui/icons-material/Close';
 import MissingIcon from '@mui/icons-material/RadioButtonUnchecked';
 import BlockIcon from '@mui/icons-material/Block';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import { ConfirmDialog } from '../../../components/Actions';
 import {
-  musicError, musicService, type GateCheck, type Publication, type Recording, type Work,
+  musicError, musicService, type GateCheck, type Publication, type Recording, type Work, type WorkSummary,
 } from '../../../services/musicService';
 import { fmtDateTime, recordingLabel, RecordingStatusChip, useMusicCaps } from '../musicUi';
 
@@ -31,10 +33,11 @@ export default function PublishTab({ work }: { work: Work }) {
 }
 
 /** Düzenleyiciden ayrılmadan aynı yayın kontrollerini aç. Yalnız kaydedilmiş veri yayınlanır. */
-export function QuickPublish({ work, workId, recording, disabled }: {
-  work?: Work; workId?: string; recording?: Recording; disabled?: boolean;
+export function QuickPublish({ work, summary, recording, disabled }: {
+  work?: Work; summary?: Pick<WorkSummary, 'id' | 'title' | 'status'>; recording?: Recording; disabled?: boolean;
 }) {
   const { canRights } = useMusicCaps();
+  const workId = summary?.id;
   const location = useLocation();
   const [openedAt, setOpenedAt] = useState<string | null>(null);
   const open = openedAt === location.key && !disabled;
@@ -46,11 +49,14 @@ export function QuickPublish({ work, workId, recording, disabled }: {
   const close = () => setOpenedAt(null);
   return (
     <>
-      <Button size="small" variant="contained" disabled={disabled} onClick={() => setOpenedAt(location.key)}>
-        {recording?.status === 'published' ? 'Yeniden Yayınla' : 'Yayına Al'}
-      </Button>
+      <PublishSwitch opensDialog disabled={disabled} onToggle={() => setOpenedAt(location.key)}
+        live={(recording ?? work ?? summary)?.status === 'published'}
+        label={recording ? recordingLabel(recording) : work?.title ?? summary?.title ?? 'Şarkı'} />
       {open && <Dialog open onClose={close} fullWidth maxWidth="md">
-        <DialogTitle>Yayın kontrolü{selected ? ' · ' + selected.title : ''}</DialogTitle>
+        <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          <Box component="span" sx={{ flex: 1, overflowWrap: 'anywhere' }}>Yayın kontrolü{selected ? ' · ' + selected.title : ''}</Box>
+          <IconButton aria-label="Yayın kontrolünü kapat" onClick={close}><CloseIcon /></IconButton>
+        </DialogTitle>
         <DialogContent dividers>
           {recording ? <RecordingPublish r={recording} /> : selected ? <PublishTab work={selected} />
             : detail.isError ? <Alert severity="error">{musicError(detail.error)}</Alert> : 'Şarkı yükleniyor…'}
@@ -190,11 +196,18 @@ function RecordingPublish({ r }: { r: Recording }) {
   const [asking, setAsking] = useState(false);
   const { data: check, isFetching, isError, refetch } = useQuery({ staleTime: 0, queryKey: ['music', 'gate', r.id, r.updatedAt], queryFn: () => musicService.publishCheck(r.id) });
   const { data: pub } = useQuery({ queryKey: ['music', 'publication', r.id, r.updatedAt], queryFn: () => musicService.publication(r.id) });
-  const done = (msg: string) => () => { qc.invalidateQueries({ queryKey: ['music'] }); enqueueSnackbar(msg, { variant: 'success' }); setAsking(false); };
+  const done = (msg: string) => async () => {
+    setAsking(false);
+    enqueueSnackbar(msg, { variant: 'success' });
+    await qc.invalidateQueries({ queryKey: ['music'] });
+  };
   const fail = (e: unknown) => enqueueSnackbar(musicError(e), { variant: 'error' });
   const publish = useMutation({ mutationFn: () => musicService.publish(r.id), onSuccess: done('Yayına alındı'), onError: fail });
   const unpublish = useMutation({ mutationFn: (reason: string) => musicService.unpublish(r.id, reason), onSuccess: done('Yayından kaldırıldı'), onError: fail });
   const rollback = useMutation({ mutationFn: (v: number) => musicService.rollback(r.id, v), onSuccess: done('Önceki sürüm yayında'), onError: fail });
+  const live = r.status === 'published';
+  const busy = publish.isPending || unpublish.isPending || rollback.isPending;
+  const canPublish = !!check?.ok && !isFetching && !isError;
 
   return (
     <Paper variant="outlined" sx={{ p: 2.5 }}>
@@ -204,15 +217,13 @@ function RecordingPublish({ r }: { r: Recording }) {
           <RecordingStatusChip status={r.status} />
         </Stack>
         {canRights ? (
-          <Stack direction="row" spacing={1} alignItems="flex-start">
-            {r.status === 'published' ? (
-              <>
-                {check?.ok ? <Button variant="outlined" disabled={isFetching || isError || publish.isPending} onClick={() => publish.mutate()}>Yeniden Yayınla</Button> : null}
-                <Button color="error" variant="outlined" onClick={() => setAsking(true)}>Yayından Kaldır</Button>
-              </>
-            ) : (
-              <Button variant="contained" disabled={isFetching || isError || !check?.ok || publish.isPending} onClick={() => publish.mutate()}>Yayına Al</Button>
-            )}
+          <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+            {live && check?.ok && <Button variant="outlined" disabled={busy || !canPublish} onClick={() => publish.mutate()}>
+              Yeniden Yayınla
+            </Button>}
+            <PublishSwitch live={live} label={recordingLabel(r) + ' yayını'} busy={busy}
+              disabled={(!live && !canPublish)}
+              onToggle={() => live ? setAsking(true) : publish.mutate()} />
           </Stack>
         ) : null}
       </Stack>
@@ -223,7 +234,7 @@ function RecordingPublish({ r }: { r: Recording }) {
       ) : null}
       {isError && <Alert severity="error" action={<Button onClick={() => void refetch()}>Tekrar Dene</Button>}>Yayın şartları alınamadı.</Alert>}
       <GateList check={check} workId={r.workId} recordingId={r.id} />
-      <History pub={pub} canRollback={canRights} onRollback={(v) => rollback.mutate(v)} busy={rollback.isPending} />
+      <History pub={pub} canRollback={canRights} onRollback={(v) => rollback.mutate(v)} busy={busy} />
       {!canRights ? <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>Yayın kararını hak sorumlusu verir.</Typography> : null}
       {asking ? <ReasonDialog title="Kaydı Yayından Kaldır" busy={unpublish.isPending} onClose={() => setAsking(false)} onConfirm={(x) => unpublish.mutate(x)} /> : null}
     </Paper>
@@ -236,12 +247,18 @@ function LyricsOnlyPublish({ work }: { work: Work }) {
   const { canRights } = useMusicCaps();
   const [asking, setAsking] = useState(false);
   const { data: check, isFetching, isError, refetch } = useQuery({ staleTime: 0, queryKey: ['music', 'lyrics-gate', work.id, work.updatedAt], queryFn: () => musicService.lyricsPublishCheck(work.id) });
-  const { data: pub } = useQuery({ queryKey: ['music', 'lyrics-pub', work.id, work.updatedAt], queryFn: () => musicService.lyricsPublication(work.id) });
-  const done = (msg: string) => () => { qc.invalidateQueries({ queryKey: ['music'] }); enqueueSnackbar(msg, { variant: 'success' }); setAsking(false); };
+  const { data: pub, isError: pubError, refetch: reloadPub } = useQuery({ queryKey: ['music', 'lyrics-pub', work.id, work.updatedAt], queryFn: () => musicService.lyricsPublication(work.id) });
+  const done = (msg: string) => async () => {
+    setAsking(false);
+    enqueueSnackbar(msg, { variant: 'success' });
+    await qc.invalidateQueries({ queryKey: ['music'] });
+  };
   const fail = (e: unknown) => enqueueSnackbar(musicError(e), { variant: 'error' });
   const publish = useMutation({ mutationFn: () => musicService.publishLyrics(work.id), onSuccess: done('Söz yayında'), onError: fail });
   const unpublish = useMutation({ mutationFn: (reason: string) => musicService.unpublishLyrics(work.id, reason), onSuccess: done('Söz yayından kaldırıldı'), onError: fail });
   const live = pub?.status === 'published';
+  const busy = publish.isPending || unpublish.isPending;
+  const canPublish = !!check?.ok && !isFetching && !isError;
 
   return (
     <Paper variant="outlined" sx={{ p: 2.5 }}>
@@ -253,14 +270,17 @@ function LyricsOnlyPublish({ work }: { work: Work }) {
           </Typography>
         </Box>
         {canRights ? (
-          <Stack direction="row" spacing={1} alignItems="flex-start">
-            <Button variant={live ? 'outlined' : 'contained'} disabled={isFetching || isError || !check?.ok || publish.isPending} onClick={() => publish.mutate()}>
-              {live ? 'Yeniden Yayınla' : 'Sözü Yayına Al'}
-            </Button>
-            {live ? <Button color="error" variant="outlined" onClick={() => setAsking(true)}>Yayından Kaldır</Button> : null}
+          <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+            {live && check?.ok && <Button variant="outlined" disabled={busy || !canPublish} onClick={() => publish.mutate()}>
+              Yeniden Yayınla
+            </Button>}
+            <PublishSwitch live={live} label="Söz yayını" busy={busy}
+              disabled={!pub || pubError || (!live && !canPublish)}
+              onToggle={() => live ? setAsking(true) : publish.mutate()} />
           </Stack>
         ) : null}
       </Stack>
+      {pubError && <Alert severity="error" action={<Button onClick={() => void reloadPub()}>Tekrar Dene</Button>}>Sözün yayın durumu alınamadı.</Alert>}
       {isError && <Alert severity="error" action={<Button onClick={() => void refetch()}>Tekrar Dene</Button>}>Yayın şartları alınamadı.</Alert>}
       <GateList check={check} workId={work.id} />
       <History pub={pub} canRollback={false} onRollback={() => undefined} />
