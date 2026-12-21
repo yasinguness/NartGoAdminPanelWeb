@@ -1,10 +1,14 @@
+import AlbumPublication, { missingDetails } from './AlbumPublication';
+import AlbumImportStatus from './AlbumImportStatus';
+import { QuickPublish } from './work/PublishTab';
+import PhoneIphoneIcon from '@mui/icons-material/PhoneIphone';
 import PublishSwitch from './PublishSwitch';
-import { useMemo, useState, type DragEvent } from 'react';
+import { useEffect, useMemo, useState, type DragEvent } from 'react';
 import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import {
-  Alert, Autocomplete, Box, Button, Chip, IconButton, LinearProgress, Link, ListItemText, Menu, MenuItem, Paper, Stack,
+  Alert, Autocomplete, FormControlLabel, Switch, Box, Button, Chip, IconButton, LinearProgress, Link, ListItemText, Menu, MenuItem, Paper, Stack,
   TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography, alpha,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
@@ -35,6 +39,15 @@ import PersonField from './PersonField';
  * sağda seçilenin yerinde düzenlenmesi ve şarkıları.
  */
 const statusColor: Record<CollectionStatus, 'success' | 'default' | 'warning'> = { published: 'success', draft: 'warning', hidden: 'default' };
+
+function CollectionBadge({ collection: c }: { collection: MusicCollection }) {
+  const albumEnabled = c.kind === 'album' && c.status === 'published';
+  const count = c.publishedItemCount;
+  const pending = albumEnabled && (count === undefined || count === 0 || count < c.itemCount);
+  const label = !pending ? COLLECTION_STATUS_LABEL[c.status]
+    : count === undefined ? 'Görünürlük açık' : count === 0 ? 'Yayında değil' : 'Kısmen yayında';
+  return <Chip size="small" variant="outlined" color={pending ? 'warning' : statusColor[c.status]} label={label} sx={{ height: 22 }} />;
+}
 
 const move = <T,>(list: T[], i: number, d: number) => {
   const j = i + d;
@@ -142,12 +155,12 @@ export default function NartMusicCollections() {
           <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block' }}>
             {isEthnos
               ? (kids ? `${kids} liste` : 'Liste yok')
-              : c.kind === 'album' ? [c.artistName, c.releaseYear, `${c.itemCount} şarkı`].filter(Boolean).join(' · ')
+              : c.kind === 'album' ? [c.artistName, c.releaseYear, c.publishedAudioCount == null ? `${c.itemCount} şarkı` : `${c.publishedAudioCount}/${c.itemCount} ses yayında`].filter(Boolean).join(' · ')
                 : `${c.itemCount} şarkı · ${c.selection === 'tag_rule' ? 'Etiket kuralı' : 'Elle'}`}
           </Typography>
         </Box>
         {!isEthnos ? (
-          <Chip size="small" variant="outlined" color={statusColor[c.status]} label={COLLECTION_STATUS_LABEL[c.status]} sx={{ height: 22 }} />
+          <CollectionBadge collection={c} />
         ) : null}
         {canEdit && siblings.length > 1 ? (
           <Stack direction="row" spacing={0} onClick={(e) => e.stopPropagation()}>
@@ -292,7 +305,16 @@ function CollectionEditor({ initial, parentId, isList, tops, childCount, canEdit
   };
   const [f, setF] = useState<CollectionInput>(blank);
   const [saved, setSaved] = useState<CollectionInput>(blank);
+  const [items, setItems] = useState<CollectionItem[] | null>(null);
   const isAlbum = initial?.kind === 'album';
+  // Arka plandaki yayın işi görünürlüğü değiştirdiğinde diğer form değişikliklerini koru.
+  useEffect(() => {
+    const status = initial?.status;
+    if (status && isAlbum) {
+      setF(x => ({ ...x, status }));
+      setSaved(x => ({ ...x, status }));
+    }
+  }, [initial?.status, isAlbum]);
   const firstArtist = initial?.artistId ? ({ id: initial.artistId, displayName: initial.artistName ?? '', creditCount: 0 } as Person) : null;
   const [artist, setArtist] = useState<Person | string | null>(firstArtist);
   const [savedArtist, setSavedArtist] = useState<Person | string | null>(firstArtist);
@@ -317,7 +339,7 @@ function CollectionEditor({ initial, parentId, isList, tops, childCount, canEdit
       if (isAlbum) qc.invalidateQueries({ queryKey: ['music', 'persons'] });
       qc.invalidateQueries({ queryKey: ['music', 'collections'] });
       qc.invalidateQueries({ queryKey: ['music', 'collection', d.collection.id] });
-      const msg = status === 'published' && saved.status !== 'published' ? 'Yayına alındı'
+      const msg = status === 'published' && saved.status !== 'published' ? (isAlbum ? 'Albüm görünürlüğü açıldı' : 'Yayına alındı')
         : status === 'hidden' && saved.status !== 'hidden' ? 'Uygulamada gizlendi'
           : initial ? 'Kaydedildi' : isTop ? 'Halk eklendi' : 'Liste eklendi';
       enqueueSnackbar(msg, { variant: 'success' });
@@ -348,9 +370,11 @@ function CollectionEditor({ initial, parentId, isList, tops, childCount, canEdit
           <Typography variant="h6">{heading}</Typography>
           <Typography variant="body2" color="text.secondary">· {where}</Typography>
           <Box sx={{ flex: 1 }} />
-          {initial ? <Chip size="small" variant="outlined" color={statusColor[f.status]} label={COLLECTION_STATUS_LABEL[f.status]} /> : null}
+          {initial ? <CollectionBadge collection={initial} /> : null}
         </Stack>
 
+        {isAlbum && initial && <AlbumImportStatus albumId={initial.id} />}
+        {isAlbum && initial && <AlbumPublication unsaved={items !== null || dirty || busy} id={initial.id} visible={initial.status === 'published'} />}
         <Stack spacing={2.5}>
           <TextField label="Ad (Türkçe)" value={f.nameTr} required disabled={ro} onChange={(e) => set({ nameTr: e.target.value })}
             inputProps={{ maxLength: 120 }} />
@@ -434,9 +458,14 @@ function CollectionEditor({ initial, parentId, isList, tops, childCount, canEdit
             <Button variant={f.status === 'published' ? 'contained' : 'outlined'} disabled={busy || invalid || !dirty} onClick={() => save.mutate(f.status)}>
               {initial ? 'Kaydet' : 'Taslak Olarak Kaydet'}
             </Button>
-            <PublishSwitch label={heading + ' yayını'} live={f.status === 'published'}
+            {isAlbum ? (
+              <FormControlLabel label="Albümü Keşfet’te göster" control={
+                <Switch checked={f.status === 'published'} disabled={busy || invalid || remove.isPending}
+                  onChange={(_, checked) => save.mutate(checked ? 'published' : 'hidden')} />
+              } />
+            ) : <PublishSwitch label={heading + ' yayını'} live={f.status === 'published'}
               disabled={coverBusy || invalid || remove.isPending} busy={save.isPending}
-              onToggle={() => save.mutate(f.status === 'published' ? 'hidden' : 'published')} />
+              onToggle={() => save.mutate(f.status === 'published' ? 'hidden' : 'published')} />}
             {initial && dirty ? <Button disabled={busy} onClick={() => { setF(saved); setArtist(savedArtist); }}>Geri Al</Button> : null}
             <Box sx={{ flex: 1 }} />
             {initial ? (
@@ -450,7 +479,7 @@ function CollectionEditor({ initial, parentId, isList, tops, childCount, canEdit
 
       {initial && initial.selection === 'manual' && f.selection === 'manual' ? (
         <Box sx={{ borderTop: 1, borderColor: 'divider', p: 3 }}>
-          <CollectionSongs collection={initial} canEdit={canEdit} />
+          <CollectionSongs items={items} setItems={setItems} collection={initial} canEdit={canEdit} />
         </Box>
       ) : null}
 
@@ -470,15 +499,22 @@ function CollectionEditor({ initial, parentId, isList, tops, childCount, canEdit
   );
 }
 
-function CollectionSongs({ collection, canEdit }: { collection: MusicCollection; canEdit: boolean }) {
+function CollectionSongs({ collection, canEdit, items, setItems }: {
+  collection: MusicCollection; canEdit: boolean;
+  items: CollectionItem[] | null; setItems: (items: CollectionItem[] | null) => void;
+}) {
   const qc = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
   const { data, isLoading } = useQuery({
     queryKey: ['music', 'collection', collection.id],
     queryFn: () => musicService.collection(collection.id),
   });
-  const [items, setItems] = useState<CollectionItem[] | null>(null);
-  const shown = useMemo(() => items ?? data?.items ?? [], [items, data?.items]);
+  const { canRights } = useMusicCaps();
+  const shown = useMemo(() => {
+    if (!items) return data?.items ?? [];
+    const current = new Map(data?.items.map(i => [i.workId, i]));
+    return items.map(i => current.get(i.workId) ?? i);
+  }, [items, data?.items]);
   const dirty = items !== null;
   const [q, setQ] = useState('');
   const { data: found } = useQuery({
@@ -514,7 +550,7 @@ function CollectionSongs({ collection, canEdit }: { collection: MusicCollection;
           size="small" sx={{ mb: 1.5 }} options={options} filterOptions={(x) => x}
           getOptionLabel={(w) => w.title} inputValue={q} onInputChange={(_, v) => setQ(v)} value={null}
           onChange={(_, w) => {
-            if (w) setItems([...shown, { workId: w.id, title: w.title, status: w.status, sort: shown.length }]);
+            if (w) setItems([...shown, { ...w, workId: w.id, hasCover: !!w.coverId, sort: shown.length }]);
             setQ('');
           }}
           renderInput={(p) => <TextField {...p} label="Şarkı ekle" placeholder="Şarkı adı yazın" />}
@@ -530,6 +566,7 @@ function CollectionSongs({ collection, canEdit }: { collection: MusicCollection;
           {shown.map((it, i) => (
             <Stack
               key={it.workId}
+              flexWrap="wrap" useFlexGap
               direction="row"
               alignItems="center"
               spacing={1}
@@ -543,10 +580,26 @@ function CollectionSongs({ collection, canEdit }: { collection: MusicCollection;
               <Typography variant="caption" fontWeight={700} color="text.secondary" sx={{ width: 26, fontVariantNumeric: 'tabular-nums', textAlign: 'center' }}>
                 {i + 1}
               </Typography>
-              <Link component={RouterLink} to={`/music/works/${it.workId}`} color="inherit" underline="hover" fontWeight={500} noWrap sx={{ flex: 1, minWidth: 0 }}>
+              <Box sx={{ flex: '1 1 145px', minWidth: 0 }}>
+              <Link component={RouterLink} to={`/music/works/${it.workId}`} color="inherit" underline="hover" fontWeight={500} noWrap sx={{ display: 'block' }}>
                 {it.title}
               </Link>
-              <WorkStatusChip status={it.status} />
+              {collection.kind === 'album' && <>
+                <Typography variant="caption" display="block">
+                  {it.publishedRecordings ? 'Ses yayında' : it.processing ? 'Ses işleniyor' : 'Ses yayında değil'}
+                  {' · '}{it.lyricsPublished ? 'Söz yayında' : it.hasLyrics ? 'Söz yayında değil' : 'Sözsüz'}
+                </Typography>
+                {missingDetails(it) && <Typography variant="caption" color="warning.dark">Eksik · {missingDetails(it)}</Typography>}
+              </>}
+              </Box>
+              {collection.kind === 'album' && <Tooltip title="Telefon önizlemesi">
+                <IconButton size="small" component={RouterLink} to={`/music/works/${it.workId}?sekme=onizleme`} aria-label={it.title + ' telefon önizlemesi'}>
+                  <PhoneIphoneIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>}
+              {collection.kind === 'album' && canRights && it.status !== 'archived'
+                ? <QuickPublish disabled={dirty} summary={{ id: it.workId, title: it.title, status: it.status }} />
+                : <WorkStatusChip status={it.status} />}
               {canEdit ? (
                 <Stack direction="row" spacing={0.25}>
                   <IconButton size="small" aria-label="Yukarı taşı" disabled={i === 0} onClick={() => setItems(move(shown, i, -1))}>

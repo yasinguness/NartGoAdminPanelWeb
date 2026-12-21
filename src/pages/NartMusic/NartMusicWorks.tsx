@@ -1,9 +1,12 @@
+import { PublicationActions, PublicationHistory } from './PublicationJobs';
+import { missingDetails } from './AlbumPublication';
+import PhoneIphoneIcon from '@mui/icons-material/PhoneIphone';
 import { QuickPublish } from './work/PublishTab';
 import { useMemo, useState } from 'react';
 import { Link as RouterLink, useHref, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  Avatar, Box, Button, Chip, IconButton, Link, MenuItem, Paper, Stack, TextField, Tooltip, Typography,
+  Autocomplete, Avatar, Box, Button, Chip, IconButton, Link, MenuItem, Paper, Stack, TextField, Tooltip, Typography,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import AlbumIcon from '@mui/icons-material/AlbumOutlined';
@@ -17,7 +20,7 @@ import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import { PageContainer, PageHeader } from '../../components/Page';
 import { DataTable } from '../../components/Data';
 import {
-  musicService, WORK_STATUS_LABEL, type WorkStatus, type WorkSummary,
+  musicService, WORK_STATUS_LABEL, type Person, type WorkStatus, type WorkSummary,
 } from '../../services/musicService';
 import { fmtDate, useDictionaries, useMusicCaps, WorkStatusChip } from './musicUi';
 import AddSongDialog from './AddSongDialog';
@@ -35,6 +38,12 @@ export default function NartMusicWorks() {
   const { data: dict } = useDictionaries();
   const [params, setParams] = useSearchParams();
   const [q, setQ] = useState('');
+  const [albumId, setAlbumId] = useState(() => params.get('albumId') ?? '');
+  const [artist, setArtist] = useState<Person | null>(null);
+  const [artistSearch, setArtistSearch] = useState('');
+  const collections = useQuery({ queryKey: ['music', 'collections'], queryFn: musicService.collections });
+  const people = useQuery({ queryKey: ['music', 'persons', artistSearch], queryFn: () => musicService.persons(artistSearch || undefined) });
+  const albums = (collections.data ?? []).filter(c => c.kind === 'album');
   const [ethnos, setEthnos] = useState('');
   const [status, setStatus] = useState(() => params.get('durum') ?? '');
   const [readiness, setReadiness] = useState<ReadinessFilter>('');
@@ -50,9 +59,9 @@ export default function NartMusicWorks() {
   const [adding, setAdding] = useState(() => params.get('yeni') === '1' || params.get('yukle') === '1');
 
   const { data, isLoading } = useQuery({
-    queryKey: ['music', 'works', q, ethnos, status, lyrics, genre, page],
+    queryKey: ['music', 'works', q, ethnos, status, lyrics, genre, page, albumId, artist?.id],
     queryFn: () => musicService.works({
-      q: q || undefined, ethnos: ethnos || undefined, status: status || undefined, lyrics: lyrics || undefined, genre: genre || undefined, page: page - 1, size: 20,
+      albumId: albumId || undefined, artistId: artist?.id, q: q || undefined, ethnos: ethnos || undefined, status: status || undefined, lyrics: lyrics || undefined, genre: genre || undefined, page: page - 1, size: 20,
     }),
   });
 
@@ -70,8 +79,14 @@ export default function NartMusicWorks() {
     });
   }, [data?.items, readiness]);
 
-  const hasFilters = !!(q || ethnos || status || readiness || lyrics || genre);
+  const selection = filteredItems.filter(w => selected.includes(w.id));
+  const ids = selection.map(w => w.id);
+  const targets = selection.filter(w => w.status !== 'archived').map(w => ({ ...w, workId: w.id }));
+  const hasFilters = !!(albumId || artist || q || ethnos || status || readiness || lyrics || genre);
   const clearFilters = () => {
+    setAlbumId('');
+    setArtist(null);
+    setArtistSearch('');
     setQ('');
     setEthnos('');
     setStatus('');
@@ -121,6 +136,17 @@ export default function NartMusicWorks() {
           onChange={(e) => { setQ(e.target.value); setPage(1); }}
           sx={{ minWidth: 260, flex: { md: '1 1 260px' } }}
         />
+        <Autocomplete sx={{ minWidth: 215, flex: '1 1 215px' }} size="small" options={albums}
+          value={albums.find(c => c.id === albumId) ?? null} getOptionLabel={c => c.nameTr} getOptionKey={c => c.id}
+          isOptionEqualToValue={(a, b) => a.id === b.id}
+          onChange={(_, c) => { setAlbumId(c?.id ?? ''); setPage(1); }}
+          renderInput={p => <TextField {...p} label="Albüm" />} />
+        <Autocomplete sx={{ minWidth: 185, flex: '1 1 185px' }} size="small" options={people.data?.items ?? []}
+          value={artist} getOptionLabel={p => p.displayName} getOptionKey={p => p.id} filterOptions={x => x}
+          isOptionEqualToValue={(a, b) => a.id === b.id}
+          onInputChange={(_, value) => setArtistSearch(value)}
+          onChange={(_, p) => { setArtist(p); setPage(1); }}
+          renderInput={p => <TextField {...p} label="Sanatçı" />} />
         <TextField
           size="small"
           select
@@ -186,19 +212,22 @@ export default function NartMusicWorks() {
         ) : null}
       </Stack>
 
-      {canEdit && selected.length > 0 ? (
+      <PublicationHistory />
+      {(canEdit || canRights) && selection.length > 0 ? (
         <Paper variant="outlined" sx={{ px: 2, py: 1, mb: 1.5, borderColor: 'primary.main' }}>
           <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" useFlexGap>
-            <Typography variant="body2" fontWeight={700}>{selected.length} şarkı seçildi</Typography>
-            <Button variant="contained" size="small" startIcon={<PlaylistAddIcon />} onClick={() => setListing(true)}>Kategoriye ya da Listeye Ekle</Button>
+            <Typography variant="body2" fontWeight={700}>{selection.length} şarkı seçildi</Typography>
+            {canEdit && <Button variant="outlined" size="small" startIcon={<PlaylistAddIcon />} onClick={() => setListing(true)}>Toplu Düzenle</Button>}
+            <PublicationActions publish={targets.filter(w => w.draftRecordings === 1 && !w.publishedRecordings)}
+              unpublish={targets.filter(w => w.publishedRecordings > 0)} onStarted={() => setSelected([])} />
             <Button size="small" onClick={() => setSelected([])}>Seçimi Bırak</Button>
           </Stack>
         </Paper>
       ) : null}
 
       <DataTable<WorkSummary>
-        selectable={canEdit}
-        selectedIds={selected}
+        selectable={canEdit || canRights}
+        selectedIds={ids}
         onSelectionChange={(ids) => setSelected(ids.map(String))}
         columns={[
           {
@@ -248,14 +277,17 @@ export default function NartMusicWorks() {
             label: 'Hazırlık',
             render: (w) => (
               <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap>
-                <ReadinessPill ok={w.hasAudio} label="Ses" tip={w.hasAudio ? 'Hazır ses dosyası var' : 'Henüz hazır ses yok'} />
+                <ReadinessPill ok={w.hasAudio} label={w.publishedRecordings ? 'Ses yayında' : w.processing ? 'İşleniyor' : w.hasAudio ? 'Ses hazır' : 'Ses eksik'} tip={w.hasAudio ? 'Hazır ses dosyası var' : 'Henüz hazır ses yok'} />
                 {w.hasLyrics === false ? (
                   <Tooltip title="Sözü yok; yalnız müzik olarak yayınlanır">
                     <Chip size="small" variant="outlined" label="Sözsüz" sx={{ height: 24 }} />
                   </Tooltip>
                 ) : (
-                  <ReadinessPill ok={w.lyricsPublished} label="Söz" tip={w.lyricsPublished ? 'Söz yayında' : 'Söz henüz yayında değil'} />
+                  <ReadinessPill ok={w.lyricsPublished} label={w.lyricsPublished ? 'Söz yayında' : 'Söz yayında değil'} tip={w.lyricsPublished ? 'Söz yayında' : 'Söz henüz yayında değil'} />
                 )}
+                {missingDetails({ ...w, hasCover: !(!w.coverId && !w.coverUrl) }) && <Typography variant="caption" color="warning.dark">
+                  Eksik · {missingDetails({ ...w, hasCover: !!(w.coverId || w.coverUrl) })}
+                </Typography>}
               </Stack>
             ),
           },
@@ -270,6 +302,11 @@ export default function NartMusicWorks() {
                 <Button size="small" sx={{ minWidth: 0, px: 1 }} component={RouterLink} to={workHref(w.id, 'kaynak')}>İzin</Button>
                 {canRights && w.status !== 'archived' ? <QuickPublish summary={w} /> :
                   <Button size="small" sx={{ minWidth: 0, px: 1 }} component={RouterLink} to={workHref(w.id, 'yayin')}>Yayın</Button>}
+                <Tooltip title="Telefon önizlemesi">
+                  <IconButton size="small" component={RouterLink} to={workHref(w.id, 'onizleme')} aria-label={w.title + ' telefon önizlemesi'}>
+                    <PhoneIphoneIcon fontSize="small" />
+                  </IconButton>
+                </Tooltip>
                 <Tooltip title="Yeni Sekmede Aç">
                   <IconButton size="small" component={RouterLink} to={workHref(w.id)} target="_blank" rel="noopener" aria-label={`${w.title}: yeni sekmede aç`}>
                     <OpenInNewIcon fontSize="small" />
@@ -292,7 +329,7 @@ export default function NartMusicWorks() {
         }}
       />
 
-      {listing ? <AddToListDialog workIds={selected} onClose={() => setListing(false)} onDone={() => { setListing(false); setSelected([]); }} /> : null}
+      {listing ? <AddToListDialog workIds={ids} onClose={() => setListing(false)} onDone={() => { setListing(false); setSelected([]); }} /> : null}
       {adding ? (
         <AddSongDialog onClose={closeAdd} onCreated={(id, tab) => navigate(`/music/works/${id}?sekme=${tab}`)} />
       ) : null}

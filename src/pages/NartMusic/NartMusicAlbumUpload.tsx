@@ -329,7 +329,7 @@ export default function NartMusicAlbumUpload() {
               <Typography variant="h6">{name} yüklendi</Typography>
               <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, mb: 2 }}>
                 {doneCount} şarkı ve albüm taslak olarak açıldı{listIds.length ? `, şarkılar ${listIds.length} listeye eklendi` : ''}. Sesler
-                dönüştürülüyor; bitince şarkıları Şarkılar sayfasından, albümü de albüm sayfasından yayına alın.
+                dönüştürülüyor; bitince albümü açıp taslak şarkıları yayına alın ve albüm görünürlüğünü açın.
               </Typography>
               <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
                 <Button variant="contained" component={RouterLink} to={`/music/collections?liste=${albumId}`}>Albümü Aç</Button>

@@ -234,7 +234,7 @@ export type CollectionStatus = 'draft' | 'published' | 'hidden';
 export interface CollectionRule { genres?: string[]; ethnos?: string | null; language?: string | null }
 export interface MusicCollection {
   id: string; parentId?: string; ethnosCode?: string; nameTr: string; nameNative?: string; nameEn?: string;
-  selection: 'manual' | 'tag_rule'; rule?: CollectionRule; sort: number; status: CollectionStatus; showOnHome: boolean; itemCount: number;
+  selection: 'manual' | 'tag_rule'; rule?: CollectionRule; sort: number; status: CollectionStatus; showOnHome: boolean; itemCount: number; publishedItemCount?: number;
   /** Kapak görseli (cover türünde, hazır dosya). */
   coverAssetId?: string | null;
   /** Albümde sanatçı, yıl ve açıklama da olur; albüm halka bağlanmaz. */
