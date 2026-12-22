@@ -18,9 +18,10 @@ import MenuBookOutlinedIcon from '@mui/icons-material/MenuBookOutlined';
 import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined';
 import {
   CERTAINTY_LABEL, CREDIT_ROLE_LABEL, musicError, musicService,
-  type CreditRole, type Person, type Title, type Work, type WorkInput,
+  type CreditRole, type Person, type SongArtist, type Title, type Work, type WorkInput,
 } from '../../../services/musicService';
 import { useDictionaries, useMusicCaps } from '../musicUi';
+import ArtistField from '../ArtistField';
 import WorkVisualsCard from './WorkVisualsCard';
 
 const titleOf = (titles: Title[], script: Title['script']) => titles.find((t) => t.script === script && t.canonical)?.text ?? '';
@@ -30,7 +31,7 @@ const alternates = (titles: Title[], script: Title['script']) =>
 const formOf = (work: Work) => ({
   titleCyrl: work.titleCyrl ?? '', titleLatn: titleOf(work.titles, 'latn'), titlePron: titleOf(work.titles, 'pron_tr'),
   altCyrl: alternates(work.titles, 'cyrl'), altLatn: alternates(work.titles, 'latn'),
-  ethnosCode: work.ethnosCode, dialectCode: work.dialectCode ?? '', subdialect: work.subdialect ?? '',
+  ethnosCode: work.ethnosCode ?? '', dialectCode: work.dialectCode ?? '', subdialect: work.subdialect ?? '',
   genres: work.genres, region: work.region ?? '', era: work.era ?? '', context: work.context ?? '',
   isTraditional: work.isTraditional, infoCertainty: work.infoCertainty, storyTr: work.storyTr ?? '', storyEn: work.storyEn ?? '',
 });
@@ -44,7 +45,7 @@ const inputOf = (f: Form, work: Work): WorkInput => {
   lines(f.altCyrl).forEach((text) => titles.push({ script: 'cyrl', text, canonical: false }));
   lines(f.altLatn).forEach((text) => titles.push({ script: 'latn', text, canonical: false }));
   return {
-    titleCyrl: f.titleCyrl.trim() || null, ethnosCode: f.ethnosCode, dialectCode: f.dialectCode || null, subdialect: f.subdialect || null,
+    titleCyrl: f.titleCyrl.trim() || null, ethnosCode: f.ethnosCode || null, dialectCode: f.dialectCode || null, subdialect: f.subdialect || null,
     heritageVillageId: work.heritageVillageId ?? null, genres: f.genres, region: f.region || null, era: f.era || null,
     context: f.context || null, isTraditional: f.isTraditional, infoCertainty: f.infoCertainty,
     storyTr: f.storyTr || null, storyEn: f.storyEn || null, titles,
@@ -55,7 +56,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const hasTitle = (f: Form) => !!(f.titleCyrl.trim() || f.titleLatn.trim());
 
 /**
- * Bilgi: başlıklar, görseller, halk, lehçe, tür, bağlam, hikâye ve emek verenler. Yalnız başlık ve halk zorunlu.
+ * Bilgi: başlıklar, görseller, halk, lehçe, tür, bağlam, hikâye ve emek verenler. Yalnız başlık zorunlu.
  *
  * Kendiliğinden kaydeder: yazı alanı bırakılınca, seçim yapılınca ve sekmeden çıkılınca. Yazarken kaydetmez, çünkü
  * yayındaki şarkının yarım yazılmış başlığı uygulamada görünürdü.
@@ -165,7 +166,7 @@ export default function WorkInfoTab({ work }: { work: Work }) {
       <Paper variant="outlined" sx={{ p: 3, borderRadius: 2 }}>
         <CardHeading
           icon={<TitleOutlinedIcon fontSize="small" />}
-          title="Başlıklar"
+          title="Başlıklar ve Sanatçı"
           subtitle="Latin ya da Kiril başlıktan biri yeter. Uygulamada hangisinin önce görüneceği Erişim ve Ayarlar sayfasından seçilir."
         />
         <Box sx={grid3}>
@@ -182,6 +183,7 @@ export default function WorkInfoTab({ work }: { work: Work }) {
             </Button>}
           </Stack>
         )}
+        <Box sx={{ mt: 2 }}><WorkArtists work={work} disabled={ro} /></Box>
         <Box sx={{ ...grid2, mt: 2 }}>
           <TextField label="Başka Kiril yazımları" helperText="Her satıra bir yazım; aramada bulunur" multiline minRows={2}
             value={f.altCyrl} onChange={(e) => set('altCyrl', e.target.value)} disabled={ro} />
@@ -201,6 +203,7 @@ export default function WorkInfoTab({ work }: { work: Work }) {
         <Box sx={grid3}>
           <TextField select label="Halk" value={f.ethnosCode} disabled={ro}
             onChange={(e) => choose({ ethnosCode: e.target.value, dialectCode: '' })}>
+            <MenuItem value="">Belirtilmedi</MenuItem>
             {dict?.ethnos.map((e) => <MenuItem key={e.code} value={e.code}>{e.name_tr}</MenuItem>)}
           </TextField>
           <TextField select label="Lehçe" value={f.dialectCode} onChange={(e) => choose({ dialectCode: e.target.value })} disabled={ro || !dialects.length}>
@@ -244,6 +247,23 @@ export default function WorkInfoTab({ work }: { work: Work }) {
       ) : <QuickPublish work={work} />}
     </Stack>
   );
+}
+
+/** Uygulamada başlığın altında görünen sanatçı; hızlı düzenlemeyle aynı yere yazılır. */
+function WorkArtists({ work, disabled }: { work: Work; disabled: boolean }) {
+  const qc = useQueryClient();
+  const { enqueueSnackbar } = useSnackbar();
+  const [value, setValue] = useState<SongArtist[]>(work.artists ?? []);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  useEffect(() => { setValue(work.artists ?? []); }, [work.artists]);
+  const change = (next: SongArtist[]) => {
+    setValue(next);
+    queue.current = queue.current
+      .then(() => musicService.quickEdit([work.id], { artistIds: next.map((a) => a.id) }))
+      .catch((e) => { enqueueSnackbar(`Sanatçı kaydedilemedi: ${musicError(e)}`, { variant: 'error' }); setValue(work.artists ?? []); })
+      .then(() => qc.invalidateQueries({ queryKey: ['music'] }));
+  };
+  return <ArtistField value={value} onChange={change} disabled={disabled} helperText="Uygulamada şarkının adının altında görünür" />;
 }
 
 /** Bölüm kart başlığı: simge kutusu + başlık + açıklama. */
@@ -305,9 +325,12 @@ export function CreditsEditor({ subject, subjectId, credits }: {
   const sending = useRef(0);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const [search, setSearch] = useState('');
-  const [role, setRole] = useState<CreditRole>('icraci');
+  const [role, setRole] = useState<CreditRole>(subject === 'work' ? 'ozan' : 'icraci');
   const { data: people } = useQuery({ queryKey: ['music', 'persons', search], queryFn: () => musicService.persons(search || undefined) });
   const options = useMemo(() => people?.items ?? [], [people]);
+  // Şarkının seslendireni yukarıdaki Sanatçı alanından girilir; uygulama onu ses kaydından okur.
+  const roles = (current?: CreditRole) => Object.entries(CREDIT_ROLE_LABEL)
+    .filter(([k]) => subject === 'recording' || k !== 'icraci' || current === 'icraci');
 
   // Sunucudan yeni liste gelince (kayıt sonrası ya da başka sekmeden) ekrandaki liste tazelenir.
   useEffect(() => { if (sending.current === 0) setRows(initialRows); }, [initialRows]);
@@ -394,7 +417,7 @@ export function CreditsEditor({ subject, subjectId, credits }: {
             </Stack>
             <TextField select size="small" value={r.role} disabled={!canEdit} sx={{ minWidth: 200, bgcolor: 'background.paper' }}
               onChange={(e) => apply(rows.map((x, j) => (j === i ? { ...x, role: e.target.value as CreditRole } : x)))}>
-              {Object.entries(CREDIT_ROLE_LABEL).map(([k, v]) => <MenuItem key={k} value={k}>{v}</MenuItem>)}
+              {roles(r.role).map(([k, v]) => <MenuItem key={k} value={k}>{v}</MenuItem>)}
             </TextField>
             {canEdit ? (
               <Stack direction="row" spacing={0.25}>
@@ -416,7 +439,7 @@ export function CreditsEditor({ subject, subjectId, credits }: {
             inputValue={search} onInputChange={(_, v) => setSearch(v)} onChange={(_, v) => add(v)}
             renderInput={(p) => <TextField {...p} size="small" label="Kişi ekle" helperText="Listede yoksa adı yazıp Enter'a basın" />} />
           <TextField select size="small" label="Emek türü" value={role} onChange={(e) => setRole(e.target.value as CreditRole)} sx={{ minWidth: 200 }}>
-            {Object.entries(CREDIT_ROLE_LABEL).map(([k, v]) => <MenuItem key={k} value={k}>{v}</MenuItem>)}
+            {roles().map(([k, v]) => <MenuItem key={k} value={k}>{v}</MenuItem>)}
           </TextField>
         </Stack>
       ) : null}

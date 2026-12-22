@@ -58,7 +58,7 @@ export default function AddSongDialog({ onClose, onCreated }: {
   const [dragOver, setDragOver] = useState(false);
   const [titleLatn, setTitleLatn] = useState('');
   const [titleCyrl, setTitleCyrl] = useState('');
-  const [ethnosCode, setEthnosCode] = useState('circassian');
+  const [ethnosCode, setEthnosCode] = useState('');
   const [genres, setGenres] = useState<string[]>([]);
   const [isTraditional, setIsTraditional] = useState(false);
   const [year, setYear] = useState('');
@@ -200,7 +200,7 @@ export default function AddSongDialog({ onClose, onCreated }: {
         if (display.titleLatn.trim()) titles.push({ script: 'latn', text: display.titleLatn.trim(), canonical: true });
         if (titlePron.trim()) titles.push({ script: 'pron_tr', text: titlePron.trim(), canonical: true });
         done.workId = (await musicService.createWork({
-          titleCyrl: display.titleCyrl.trim() || null, ethnosCode, dialectCode: dialectCode || null, genres, isTraditional, titles,
+          titleCyrl: display.titleCyrl.trim() || null, ethnosCode: ethnosCode || null, dialectCode: dialectCode || null, genres, isTraditional, titles,
         })).id;
       }
       if (coverId && !done.cover) {
@@ -253,7 +253,7 @@ export default function AddSongDialog({ onClose, onCreated }: {
           : withLyrics ? 'Şarkı ve sözü eklendi' : 'Şarkı taslak olarak eklendi',
         { variant: 'success' },
       );
-      onCreated(done.workId, asset ? 'kayitlar' : withLyrics ? 'sozler' : 'bilgi');
+      onCreated(done.workId, withLyrics ? (asset ? 'kayitlar' : 'sozler') : asset ? 'sozler' : 'bilgi');
     } catch (e) {
       setSaved(done);
       setSaveError(musicError(e));
@@ -452,8 +452,9 @@ export default function AddSongDialog({ onClose, onCreated }: {
                     <TextField {...p} size="small" label="Seslendiren (isteğe bağlı)" helperText="Listede yoksa adını yazın; yeni sanatçı olarak eklenir" />
                   )}
                 />
-                <TextField fullWidth size="small" select label="Halk" value={ethnosCode} disabled={opened}
+                <TextField fullWidth size="small" select label="Halk (isteğe bağlı)" value={ethnosCode} disabled={opened}
                   onChange={(e) => { setEthnosCode(e.target.value); setDialectCode(''); }}>
+                  <MenuItem value="">Belirtilmedi</MenuItem>
                   {dict?.ethnos.map((e) => <MenuItem key={e.code} value={e.code}>{e.name_tr}</MenuItem>)}
                 </TextField>
               </Stack>

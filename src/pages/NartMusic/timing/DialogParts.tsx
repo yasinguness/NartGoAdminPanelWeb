@@ -1,63 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import { useSnackbar } from 'notistack';
-import { Box, Chip, Paper, Stack, Typography, alpha } from '@mui/material';
+import { Box, Chip, Stack, Typography, alpha } from '@mui/material';
 import CheckIcon from '@mui/icons-material/CheckCircle';
-import RadioButtonUncheckedIcon from '@mui/icons-material/RadioButtonUnchecked';
 
-/** Stüdyonun ChatGPT pencerelerinin (Söz Ekle, Otomatik Zamanla) ortak parçaları. */
-export function MethodCard({ selected, onSelect, title, note, text }: {
-  selected: boolean; onSelect: () => void; title: string; note: string; text: string;
-}) {
-  return (
-    <Paper
-      variant="outlined"
-      component="button"
-      type="button"
-      role="radio"
-      aria-checked={selected}
-      onClick={onSelect}
-      sx={(t) => ({
-        p: 2,
-        textAlign: 'left',
-        cursor: 'pointer',
-        font: 'inherit',
-        color: 'inherit',
-        borderRadius: 2,
-        bgcolor: selected ? alpha(t.palette.primary.main, 0.06) : 'background.paper',
-        borderColor: selected ? 'primary.main' : 'divider',
-        boxShadow: selected ? `inset 0 0 0 1px ${t.palette.primary.main}` : 'none',
-        transition: 'border-color .15s, background-color .15s, box-shadow .15s',
-        '&:hover': {
-          borderColor: 'primary.main',
-          bgcolor: selected ? alpha(t.palette.primary.main, 0.08) : 'action.hover',
-        },
-        '&:focus-visible': { outline: 2, outlineColor: 'primary.main', outlineOffset: 2 },
-      })}
-    >
-      <Stack direction="row" alignItems="flex-start" spacing={1.25}>
-        {selected
-          ? <CheckIcon color="primary" sx={{ fontSize: 20, mt: 0.2, flexShrink: 0 }} />
-          : <RadioButtonUncheckedIcon sx={{ fontSize: 20, mt: 0.2, color: 'text.disabled', flexShrink: 0 }} />}
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1} flexWrap="wrap" useFlexGap>
-            <Typography variant="subtitle2" fontWeight={700}>{title}</Typography>
-            {note ? (
-              <Chip
-                size="small"
-                variant="outlined"
-                color={selected ? 'primary' : 'default'}
-                label={note}
-                sx={{ height: 20, fontSize: 11 }}
-              />
-            ) : null}
-          </Stack>
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, lineHeight: 1.45 }}>{text}</Typography>
-        </Box>
-      </Stack>
-    </Paper>
-  );
-}
-
+/** Elle ChatGPT adımlarının ortak parçaları (Sözler sekmesi ve Otomatik Zamanla). */
 export function Step({ n, title, done, last, children }: {
   n: number; title: string; done?: boolean; last?: boolean; children: ReactNode;
 }) {

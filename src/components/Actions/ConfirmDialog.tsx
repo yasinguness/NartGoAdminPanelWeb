@@ -17,6 +17,7 @@
  * ```
  */
 
+import type { ReactNode } from 'react';
 import {
   Dialog,
   DialogTitle,
@@ -46,6 +47,8 @@ interface ConfirmDialogProps {
   severity?: 'error' | 'warning' | 'info';
   /** Loading state for confirm button */
   loading?: boolean;
+  /** Extra content under the message (e.g. an option) */
+  children?: ReactNode;
 }
 
 export default function ConfirmDialog({
@@ -58,6 +61,7 @@ export default function ConfirmDialog({
   cancelText = 'İptal',
   severity = 'warning',
   loading = false,
+  children,
 }: ConfirmDialogProps) {
   
   const getIcon = () => {
@@ -93,6 +97,7 @@ export default function ConfirmDialog({
         <DialogContentText>
           {message}
         </DialogContentText>
+        {children}
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button 

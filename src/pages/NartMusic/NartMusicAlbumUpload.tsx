@@ -76,7 +76,7 @@ export default function NartMusicAlbumUpload() {
   const [artist, setArtist] = useState<Person | string | null>(null);
   const [year, setYear] = useState('');
   const [description, setDescription] = useState('');
-  const [ethnosCode, setEthnosCode] = useState('circassian');
+  const [ethnosCode, setEthnosCode] = useState('');
   const completion = useTitleCompletion(selected, ethnosCode);
   const [genres, setGenres] = useState<string[]>([]);
   const [isTraditional, setIsTraditional] = useState(false);
@@ -266,7 +266,7 @@ export default function NartMusicAlbumUpload() {
         list.push({
           ...(t.file ? { assetId: assets.get(t.key) } : { url: t.url }),
           artistId: t.artist.trim() ? await resolvePerson(t.artist, people) : null,
-          ethnosCode, titleCyrl: titleCyrl.trim() || null, titleLatn: titleLatn.trim() || null, traditional: isTraditional, genres, listIds,
+          ethnosCode: ethnosCode || null, titleCyrl: titleCyrl.trim() || null, titleLatn: titleLatn.trim() || null, traditional: isTraditional, genres, listIds,
         });
       }
       requestRef.current ??= crypto.randomUUID();
@@ -418,9 +418,10 @@ export default function NartMusicAlbumUpload() {
                   helperText="Listede yoksa adını yazın; yeni sanatçı olarak eklenir" />
                 <TextField size="small" label="Yıl" type="number" value={year} disabled={locked} error={badYear}
                   onChange={(e) => setYear(e.target.value)} inputProps={{ min: 1800, max: 2100 }} sx={{ width: { md: 140 }, flexShrink: 0 }} /></>}
-                <TextField size="small" select label="Halk" value={ethnosCode} disabled={locked} sx={{ minWidth: 180 }}
+                <TextField size="small" select label="Halk (isteğe bağlı)" value={ethnosCode} disabled={locked} sx={{ minWidth: 200 }}
                   onChange={(e) => setEthnosCode(e.target.value)}>
-                  {(dict?.ethnos ?? [{ code: ethnosCode, name_tr: '' }]).map((e) => <MenuItem key={e.code} value={e.code}>{e.name_tr}</MenuItem>)}
+                  <MenuItem value="">Belirtilmedi</MenuItem>
+                  {dict?.ethnos.map((e) => <MenuItem key={e.code} value={e.code}>{e.name_tr}</MenuItem>)}
                 </TextField>
               </Stack>
               <Autocomplete multiple size="small" disabled={locked} options={dict?.genres.map((g) => g.code) ?? []} value={genres}

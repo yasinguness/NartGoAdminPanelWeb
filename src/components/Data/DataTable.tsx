@@ -113,6 +113,8 @@ interface DataTableProps<T> {
   stickyHeader?: boolean;
   /** Enable row selection */
   selectable?: boolean;
+  /** Yan panelde açık olan satır */
+  activeRowKey?: string | number;
   /** Selected row IDs */
   selectedIds?: (string | number)[];
   /** Selection change handler */
@@ -134,6 +136,7 @@ export default function DataTable<T extends Record<string, any>>({
   minWidth = 650,
   stickyHeader = false,
   selectable = false,
+  activeRowKey,
   selectedIds = [],
   onSelectionChange,
 }: DataTableProps<T>) {
@@ -365,11 +368,18 @@ export default function DataTable<T extends Record<string, any>>({
                 key={getKey(row, index)}
                 hover
                 selected={isSelected(row, index)}
+                data-row-key={getKey(row, index)}
+                aria-current={activeRowKey !== undefined && activeRowKey === getKey(row, index) ? true : undefined}
                 onClick={onRowClick ? handleRowClick(row) : undefined}
                 onAuxClick={getRowHref ? handleRowAuxClick(row) : undefined}
                 sx={{
                   cursor: onRowClick ? 'pointer' : 'default',
+                  scrollMarginTop: 72,
                   transition: 'background-color 0.2s',
+                  '&[aria-current="true"]': {
+                    bgcolor: alpha(theme.palette.primary.main, 0.08),
+                    boxShadow: `inset 3px 0 0 ${theme.palette.primary.main}`,
+                  },
                   '&:hover': onRowClick ? {
                     bgcolor: alpha(theme.palette.primary.main, 0.02),
                   } : {},

@@ -6,7 +6,6 @@ import {
 import AddIcon from '@mui/icons-material/Add';
 import QueueMusicIcon from '@mui/icons-material/QueueMusic';
 import RecordVoiceOverIcon from '@mui/icons-material/RecordVoiceOver';
-import RuleIcon from '@mui/icons-material/Rule';
 import AccountTreeIcon from '@mui/icons-material/AccountTree';
 import HeadphonesIcon from '@mui/icons-material/Headphones';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
@@ -38,8 +37,8 @@ const WORKFLOW_STEPS = [
   },
   {
     step: '2',
-    title: 'Sözleri Yapıştırın',
-    desc: 'Şarkıyı eklerken yapıştırmadıysanız Sözler sekmesinden. Latin, Kiril ya da ikisi; çeviri isteğe bağlı. Söz ses kaydına kendiliğinden bağlanır.',
+    title: 'Sözü Ekleyin',
+    desc: 'Sözler sekmesinde sözü buldurun ya da yapıştırın. Latin, Kiril ya da ikisi; çeviri isteğe bağlı. Söz ses kaydına kendiliğinden bağlanır.',
     to: '/music/works',
   },
   {
@@ -62,11 +61,6 @@ export default function NartMusicOverview() {
   const caps = data?.capabilities ?? [];
   const canEdit = caps.includes('edit');
 
-  const { data: pending = [], isLoading: pendLoading } = useQuery({
-    queryKey: ['music', 'pending-layers', undefined, undefined],
-    queryFn: () => musicService.pendingLayers({}),
-    enabled: !!data,
-  });
   const { data: access } = useQuery({
     queryKey: ['music', 'access'],
     queryFn: musicService.access,
@@ -78,16 +72,8 @@ export default function NartMusicOverview() {
     enabled: !!data,
   });
 
-  const pendingLines = pending.reduce((a, p) => a + p.pending, 0);
-  const pendingWorks = new Set(pending.map((p) => p.workId)).size;
 
   const todos = ([
-    {
-      count: pendingLines,
-      to: '/music/approvals',
-      action: 'Onaylara Git',
-      text: `söz satırı onay bekliyor (${pendingWorks} şarkıda).`,
-    },
     {
       count: data?.works?.draft ?? 0,
       to: '/music/works?durum=draft',
@@ -96,7 +82,6 @@ export default function NartMusicOverview() {
     },
   ] as Todo[]).filter((t) => t.count > 0);
 
-  const listLoading = isLoading || pendLoading;
   const topPlays = [...plays].sort((a, b) => b.plays - a.plays).slice(0, 5);
   const totalPlays = plays.reduce((a, p) => a + p.plays, 0);
 
@@ -128,14 +113,6 @@ export default function NartMusicOverview() {
 
       {/* Hızlı Geçiş Kartları */}
       <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mb: 3 }}>
-        <Chip
-          icon={<RuleIcon />}
-          label={`Onay Bekleyenler${pendingLines ? ` (${pendingLines})` : ''}`}
-          color={pendingLines ? 'warning' : 'default'}
-          variant="outlined"
-          clickable
-          onClick={() => navigate('/music/approvals')}
-        />
         <Chip
           icon={<AccountTreeIcon />}
           label="Listeler (Keşfet)"
@@ -183,7 +160,7 @@ export default function NartMusicOverview() {
               </Box>
               {todos.length > 0 ? <Chip size="small" label={`${todos.length} başlık`} /> : null}
             </Stack>
-            {listLoading ? (
+            {isLoading ? (
               <Box sx={{ p: 3 }}><Skeleton height={32} /><Skeleton height={32} /><Skeleton height={32} /></Box>
             ) : todos.length === 0 ? (
               <Stack direction="row" spacing={1.5} alignItems="center" sx={{ p: 3, color: 'success.main' }}>

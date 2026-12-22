@@ -1,11 +1,10 @@
 /**
- * Sözü olmayan şarkı için ChatGPT'den söz isteme: istek metni ve yanıtın söz kutularına ayrılması (React yok).
+ * Sözü olmayan şarkı için yapay zekâdan gelen yanıtın söz kutularına ayrılması (React yok).
+ * İstek metni sunucudadır (music-service `LyricFindService.PROMPT`); alan adları orayla aynı kalmalı.
  * Yanıt her dize için zaman, Latin, Kiril, Türkçe ve nereden geldiğini verir. Kontrol: `node scripts/check-lyric-answer.ts`.
  */
 import type { PasteTexts } from './lyricPaste.ts';
 import { BLANK_LINE, lrcTime } from './lyricTime.ts';
-
-export interface LyricRequest { title: string; titleCyrl?: string | null; performers: string[]; language: string }
 
 export interface LyricAnswer {
   texts: PasteTexts;
@@ -20,29 +19,6 @@ export interface LyricAnswer {
   /** Zamanlar kaydın süresini aştığı için alınmadı. */
   tooLong: boolean;
 }
-
-export const lyricPrompt = (r: LyricRequest) => `You are preparing the lyrics of a North Caucasian song for an editor who will check every line.
-The attached audio is the whole song.
-Song: ${[r.title, r.titleCyrl].filter((t) => t?.trim()).join(' / ')}
-${r.performers.length ? `Performer: ${r.performers.join(', ')}\n` : ''}Language: ${r.language}
-
-1. Search the web for published lyrics of this song, by title, by performer and by the words you hear.
-2. Compare them with the audio. Write the lines in the order they are sung in this recording, one line for each sung phrase.
-   When a line or chorus is sung again, write it out again. Leave out published lines that are not sung.
-3. If there are no published lyrics, write down what you hear. Do not invent lines: leave out what you cannot make out.
-
-For every sung line give:
-- start, end: seconds from the start of the audio where the first syllable begins and the last one ends, with one decimal.
-  Listen to the audio itself; do not estimate. If you cannot hear the audio, use null.
-- latn: the words in the original language in Latin letters, with Turkish letters where they fit (ş, ç, ğ, ı). Always fill this in. Never put a translation here.
-- orig: the same line in Cyrillic, in the standard spelling of the language. Use "" if you are not sure.
-- tr: the meaning in Turkish. Use "" if you are not sure.
-- from: "web" if the line comes from published lyrics, "heard" if you wrote it down from the audio.
-sources: addresses of the pages you took lyrics from, or an empty list.
-
-Answer only with JSON in a code block:
-{"sources":[""],"lines":[{"start":0.0,"end":0.0,"latn":"","orig":"","tr":"","from":"web"}]}
-`;
 
 /** Yapıştırılan metin bu biçimde mi? Düz sözü ve LRC'yi yanlışlıkla yakalamasın diye alan adına bakılır. */
 export const isLyricAnswer = (text: string) => /\{[^]*"lines"\s*:\s*\[/.test(text);

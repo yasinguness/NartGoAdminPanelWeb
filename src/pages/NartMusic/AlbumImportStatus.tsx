@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, Button, Chip, LinearProgress, Link, Stack, Typography } from '@mui/material';
+import { Alert, Button, Chip, IconButton, Tooltip, LinearProgress, Link, Stack, Typography } from '@mui/material';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import { musicError, musicService, type AlbumImportRow } from '../../services/musicService';
 import { useMusicCaps } from './musicUi';
 
@@ -27,6 +28,11 @@ export default function AlbumImportStatus({ albumId, showFinished }: { albumId: 
     mutationFn: async () => {
       for (const batch of new Set(rows.filter((r) => r.state === 'failed').map((r) => r.batch))) await musicService.retryAlbumImport(albumId, batch);
     },
+    onSettled: () => qc.invalidateQueries({ queryKey }),
+  });
+
+  const remove = useMutation({
+    mutationFn: (r: AlbumImportRow) => musicService.removeAlbumImportTrack(albumId, r.batch, r.position),
     onSettled: () => qc.invalidateQueries({ queryKey }),
   });
 
@@ -61,6 +67,7 @@ export default function AlbumImportStatus({ albumId, showFinished }: { albumId: 
         {count('done')} yeni şarkı, {count('reused')} var olan şarkı{failed ? `, ${failed} hata` : ''}.
         {active ? ' Aktarım sunucuda sürer; bu sayfayı kapatabilirsiniz.' : ''}
       </Typography>
+      {remove.isError ? <Alert severity="error">{musicError(remove.error)}</Alert> : null}
       {retry.isError ? <Alert severity="error">{musicError(retry.error)}</Alert> : null}
       {rows.filter((r) => showFinished || active || r.state === 'failed').map((r) => (
         <Stack key={`${r.batch}-${r.position}`} direction="row" spacing={1} alignItems="center" sx={{ borderTop: 1, borderColor: 'divider', pt: 0.75 }}>
@@ -72,6 +79,15 @@ export default function AlbumImportStatus({ albumId, showFinished }: { albumId: 
             {r.message ? <Typography variant="caption" color="error">{r.message}</Typography> : null}
           </Stack>
           <Chip size="small" variant="outlined" label={STATE[r.state].label} color={STATE[r.state].color} />
+          {r.state === 'failed' || r.state === 'queued' ? (
+            <Tooltip title="Bu Parçadan Vazgeç">
+              <span>
+                <IconButton size="small" color="error" aria-label={`${r.title || 'Adsız'}: bu parçadan vazgeç`} disabled={remove.isPending} onClick={() => remove.mutate(r)}>
+                  <DeleteOutlineIcon fontSize="small" />
+                </IconButton>
+              </span>
+            </Tooltip>
+          ) : null}
         </Stack>
       ))}
     </Stack>

@@ -32,6 +32,10 @@ export const fmtDate = (iso?: string) => (iso ? new Date(iso).toLocaleDateString
 export const fmtDateTime = (iso?: string) =>
   (iso ? new Date(iso).toLocaleString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
 
+/** Şarkı silme onayı; panelin her yerinde aynı. */
+export const deleteWorkMessage = (title: string, live: boolean) =>
+  `"${title}" ses dosyası, sözleri ve dinlenme sayılarıyla kalıcı olarak silinecek. ${live ? 'Şarkı şu an yayında; dinleyiciler de artık göremez. ' : ''}Albümlerden ve çalma listelerinden de çıkar. Bu işlem geri alınamaz.`;
+
 /** Kayıt türünün Türkçe adı; panelin her yerinde aynı. */
 export const recordingKindLabel = (kind: 'original' | 'instrumental') => (kind === 'instrumental' ? 'Altyapı (karaoke)' : 'Şarkı kaydı');
 /** "Sözlü kayıt, Köy kaydı (1968)" biçiminde kayıt adı. */

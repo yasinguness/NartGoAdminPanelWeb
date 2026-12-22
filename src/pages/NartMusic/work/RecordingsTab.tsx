@@ -88,6 +88,13 @@ function RecordingCard({ r, all, onEdit }: { r: Recording; all: Recording[]; onE
     staleTime: 30_000,
   });
 
+  const { data: versions = [] } = useQuery({
+    queryKey: ['music', 'lyric-versions', r.workId], queryFn: () => musicService.lyricVersions(r.workId), staleTime: 30_000,
+  });
+  const needsLyrics = r.kind === 'original' && (r.lyricVersionId ? !!timing && !timing.lines.length : true);
+  /** Şarkının sözü var ama bu kayda bağlı değil. */
+  const loose = !r.lyricVersionId && versions.some((v) => v.lines > 0);
+
   const listen = async () => {
     try {
       setAudioUrl(await musicService.recordingAudioUrl(r.id));
@@ -107,12 +114,12 @@ function RecordingCard({ r, all, onEdit }: { r: Recording; all: Recording[]; onE
       enqueueSnackbar('Kayıt silindi', { variant: 'success' });
       setConfirmDelete(false);
     },
-    onError: (e) => enqueueSnackbar(musicError(e), { variant: 'error' }),
+    onError: (e) => { setConfirmDelete(false); enqueueSnackbar(musicError(e), { variant: 'error' }); },
   });
 
   const mediaText = !r.originalAssetId ? 'Ses yüklenmedi'
     : r.originalStatus === 'ready' ? 'Ses hazır' : `Ses: ${MEDIA_STATUS_LABEL[r.originalStatus ?? 'pending']}`;
-  const canDelete = canEdit && r.contentVersion === 0;
+  const backing = all.filter((x) => x.instrumentalOfId === r.id);
 
   const timingChipLabel = !r.lyricVersionId
     ? 'Söz bağlı değil'
@@ -176,20 +183,22 @@ function RecordingCard({ r, all, onEdit }: { r: Recording; all: Recording[]; onE
           {canEdit && r.originalStatus === 'failed' ? (
             <Button size="small" color="error" variant="outlined" onClick={() => retry.mutate()}>Yeniden Dönüştür</Button>
           ) : null}
-          {canTime && canEdit && r.lyricVersionId && timing && timing.sync === 'none' ? (
-            <Button size="small" variant="contained" startIcon={timing.lines.length ? <AutoFixIcon /> : <AddIcon />} component={RouterLink} to={`/music/recordings/${r.id}/timing?otomatik=1`}>
-              {timing.lines.length ? 'Otomatik Zamanla' : 'Söz Ekle'}
+          {/* Söz yoksa tek yol Sözler sekmesi; söz varsa stüdyo. */}
+          {canEdit && needsLyrics ? (
+            <Button size="small" variant="contained" startIcon={<AddIcon />} component={RouterLink}
+              to={`/music/works/${r.workId}?sekme=sozler${r.lyricVersionId ? `&surum=${r.lyricVersionId}` : ''}`}>
+              {loose ? 'Sözü Bağla' : 'Söz Ekle'}
             </Button>
           ) : null}
-          {canTime ? (
-            <Button
-              size="small"
-              variant={(r.lyricVersionId && timing?.status === 'previewed') || timing?.sync === 'none' ? 'outlined' : 'contained'}
-              startIcon={<TimerIcon />}
-              component={RouterLink}
-              to={`/music/recordings/${r.id}/timing`}
-            >
-              {r.lyricVersionId ? 'Zamanlama Stüdyosu' : 'Söz & Zamanlama'}
+          {canTime && canEdit && !needsLyrics && timing?.sync === 'none' && timing.lines.length ? (
+            <Button size="small" variant="contained" startIcon={<AutoFixIcon />} component={RouterLink} to={`/music/recordings/${r.id}/timing?otomatik=1`}>
+              Otomatik Zamanla
+            </Button>
+          ) : null}
+          {canTime && r.lyricVersionId && !needsLyrics ? (
+            <Button size="small" variant={timing?.status === 'previewed' || timing?.sync === 'none' ? 'outlined' : 'contained'} startIcon={<TimerIcon />}
+              component={RouterLink} to={`/music/recordings/${r.id}/timing`}>
+              Zamanlama Stüdyosu
             </Button>
           ) : null}
           <QuickPublish recording={r} />
@@ -201,7 +210,7 @@ function RecordingCard({ r, all, onEdit }: { r: Recording; all: Recording[]; onE
             <MenuItem onClick={() => { setMenu(null); setShowCredits((v) => !v); }}>
               {showCredits ? 'Emek Verenleri Gizle' : `Emek Verenler (${r.credits.length})`}
             </MenuItem>
-            {canDelete ? (
+            {canEdit ? (
               <MenuItem sx={{ color: 'error.main' }} disabled={remove.isPending} onClick={() => { setMenu(null); setConfirmDelete(true); }}>
                 Kaydı Sil
               </MenuItem>
@@ -218,7 +227,9 @@ function RecordingCard({ r, all, onEdit }: { r: Recording; all: Recording[]; onE
         onClose={() => setConfirmDelete(false)}
         onConfirm={() => remove.mutate()}
         title="Kaydı Sil"
-        message={`"${recordingLabel(r)}" kaydı kalıcı olarak silinecek. Bu işlem geri alınamaz.`}
+        message={`"${recordingLabel(r)}" ses dosyası, zamanlaması ve dinlenme sayılarıyla kalıcı olarak silinecek.${
+          backing.length ? ` Buna bağlı ${backing.length} altyapı da silinir.` : ''}${
+          r.status === 'published' ? ' Kayıt şu an yayında; dinleyiciler de artık dinleyemez.' : ''} Şarkı ve sözleri kalır. Bu işlem geri alınamaz.`}
         confirmText="Sil"
         severity="error"
         loading={remove.isPending}

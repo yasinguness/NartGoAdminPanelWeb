@@ -8,7 +8,7 @@ import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-d
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import {
-  Alert, Autocomplete, FormControlLabel, Switch, Box, Button, Chip, IconButton, LinearProgress, Link, ListItemText, Menu, MenuItem, Paper, Stack,
+  Alert, Autocomplete, Checkbox, FormControlLabel, Switch, Box, Button, Chip, IconButton, LinearProgress, Link, ListItemText, Menu, MenuItem, Paper, Stack,
   TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography, alpha,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
@@ -25,9 +25,9 @@ import { ConfirmDialog } from '../../components/Actions';
 import { PageContainer, PageHeader } from '../../components/Page';
 import {
   COLLECTION_STATUS_LABEL, musicError, musicService,
-  type CollectionInput, type CollectionItem, type CollectionStatus, type MusicCollection, type Person, type WorkSummary,
+  type CollectionDetail, type CollectionInput, type CollectionItem, type CollectionStatus, type MusicCollection, type Person, type WorkSummary,
 } from '../../services/musicService';
-import { useDictionaries, useMusicCaps, WorkStatusChip } from './musicUi';
+import { deleteWorkMessage, useDictionaries, useMusicCaps, WorkStatusChip } from './musicUi';
 import { resolvePerson } from './audioTags';
 import { ImagePickerDialog, useImageUpload } from './ImageSlot';
 import PersonField from './PersonField';
@@ -283,6 +283,7 @@ function CollectionEditor({ initial, parentId, isList, tops, childCount, canEdit
   const { enqueueSnackbar } = useSnackbar();
   const { data: dict } = useDictionaries();
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [withSongs, setWithSongs] = useState(false);
 
   const blank = (): CollectionInput => {
     const parent = tops.find((t) => t.id === parentId);
@@ -348,9 +349,10 @@ function CollectionEditor({ initial, parentId, isList, tops, childCount, canEdit
     onError: (e) => enqueueSnackbar(musicError(e), { variant: 'error' }),
   });
   const remove = useMutation({
-    mutationFn: () => musicService.deleteCollection(initial!.id),
+    mutationFn: () => musicService.deleteCollection(initial!.id, isAlbum && withSongs),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['music', 'collections'] });
+      ['works', 'overview'].forEach((k) => qc.invalidateQueries({ queryKey: ['music', k] }));
       enqueueSnackbar('Silindi', { variant: 'success' });
       setConfirmDelete(false);
       onDeleted();
@@ -469,7 +471,7 @@ function CollectionEditor({ initial, parentId, isList, tops, childCount, canEdit
             {initial && dirty ? <Button disabled={busy} onClick={() => { setF(saved); setArtist(savedArtist); }}>Geri Al</Button> : null}
             <Box sx={{ flex: 1 }} />
             {initial ? (
-              <Button variant="outlined" color="error" disabled={busy || remove.isPending} onClick={() => setConfirmDelete(true)}>
+              <Button variant="outlined" color="error" disabled={busy || remove.isPending} onClick={() => { setWithSongs(false); setConfirmDelete(true); }}>
                 Sil
               </Button>
             ) : null}
@@ -490,11 +492,22 @@ function CollectionEditor({ initial, parentId, isList, tops, childCount, canEdit
         title={isTop ? 'Halkı Sil' : isAlbum ? 'Albümü Sil' : 'Listeyi Sil'}
         message={isTop
           ? `"${initial?.nameTr ?? ''}" halk kartı silinsin mi? Önce altındaki listeler silinmeli. Şarkılar silinmez.`
-          : `"${initial?.nameTr ?? ''}" ${isAlbum ? 'albümü' : 'listesi'} silinsin mi? Şarkılar silinmez.`}
-        confirmText="Sil"
+          : `"${initial?.nameTr ?? ''}" ${isAlbum ? 'albümü' : 'listesi'} silinsin mi?${isAlbum ? ' Bu işlem geri alınamaz.' : ' Şarkılar silinmez.'}`}
+        confirmText={isAlbum && withSongs ? 'Albümü ve Şarkıları Sil' : 'Sil'}
         severity="error"
         loading={remove.isPending}
-      />
+      >
+        {isAlbum && initial?.itemCount ? (
+          <Box sx={{ mt: 1.5 }}>
+            <FormControlLabel label={`Albümdeki ${initial.itemCount} şarkıyı da sil`}
+              control={<Checkbox checked={withSongs} disabled={remove.isPending} onChange={(_, v) => setWithSongs(v)} />} />
+            <Typography variant="body2" color="text.secondary">
+              {withSongs ? 'Ses dosyaları, sözler ve dinlenme sayıları da silinir; yayındakiler dinleyiciden kalkar. Başka bir albümde de olan şarkılar kalır.'
+                : 'Şarkılar silinmez, Şarkılar sayfasında durur.'}
+            </Typography>
+          </Box>
+        ) : null}
+      </ConfirmDialog>
     </Box>
   );
 }
@@ -510,6 +523,18 @@ function CollectionSongs({ collection, canEdit, items, setItems }: {
     queryFn: () => musicService.collection(collection.id),
   });
   const { canRights } = useMusicCaps();
+  const [menu, setMenu] = useState<{ item: CollectionItem; anchor: HTMLElement } | null>(null);
+  const [deleting, setDeleting] = useState<CollectionItem | null>(null);
+  const removeSong = useMutation({
+    mutationFn: (item: CollectionItem) => musicService.deleteWork(item.workId),
+    onSuccess: (_, item) => {
+      if (items) setItems(items.filter((x) => x.workId !== item.workId));
+      setDeleting(null);
+      ['collection', 'collections', 'works', 'overview', 'album-import'].forEach((k) => qc.invalidateQueries({ queryKey: ['music', k] }));
+      enqueueSnackbar('Şarkı silindi', { variant: 'success' });
+    },
+    onError: (e) => { setDeleting(null); enqueueSnackbar(musicError(e), { variant: 'error' }); },
+  });
   const shown = useMemo(() => {
     if (!items) return data?.items ?? [];
     const current = new Map(data?.items.map(i => [i.workId, i]));
@@ -548,6 +573,7 @@ function CollectionSongs({ collection, canEdit, items, setItems }: {
         ) : null}
       </Stack>
       {isLoading ? <LinearProgress /> : null}
+      {collection.kind === 'album' && data?.items.length ? <AlbumEthnosField detail={data} disabled={!canEdit || dirty} /> : null}
       {canEdit ? (
         <Autocomplete<WorkSummary>
           size="small" sx={{ mb: 1.5 }} options={options} filterOptions={(x) => x}
@@ -611,7 +637,7 @@ function CollectionSongs({ collection, canEdit, items, setItems }: {
                   <IconButton size="small" aria-label="Aşağı taşı" disabled={i === shown.length - 1} onClick={() => setItems(move(shown, i, 1))}>
                     <ArrowDownwardIcon fontSize="small" />
                   </IconButton>
-                  <IconButton size="small" color="error" aria-label="Listeden çıkar" onClick={() => setItems(shown.filter((x) => x.workId !== it.workId))}>
+                  <IconButton size="small" color="error" aria-label={`${it.title}: çıkar ya da sil`} onClick={(e) => setMenu({ item: it, anchor: e.currentTarget })}>
                     <DeleteOutlineIcon fontSize="small" />
                   </IconButton>
                 </Stack>
@@ -620,6 +646,24 @@ function CollectionSongs({ collection, canEdit, items, setItems }: {
           ))}
         </Paper>
       ) : null}
+      <Menu anchorEl={menu?.anchor} open={!!menu} onClose={() => setMenu(null)}>
+        <MenuItem onClick={() => { setItems(shown.filter((x) => x.workId !== menu?.item.workId)); setMenu(null); }}>
+          <ListItemText primary={collection.kind === 'album' ? 'Albümden Çıkar' : 'Listeden Çıkar'} secondary="Şarkı silinmez" />
+        </MenuItem>
+        <MenuItem onClick={() => { setDeleting(menu?.item ?? null); setMenu(null); }}>
+          <ListItemText primary="Şarkıyı Sil" secondary="Sesi ve sözüyle her yerden silinir" primaryTypographyProps={{ color: 'error' }} />
+        </MenuItem>
+      </Menu>
+      <ConfirmDialog
+        open={!!deleting}
+        onClose={() => setDeleting(null)}
+        onConfirm={() => { if (deleting) removeSong.mutate(deleting); }}
+        title="Şarkıyı Sil"
+        message={deleteWorkMessage(deleting?.title ?? '', deleting?.status === 'published')}
+        confirmText="Kalıcı Olarak Sil"
+        severity="error"
+        loading={removeSong.isPending}
+      />
       {shown.some((i) => i.status !== 'published') ? (
         <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
           Yayında olmayan şarkı uygulamada görünmez; yayına girince yerinde durur.
@@ -631,6 +675,52 @@ function CollectionSongs({ collection, canEdit, items, setItems }: {
           <Button onClick={() => setItems(null)}>Vazgeç</Button>
         </Stack>
       ) : null}
+    </>
+  );
+}
+
+/** Albümdeki bütün şarkıların halkı. Halk şarkıda durduğu için şarkılar farklıysa dağılımı gösterir; seçim onaydan sonra hepsine yazılır. */
+function AlbumEthnosField({ detail, disabled }: { detail: CollectionDetail; disabled: boolean }) {
+  const qc = useQueryClient();
+  const { enqueueSnackbar } = useSnackbar();
+  const { data: dict } = useDictionaries();
+  const [next, setNext] = useState<string | null>(null);
+  const nameOf = (code: string) => (code ? dict?.ethnos.find((e) => e.code === code)?.name_tr ?? code : 'Belirtilmedi');
+  const counts = new Map<string, number>();
+  detail.items.forEach((i) => counts.set(i.ethnosCode ?? '', (counts.get(i.ethnosCode ?? '') ?? 0) + 1));
+  const mixed = counts.size > 1;
+  const total = detail.items.length;
+
+  const save = useMutation({
+    mutationFn: (code: string) => musicService.setAlbumEthnos(detail.collection.id, code || null),
+    onSuccess: (d) => {
+      qc.setQueryData(['music', 'collection', detail.collection.id], d);
+      qc.invalidateQueries({ queryKey: ['music', 'works'] });
+      qc.invalidateQueries({ queryKey: ['music', 'work'] });
+      setNext(null);
+      enqueueSnackbar('Şarkıların halkı değişti', { variant: 'success' });
+    },
+    onError: (e) => { setNext(null); enqueueSnackbar(musicError(e), { variant: 'error' }); },
+  });
+
+  return (
+    <>
+      <TextField select fullWidth size="small" sx={{ mb: 1.5 }} label="Şarkıların halkı" disabled={disabled || save.isPending}
+        value={mixed ? 'mixed' : [...counts.keys()][0]} onChange={(e) => setNext(e.target.value)}
+        helperText={mixed ? 'Şarkılar farklı halklara ait. Seçerseniz hepsi aynı olur.' : 'Albümdeki bütün şarkılara yazılır.'}>
+        {mixed ? <MenuItem value="mixed" disabled>{[...counts].map(([code, n]) => `${nameOf(code)} (${n})`).join(', ')}</MenuItem> : null}
+        <MenuItem value="">Belirtilmedi</MenuItem>
+        {dict?.ethnos.map((e) => <MenuItem key={e.code} value={e.code}>{e.name_tr}</MenuItem>)}
+      </TextField>
+      <ConfirmDialog
+        open={next !== null}
+        onClose={() => setNext(null)}
+        onConfirm={() => { if (next !== null) save.mutate(next); }}
+        title="Şarkıların Halkını Değiştir"
+        message={`Albümdeki ${total} şarkının halkı "${nameOf(next ?? '')}" olacak. Halkı değişen şarkıların lehçe bilgisi silinir. Şarkı başka listelerde de varsa orada da değişir.`}
+        confirmText="Değiştir"
+        loading={save.isPending}
+      />
     </>
   );
 }

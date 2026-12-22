@@ -1,6 +1,6 @@
 /** ChatGPT'den gelen sözün okunması: `node scripts/check-lyric-answer.ts` */
 import assert from 'node:assert/strict';
-import { isLyricAnswer, lineRanges, lyricPrompt, parseLyricAnswer } from '../src/pages/NartMusic/work/lyricAnswer.ts';
+import { isLyricAnswer, lineRanges, parseLyricAnswer } from '../src/pages/NartMusic/work/lyricAnswer.ts';
 import { readStampedLyrics, splitLayeredLrc } from '../src/pages/NartMusic/work/lyricTime.ts';
 
 import { conflictingTimes, containsLyricJson, detectScript } from '../src/pages/NartMusic/work/lyricInput.ts';
@@ -45,6 +45,4 @@ assert.deepEqual([c.texts.latn, c.timed, c.tooLong], ['bir\niki', false, true]);
 
 assert.ok(isLyricAnswer(wrap({ lines: [] })) && !isLyricAnswer('[00:01.00] söz {x}') && !isLyricAnswer('{"segments":[]}'));
 assert.equal(lineRanges([1, 2, 3, 7, 9, 10]), '1-3, 7, 9-10');
-const p = lyricPrompt({ title: 'Si Aminat', titleCyrl: null, performers: [], language: 'circassian' });
-assert.ok(p.includes('Song: Si Aminat\nLanguage: circassian') && !/null\n|undefined/.test(p.split('1. Search')[0]));
 console.log('Söz yanıtı kontrolleri geçti.');

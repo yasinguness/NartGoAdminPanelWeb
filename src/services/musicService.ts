@@ -30,11 +30,20 @@ export type TitleScript = 'cyrl' | 'latn' | 'pron_tr';
 export type Script = 'latn' | 'cyrl';
 export const SCRIPT_LABEL: Record<Script, string> = { latn: 'Latin', cyrl: 'Kiril' };
 
+/** Uygulamada şarkının altında görünen sanatçı. */
+export interface SongArtist { id: string; name: string }
+
+/** `null` ya da hiç gönderilmeyen alan değişmez; boş metin ve boş liste değeri siler. */
+export interface QuickEditInput {
+  titleLatn?: string; titleCyrl?: string; ethnosCode?: string; genres?: string[]; artistIds?: string[];
+}
+
 /** `title`: ayardaki yazıya göre gösterilen başlık (Latin önce, yoksa Kiril). */
 export interface WorkSummary {
-  id: string; slug: string; title: string; titleCyrl?: string; titleLatn?: string; ethnosCode: string; status: WorkStatus;
+  id: string; slug: string; title: string; titleCyrl?: string; titleLatn?: string; ethnosCode?: string; status: WorkStatus;
   genres: string[]; recordings: number; publishedRecordings: number; hasAudio: boolean; audioRightsOk: boolean;
   lyricsPublished: boolean; hasLyrics?: boolean; hasArtist?: boolean; hasDuration?: boolean; processing?: boolean; draftRecordings?: number; coverId?: string; coverUrl?: string; updatedAt: string;
+  artists?: SongArtist[];
 }
 
 /** Şarkı kapağı (liste ve oynatıcı) ve arka plan (oynatıcı ve söz ekranı); bağlantılar süreli imzalı. */
@@ -45,16 +54,16 @@ export interface Credit { personId: string; displayName: string; role: CreditRol
 export type CreditRole = 'ozan' | 'derleyen' | 'icraci' | 'cevirmen' | 'danisman' | 'zamanlayici' | 'duzenleyen';
 
 export interface Work {
-  id: string; slug: string; title: string; titleCyrl?: string; titleLatn?: string; visuals?: WorkVisuals; ethnosCode: string; languageCode: string; dialectCode?: string;
+  id: string; slug: string; title: string; titleCyrl?: string; titleLatn?: string; visuals?: WorkVisuals; ethnosCode?: string; languageCode?: string; dialectCode?: string;
   subdialect?: string; storyTr?: string; storyEn?: string; heritageVillageId?: string; region?: string; era?: string;
   context?: string; isTraditional: boolean; infoCertainty: 'certain' | 'probable' | 'uncertain'; status: WorkStatus;
   lyricVersionId?: string; lyricsContentVersion: number; lyricsPublishedAt?: string; genres: string[]; titles: Title[];
-  credits: Credit[]; createdAt: string; updatedAt: string;
+  credits: Credit[]; createdAt: string; updatedAt: string; artists?: SongArtist[];
 }
 
 /** Başlık: Kiril (`titleCyrl`) ya da `titles` içindeki esas Latin başlıktan en az biri. */
 export interface WorkInput {
-  titleCyrl?: string | null; ethnosCode: string; dialectCode?: string | null; subdialect?: string | null;
+  titleCyrl?: string | null; ethnosCode?: string | null; dialectCode?: string | null; subdialect?: string | null;
   heritageVillageId?: string | null; storyTr?: string | null; storyEn?: string | null; region?: string | null; era?: string | null; context?: string | null;
   isTraditional?: boolean; infoCertainty?: string; genres?: string[]; titles?: Title[];
 }
@@ -172,7 +181,6 @@ export interface LyricVersionSummary {
 export interface LineInput {
   id?: string; section?: string | null; latn?: string | null; orig?: string | null; pron?: string | null; tr?: string | null; en?: string | null;
 }
-export interface PendingLayers { workId: string; workTitle: string; versionId: string; versionLabel: string; kind: LayerKind; lang?: string; pending: number; total: number }
 
 export interface WordTime { i: number; s: number; e: number }
 /** `text` ve `words`: ana yazının metni ve kelimeleri; `orig` Kiril, `latn` Latin metin. */
@@ -188,6 +196,10 @@ export interface Timing {
 export interface LineTimingInput { lineId: string; startMs: number; endMs: number; words: WordTime[] }
 
 /** Sunucudaki yapay zekâ ile zamanlama. `enabled`: sunucuda OpenAI anahtarı var. */
+/** `prompt`: tek düğme kapalıyken ChatGPT'ye elle verilecek metin. Arama sunucudadır, şarkı başına bir tane sürer. */
+export interface LyricFindState {
+  enabled: boolean; prompt: string; status: 'none' | 'running' | 'done' | 'failed'; answer?: unknown; message?: string;
+}
 export interface AutoTimingStatus { enabled: boolean }
 export interface AutoTimingJob { jobId: string; lineIds: string[] }
 export interface AutoTimingResult {
@@ -212,7 +224,7 @@ const A = '/music/admin';
 /** Sunucu hata kodları (MusicException) ve kullanıcıya gösterilecek metin. */
 const CODE_TEXT: Record<string, string> = {
   MUSIC_PUBLISH_GATE: 'Yayın şartları eksik',
-  MUSIC_PUBLISHED_DELETE: 'Yayınlanmış kayıt silinmez; yayından kaldırın ya da arşivleyin',
+  MUSIC_LIVE_DELETE: 'Bu içerik yayında; silmek için yayın yetkisi gerekir',
   MUSIC_STILL_PUBLISHED: 'Önce yayındaki kayıtları yayından kaldırın',
   MUSIC_IN_USE: 'Bu kayıt başka yerde kullanılıyor',
   MUSIC_STORAGE_OFF: 'Ses deposu henüz bağlanmadı (MUSIC_R2_* ayarları)',
@@ -243,12 +255,12 @@ export interface MusicCollection {
 export interface CollectionItem {
   workId: string; title: string; status: WorkStatus; sort: number; recordings?: number; publishedRecordings?: number; draftRecordings?: number;
   hasAudio?: boolean; audioRightsOk?: boolean; lyricsPublished?: boolean; hasLyrics?: boolean; hasArtist?: boolean; hasDuration?: boolean;
-  hasCover?: boolean; processing?: boolean;
+  hasCover?: boolean; processing?: boolean; ethnosCode?: string | null;
 }
 export interface CollectionDetail { collection: MusicCollection; items: CollectionItem[] }
 /** Albüme sunucuda aktarılacak parça: ses ya SoundCloud adresi ya da yüklenmiş dosyadır. */
 export interface AlbumImportTrack {
-  url?: string; assetId?: string; artistId?: string | null; ethnosCode: string; titleCyrl?: string | null; titleLatn?: string | null;
+  url?: string; assetId?: string; artistId?: string | null; ethnosCode?: string | null; titleCyrl?: string | null; titleLatn?: string | null;
   traditional: boolean; genres: string[]; listIds: string[];
 }
 export interface AlbumImportRow {
@@ -311,7 +323,7 @@ export const musicService = {
   },
 
   // ── şarkı ──
-  async works(params: { q?: string; ethnos?: string; status?: string; lyrics?: 'with' | 'without'; genre?: string; albumId?: string; artistId?: string; page?: number; size?: number }): Promise<PageOf<WorkSummary>> {
+  async works(params: { q?: string; ethnos?: string; status?: string; lyrics?: 'with' | 'without'; genre?: string; albumId?: string; artistId?: string; sort?: 'created' | 'updated'; page?: number; size?: number }): Promise<PageOf<WorkSummary>> {
     return unwrap(await api.get(`${A}/works`, { params }));
   },
   async work(id: string): Promise<Work> {
@@ -323,8 +335,16 @@ export const musicService = {
   async updateWork(id: string, input: WorkInput): Promise<Work> {
     return unwrap(await api.put(`${A}/works/${id}`, input));
   },
+  /** Listeden hızlı ve toplu düzenleme; başlık yalnız tek şarkıda. Hepsi ya da hiçbiri. */
+  async quickEdit(workIds: string[], input: QuickEditInput): Promise<void> {
+    await api.post(`${A}/works/quick-edit`, { workIds, ...input });
+  },
   async deleteWork(id: string): Promise<void> {
     await api.delete(`${A}/works/${id}`);
+  },
+  /** Hepsi ya da hiçbiri; bir seferde en çok 200. */
+  async deleteWorks(workIds: string[]): Promise<void> {
+    await api.post(`${A}/works/delete`, { workIds });
   },
   async archiveWork(id: string, archived: boolean): Promise<Work> {
     return unwrap(await api.post(`${A}/works/${id}/archive`, null, { params: { archived } }));
@@ -526,9 +546,6 @@ export const musicService = {
   async approveLayer(layerId: string, approved: boolean): Promise<LyricVersion> {
     return unwrap(await api.post(`${A}/lyric-layers/${layerId}/approve`, null, { params: { approved } }));
   },
-  async pendingLayers(params: { kind?: string; lang?: string }): Promise<PendingLayers[]> {
-    return unwrap(await api.get(`${A}/lyric-layers/pending`, { params }));
-  },
 
   // ── zamanlama (iyimser kilit: ETag / If-Match = lockVersion) ──
   async timing(recordingId: string): Promise<Timing> {
@@ -556,6 +573,14 @@ export const musicService = {
     return unwrap(await api.get(`${A}/recordings/${recordingId}/timing/auto/${jobId}`));
   },
 
+  // ── Sözü Bul ──
+  async lyricFind(recordingId: string): Promise<LyricFindState> {
+    return unwrap(await api.get(`${A}/recordings/${recordingId}/lyrics/find`));
+  },
+  async startLyricFind(recordingId: string): Promise<LyricFindState> {
+    return unwrap(await api.post(`${A}/recordings/${recordingId}/lyrics/find`, null, { timeout: 120_000 }));
+  },
+
   // ── içe aktarma (LRC, TTML, CSV); dryRun yalnız önizler ──
   async importLyrics(input: { format: ImportFormat; content: string; lyricVersionId: string; recordingId?: string | null }, dryRun: boolean): Promise<ImportPreview> {
     return unwrap(await api.post(`${A}/import`, input, { params: { dryRun } }));
@@ -570,6 +595,9 @@ export const musicService = {
   },
   async retryAlbumImport(albumId: string, batch: string): Promise<AlbumImportRow[]> {
     return unwrap(await api.post(`${A}/collections/${albumId}/imports/${batch}/retry`));
+  },
+  async removeAlbumImportTrack(albumId: string, batch: string, position: number): Promise<AlbumImportRow[]> {
+    return unwrap(await api.delete(`${A}/collections/${albumId}/imports/${batch}/${position}`));
   },
   async startPublicationJob(input: PublicationRequest): Promise<PublicationJob> {
     return unwrap(await api.post(`${A}/publication-jobs`, input));
@@ -622,8 +650,9 @@ export const musicService = {
   async updateCollection(id: string, input: CollectionInput): Promise<CollectionDetail> {
     return unwrap(await api.put(`${A}/collections/${id}`, input));
   },
-  async deleteCollection(id: string): Promise<void> {
-    await api.delete(`${A}/collections/${id}`);
+  /** `withSongs`: albümün şarkıları da silinir; başka albümde de olanlar kalır. */
+  async deleteCollection(id: string, withSongs = false): Promise<void> {
+    await api.delete(`${A}/collections/${id}`, { params: { songs: withSongs } });
   },
   async reorderCollections(parentId: string | null, ids: string[]): Promise<MusicCollection[]> {
     return unwrap(await api.post(`${A}/collections/reorder`, { parentId, ids }));
@@ -632,6 +661,10 @@ export const musicService = {
     return unwrap(await api.put(`${A}/collections/${id}/items`, { workIds }));
   },
   /** Şarkıları listenin ya da albümün sonuna ekler; zaten içinde olan atlanır. */
+  /** Albümdeki bütün şarkıların halkı; `null` kaldırır. */
+  async setAlbumEthnos(id: string, ethnosCode: string | null): Promise<CollectionDetail> {
+    return unwrap(await api.put(`${A}/collections/${id}/ethnos`, { ethnosCode }));
+  },
   async addCollectionItems(id: string, workIds: string[]): Promise<CollectionDetail> {
     return unwrap(await api.post(`${A}/collections/${id}/items`, { workIds }));
   },
@@ -691,7 +724,7 @@ export interface PreviewLine {
 }
 export interface PreviewLyrics { sync: SyncLevel; baseScript: Script; scripts: string[]; translations: string[]; lines: PreviewLine[]; durationMs?: number }
 export interface WorkPreview {
-  work: { id: string; title: string; titleCyrl?: string; titleLatn?: string; ethnosCode: string; storyTr?: string; credits: Credit[]; visuals: WorkVisuals };
+  work: { id: string; title: string; titleCyrl?: string; titleLatn?: string; ethnosCode?: string; storyTr?: string; credits: Credit[]; visuals: WorkVisuals };
   recordings: { id: string; kind: 'original' | 'instrumental'; titleNote?: string; year?: number; hasAudio: boolean }[];
   recordingId?: string; audioUrl?: string; lyrics?: PreviewLyrics;
 }

@@ -1,7 +1,7 @@
 import { QuickPublish } from './PublishTab';
 import { containsLyricJson, JSON_LYRIC_ERROR } from './lyricInput';
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
+import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import {
@@ -33,6 +33,8 @@ import ImportDialog from './ImportDialog';
 import { linkedMessage, linkRecordingLyrics, linkToBareRecordings, saveLineTimes, withoutLyrics } from './lyricLink';
 import { canConvert, checkPaste, EMPTY_PASTE, hasPaste, layeredPaste, PASTE_FIELDS, pasteBaseScript, pasteLines, pasteTiming, pasteToLines, type PasteTexts } from './lyricPaste';
 import LyricsPasteFields from './LyricsPasteFields';
+import LyricFinder, { useLyricFind } from './LyricFinder';
+import { lineRanges, parseLyricAnswer, type LyricAnswer } from './lyricAnswer';
 import LyricAuditPanel from './LyricAuditPanel';
 import { auditLyrics, fixMixedWords, moveCyrillic, type AuditFinding } from './lyricAudit';
 import { convertLine, type ScriptTarget } from './lyricScript';
@@ -69,7 +71,9 @@ export default function LyricsTab({ work }: { work: Work }) {
   const qc = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
   const { canEdit } = useMusicCaps();
-  const [selected, setSelected] = useState<string | null>(null);
+  // Stüdyo, sözü boş olan sürümü `surum` ile açar.
+  const [params] = useSearchParams();
+  const [selected, setSelected] = useState<string | null>(() => params.get('surum'));
   const [newOpen, setNewOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
@@ -82,7 +86,7 @@ export default function LyricsTab({ work }: { work: Work }) {
     queryKey: ['music', 'lyric-versions', work.id],
     queryFn: () => musicService.lyricVersions(work.id),
   });
-  const currentId = selected ?? versions.find((v) => v.workDefault)?.id ?? versions[0]?.id ?? null;
+  const currentId = versions.find((v) => v.id === selected)?.id ?? versions.find((v) => v.workDefault)?.id ?? versions[0]?.id ?? null;
   const { data: version } = useQuery({
     queryKey: ['music', 'lyric-version', currentId],
     queryFn: () => musicService.lyricVersion(currentId!),
@@ -126,10 +130,11 @@ export default function LyricsTab({ work }: { work: Work }) {
       setSelected(null);
       setEditorDirty(false);
       setDeleteOpen(false);
-      refresh();
-      enqueueSnackbar('Sürüm silindi', { variant: 'success' });
+      linked();
+      ['timing', 'lyric-find', 'works', 'overview'].forEach((k) => qc.invalidateQueries({ queryKey: ['music', k] }));
+      enqueueSnackbar(versions.length > 1 ? 'Söz sürümü silindi' : 'Söz silindi', { variant: 'success' });
     },
-    onError: fail,
+    onError: (e) => { setDeleteOpen(false); fail(e); },
   });
   const rename = useMutation({
     mutationFn: ({ id, label }: { id: string; label: string }) => musicService.renameLyricVersion(id, label),
@@ -165,16 +170,23 @@ export default function LyricsTab({ work }: { work: Work }) {
       <Button size="small" variant="outlined" startIcon={<AddIcon />} disabled={editorDirty} onClick={() => setNewOpen(true)}>Yeni Sürüm</Button>
       {!version.workDefault ? <Button size="small" onClick={() => makeDefault.mutate(version.id)}>Esas Yap</Button> : null}
       <Button size="small" onClick={() => setRenameOpen(true)}>Adını Değiştir</Button>
-      {!version.workDefault && version.usedByRecordings.length === 0 ? (
-        <Button size="small" color="error" onClick={() => setDeleteOpen(true)}>Sürümü Sil</Button>
-      ) : null}
     </Stack>
   ) : null;
   const empty = versions.length === 0 || (!!version && version.lines.length === 0);
 
   return (
     <Stack spacing={2}>
-      {versions.length > 1 ? versionSelect : null}
+      {versions.length > 1 || (canEdit && version && !empty) ? (
+        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ sm: 'center' }}>
+          {versions.length > 1 ? versionSelect : null}
+          <Box sx={{ flex: 1 }} />
+          {canEdit && version ? (
+            <Button size="small" variant="outlined" color="error" disabled={remove.isPending} onClick={() => setDeleteOpen(true)}>
+              {versions.length > 1 ? 'Bu Sürümü Sil' : 'Sözü Sil'}
+            </Button>
+          ) : null}
+        </Stack>
+      ) : null}
       {version && !empty ? <BareRecordingsAlert work={work} version={version} disabled={editorDirty} onLinked={linked} /> : null}
 
       {empty ? (canEdit ? (
@@ -210,8 +222,8 @@ export default function LyricsTab({ work }: { work: Work }) {
         open={deleteOpen}
         onClose={() => setDeleteOpen(false)}
         onConfirm={() => version && remove.mutate(version.id)}
-        title="Söz Sürümünü Sil"
-        message={`"${version?.label ?? ''}" sürümü kalıcı olarak silinecek. Bu işlem geri alınamaz.`}
+        title={versions.length > 1 ? 'Söz Sürümünü Sil' : 'Sözü Sil'}
+        message={`${versions.length > 1 ? `"${version?.label ?? ''}" söz sürümü` : 'Söz'}, çevirisi ve zamanlamasıyla kalıcı olarak silinecek. Yayındaysa dinleyiciler de artık göremez; şarkının sesi çalmaya devam eder. Bu işlem geri alınamaz.`}
         confirmText="Sil"
         severity="error"
         loading={remove.isPending}
@@ -634,8 +646,6 @@ export function VersionEditor({ work, version, onSaved, studio, initialLineId, o
               setRows(rs => rs.map(moveCyrillic));
               setShown(cur => FIELDS.filter(f => cur.includes(f) || f === 'orig' || f === 'latn'));
             }}>Latin alanındaki {movable} Kiril satırını taşı</Button>}
-            <Box sx={{ flex: 1 }} />
-            <Button size="small" color="error" onClick={() => setRemoving(rows.map(r => r.key))}>Tüm Sözleri Sil</Button>
           </Stack>}
           {selectedRows.length > 0 && canEdit && <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap" useFlexGap>
             <Typography variant="caption">{selectedRows.length} satır seçili</Typography>
@@ -990,19 +1000,44 @@ function BareRecordingsAlert({ work, version, disabled, onLinked }: {
   );
 }
 
-/** Söz yokken doğrudan yapıştırma: sürüm kendiliğinden açılır, söz ses kaydına bağlanır. */
+/**
+ * Söz eklemenin tek yeri. Söz yokken iki seçenek: buldurmak ya da yapıştırmak; ikisi de aynı kutulara düşer, aynı düğmeyle
+ * kaydedilir. Sürüm kendiliğinden açılır, söz ses kaydına bağlanır.
+ */
 function FirstLyrics({ work, version, importing, layeredText, onDirty, onImport, onSaved }: {
   work: Work; version: LyricVersion | null; importing: boolean; onDirty: (dirty: boolean) => void; onImport: () => void;
   onSaved: (v: LyricVersion) => void; layeredText: string | null;
 }) {
   const { enqueueSnackbar } = useSnackbar();
+  const navigate = useNavigate();
   const [initial] = useState(() => (layeredText ? layeredPaste(layeredText) : null));
   const qc = useQueryClient();
-  const { data: recordings = [] } = useQuery({ queryKey: ['music', 'recordings', work.id], queryFn: () => musicService.recordings(work.id) });
+  const { data: recordings = [] } = useQuery({ queryKey: ['music', 'recordings', work.id], queryFn: () => musicService.recordings(work.id),
+    refetchInterval: (q) => ((q.state.data ?? []).some((r) => r.originalStatus === 'uploaded' || r.originalStatus === 'processing') ? 4000 : false) });
   const [texts, setTexts] = useState<PasteTexts>(initial?.texts ?? EMPTY_PASTE);
   const { data: settings } = useQuery({ queryKey: ['music', 'settings'], queryFn: musicService.settings, staleTime: 60_000 });
   const created = useRef<LyricVersion | null>(version);
   const dirty = hasPaste(texts);
+  // Aranan kayıt, sözün bağlanacağı kayıttır; bu sürümü zaten kullanan kayıt önce gelir.
+  const audible = recordings.filter((r) => r.kind === 'original' && r.originalStatus === 'ready');
+  const recording = audible.find((r) => version?.usedByRecordings.includes(r.id)) ?? audible.find((r) => !r.lyricVersionId) ?? audible[0];
+  const preparing = !recording && recordings.some((r) => r.originalStatus === 'uploaded' || r.originalStatus === 'processing');
+  const find = useLyricFind(recording, !!recording);
+  const [found, setFound] = useState<LyricAnswer | null>(null);
+  const offered = useRef<LyricAnswer | null>(null);
+  const answer = useMemo(() => {
+    if (find.state?.status !== 'done') return null;
+    try { return { value: parseLyricAnswer(JSON.stringify(find.state.answer), recording?.durationMs), error: '' }; }
+    catch { return { value: null, error: 'Bu şarkının sözü bulunamadı, dinlenerek de yazılamadı.' }; }
+  }, [find.state, recording?.durationMs]);
+  const take = (a: LyricAnswer) => { setFound(a); setTexts(a.texts); };
+  // Bulunan söz kutulara bir kez kendiliğinden düşer; editörün yazdığının üstüne yazmaz, temizlediğini geri getirmez.
+  useEffect(() => {
+    if (!answer?.value || offered.current === answer.value) return;
+    offered.current = answer.value;
+    if (!dirty) { setFound(answer.value); setTexts(answer.value.texts); }
+  }, [answer, dirty]);
+  const change = (next: PasteTexts) => { setTexts(next); if (!hasPaste(next)) setFound(null); };
 
   useEffect(() => { onDirty(dirty); }, [dirty, onDirty]);
   useEffect(() => {
@@ -1023,51 +1058,95 @@ function FirstLyrics({ work, version, importing, layeredText, onDirty, onImport,
       let linked: Recording[] | null = null;
       try { linked = await linkToBareRecordings(work.id, target.id); } catch { /* aşağıda bildirilir */ }
       const fresh = await musicService.lyricVersion(target.id);
-      const times = pasteTiming(texts, fresh.baseScript);
+      const times = pasteTiming(texts, fresh.baseScript)?.map((t) => (t && t.end == null && found?.ends.has(t.ms) ? { ...t, end: found.ends.get(t.ms) } : t)) ?? null;
       let timeError: string | null = null;
-      if (times && fresh.usedByRecordings.length) {
+      // Dinlenerek çıkan zaman yalnız dinlenen kayda yazılır; başka kaydın zamanı tutmaz.
+      const timeTarget = recording && fresh.usedByRecordings.includes(recording.id) ? recording.id : found ? undefined : fresh.usedByRecordings[0];
+      if (times && timeTarget) {
         try {
-          await saveLineTimes(fresh.usedByRecordings[0], target.id, times);
+          await saveLineTimes(timeTarget, target.id, times);
         } catch (e) { timeError = e instanceof Error && !('response' in e) ? e.message : musicError(e); }
       }
-      return { saved: fresh, linked, timeError };
+      return { saved: fresh, linked, timeError, next: fresh.usedByRecordings.find((r) => audible.some((x) => x.id === r)), timed: !!times && !!timeTarget && !timeError };
     },
-    onSuccess: ({ saved, linked, timeError }) => {
+    onSuccess: ({ saved, linked, timeError, next, timed }) => {
       onSaved(saved);
       qc.invalidateQueries({ queryKey: ['music', 'timing'] });
       if (timeError) enqueueSnackbar(`Zamanlar yazılamadı: ${timeError}`, { variant: 'warning', autoHideDuration: 10000 });
-      if (linked) enqueueSnackbar(linkedMessage(linked), { variant: 'success' });
+      // Sıradaki adım elinin altında olsun: zaman geldiyse kontrol, gelmediyse otomatik zamanlama.
+      if (linked) enqueueSnackbar(linkedMessage(linked), { variant: 'success', autoHideDuration: next ? 12000 : undefined, action: next ? (
+        <Button color="inherit" size="small" onClick={() => navigate(`/music/recordings/${next}/timing${timed ? '' : '?otomatik=1'}`)}>
+          {timed ? 'Zamanları Kontrol Et' : 'Şimdi Zamanla'}
+        </Button>
+      ) : undefined });
       else enqueueSnackbar('Söz kaydedildi ama ses kaydına bağlanamadı. Sözü Bağla ile yeniden deneyin.', { variant: 'warning' });
     },
     onError: (e) => enqueueSnackbar(musicError(e), { variant: 'error' }),
   });
 
+  const busy = save.isPending || importing;
   return (
     <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 2 }}>
-      <Stack direction="row" spacing={1.25} alignItems="center" sx={{ mb: 2 }}>
-        <Box sx={(t) => ({
-          width: 34, height: 34, borderRadius: 1.5, bgcolor: alpha(t.palette.primary.main, 0.1),
-          color: 'primary.main', display: 'grid', placeItems: 'center', flexShrink: 0,
-        })}>
-          <UploadIcon fontSize="small" />
+      <Typography variant="h6" fontWeight={700}>{dirty ? 'Sözü Kontrol Edip Kaydedin' : 'Bu şarkının sözü henüz yok'}</Typography>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5 }}>
+        {dirty ? 'Kaydettiğiniz söz şarkının ses kaydına kendiliğinden bağlanır.' : 'Sözü buldurabilir ya da elinizdekini yapıştırabilirsiniz.'}
+      </Typography>
+
+      {!dirty ? (
+        <Box sx={{ mb: 2.5 }}>
+          {recording ? (
+            <Stack spacing={1.5}>
+              {answer?.error && !find.running ? <Alert severity="warning">{answer.error}</Alert> : null}
+              <LyricFinder recording={recording} find={find} fileName={work.title} hasFound={!!answer?.value}
+                onShowFound={() => { if (answer?.value) take(answer.value); }} onFound={take} />
+            </Stack>
+          ) : (
+            <Alert severity="info" action={preparing ? undefined : (
+              <Button color="inherit" size="small" component={RouterLink} to={`/music/works/${work.id}?sekme=kayitlar`}>Ses Ekle</Button>
+            )}>
+              {preparing ? 'Ses hazırlanıyor. Hazır olunca sözü buradan buldurabilirsiniz.' : 'Sözü buldurmak için önce şarkının sesini ekleyin.'}
+            </Alert>
+          )}
         </Box>
-        <Box>
-          <Typography variant="subtitle1" fontWeight={700}>Sözleri Yapıştırın</Typography>
-          <Typography variant="caption" color="text.secondary">
-            Kaydettiğiniz sözler şarkının ses kaydına kendiliğinden bağlanır.
-          </Typography>
-        </Box>
-      </Stack>
-      <LyricsPasteFields value={texts} onChange={setTexts} disabled={save.isPending || importing} initialSplit={initial} ethnosCode={work.ethnosCode} dialectCode={work.dialectCode}
-        stampNote={recordings.length ? 'LRC zamanları ses kaydına satır satır yazılacak.' : 'Bu şarkının sesi yok; yalnız söz alınır, zamanlar kaydedilmez.'} />
-      <Stack direction="row" spacing={1} sx={{ mt: 2 }} flexWrap="wrap" useFlexGap>
-        <Button variant="contained" disabled={!dirty || !!checkPaste(texts).error || save.isPending || importing} onClick={() => save.mutate()}>
-          Sözleri Kaydet
-        </Button>
-        <Button startIcon={<UploadIcon />} disabled={dirty || save.isPending || importing} onClick={onImport}>
-          Kelime Zamanlı LRC / TTML / CSV Aktar
-        </Button>
-      </Stack>
+      ) : found ? (
+        <Stack spacing={1} sx={{ mb: 2 }}>
+          <Alert severity="warning">
+            Bulunan söz taslaktır, kaydetmeden önce okuyun.
+            {found.heard.length === found.lines ? ' Hazır söz bulunamadı, bütün satırlar dinlenerek yazıldı; yanlış kelime çok olabilir.'
+              : found.heard.length ? ` Şu satırlar dinlenerek yazıldı, yanlış olabilir: ${lineRanges(found.heard)}.` : ''}
+          </Alert>
+          {found.sources.length ? (
+            <Typography variant="body2" color="text.secondary" component="details" sx={{ overflowWrap: 'anywhere' }}>
+              <summary style={{ cursor: 'pointer' }}>Kaynak</summary>
+              {found.sources.map((u) => <Box key={u}><a href={u} target="_blank" rel="noreferrer">{u}</a></Box>)}
+            </Typography>
+          ) : null}
+        </Stack>
+      ) : null}
+
+      {!dirty && find.running ? null : (
+        <>
+          {!dirty ? <Typography variant="subtitle2" fontWeight={700} sx={{ pt: 2, mb: 1, borderTop: 1, borderColor: 'divider' }}>Elinizde söz varsa</Typography> : null}
+          <LyricsPasteFields key={found ? 'bulunan' : 'elle'} value={texts} onChange={change} disabled={busy} initialSplit={initial} boxesOnly={!!found}
+            minRows={dirty ? 10 : 4} ethnosCode={work.ethnosCode} dialectCode={work.dialectCode}
+            stampNote={recordings.length ? 'Zamanlar ses kaydına satır satır yazılacak.' : 'Bu şarkının sesi yok; yalnız söz alınır, zamanlar kaydedilmez.'} />
+          <Stack direction="row" spacing={1} sx={{ mt: 2 }} flexWrap="wrap" useFlexGap>
+            {dirty ? (
+              <>
+                <Button variant="contained" disabled={!!checkPaste(texts).error || busy} onClick={() => save.mutate()}>
+                  {save.isPending ? 'Kaydediliyor…' : 'Sözü Kaydet'}
+                </Button>
+                <Button color="inherit" disabled={busy} onClick={() => {
+                  if (!window.confirm('Kutulardaki söz temizlensin mi?')) return;
+                  change(EMPTY_PASTE);
+                }}>Temizle</Button>
+              </>
+            ) : (
+              <Button size="small" startIcon={<UploadIcon />} disabled={busy} onClick={onImport}>Kelime Zamanlı LRC / TTML / CSV Aktar</Button>
+            )}
+          </Stack>
+        </>
+      )}
     </Paper>
   );
 }

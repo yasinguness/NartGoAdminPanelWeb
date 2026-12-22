@@ -3,18 +3,31 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import {
   Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, LinearProgress, List, ListItemButton, ListItemIcon, ListItemText,
-  ListSubheader, Radio, Stack, TextField,
+  ListSubheader, MenuItem, Radio, Stack, TextField, Typography,
 } from '@mui/material';
-import { musicError, musicService } from '../../services/musicService';
+import { musicError, musicService, type QuickEditInput, type SongArtist } from '../../services/musicService';
+import ArtistField from './ArtistField';
+import { useDictionaries } from './musicUi';
+
+const NONE = 'none';
 
 type Target = { kind: 'genre' | 'collection'; id: string; name: string };
 
-/** Seçilen şarkıları bir kategoriye ya da elle düzenlenen bir koleksiyona (oynatma listesi) topluca ekler. */
+/** Seçilen şarkıların sanatçısını ve halkını topluca değiştirir; bir kategoriye ya da elle düzenlenen listeye ekler. */
 export default function AddToListDialog({ workIds, onClose, onDone }: { workIds: string[]; onClose: () => void; onDone: () => void }) {
   const qc = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
   const [target, setTarget] = useState<Target | null>(null);
   const [name, setName] = useState('');
+  const [artists, setArtists] = useState<SongArtist[]>([]);
+  const [typed, setTyped] = useState('');
+  const [ethnos, setEthnos] = useState('');
+  const { data: dict } = useDictionaries();
+  const edit: QuickEditInput = {
+    ...(artists.length ? { artistIds: artists.map((a) => a.id) } : {}),
+    ...(ethnos ? { ethnosCode: ethnos === NONE ? '' : ethnos } : {}),
+  };
+  const edits = Object.keys(edit).length > 0;
   const genres = useQuery({ queryKey: ['music', 'genres'], queryFn: musicService.genres });
   const collections = useQuery({ queryKey: ['music', 'collections'], queryFn: musicService.collections });
   const lists = (collections.data ?? []).filter((c) => (c.parentId || !c.ethnosCode) && c.selection === 'manual');
@@ -30,25 +43,27 @@ export default function AddToListDialog({ workIds, onClose, onDone }: { workIds:
     onError: (e) => enqueueSnackbar(musicError(e), { variant: 'error' }),
   });
 
-  const add = useMutation({
-    mutationFn: async (t: Target) => {
+  const apply = useMutation({
+    mutationFn: async (t: Target | null) => {
+      if (edits) await musicService.quickEdit(workIds, edit);
+      if (!t) return;
       if (t.kind === 'genre') { await musicService.setGenreWorks(t.id, workIds, true); return; }
       const { items } = await musicService.collection(t.id);
       const old = items.map((i) => i.workId);
       await musicService.setCollectionItems(t.id, [...old, ...workIds.filter((id) => !old.includes(id))]);
     },
     onSuccess: (_, t) => {
-      qc.invalidateQueries({ queryKey: ['music'] });
-      enqueueSnackbar(`${workIds.length} şarkı "${t.name}" içine eklendi`, { variant: 'success' });
+      enqueueSnackbar(t && !edits ? `${workIds.length} şarkı "${t.name}" içine eklendi` : `${workIds.length} şarkı güncellendi`, { variant: 'success' });
       onDone();
     },
     onError: (e) => enqueueSnackbar(musicError(e), { variant: 'error' }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['music'] }),
   });
 
   const item = (t: Target, secondary: string) => {
     const on = target?.kind === t.kind && target.id === t.id;
     return (
-      <ListItemButton key={`${t.kind}-${t.id}`} selected={on} onClick={() => setTarget(t)} dense>
+      <ListItemButton key={`${t.kind}-${t.id}`} selected={on} onClick={() => setTarget(on ? null : t)} dense>
         <ListItemIcon sx={{ minWidth: 36 }}><Radio edge="start" size="small" checked={on} tabIndex={-1} disableRipple /></ListItemIcon>
         <ListItemText primary={t.name} secondary={secondary} />
       </ListItemButton>
@@ -58,11 +73,20 @@ export default function AddToListDialog({ workIds, onClose, onDone }: { workIds:
 
   return (
     <Dialog open onClose={onClose} maxWidth="xs" fullWidth>
-      <DialogTitle>{workIds.length} Şarkıyı Ekle</DialogTitle>
+      <DialogTitle>{workIds.length} Şarkıyı Düzenle</DialogTitle>
       <DialogContent dividers sx={{ p: 0 }}>
         {genres.isLoading || collections.isLoading ? <LinearProgress /> : null}
         {error ? <Alert severity="error">{musicError(error, 'Listeler alınamadı')}</Alert> : null}
-        <List subheader={<ListSubheader>Kategoriler</ListSubheader>}>
+        <Stack spacing={2} sx={{ p: 2 }}>
+          <Typography variant="body2" color="text.secondary">Boş bıraktığınız alan şarkılarda değişmez.</Typography>
+          <ArtistField value={artists} onChange={setArtists} onTyped={setTyped} helperText="Seçilen şarkıların şimdiki sanatçısının yerine geçer" />
+          <TextField select size="small" label="Halk" value={ethnos} onChange={(e) => setEthnos(e.target.value)}>
+            <MenuItem value="">Değiştirme</MenuItem>
+            {dict?.ethnos.map((e) => <MenuItem key={e.code} value={e.code}>{e.name_tr}</MenuItem>)}
+            <MenuItem value={NONE}>Halk bilgisini kaldır</MenuItem>
+          </TextField>
+        </Stack>
+        <List subheader={<ListSubheader>Kategoriye Ekle</ListSubheader>}>
           {genres.data?.map((g) => item({ kind: 'genre', id: g.code, name: g.nameTr }, `${g.works} şarkı`))}
         </List>
         <Stack direction="row" spacing={1} sx={{ px: 2, pb: 1.5 }} component="form"
@@ -71,14 +95,14 @@ export default function AddToListDialog({ workIds, onClose, onDone }: { workIds:
           <Button type="submit" disabled={!name.trim() || create.isPending}>Oluştur</Button>
         </Stack>
         {lists.length > 0 ? (
-          <List subheader={<ListSubheader>Listeler (Elle Seçilen)</ListSubheader>}>
+          <List subheader={<ListSubheader>Listeye Ekle</ListSubheader>}>
             {lists.map((c) => item({ kind: 'collection', id: c.id, name: c.nameTr }, `${c.itemCount} şarkı`))}
           </List>
         ) : null}
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>Vazgeç</Button>
-        <Button variant="contained" disabled={!target || add.isPending} onClick={() => target && add.mutate(target)}>Ekle</Button>
+        <Button variant="contained" disabled={(!target && !edits) || !!typed.trim() || apply.isPending} onClick={() => apply.mutate(target)}>Uygula</Button>
       </DialogActions>
     </Dialog>
   );

@@ -12,7 +12,7 @@ import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import { PageContainer, PageHeader } from '../../components/Page';
 import { ConfirmDialog } from '../../components/Actions';
 import { musicError, musicService, type Work } from '../../services/musicService';
-import { useDictionaries, useMusicCaps, WorkStatusChip } from './musicUi';
+import { deleteWorkMessage, useDictionaries, useMusicCaps, WorkStatusChip } from './musicUi';
 import WorkInfoTab from './work/WorkInfoTab';
 import RecordingsTab from './work/RecordingsTab';
 import LyricsTab from './work/LyricsTab';
@@ -56,11 +56,12 @@ export default function NartMusicWorkEdit() {
   const remove = useMutation({
     mutationFn: () => musicService.deleteWork(id),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['music'] });
       enqueueSnackbar('Şarkı silindi', { variant: 'success' });
       navigate('/music/works');
+      qc.removeQueries({ queryKey: ['music', 'work', id] });
+      qc.invalidateQueries({ queryKey: ['music'] });
     },
-    onError: (e) => enqueueSnackbar(musicError(e), { variant: 'error' }),
+    onError: (e) => { setConfirmDelete(false); enqueueSnackbar(musicError(e), { variant: 'error' }); },
   });
 
   if (error) {
@@ -86,7 +87,7 @@ export default function NartMusicWorkEdit() {
             <Button variant="outlined" size="small" startIcon={<PhoneIphoneIcon />} onClick={() => setParams({ sekme: 'onizleme' }, { replace: true })}>
               Önizle
             </Button>
-            {canEdit && work.status === 'draft' ? (
+            {canEdit ? (
               <Button color="error" variant="outlined" size="small" disabled={remove.isPending} onClick={() => setConfirmDelete(true)}>
                 Sil
               </Button>
@@ -133,7 +134,7 @@ export default function NartMusicWorkEdit() {
         onClose={() => setConfirmDelete(false)}
         onConfirm={() => remove.mutate()}
         title="Şarkıyı Sil"
-        message="Şarkı, kayıtları ve hak kayıtlarıyla birlikte kalıcı olarak silinecek. Bu işlem geri alınamaz."
+        message={deleteWorkMessage(work?.title ?? '', work?.status === 'published')}
         confirmText="Kalıcı Olarak Sil"
         severity="error"
         loading={remove.isPending}
@@ -194,7 +195,7 @@ function WorkReadinessBar({ work, activeTab, onSelectTab, onOpenTiming }: {
       detail: lyricsLoose ? 'Ses kaydına bağlı değil' : hasLyrics ? `${defaultVersion.lines} satır` : 'Söz girilmedi',
       state: hasLyrics && !lyricsLoose ? 'done' : 'todo',
       onClick: () => onSelectTab('sozler'),
-      tip: 'Sözleri yapıştırın: Latin, Kiril ya da ikisi',
+      tip: 'Sözü buldurun ya da yapıştırın',
     },
     {
       key: 'kayitlar',
@@ -233,7 +234,7 @@ function WorkReadinessBar({ work, activeTab, onSelectTab, onOpenTiming }: {
       done: timed,
       onClick: () => (canCheckTiming && primaryRec ? onOpenTiming(primaryRec.id) : onSelectTab('kayitlar')),
     },
-    { key: 'kisi', label: 'Kişiler', done: work.credits.length > 0, onClick: () => onSelectTab('bilgi') },
+    { key: 'kisi', label: 'Kişiler', done: work.credits.length > 0 || !!work.artists?.length, onClick: () => onSelectTab('bilgi') },
     { key: 'kaynak', label: 'Kaynak', done: sources.length > 0, onClick: () => onSelectTab('kaynak') },
   ];
 

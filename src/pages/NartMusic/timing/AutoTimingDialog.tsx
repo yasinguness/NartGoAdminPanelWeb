@@ -22,7 +22,7 @@ import {
   type AutoRow, type AutoSegment, type FinalRow, type PlacedHow, type PlacedRow,
 } from './autoTiming';
 import { autoAnswerKey } from './autoTimingStore';
-import { MethodCard, Step, useAudioDownload } from './DialogParts';
+import { Step, useAudioDownload } from './DialogParts';
 import { findDiffs, type LyricEdit } from './lyricDiff';
 import LyricDiffPanel, { type Decisions } from './LyricDiffPanel';
 import { useClock, type createClock } from './TimingPreview';
@@ -73,10 +73,15 @@ export default function AutoTimingDialog({
   recordingId, timing, marks, durationMs, audioUrl, fileName, otherRecordings, saving, versionLabel, dirty, clock, playing, onToggle, onListen, onStop, onApply, onClose,
 }: Props) {
   const { enqueueSnackbar } = useSnackbar();
-  const [method, setMethod] = useState<Method>(() => (readJob(recordingId) ? 'api' : 'chat'));
+  const [picked, setMethod] = useState<Method | null>(() => (readJob(recordingId) ? 'api' : localStorage.getItem(autoAnswerKey(recordingId)) ? 'chat' : null));
+  const status = useQuery({
+    queryKey: ['music', 'auto-timing', recordingId], queryFn: () => musicService.autoTimingStatus(recordingId), staleTime: 60_000, retry: false,
+  });
+  // Tek düğme açıksa o; değilse ChatGPT'ye elle. Aynı anda yalnız biri görünür.
+  const method: Method = status.data?.enabled ? picked ?? 'api' : 'chat';
   const [answer, setAnswer] = useState(() => localStorage.getItem(autoAnswerKey(recordingId)) ?? '');
   const [chat, setChat] = useState<AutoSegment[] | null>(() => readAnswerSegments(recordingId, timing.lines.length));
-  const [step, setStep] = useState<'prepare' | 'review'>(() => (chat && method === 'chat' ? 'review' : 'prepare'));
+  const [step, setStep] = useState<'prepare' | 'review'>(() => (chat && picked === 'chat' ? 'review' : 'prepare'));
   const [tab, setTab] = useState<'lines' | 'diffs'>('lines');
   const [onlyOpen, setOnlyOpen] = useState(false);
   const [chatError, setChatError] = useState('');
@@ -94,9 +99,6 @@ export default function AutoTimingDialog({
   const prompt = useMemo(() => chatPrompt(rows), [rows]);
   const lineIds = useMemo(() => timing.lines.map((l) => l.lineId), [timing]);
 
-  const status = useQuery({
-    queryKey: ['music', 'auto-timing', recordingId], queryFn: () => musicService.autoTimingStatus(recordingId), staleTime: 60_000, retry: false,
-  });
   const saveJob = (next: AutoTimingJob | null) => {
     setJob(next);
     if (next) localStorage.setItem(jobKey(recordingId), JSON.stringify(next)); else localStorage.removeItem(jobKey(recordingId));
@@ -221,15 +223,7 @@ export default function AutoTimingDialog({
             <Typography variant="body2" color="text.secondary">
               Yapay zekâ şarkıyı dinler, her satırın ne zaman söylendiğini ve yazılandan farklı söylenen kelimeleri bulur. Siz kontrol edip aktarırsınız.
             </Typography>
-            <Box role="radiogroup" aria-label="Yöntem" sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.5 }}>
-              <MethodCard selected={method === 'chat'} onSelect={() => { onStop(); setMethod('chat'); }} title="ChatGPT İle" note="Ek ücret yok"
-                text="Sesi ve metni ChatGPT'ye siz verirsiniz, yanıtı buraya yapıştırırsınız." />
-              <MethodCard selected={method === 'api'} onSelect={() => { onStop(); setMethod('api'); }} title="Tek Tıkla"
-                note={status.isLoading ? '' : status.data?.enabled ? 'Kullanım başına ücretli' : 'Henüz kapalı'}
-                text="Ses ve söz OpenAI'ye buradan gönderilir, sonuç kendiliğinden gelir." />
-            </Box>
-
-            {method === 'chat' ? (
+            {status.isLoading ? <LinearProgress /> : method === 'chat' ? (
               <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 2 }}>
                 <Stack spacing={1.5}>
                   <Step n={1} done={downloaded} title="Sesi indirin">
@@ -280,17 +274,10 @@ export default function AutoTimingDialog({
             ) : (
               <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 2 }}>
                 <Stack spacing={1.5}>
-                  {status.isLoading ? <LinearProgress /> : status.error ? <Alert severity="error">{musicError(status.error)}</Alert>
-                    : !status.data?.enabled ? (
-                      <Alert severity="info">
-                        Bu yöntem, sunucu ayarlarında OpenAI bağlantısı açıldığında etkinleşir. O zamana kadar ChatGPT yöntemini kullanabilirsiniz.
-                      </Alert>
-                    ) : (
-                      <Typography variant="body2" color="text.secondary">
-                        Sonuç birkaç dakika içinde gelir, pencereyi kapatabilirsiniz.
-                        {minutes ? ` Ses girişi yaklaşık ${minutes} sent tutar; modelin yanıtı ayrıca ücretlenir.` : ''}
-                      </Typography>
-                    )}
+                  <Typography variant="body2" color="text.secondary">
+                    Sonuç birkaç dakika içinde gelir.
+                    {minutes ? ` Ses girişi yaklaşık ${minutes} sent tutar; modelin yanıtı ayrıca ücretlenir.` : ''}
+                  </Typography>
                   <Box>
                     <Button variant="contained" disabled={!status.data?.enabled || running} onClick={() => start.mutate()}>
                       {running ? 'Dinleniyor…' : job ? 'Yeniden Gönder' : 'Şarkıyı Gönder'}
@@ -305,6 +292,13 @@ export default function AutoTimingDialog({
                 </Stack>
               </Paper>
             )}
+            {status.data?.enabled && !running ? (
+              <Box>
+                <Button size="small" onClick={() => { onStop(); setMethod(method === 'api' ? 'chat' : 'api'); }}>
+                  {method === 'api' ? 'ChatGPT\'ye elle sor (ek ücret yok)' : 'Tek düğmeyle yap'}
+                </Button>
+              </Box>
+            ) : null}
           </Stack>
         </DialogContent>
       ) : (

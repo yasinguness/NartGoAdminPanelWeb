@@ -2,9 +2,10 @@ import { PublicationActions, PublicationHistory } from './PublicationJobs';
 import { missingDetails } from './AlbumPublication';
 import PhoneIphoneIcon from '@mui/icons-material/PhoneIphone';
 import { QuickPublish } from './work/PublishTab';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link as RouterLink, useHref, useNavigate, useSearchParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSnackbar } from 'notistack';
 import {
   Autocomplete, Avatar, Box, Button, Chip, IconButton, Link, MenuItem, Paper, Stack, TextField, Tooltip, Typography,
 } from '@mui/material';
@@ -18,19 +19,23 @@ import MusicNoteIcon from '@mui/icons-material/MusicNote';
 import ClearIcon from '@mui/icons-material/Close';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import { PageContainer, PageHeader } from '../../components/Page';
-import { DataTable } from '../../components/Data';
+import { ConfirmDialog } from '../../components/Actions';
+import { DataTable, type DataTableColumn } from '../../components/Data';
 import {
-  musicService, WORK_STATUS_LABEL, type Person, type WorkStatus, type WorkSummary,
+  musicError, musicService, WORK_STATUS_LABEL, type Person, type WorkStatus, type WorkSummary,
 } from '../../services/musicService';
-import { fmtDate, useDictionaries, useMusicCaps, WorkStatusChip } from './musicUi';
+import { deleteWorkMessage, fmtDate, useDictionaries, useMusicCaps, WorkStatusChip } from './musicUi';
 import AddSongDialog from './AddSongDialog';
 import AddToListDialog from './AddToListDialog';
+import QuickEditPanel, { QUICK_PANEL_WIDTH, useQuickSave } from './QuickEditPanel';
 
 const workHref = (id: string, tab?: string) => `/music/works/${id}${tab ? `?sekme=${tab}` : ''}`;
 
 type ReadinessFilter = '' | 'ready' | 'missing_audio' | 'lyrics_unpub';
 
-/** NartMusic › Şarkılar: arama, halk, durum ve hazırlık süzme; hızlı sekme geçişleri. */
+const PAGE_SIZE = 20;
+
+/** NartMusic › Şarkılar: süzme, yan panelde hızlı düzenleme, toplu düzenleme ve hızlı sekme geçişleri. */
 export default function NartMusicWorks() {
   const navigate = useNavigate();
   const worksHref = useHref('/music/works');
@@ -52,16 +57,17 @@ export default function NartMusicWorks() {
     return v === 'var' ? 'with' : v === 'yok' ? 'without' : '';
   });
   const [genre, setGenre] = useState(() => params.get('kategori') ?? '');
+  const [sort, setSort] = useState<'created' | 'updated'>('created');
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<string[]>([]);
   const [listing, setListing] = useState(false);
   // `yukle` eski bağlantılar için; ikisi de aynı pencereyi açar.
   const [adding, setAdding] = useState(() => params.get('yeni') === '1' || params.get('yukle') === '1');
 
-  const { data, isLoading } = useQuery({
-    queryKey: ['music', 'works', q, ethnos, status, lyrics, genre, page, albumId, artist?.id],
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ['music', 'works', q, ethnos, status, lyrics, genre, page, albumId, artist?.id, sort],
     queryFn: () => musicService.works({
-      albumId: albumId || undefined, artistId: artist?.id, q: q || undefined, ethnos: ethnos || undefined, status: status || undefined, lyrics: lyrics || undefined, genre: genre || undefined, page: page - 1, size: 20,
+      albumId: albumId || undefined, artistId: artist?.id, q: q || undefined, ethnos: ethnos || undefined, status: status || undefined, lyrics: lyrics || undefined, genre: genre || undefined, sort, page: page - 1, size: PAGE_SIZE,
     }),
   });
 
@@ -79,9 +85,62 @@ export default function NartMusicWorks() {
     });
   }, [data?.items, readiness]);
 
+  // ── yan panel ──
+  const save = useQuickSave();
+  const [opened, setOpened] = useState<WorkSummary | null>(null);
+  /** Sayfa sonunda öbür sayfaya geçilirken yön; sayfa gelince ilk ya da son şarkı açılır. */
+  const [turning, setTurning] = useState<0 | 1 | -1>(0);
+  const leaveRef = useRef<() => boolean>(() => true);
+  const lastIndex = useRef(0);
+  const pages = Math.ceil((data?.total ?? 0) / PAGE_SIZE);
+  const index = opened ? filteredItems.findIndex((w) => w.id === opened.id) : -1;
+  const filterKey = JSON.stringify([q, ethnos, status, lyrics, genre, albumId, artist?.id, sort, readiness]);
+  useEffect(() => { lastIndex.current = 0; }, [filterKey]);
+  useEffect(() => { if (index >= 0) lastIndex.current = index; }, [index, filterKey]);
+  /** Düzenlenince süzgeçten düşen şarkının yerine sonraki kayar; sıra oradan sürer. */
+  const target = (step: 1 | -1) => (index >= 0 ? index + step : step > 0 ? lastIndex.current : lastIndex.current - 1);
+  const canMove = (step: 1 | -1) => !!filteredItems[target(step)] || (step > 0 ? page < pages : page > 1);
+  const move = (step: 1 | -1) => {
+    const next = filteredItems[target(step)];
+    if (next) setOpened(next);
+    else if (canMove(step)) { setTurning(step); setPage(page + step); }
+  };
+  useEffect(() => {
+    if (!turning) return;
+    if (isError) { setTurning(0); return; }
+    if (!data) return;
+    const next = turning > 0 ? filteredItems[0] : filteredItems[filteredItems.length - 1];
+    if (next) { setOpened(next); setTurning(0); }
+    else if (turning > 0 ? page < pages : page > 1) setPage(page + turning);
+    else setTurning(0);
+  }, [turning, data, isError, filteredItems, page, pages]);
+  useEffect(() => {
+    if (opened) document.querySelector(`[data-row-key="${opened.id}"]`)?.scrollIntoView({ block: 'nearest' });
+  }, [opened]);
+  const openRow = (w: WorkSummary) => {
+    if (!canEdit) navigate(workHref(w.id));
+    else if (w.id !== opened?.id && (!opened || leaveRef.current())) setOpened(w);
+  };
+
   const selection = filteredItems.filter(w => selected.includes(w.id));
   const ids = selection.map(w => w.id);
   const targets = selection.filter(w => w.status !== 'archived').map(w => ({ ...w, workId: w.id }));
+  const live = selection.filter(w => w.status === 'published').length;
+  const qc = useQueryClient();
+  const { enqueueSnackbar } = useSnackbar();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const remove = useMutation({
+    mutationFn: (workIds: string[]) => musicService.deleteWorks(workIds),
+    onSuccess: (_, workIds) => {
+      setConfirmDelete(false);
+      setSelected([]);
+      setPage(1);
+      if (opened && workIds.includes(opened.id)) setOpened(null);
+      qc.invalidateQueries({ queryKey: ['music'] });
+      enqueueSnackbar(`${workIds.length} şarkı silindi`, { variant: 'success' });
+    },
+    onError: (e) => { setConfirmDelete(false); enqueueSnackbar(musicError(e), { variant: 'error' }); },
+  });
   const hasFilters = !!(albumId || artist || q || ethnos || status || readiness || lyrics || genre);
   const clearFilters = () => {
     setAlbumId('');
@@ -107,10 +166,10 @@ export default function NartMusicWorks() {
   };
 
   return (
-    <PageContainer>
+    <PageContainer sx={opened ? { pr: { lg: `${QUICK_PANEL_WIDTH}px` } } : undefined}>
       <PageHeader
         title="Şarkılar"
-        subtitle="Şarkıları, söz katmanlarını, ses kayıtlarını, hak durumunu ve yayını tek yerden yönetin."
+        subtitle="Düzenlemek için şarkıya tıklayın; yanda açılır, listeden ayrılmazsınız."
         breadcrumbs={[{ label: 'NartMusic', href: '/music' }, { label: 'Şarkılar' }]}
         actions={canEdit ? (
           <Stack direction="row" spacing={1} sx={{ '& .MuiButton-root': { whiteSpace: 'nowrap' } }}>
@@ -207,6 +266,11 @@ export default function NartMusicWorks() {
           <MenuItem value="missing_audio">Sesi Eksik</MenuItem>
           <MenuItem value="lyrics_unpub">Sözü Yayında Değil</MenuItem>
         </TextField>
+        <TextField size="small" select label="Sırala" value={sort} sx={{ minWidth: 160 }}
+          onChange={(e) => { setSort(e.target.value as 'created' | 'updated'); setPage(1); }}>
+          <MenuItem value="created">Son Eklenen</MenuItem>
+          <MenuItem value="updated">Son Değişen</MenuItem>
+        </TextField>
         {hasFilters ? (
           <Button size="small" startIcon={<ClearIcon />} onClick={clearFilters}>Temizle</Button>
         ) : null}
@@ -221,6 +285,7 @@ export default function NartMusicWorks() {
             <PublicationActions publish={targets.filter(w => w.draftRecordings === 1 && !w.publishedRecordings)}
               unpublish={targets.filter(w => w.publishedRecordings > 0)} onStarted={() => setSelected([])} />
             <Button size="small" onClick={() => setSelected([])}>Seçimi Bırak</Button>
+            {canEdit && <Button size="small" variant="outlined" color="error" disabled={remove.isPending} onClick={() => setConfirmDelete(true)}>Sil</Button>}
           </Stack>
         </Paper>
       ) : null}
@@ -229,7 +294,7 @@ export default function NartMusicWorks() {
         selectable={canEdit || canRights}
         selectedIds={ids}
         onSelectionChange={(ids) => setSelected(ids.map(String))}
-        columns={[
+        columns={([
           {
             id: 'title',
             label: 'Şarkı',
@@ -240,14 +305,21 @@ export default function NartMusicWorks() {
               </Avatar>
               <Box sx={{ minWidth: 0 }}>
                 <Link component={RouterLink} to={workHref(w.id)} color="inherit" underline="hover" fontWeight={600} noWrap
-                  sx={{ display: 'block' }} onClick={(e) => e.stopPropagation()}>
+                  sx={{ display: 'block' }} onClick={(e) => {
+                    // Düz tıklama yan paneli açar; Cmd/Ctrl ile tıklama şarkının sayfasını yeni sekmede açar.
+                    if (canEdit && !(e.metaKey || e.ctrlKey || e.shiftKey)) e.preventDefault();
+                    else e.stopPropagation();
+                  }}>
                   {w.title}
                 </Link>
                 {otherTitle(w) ? (
                   <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block' }}>{otherTitle(w)}</Typography>
                 ) : null}
+                <Typography variant="body2" color={w.artists?.length ? 'text.secondary' : 'text.disabled'} noWrap>
+                  {w.artists?.map((a) => a.name).join(', ') || 'Sanatçı eklenmedi'}
+                </Typography>
                 <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mt: 0.35 }}>
-                  <Typography variant="caption" color="text.secondary">{ethnosName(w.ethnosCode)}</Typography>
+                  <Typography variant="caption" color="text.secondary">{w.ethnosCode ? ethnosName(w.ethnosCode) : 'Halk belirtilmedi'}</Typography>
                   {w.genres.slice(0, 2).map((g) => (
                     <Chip key={g} size="small" label={genreName(g)} sx={{ height: 18, fontSize: 11 }} />
                   ))}
@@ -316,19 +388,36 @@ export default function NartMusicWorks() {
             ),
           },
           { id: 'updated', label: 'Son Değişiklik', hideOnMobile: true, render: (w) => fmtDate(w.updatedAt) },
-        ]}
+        ] as DataTableColumn<WorkSummary>[]).filter((c) => !opened || c.id === 'title' || c.id === 'status' || c.id === 'readiness')}
+        activeRowKey={opened?.id}
         data={filteredItems}
         loading={isLoading}
         getRowKey={(w) => w.id}
-        onRowClick={(w) => navigate(workHref(w.id))}
+        onRowClick={openRow}
         getRowHref={(w) => `${worksHref}/${w.id}`}
-        pagination={data && data.total > 20 ? { page, pageSize: 20, total: data.total, onPageChange: setPage } : undefined}
+        pagination={data && data.total > PAGE_SIZE ? { page, pageSize: PAGE_SIZE, total: data.total, onPageChange: setPage } : undefined}
         emptyState={{
           title: 'Şarkı yok',
           description: hasFilters ? 'Bu süzgece uyan şarkı yok.' : 'İlk şarkıyı ekleyerek başlayın.',
         }}
       />
 
+      <ConfirmDialog
+        open={confirmDelete}
+        onClose={() => setConfirmDelete(false)}
+        onConfirm={() => remove.mutate(ids)}
+        title={selection.length === 1 ? 'Şarkıyı Sil' : `${selection.length} Şarkıyı Sil`}
+        message={selection.length === 1 ? deleteWorkMessage(selection[0].title, live > 0)
+          : `Seçilen ${selection.length} şarkı ses dosyaları, sözleri ve dinlenme sayılarıyla kalıcı olarak silinecek. ${live ? `${live} tanesi şu an yayında; dinleyiciler de artık göremez. ` : ''}Bu işlem geri alınamaz.`}
+        confirmText="Kalıcı Olarak Sil"
+        severity="error"
+        loading={remove.isPending}
+      />
+      {opened ? (
+        <QuickEditPanel work={index >= 0 ? filteredItems[index] : opened} listed={index >= 0} leaveRef={leaveRef} onSave={save}
+          position={index >= 0 && data && !readiness ? `${(page - 1) * PAGE_SIZE + index + 1} / ${data.total}` : undefined}
+          hasPrev={canMove(-1)} hasNext={canMove(1)} loading={turning !== 0} onMove={move} onClose={() => setOpened(null)} />
+      ) : null}
       {listing ? <AddToListDialog workIds={ids} onClose={() => setListing(false)} onDone={() => { setListing(false); setSelected([]); }} /> : null}
       {adding ? (
         <AddSongDialog onClose={closeAdd} onCreated={(id, tab) => navigate(`/music/works/${id}?sekme=${tab}`)} />
