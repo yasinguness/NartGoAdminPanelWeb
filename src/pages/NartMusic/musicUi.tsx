@@ -2,7 +2,7 @@ import { Chip, type ChipProps } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import {
   musicService, MEDIA_STATUS_LABEL, RECORDING_STATUS_LABEL, WORK_STATUS_LABEL,
-  type MediaStatus, type RecordingStatus, type WorkStatus,
+  type MediaStatus, type MissingKind, type RecordingStatus, type WorkStatus,
 } from '../../services/musicService';
 
 /** Ortak parçalar: yetenekler (sunucudan) ve durum çipleri. */
@@ -15,6 +15,20 @@ export function useMusicCaps() {
 
 export function useDictionaries() {
   return useQuery({ queryKey: ['music', 'dictionaries'], queryFn: musicService.dictionaries, staleTime: 10 * 60_000 });
+}
+
+/** Eksik süzgeçleri; Şarkılar ve Genel Bakış'ta aynı sıra ve ad. */
+export const MISSING: { kind: MissingKind; label: string; todo: string }[] = [
+  { kind: 'artist', label: 'Sanatçı Yok', todo: 'şarkının sanatçısı girilmemiş.' },
+  { kind: 'cover', label: 'Kapak Yok', todo: 'şarkının kapağı yok.' },
+  { kind: 'ethnos', label: 'Halk Belirtilmedi', todo: 'şarkının halkı belirtilmemiş.' },
+  { kind: 'audio', label: 'Ses Yok', todo: 'şarkının hazır sesi yok.' },
+  { kind: 'lyrics', label: 'Söz Yok', todo: 'şarkının sözü yok.' },
+  { kind: 'lyrics_unpublished', label: 'Söz Yayında Değil', todo: 'şarkının sözü girilmiş ama yayında değil.' },
+];
+
+export function useMissingCounts() {
+  return useQuery({ queryKey: ['music', 'works-missing'], queryFn: musicService.missingCounts });
 }
 
 const workColor: Record<WorkStatus, ChipProps['color']> = { draft: 'default', published: 'success', unpublished: 'warning', archived: 'default' };

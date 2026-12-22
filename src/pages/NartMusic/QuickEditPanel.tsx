@@ -3,17 +3,18 @@ import { Link as RouterLink } from 'react-router-dom';
 import { useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import {
-  Alert, Autocomplete, Avatar, Box, Button, CircularProgress, Drawer, IconButton, MenuItem, Stack, TextField, Tooltip, Typography,
+  Alert, Autocomplete, Avatar, Box, Button, ButtonBase, CircularProgress, Drawer, IconButton, Menu, MenuItem, Stack, TextField, Tooltip, Typography,
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import PrevIcon from '@mui/icons-material/KeyboardArrowUp';
 import NextIcon from '@mui/icons-material/KeyboardArrowDown';
-import MusicNoteIcon from '@mui/icons-material/MusicNote';
+import AddPhotoIcon from '@mui/icons-material/AddPhotoAlternateOutlined';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import {
   musicError, musicService, type PageOf, type QuickEditInput, type SongArtist, type WorkSummary,
 } from '../../services/musicService';
 import ArtistField from './ArtistField';
+import { ImagePickerDialog, useImageUpload } from './ImageSlot';
 import { useDictionaries, WorkStatusChip } from './musicUi';
 import { useTitleCompletion } from './useTitleCompletion';
 import { QuickPublish } from './work/PublishTab';
@@ -67,7 +68,7 @@ export function useQuickSave(): Save {
       } finally {
         waiting.current -= 1;
         if (waiting.current === 0) {
-          [['music', 'works'], ...stale.current].forEach((queryKey) => void qc.invalidateQueries({ queryKey }));
+          [['music', 'works'], ['music', 'works-missing'], ...stale.current].forEach((queryKey) => void qc.invalidateQueries({ queryKey }));
           stale.current = [];
         }
       }
@@ -187,9 +188,7 @@ function QuickForm({ work, listed, hasNext, loading, onMove, onSave, leaveRef }:
     <>
       <Stack spacing={2} sx={{ p: 2, flex: 1, overflowY: 'auto' }}>
         <Stack direction="row" spacing={1.5} alignItems="center">
-          <Avatar variant="rounded" src={work.coverUrl} alt="" sx={{ width: 64, height: 64, bgcolor: 'action.hover', color: 'text.secondary' }}>
-            <MusicNoteIcon />
-          </Avatar>
+          <Cover work={work} />
           <Box sx={{ minWidth: 0, flex: 1 }}>
             <Typography fontWeight={700} noWrap title={work.title}>{work.title}</Typography>
             <Typography variant="body2" color="text.secondary" noWrap>{f.artists.map((a) => a.name).join(', ') || 'Sanatçı eklenmedi'}</Typography>
@@ -246,6 +245,45 @@ function QuickForm({ work, listed, hasNext, loading, onMove, onSave, leaveRef }:
 
 const PageLink = ({ to, children }: { to: string; children: ReactNode }) =>
   <Button size="small" component={RouterLink} to={to}>{children}</Button>;
+
+/** Kapağa tıklayınca yeni görsel yüklenir ya da daha önce yüklenen seçilir; hemen kaydedilir. */
+function Cover({ work }: { work: WorkSummary }) {
+  const qc = useQueryClient();
+  const { enqueueSnackbar } = useSnackbar();
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const [picking, setPicking] = useState(false);
+  const save = async (coverAssetId: string, coverUrl?: string) => {
+    try {
+      await musicService.quickEdit([work.id], { coverAssetId });
+      qc.setQueriesData<PageOf<WorkSummary>>({ queryKey: ['music', 'works'] }, (old) => (
+        old?.items ? { ...old, items: old.items.map((w) => (w.id === work.id ? { ...w, coverId: coverAssetId, coverUrl } : w)) } : old));
+      enqueueSnackbar(`"${work.title}" kapağı kaydedildi`, { variant: 'success' });
+      [['music', 'works'], ['music', 'work', work.id], ['music', 'works-missing']].forEach((queryKey) => void qc.invalidateQueries({ queryKey }));
+    } catch (e) {
+      enqueueSnackbar(`Kapak kaydedilemedi: ${musicError(e)}`, { variant: 'error' });
+    }
+  };
+  const upload = useImageUpload((id, url) => void save(id, url));
+  const label = work.coverUrl ? 'Kapağı Değiştir' : 'Kapak Ekle';
+  return (
+    <>
+      <Tooltip title={label}>
+        <ButtonBase aria-label={label} aria-haspopup="menu" disabled={upload.pct !== null} onClick={(e) => setAnchor(e.currentTarget)}
+          sx={{ borderRadius: 1, '&:hover, &.Mui-focusVisible': { outline: '2px solid', outlineColor: 'primary.main' } }}>
+          <Avatar variant="rounded" src={work.coverUrl} alt="" sx={{ width: 72, height: 72, bgcolor: 'action.hover', color: 'text.secondary' }}>
+            {upload.pct !== null ? <CircularProgress size={24} /> : <AddPhotoIcon />}
+          </Avatar>
+        </ButtonBase>
+      </Tooltip>
+      {upload.input}
+      <Menu open={!!anchor} anchorEl={anchor} onClose={() => setAnchor(null)}>
+        <MenuItem onClick={() => { setAnchor(null); upload.open(); }}>Bilgisayardan Yükle</MenuItem>
+        <MenuItem onClick={() => { setAnchor(null); setPicking(true); }}>Yüklenenlerden Seç</MenuItem>
+      </Menu>
+      {picking ? <ImagePickerDialog onClose={() => setPicking(false)} onPick={(img) => { setPicking(false); void save(img.id, img.url); }} /> : null}
+    </>
+  );
+}
 
 /** Hangi şarkı olduğunu duyup düzeltmek için; ses yalnız istenince yüklenir. */
 function Listen({ workId }: { workId: string }) {

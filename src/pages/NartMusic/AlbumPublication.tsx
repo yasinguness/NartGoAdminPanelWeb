@@ -6,7 +6,7 @@ import { PublicationActions, PublicationHistory } from './PublicationJobs';
 export function missingDetails(item: Partial<CollectionItem>) {
   return [
     item.hasArtist === false && 'sanatçı', item.hasCover === false && 'kapak',
-    item.hasDuration === false && 'süre', item.audioRightsOk === false && 'hak bilgisi',
+    item.hasDuration === false && 'süre',
     !item.processing && item.hasAudio === false && 'ses',
   ].filter(Boolean).join(', ');
 }
@@ -31,7 +31,7 @@ export default function AlbumPublication({ id, visible, unsaved }: { id: string;
     </Alert>
     <LinearProgress variant="determinate" value={percent} aria-label="Yayındaki ses oranı" />
     <Typography variant="body2">
-      {data.items.filter(i => i.processing).length} işleniyor · {data.items.filter(i => i.audioRightsOk === false).length} hak bilgisi eksik · {data.items.filter(i => i.lyricsPublished).length} söz yayında
+      {data.items.filter(i => i.processing).length} işleniyor · {data.items.filter(i => i.lyricsPublished).length} söz yayında
     </Typography>
     {unsaved && <Typography>Önce değişiklikleri kaydedin veya geri alın.</Typography>}
     <Stack direction="row" flexWrap="wrap" useFlexGap spacing={1}>

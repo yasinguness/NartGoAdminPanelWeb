@@ -1,5 +1,6 @@
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
+import { MISSING, useMissingCounts } from './musicUi';
 import {
   Alert, Box, Button, Chip, LinearProgress, Paper, Skeleton, Stack, Typography, alpha,
 } from '@mui/material';
@@ -73,14 +74,14 @@ export default function NartMusicOverview() {
   });
 
 
-  const todos = ([
-    {
-      count: data?.works?.draft ?? 0,
-      to: '/music/works?durum=draft',
-      action: 'Taslaklar',
-      text: 'şarkı taslakta bekliyor.',
-    },
-  ] as Todo[]).filter((t) => t.count > 0);
+  const { data: missing } = useMissingCounts();
+  const todos: Todo[] = [
+    { count: data?.works?.draft ?? 0, to: '/music/works?durum=draft', action: 'Taslaklar', text: 'şarkı taslakta bekliyor.' },
+    // Sözsüz müzik de olur; söz olmaması iş sayılmaz.
+    ...MISSING.filter((m) => m.kind !== 'lyrics').map((m) => ({
+      count: missing?.[m.kind] ?? 0, to: `/music/works?eksik=${m.kind}`, action: 'Tamamla', text: m.todo,
+    })),
+  ].filter((t) => t.count > 0);
 
   const topPlays = [...plays].sort((a, b) => b.plays - a.plays).slice(0, 5);
   const totalPlays = plays.reduce((a, p) => a + p.plays, 0);
@@ -89,7 +90,7 @@ export default function NartMusicOverview() {
     <PageContainer>
       <PageHeader
         title="NartMusic Stüdyo & Yönetim"
-        subtitle="Şarkılar, çok katmanlı sözler, karaoke zamanlama, listeler ve hak kontrolü."
+        subtitle="Şarkılar, sözler, listeler ve dinlenme."
         actions={(
           <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
             {canEdit ? (
@@ -156,7 +157,7 @@ export default function NartMusicOverview() {
             <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ px: 3, py: 2, borderBottom: 1, borderColor: 'divider' }}>
               <Box>
                 <Typography variant="subtitle1" fontWeight={700}>Dikkat İsteyenler</Typography>
-                <Typography variant="caption" color="text.secondary">Yayını engelleyen veya onay bekleyen işler</Typography>
+                <Typography variant="caption" color="text.secondary">Yayın bekleyen ve bilgisi eksik şarkılar</Typography>
               </Box>
               {todos.length > 0 ? <Chip size="small" label={`${todos.length} başlık`} /> : null}
             </Stack>
@@ -165,7 +166,7 @@ export default function NartMusicOverview() {
             ) : todos.length === 0 ? (
               <Stack direction="row" spacing={1.5} alignItems="center" sx={{ p: 3, color: 'success.main' }}>
                 <CheckCircleOutlineIcon />
-                <Typography color="text.secondary">Acil müdahale bekleyen iş yok. Tüm akışlar yolunda.</Typography>
+                <Typography color="text.secondary">Bekleyen iş yok.</Typography>
               </Stack>
             ) : (
               todos.map((t, idx) => (

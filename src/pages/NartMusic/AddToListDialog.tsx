@@ -7,13 +7,14 @@ import {
 } from '@mui/material';
 import { musicError, musicService, type QuickEditInput, type SongArtist } from '../../services/musicService';
 import ArtistField from './ArtistField';
+import { ImageSlot } from './ImageSlot';
 import { useDictionaries } from './musicUi';
 
 const NONE = 'none';
 
 type Target = { kind: 'genre' | 'collection'; id: string; name: string };
 
-/** Seçilen şarkıların sanatçısını ve halkını topluca değiştirir; bir kategoriye ya da elle düzenlenen listeye ekler. */
+/** Seçilen şarkıların sanatçısını, halkını ve kapağını topluca değiştirir; bir kategoriye ya da elle düzenlenen listeye ekler. */
 export default function AddToListDialog({ workIds, onClose, onDone }: { workIds: string[]; onClose: () => void; onDone: () => void }) {
   const qc = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
@@ -22,9 +23,11 @@ export default function AddToListDialog({ workIds, onClose, onDone }: { workIds:
   const [artists, setArtists] = useState<SongArtist[]>([]);
   const [typed, setTyped] = useState('');
   const [ethnos, setEthnos] = useState('');
+  const [cover, setCover] = useState<{ id: string; url: string | null } | null>(null);
   const { data: dict } = useDictionaries();
   const edit: QuickEditInput = {
     ...(artists.length ? { artistIds: artists.map((a) => a.id) } : {}),
+    ...(cover ? { coverAssetId: cover.id } : {}),
     ...(ethnos ? { ethnosCode: ethnos === NONE ? '' : ethnos } : {}),
   };
   const edits = Object.keys(edit).length > 0;
@@ -85,6 +88,8 @@ export default function AddToListDialog({ workIds, onClose, onDone }: { workIds:
             {dict?.ethnos.map((e) => <MenuItem key={e.code} value={e.code}>{e.name_tr}</MenuItem>)}
             <MenuItem value={NONE}>Halk bilgisini kaldır</MenuItem>
           </TextField>
+          <ImageSlot label="Kapak" hint="Seçilen bütün şarkılara konur" url={cover?.url} assetId={cover?.id} ratio="1 / 1" width={72}
+            onChange={(id, url) => setCover(id ? { id, url } : null)} />
         </Stack>
         <List subheader={<ListSubheader>Kategoriye Ekle</ListSubheader>}>
           {genres.data?.map((g) => item({ kind: 'genre', id: g.code, name: g.nameTr }, `${g.works} şarkı`))}

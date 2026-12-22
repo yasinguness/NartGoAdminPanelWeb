@@ -35,8 +35,11 @@ export interface SongArtist { id: string; name: string }
 
 /** `null` ya da hiç gönderilmeyen alan değişmez; boş metin ve boş liste değeri siler. */
 export interface QuickEditInput {
-  titleLatn?: string; titleCyrl?: string; ethnosCode?: string; genres?: string[]; artistIds?: string[];
+  titleLatn?: string; titleCyrl?: string; ethnosCode?: string; genres?: string[]; artistIds?: string[]; coverAssetId?: string;
 }
+
+/** Şarkılar listesinde süzülen eksikler. */
+export type MissingKind = 'artist' | 'cover' | 'ethnos' | 'audio' | 'lyrics' | 'lyrics_unpublished';
 
 /** `title`: ayardaki yazıya göre gösterilen başlık (Latin önce, yoksa Kiril). */
 export interface WorkSummary {
@@ -323,8 +326,12 @@ export const musicService = {
   },
 
   // ── şarkı ──
-  async works(params: { q?: string; ethnos?: string; status?: string; lyrics?: 'with' | 'without'; genre?: string; albumId?: string; artistId?: string; sort?: 'created' | 'updated'; page?: number; size?: number }): Promise<PageOf<WorkSummary>> {
+  async works(params: { q?: string; ethnos?: string; status?: string; lyrics?: 'with' | 'without'; genre?: string; albumId?: string; artistId?: string; missing?: MissingKind; sort?: 'created' | 'updated'; page?: number; size?: number }): Promise<PageOf<WorkSummary>> {
     return unwrap(await api.get(`${A}/works`, { params }));
+  },
+  /** Eksik türüne göre şarkı sayısı (arşiv hariç). */
+  async missingCounts(): Promise<Record<MissingKind, number>> {
+    return unwrap(await api.get(`${A}/works/missing`));
   },
   async work(id: string): Promise<Work> {
     return unwrap(await api.get(`${A}/works/${id}`));
