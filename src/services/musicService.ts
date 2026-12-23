@@ -254,6 +254,8 @@ export interface MusicCollection {
   coverAssetId?: string | null;
   /** Albümde sanatçı, yıl ve açıklama da olur; albüm halka bağlanmaz. */
   kind?: 'list' | 'album'; artistId?: string | null; artistName?: string | null; releaseYear?: number | null; description?: string | null;
+  /** Aynı şarkıları taşıyan yayındaki albümün adı; doluysa liste uygulamada görünmez. */
+  sameAsAlbum?: string | null;
 }
 export interface CollectionItem {
   workId: string; title: string; status: WorkStatus; sort: number; recordings?: number; publishedRecordings?: number; draftRecordings?: number;

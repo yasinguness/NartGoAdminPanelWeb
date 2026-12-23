@@ -41,6 +41,13 @@ import PersonField from './PersonField';
 const statusColor: Record<CollectionStatus, 'success' | 'default' | 'warning'> = { published: 'success', draft: 'warning', hidden: 'default' };
 
 function CollectionBadge({ collection: c }: { collection: MusicCollection }) {
+  if (c.sameAsAlbum && c.status === 'published') {
+    return (
+      <Tooltip title={`"${c.sameAsAlbum}" albümüyle aynı şarkılar. Uygulamada yalnız albüm görünür; bu listeyi silebilirsiniz.`}>
+        <Chip size="small" variant="outlined" color="warning" label="Albümle Aynı" sx={{ height: 22 }} />
+      </Tooltip>
+    );
+  }
   const albumEnabled = c.kind === 'album' && c.status === 'published';
   const count = c.publishedItemCount;
   const pending = albumEnabled && (count === undefined || count === 0 || count < c.itemCount);
