@@ -17,6 +17,7 @@ import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import ImageNotSupportedIcon from '@mui/icons-material/ImageNotSupported';
 import AddIcon from '@mui/icons-material/Add';
+import { useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import UserSearchAutocomplete from '../../components/UserSearchAutocomplete';
 import GooglePlacesInput, { type AddressValue } from '../../components/GooglePlacesInput';
@@ -56,19 +57,23 @@ function fmt(iso?: string | null): string {
 
 export default function InstagramCandidates() {
   const { enqueueSnackbar } = useSnackbar();
+  const queryClient = useQueryClient();
   const [tab, setTab] = useState<CandidateStatus>('pending');
   const [items, setItems] = useState<InstagramCandidate[] | null>(null);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
   const [scan, setScan] = useState<ScanReport | null>(null);
   const [scanning, setScanning] = useState(false);
   const [sourcesOpen, setSourcesOpen] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
-    try { setItems(await instagramCandidateService.candidates(tab)); }
-    catch (e) { enqueueSnackbar(candidateError(e), { variant: 'error' }); setItems([]); }
+    try { setItems(await instagramCandidateService.candidates(tab)); setFailed(null); }
+    // Liste alınamadıysa "aday yok" denmez; iki durum birbirine karışmasın.
+    catch (e) { setFailed(candidateError(e)); setItems([]); }
     finally { setLoading(false); }
-  }, [tab, enqueueSnackbar]);
+    void queryClient.invalidateQueries({ queryKey: ['admin-badge-counts'] });
+  }, [tab, queryClient]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -77,7 +82,8 @@ export default function InstagramCandidates() {
     try {
       const r = await instagramCandidateService.scan();
       setScan(r);
-      enqueueSnackbar(`${r.added} yeni aday eklendi.`, { variant: 'success' });
+      const waiting = r.added - r.duplicates - r.past;
+      enqueueSnackbar(waiting > 0 ? `${waiting} yeni aday incelemeni bekliyor.` : 'İncelenecek yeni aday çıkmadı.', { variant: 'success' });
       await load();
     } catch (e) { enqueueSnackbar(candidateError(e), { variant: 'error' }); }
     finally { setScanning(false); }
@@ -90,7 +96,7 @@ export default function InstagramCandidates() {
           <Typography variant="h5" fontWeight={700}>Instagram etkinlik adayları</Typography>
           <Typography color="text.secondary" sx={{ mt: 0.5, maxWidth: 820 }}>
             Takip edilen dernek hesapları düzenli taranır; etkinlik anlatan gönderiler aday olur.
-            Hiçbir aday kendiliğinden yayınlanmaz — her birini sen kontrol edip yayınlar ya da
+            Hiçbir aday kendiliğinden yayınlanmaz, her birini sen kontrol edip yayınlar ya da
             reddedersin. Yayınlanan aday normal etkinlik oluşturma akışından geçer.
           </Typography>
         </Box>
@@ -109,7 +115,7 @@ export default function InstagramCandidates() {
       )}
       {scan && !scan.stoppedBecause && (
         <Alert severity="info" sx={{ mb: 2 }} onClose={() => setScan(null)}>
-          {scan.scannedAccounts} hesap tarandı · {scan.posts} gönderi · <b>{scan.added} yeni aday</b>
+          {scan.scannedAccounts} hesap tarandı · {scan.posts} gönderi · <b>{Math.max(0, scan.added - scan.duplicates - scan.past)} yeni aday incelenecek</b>
           {scan.duplicates > 0 && ` · ${scan.duplicates} kopya`}
           {scan.past > 0 && ` · ${scan.past} tarihi geçmiş`}
           {scan.notProfessional > 0 && ` · ${scan.notProfessional} hesap incelenemedi`}
@@ -121,8 +127,14 @@ export default function InstagramCandidates() {
         {TABS.map((t) => <Tab key={t.value} value={t.value} label={t.label} />)}
       </Tabs>
 
-      {loading && !items ? <CircularProgress /> : !items?.length ? (
-        <Typography color="text.secondary">Bu listede aday yok.</Typography>
+      {loading && !items ? <CircularProgress /> : failed ? (
+        <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => void load()}>Yeniden Dene</Button>}>
+          Adaylar yüklenemedi: {failed}
+        </Alert>
+      ) : !items?.length ? (
+        <Typography color="text.secondary">
+          {tab === 'pending' ? 'İncelenecek aday yok. Yayınladıkların ve reddettiklerin yandaki sekmelerde.' : 'Bu listede aday yok.'}
+        </Typography>
       ) : (
         <Stack spacing={2}>
           {items.map((c) => <CandidateCard key={c.id} c={c} onDone={() => void load()} />)}

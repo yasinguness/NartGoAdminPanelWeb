@@ -4,6 +4,8 @@ import { nbAdminService } from '../services/nartbusiness/nbAdminService';
 import { emailTemplateService } from '../services/emailTemplateService';
 import { heritageVillageService } from '../services/heritageVillageService';
 import { deskQueueTotal, heritageDeskService } from '../services/heritageDeskService';
+import { musicContributionService } from '../services/musicContributionService';
+import { instagramCandidateService } from '../services/events/instagramCandidateService';
 import { NARTBUSINESS_ENABLED } from '../config/workspaces';
 
 /**
@@ -29,6 +31,8 @@ export interface AdminBadgeCounts {
   '/heritage/villages': number;
   '/heritage/locations': number;
   '/heritage/families': number;
+  '/music/contributions': number;
+  '/events/instagram-candidates': number;
 }
 
 const EMPTY: AdminBadgeCounts = {
@@ -44,6 +48,8 @@ const EMPTY: AdminBadgeCounts = {
   '/heritage/villages': 0,
   '/heritage/locations': 0,
   '/heritage/families': 0,
+  '/music/contributions': 0,
+  '/events/instagram-candidates': 0,
 };
 
 function unwrap(body: any): any {
@@ -72,7 +78,7 @@ async function safe<T>(fn: () => Promise<T>, fallback: T): Promise<T> {
 }
 
 async function fetchCounts(): Promise<AdminBadgeCounts> {
-  const [stats, moderation, opinions, news, claims, emailFailed, tasksToday, heritage, desk] = await Promise.all([
+  const [stats, moderation, opinions, news, claims, emailFailed, tasksToday, heritage, desk, music, instagram] = await Promise.all([
     // Üyelik dashboard istatistikleri — NartBusiness kapalıyken istek atılmaz.
     NARTBUSINESS_ENABLED
       ? safe(async () => {
@@ -131,6 +137,10 @@ async function fetchCounts(): Promise<AdminBadgeCounts> {
     safe(() => heritageVillageService.pendingSummary(BADGE_REQ), null),
     // Köy Masası: karar bekleyen fotoğraf, ses kaydı, kaldırma isteği ve gizlenen duyuru
     safe(async () => deskQueueTotal((await heritageDeskService.summary(BADGE_REQ)).pending), 0),
+    // NartMusic: karar bekleyen topluluk katkıları
+    safe(async () => Number((await musicContributionService.count(BADGE_REQ))?.pending ?? 0), 0),
+    // Instagram'dan bekleyen etkinlik adayları
+    safe(async () => (await instagramCandidateService.sources(BADGE_REQ)).reduce((sum, s) => sum + Number(s.pending ?? 0), 0), 0),
   ]);
 
   return {
@@ -150,6 +160,8 @@ async function fetchCounts(): Promise<AdminBadgeCounts> {
     '/heritage/locations': heritage?.locationQueue ?? 0,
     // Sülale Atlası: tartışmalı kayıtlar, yeni sülale önerileri, Instagram yorumları
     '/heritage/families': (heritage?.communityDisputed ?? 0) + (heritage?.familySuggestions ?? 0) + (heritage?.instagramComments ?? 0),
+    '/music/contributions': music,
+    '/events/instagram-candidates': instagram,
   };
 }
 

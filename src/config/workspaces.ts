@@ -49,7 +49,7 @@ export const WORKSPACES: Workspace[] = [
     {
         id: 'nartgo',
         name: 'NartGo',
-        tagline: 'Etkinlik & Bilet Platformu',
+        tagline: 'Yönetim Paneli',
         description: 'Etkinlikler, biletler, satış ve finans, kullanıcı yönetimi, bildirimler ve platform operasyonları.',
         monogram: 'N',
         breadcrumbLabel: 'NARTGO',

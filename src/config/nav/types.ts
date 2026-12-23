@@ -22,6 +22,10 @@ export interface NavItem {
 
 export interface NavSection {
     title: string;
+    /** Bölüm satırının simgesi. */
+    icon?: ReactNode;
+    /** Üst başlık ("Yönetim"); verilmezse bölüm ana alandır ve en üstte durur. */
+    group?: string;
     items: NavItem[];
     /** Tüm öğeleri filtrelense bile bölümü tamamen gizlemek için. */
     allowedRoles?: string[];

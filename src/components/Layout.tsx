@@ -1,6 +1,6 @@
 import { useOwnedEvents } from '../hooks/useEventData';
 import OwnedEventIcon from '@mui/icons-material/EventOutlined';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import {
     Box,
@@ -28,6 +28,7 @@ import { usePageTracking } from '../hooks/analytics/useAnalytics';
 import { useRole } from '../hooks/useRole';
 import { useDefaultEvent } from '../hooks/useDefaultEvent';
 import { useState } from 'react';
+import SidebarNav, { focusNavSearch } from './SidebarNav';
 import { nb } from '../theme/nbBrand';
 import { theme as baseTheme } from '../theme/index';
 import { nbTheme } from '../theme/nbTheme';
@@ -78,42 +79,10 @@ function LayoutShell({ workspace, canSwitch }: LayoutShellProps) {
 
     const [mobileOpen, setMobileOpen] = useState(false);
 
-    // ── Navigasyon: arama + katlanabilir gruplar ──────────────────────────
-    //
-    // 79 menü öğesi tek düz listede duruyordu; hepsi aynı görsel ağırlıkta,
-    // hepsi her zaman açık. Sorun uzunluk değil hiyerarşi yokluğuydu.
-    // Çözüm iki katmanlı: yazarak filtrele (bilen kullanıcı) + yalnız içinde
-    // bulunduğun grup açık (gezinen kullanıcı).
-    const [navQuery, setNavQuery] = useState('');
-    const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() => {
-        try {
-            const raw = localStorage.getItem('nav.collapsed');
-            return raw ? (JSON.parse(raw) as Record<string, boolean>) : {};
-        } catch {
-            return {};
-        }
-    });
-
-    // Anahtar workspace ile birlikte: "Genel" iki panelde de var, ortak
-    // anahtarla birini katlamak diğerini de katlıyordu.
-    const sectionKey = (title: string) => `${workspace.id}:${title}`;
-
-    const toggleSection = (title: string) => {
-        const key = sectionKey(title);
-        setCollapsed((prev) => {
-            const next = { ...prev, [key]: !prev[key] };
-            try {
-                localStorage.setItem('nav.collapsed', JSON.stringify(next));
-            } catch {
-                /* storage kapalı olabilir — davranış bozulmasın */
-            }
-            return next;
-        });
-    };
     const theme = useTheme();
     const navigate = useNavigate();
     const location = useLocation();
-    const { roles, userName, isEditorOnly, isAdmin, isOrganizer, canAccess } = useRole();
+    const { roles, userName, isAdmin, isOrganizer, canAccess } = useRole();
     const { logout } = useAuth();
     // Sidebar "müdahale bekleyen" kuyruk sayıları (60sn polling).
     const badgeCounts = useAdminBadgeCounts(!location.pathname.startsWith('/my-events'));
@@ -121,8 +90,9 @@ function LayoutShell({ workspace, canSwitch }: LayoutShellProps) {
 
     // Organizator için aktif etkinlik sayısı (sidebar context indicator)
     // Etkinlik bağlamı yalnız NartGo'da anlamlı; NB'de istek bile atılmaz.
-    const { events, defaultEventId } = useDefaultEvent({ enabled: workspace.id === 'nartgo' });
-    const showEventContext = workspace.id === 'nartgo' && (isOrganizer || isAdmin) && !isEditorOnly;
+    // Yöneticide yüzlerce etkinlik var; "Etkinlikler" zaten menünün başında, kısayol yalnız düzenleyene çıkar.
+    const showEventContext = workspace.id === 'nartgo' && isOrganizer && !isAdmin;
+    const { events, defaultEventId } = useDefaultEvent({ enabled: showEventContext });
 
     // Analytics: track every page navigation
     usePageTracking();
@@ -131,7 +101,7 @@ function LayoutShell({ workspace, canSwitch }: LayoutShellProps) {
     const hasOwnedEvents = !!owned.data?.length && !isAdmin && !isOrganizer;
     const visibleSections = useMemo(() => {
         const sections: Workspace['nav'] = hasOwnedEvents
-            ? [...workspace.nav, { title: 'Etkinlik', items: [{ text: 'Etkinliklerim', icon: <OwnedEventIcon />, path: '/my-events' }] }]
+            ? [...workspace.nav, { title: 'Etkinliklerim', icon: <OwnedEventIcon />, items: [{ text: 'Etkinliklerim', icon: <OwnedEventIcon />, path: '/my-events' }] }]
             : workspace.nav;
         return sections
             .filter((s) => {
@@ -193,6 +163,20 @@ function LayoutShell({ workspace, canSwitch }: LayoutShellProps) {
         if (location.pathname.startsWith('/music/listening/sarki/')) return 'Şarkının Dinlenmesi';
         return 'Kontrol Paneli';
     }, [location.pathname, workspace.nav]);
+
+    // Sayfanın menüdeki bölümü; üst çubukta "Etkinlikler / Instagram Adayları" diye yazılır.
+    const currentSection = useMemo(
+        () => visibleSections.find((s) => s.items.some((i) => i.path === activePath))?.title,
+        [visibleSections, activePath],
+    );
+
+    useEffect(() => {
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey) && !e.defaultPrevented && focusNavSearch()) e.preventDefault();
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, []);
 
     const initials = userName
         ? userName.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2)
@@ -277,193 +261,7 @@ function LayoutShell({ workspace, canSwitch }: LayoutShellProps) {
                 </Box>
             )}
 
-            {/* Arama — bilen kullanıcı için en kısa yol */}
-            <Box sx={{ px: 1.5, pt: 1.5, pb: 0.5 }}>
-                <Box
-                    component="input"
-                    value={navQuery}
-                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNavQuery(e.target.value)}
-                    placeholder="Menüde ara"
-                    aria-label="Menüde ara"
-                    sx={{
-                        width: '100%',
-                        px: 1.5, py: 1,
-                        borderRadius: 2,
-                        border: `1px solid ${nb.onDarkLine}`,
-                        bgcolor: 'rgba(255,255,255,0.04)',
-                        color: nb.onDark,
-                        fontSize: 13,
-                        font: 'inherit',
-                        fontFamily: 'inherit',
-                        outline: 'none',
-                        '&::placeholder': { color: nb.onDarkFaint },
-                        '&:focus': {
-                            borderColor: nb.goldSoft,
-                            bgcolor: 'rgba(255,255,255,0.06)',
-                        },
-                    }}
-                />
-            </Box>
-
-            {/* Navigation */}
-            <Box
-                component="nav"
-                role="navigation"
-                aria-label="Ana navigasyon"
-                sx={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', pb: 2 }}
-            >
-                {visibleSections.map((section) => {
-                    const q = navQuery.trim().toLocaleLowerCase('tr');
-                    const items = q
-                        ? section.items.filter((i) => i.text.toLocaleLowerCase('tr').includes(q))
-                        : section.items;
-                    if (items.length === 0) return null;
-
-                    const hasActive = items.some((i) => i.path === activePath);
-                    // Arama sırasında her şey açık; aksi hâlde yalnız içinde
-                    // bulunduğun grup ve elle açtıkların.
-                    const open = !!q || hasActive || collapsed[sectionKey(section.title)] === false;
-                    // Kapalıyken rozet sayısı kaybolmamalı — aciliyet gizlenmez.
-                    const pending = items.reduce((acc, i) => acc + (badgeCounts[i.path] ?? 0), 0);
-
-                    return (
-                        <Box key={section.title} sx={{ mb: 1.25 }} role="group">
-                            <Box
-                                component="button"
-                                type="button"
-                                onClick={() => toggleSection(section.title)}
-                                aria-expanded={open}
-                                sx={{
-                                    width: 'calc(100% - 24px)',
-                                    mx: 1.5, px: 1, py: 0.85,
-                                    display: 'flex', alignItems: 'center', gap: 0.75,
-                                    background: 'none', border: 'none', cursor: 'pointer',
-                                    borderRadius: 1.5,
-                                    color: nb.onDarkFaint,
-                                    fontSize: 10, letterSpacing: 1.3, fontWeight: 700,
-                                    textTransform: 'uppercase',
-                                    fontFamily: 'inherit',
-                                    '&:hover': { color: nb.onDarkMuted, bgcolor: 'rgba(255,255,255,0.03)' },
-                                    '&:focus-visible': { outline: `2px solid ${nb.goldSoft}`, outlineOffset: 2 },
-                                }}
-                            >
-                                <Box
-                                    component="span"
-                                    sx={{
-                                        display: 'inline-flex', width: 10,
-                                        transition: 'transform 0.15s',
-                                        transform: open ? 'rotate(90deg)' : 'none',
-                                    }}
-                                >
-                                    <svg viewBox="0 0 8 12" width={7} height={9} aria-hidden>
-                                        <path d="M1 1l5 5-5 5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" />
-                                    </svg>
-                                </Box>
-                                <Box component="span" sx={{ flex: 1, textAlign: 'left' }}>
-                                    {section.title}
-                                </Box>
-                                {!open && pending > 0 && (
-                                    <Box
-                                        component="span"
-                                        aria-label={`${pending} bekleyen`}
-                                        sx={{
-                                            minWidth: 16, height: 16, px: 0.5, borderRadius: 8,
-                                            bgcolor: '#C0392B', color: 'white',
-                                            fontSize: 10, fontWeight: 700, lineHeight: '16px',
-                                            letterSpacing: 0,
-                                        }}
-                                    >
-                                        {pending > 99 ? '99+' : pending}
-                                    </Box>
-                                )}
-                            </Box>
-
-                            {open && items.map((item) => {
-                                const isActive = item.path === activePath;
-
-                                return (
-                                    <Box
-                                        key={item.path}
-                                        component="button"
-                                        onClick={() => handleNav(item.path)}
-                                        aria-current={isActive ? 'page' : undefined}
-                                        sx={{
-                                            position: 'relative',
-                                            background: 'none', border: 'none', font: 'inherit',
-                                            fontFamily: 'inherit',
-                                            textAlign: 'left',
-                                            width: 'calc(100% - 24px)',
-                                            mx: 1.5, mb: 0.25, pl: 1.75, pr: 1.5, py: 0.8,
-                                            borderRadius: 1.5,
-                                            cursor: 'pointer',
-                                            display: 'flex', alignItems: 'center', gap: 1.25,
-                                            bgcolor: isActive ? nb.goldTint : 'transparent',
-                                            color: isActive ? nb.goldSoft : nb.onDarkMuted,
-                                            transition: 'background-color 0.15s, color 0.15s',
-                                            '&:hover': {
-                                                bgcolor: isActive ? nb.goldTintStrong : 'rgba(255,255,255,0.04)',
-                                                color: isActive ? nb.goldSoft : nb.onDark,
-                                            },
-                                            '&:focus-visible': { outline: `2px solid ${nb.goldSoft}`, outlineOffset: 2 },
-                                            // Aktif işareti: 79 satırda tekrarlanan nokta dekorasyondu.
-                                            // Yalnız aktif satırda görünen kenar çubuğu daha sessiz ve net.
-                                            '&::before': isActive ? {
-                                                content: '""',
-                                                position: 'absolute',
-                                                left: 2, top: '50%', transform: 'translateY(-50%)',
-                                                width: 3, height: 16, borderRadius: 2,
-                                                bgcolor: nb.goldSoft,
-                                            } : undefined,
-                                        }}
-                                    >
-                                        <Box
-                                            aria-hidden
-                                            sx={{
-                                                display: 'flex', flexShrink: 0,
-                                                color: isActive ? nb.goldSoft : 'rgba(255,255,255,0.45)',
-                                                transition: 'color 0.15s',
-                                                '& svg': { fontSize: 17 },
-                                            }}
-                                        >
-                                            {item.icon}
-                                        </Box>
-                                        <Typography sx={{
-                                            fontSize: 13,
-                                            fontWeight: isActive ? 600 : 400,
-                                            lineHeight: 1.3,
-                                            flex: 1,
-                                        }}>
-                                            {item.text}
-                                        </Typography>
-                                        {badgeCounts[item.path] > 0 && (
-                                            <Box
-                                                component="span"
-                                                aria-label={`${badgeCounts[item.path]} bekleyen`}
-                                                sx={{
-                                                    flexShrink: 0, minWidth: 18, height: 18, px: 0.75,
-                                                    borderRadius: 9, bgcolor: '#C0392B', color: 'white',
-                                                    fontSize: 11, fontWeight: 700, lineHeight: '18px',
-                                                    textAlign: 'center',
-                                                }}
-                                            >
-                                                {badgeCounts[item.path] > 99 ? '99+' : badgeCounts[item.path]}
-                                            </Box>
-                                        )}
-                                    </Box>
-                                );
-                            })}
-                        </Box>
-                    );
-                })}
-
-                {navQuery.trim() && visibleSections.every((sec) =>
-                    sec.items.every((i) => !i.text.toLocaleLowerCase('tr')
-                        .includes(navQuery.trim().toLocaleLowerCase('tr')))) && (
-                    <Typography sx={{ px: 3, py: 2, fontSize: 12, color: nb.onDarkFaint }}>
-                        Eşleşen menü yok.
-                    </Typography>
-                )}
-            </Box>
+            <SidebarNav sections={visibleSections} activePath={activePath} badges={badgeCounts} onNavigate={handleNav} />
 
             {/* User footer */}
             <Box sx={{ borderTop: '1px solid rgba(255,255,255,0.08)', p: 1.5 }}>
@@ -484,7 +282,7 @@ function LayoutShell({ workspace, canSwitch }: LayoutShellProps) {
                             {userName || 'Admin'}
                         </Typography>
                         <Typography sx={{ fontSize: 10, color: 'rgba(255,255,255,0.5)', letterSpacing: 0.3 }} noWrap>
-                            {roles.length > 0 ? roles[0].toUpperCase() : 'ADMIN'}
+                            {isAdmin ? 'Yönetici' : roles[0] ?? ''}
                         </Typography>
                     </Box>
                     <Tooltip title="Çıkış Yap">
@@ -537,22 +335,12 @@ function LayoutShell({ workspace, canSwitch }: LayoutShellProps) {
                 </IconButton>
 
                 <Box sx={{ minWidth: 0 }}>
-                    {/* Breadcrumb */}
-                    <Typography sx={{
-                        color: theme.palette.text.secondary,
-                        letterSpacing: 1.5, fontSize: 9.5, fontWeight: 600,
-                        lineHeight: 1,
-                        mb: 0.3,
-                    }}>
-                        {workspace.breadcrumbLabel} · {currentPageTitle.toUpperCase()}
-                    </Typography>
-                    <Typography sx={{
-                        fontWeight: 700, lineHeight: 1.2,
-                        color: theme.palette.text.primary,
-                        fontFamily: 'Georgia, "Times New Roman", serif',
-                        fontStyle: 'italic',
-                        fontSize: 18,
-                    }}>
+                    {currentSection && currentSection !== currentPageTitle && (
+                        <Typography noWrap sx={{ fontSize: 12, lineHeight: 1.3, color: theme.palette.text.secondary }}>
+                            {currentSection}
+                        </Typography>
+                    )}
+                    <Typography noWrap sx={{ fontSize: 16, fontWeight: 700, lineHeight: 1.3, color: theme.palette.text.primary }}>
                         {currentPageTitle}
                     </Typography>
                 </Box>
@@ -598,8 +386,9 @@ function LayoutShell({ workspace, canSwitch }: LayoutShellProps) {
                     </Tooltip>
                 )}
 
-                {/* Search hint */}
-                <Box sx={{
+                {/* Sayfa arama: kenar çubuğundaki kutuya götürür */}
+                <Box component="button" type="button" onClick={() => focusNavSearch()} aria-label="Sayfa ara" sx={{
+                    font: 'inherit', bgcolor: 'transparent',
                     display: { xs: 'none', md: 'flex' },
                     alignItems: 'center', gap: 1,
                     px: 1.5, py: 0.625,
@@ -610,7 +399,7 @@ function LayoutShell({ workspace, canSwitch }: LayoutShellProps) {
                     '&:hover': { borderColor: theme.palette.primary.main, bgcolor: alpha(theme.palette.primary.main, 0.02) },
                 }}>
                     <SearchIcon sx={{ fontSize: 15, color: theme.palette.text.disabled }} />
-                    <Typography sx={{ fontSize: 12, color: theme.palette.text.disabled, userSelect: 'none' }}>Ara...</Typography>
+                    <Typography sx={{ fontSize: 12, color: theme.palette.text.disabled, userSelect: 'none' }}>Sayfa ara</Typography>
                     <Box sx={{
                         px: 0.75, py: 0.125, borderRadius: 1,
                         border: `1px solid ${theme.palette.divider}`,

@@ -156,8 +156,8 @@ export const instagramCandidateService = {
     return unwrap(await api.post(`${ROOT}/scan`));
   },
 
-  async sources(): Promise<InstagramSource[]> {
-    return unwrap(await api.get(`${ROOT}/sources`)) ?? [];
+  async sources(config?: Record<string, unknown>): Promise<InstagramSource[]> {
+    return unwrap(await api.get(`${ROOT}/sources`, config)) ?? [];
   },
 
   async saveSource(body: Partial<InstagramSource> & { username: string }): Promise<void> {
