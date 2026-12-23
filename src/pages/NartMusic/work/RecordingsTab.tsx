@@ -37,7 +37,7 @@ export default function RecordingsTab({ work }: { work: Work }) {
     <Stack spacing={2}>
       <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'center' }} spacing={1}>
         <Typography variant="body2" color="text.secondary">
-          Her şarkının birden fazla sözlü kaydı ve karaoke için enstrümantal altyapısı olabilir.
+          Bir şarkının birden çok kaydı ve karaoke için sözsüz altyapısı olabilir.
         </Typography>
         {canEdit ? (
           <Button variant="contained" startIcon={<AddIcon />} onClick={() => setEditing('new')} sx={{ flexShrink: 0 }}>
@@ -48,7 +48,7 @@ export default function RecordingsTab({ work }: { work: Work }) {
 
       {isLoading ? <LinearProgress /> : null}
       {!isLoading && recordings.length === 0 ? (
-        <Alert severity="info">Bu şarkının kaydı yok. Kayıt olmadan da yalnız söz yayınlanabilir (Yayın sekmesi).</Alert>
+        <Alert severity="info">Bu şarkının ses kaydı yok. Ses olmadan da sözünü Yayın sekmesinden yayınlayabilirsiniz.</Alert>
       ) : null}
 
       {recordings.map((r) => (
@@ -65,7 +65,7 @@ export default function RecordingsTab({ work }: { work: Work }) {
 function RecordingCard({ r, all, onEdit }: { r: Recording; all: Recording[]; onEdit: () => void }) {
   const qc = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
-  const { canEdit } = useMusicCaps();
+  const { canEdit, canRights } = useMusicCaps();
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [showCredits, setShowCredits] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -117,19 +117,19 @@ function RecordingCard({ r, all, onEdit }: { r: Recording; all: Recording[]; onE
     onError: (e) => { setConfirmDelete(false); enqueueSnackbar(musicError(e), { variant: 'error' }); },
   });
 
-  const mediaText = !r.originalAssetId ? 'Ses yüklenmedi'
+  const mediaText = !r.originalAssetId ? 'Ses Yok'
     : r.originalStatus === 'ready' ? 'Ses hazır' : `Ses: ${MEDIA_STATUS_LABEL[r.originalStatus ?? 'pending']}`;
   const backing = all.filter((x) => x.instrumentalOfId === r.id);
 
   const timingChipLabel = !r.lyricVersionId
-    ? 'Söz bağlı değil'
+    ? 'Söz Bağlı Değil'
     : !timing
       ? null
       : timing.status === 'previewed'
-        ? `Senkron: ${timing.sync === 'word' ? 'Kelime' : 'Satır'} (Önizlendi)`
+        ? `${timing.sync === 'word' ? 'Kelime' : 'Satır'} Zamanlaması Hazır`
         : timing.sync !== 'none'
-          ? `Senkron: ${timing.sync === 'word' ? 'Kelime' : 'Satır'} (Onay bekliyor)`
-          : 'Zamanlama yapılmadı';
+          ? `${timing.sync === 'word' ? 'Kelime' : 'Satır'} Zamanlaması Onay Bekliyor`
+          : 'Zamanlama Yok';
 
   return (
     <Paper variant="outlined" sx={{ p: 2.5 }}>
@@ -153,7 +153,7 @@ function RecordingCard({ r, all, onEdit }: { r: Recording; all: Recording[]; onE
           <Box sx={{ minWidth: 0 }}>
             <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
               <Typography fontWeight={700}>{recordingLabel(r)}</Typography>
-              <RecordingStatusChip status={r.status} />
+              {canRights && r.status === 'published' ? null : <RecordingStatusChip status={r.status} />}
               {r.originalStatus ? <MediaStatusChip status={r.originalStatus} /> : <Chip size="small" variant="outlined" label={mediaText} />}
               {r.downloadable ? <Chip size="small" variant="outlined" icon={<DownloadIcon />} label="Çevrimdışı" /> : null}
             </Stack>

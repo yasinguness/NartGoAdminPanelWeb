@@ -693,7 +693,7 @@ export default function NartMusicTiming() {
       />
       {timing && (
           <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap
-            sx={{ position: 'sticky', top: { xs: 56, sm: 64 }, zIndex: 4, bgcolor: 'background.paper', borderRadius: 1, p: 1, mb: 1 }}>
+            sx={{ position: { xs: 'static', md: 'sticky' }, top: 64, zIndex: 4, bgcolor: 'background.paper', borderRadius: 1, p: 1, mb: 1 }}>
             <QuickPublish work={work} recording={recording} disabled={dirty || !!draft || save.isPending || previewed.isPending || !!conflict || refreshLyrics} />
             <Chip
               size="small"

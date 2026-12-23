@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { Link as RouterLink } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  Alert, Box, Button, IconButton, LinearProgress, MenuItem, Paper, Slider, Stack, TextField, ToggleButton,
+  Alert, Box, Button, IconButton, LinearProgress, Link, MenuItem, Paper, Slider, Stack, TextField, ToggleButton,
   ToggleButtonGroup, Typography,
 } from '@mui/material';
 import PlayIcon from '@mui/icons-material/PlayArrowRounded';
@@ -61,7 +62,7 @@ export default function PreviewTab({ work }: { work: Work }) {
   else if (lyrics.sync === 'line') notes.push('Satır zamanlaması var: satırlar sırayla vurgulanır.');
 
   return (
-    <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: '1fr', lg: '380px 1fr' }, alignItems: 'start' }}>
+    <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: '1fr', lg: '380px minmax(0, 720px)' }, alignItems: 'start' }}>
       <Phone>
         {screen === 'song'
           ? <SongScreen data={data} script={shownScript} onPlay={() => setScreen('player')} />
@@ -74,7 +75,7 @@ export default function PreviewTab({ work }: { work: Work }) {
             <Box>
               <Typography variant="subtitle1" fontWeight={700}>Telefon Önizlemesi</Typography>
               <Typography variant="body2" color="text.secondary">
-                Kaydedilmiş taslak gösterilir; yayında olması gerekmez. Değişiklikten sonra yenileyin.
+                Son kaydettiğiniz hâli gösterir; şarkının yayında olması gerekmez.
               </Typography>
             </Box>
             <Button startIcon={<RefreshIcon />} disabled={isFetching} onClick={() => void refetch()}>Yenile</Button>
@@ -122,8 +123,8 @@ export default function PreviewTab({ work }: { work: Work }) {
           </Alert>
         ) : null}
         <Typography variant="caption" color="text.secondary">
-          Uygulamada önce görünen yazı Erişim ve Ayarlar sayfasından seçilir ({settings?.primaryScript === 'cyrl' ? 'şu an Kiril' : 'şu an Latin'});
-          dinleyici sözlerde öbürüne geçebilir.
+          Uygulamada önce {settings?.primaryScript === 'cyrl' ? 'Kiril' : 'Latin'} yazım görünür; dinleyici sözlerde öbürüne geçebilir.
+          Bu tercih <Link component={RouterLink} to="/music">Genel Bakış</Link> sayfasından değişir.
         </Typography>
       </Stack>
     </Box>

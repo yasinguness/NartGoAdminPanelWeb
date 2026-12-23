@@ -157,7 +157,7 @@ export interface Publication {
   history: { version: number; publishedBy: string; publishedAt: string; current: boolean }[];
 }
 export interface AuditEntry {
-  id: number; actorId: string; actorRole?: string; entityType: string; entityId?: string; action: string;
+  id: number; actorId: string; actorName?: string; actorRole?: string; entityType: string; entityId?: string; action: string;
   before?: string; after?: string; note?: string; at: string;
 }
 
@@ -443,6 +443,12 @@ export const musicService = {
       `${A}/media/transliterate`, { ethnos, dialect, items }, { signal, timeout: 30_000 },
     ));
   },
+  /** Kiril dizelerden Latin yazı ve Türkçe çeviri taslağı; kaydetmez. `problem` doluysa öneri alınamamıştır. */
+  async draftLyrics(input: { ethnos?: string; dialect?: string; latn: boolean; tr: boolean; lines: string[]; song: string }, signal: AbortSignal) {
+    return unwrap<{ enabled: boolean; latn: string[]; tr: string[]; problem?: string | null }>(await api.post(
+      `${A}/lyrics/draft`, input, { signal, timeout: 35_000 },
+    ));
+  },
   async soundCloudCollection(url: string): Promise<SoundCloudCollection> {
     return unwrap(await api.get(`${A}/media/collection-info`, { params: { url }, timeout: 150_000 }));
   },
@@ -678,45 +684,11 @@ export const musicService = {
   async reindexSearch(): Promise<{ works: number }> {
     return unwrap(await api.post(`${A}/search/reindex`));
   },
-  // ── kapalı deneme (pilot) ve dinleme sayıları ──
-  async access(): Promise<MusicAccessState> {
-    return unwrap(await api.get(`${A}/access`));
-  },
   async settings(): Promise<MusicSettings> {
     return unwrap(await api.get(`${A}/settings`));
   },
   async setSettings(input: MusicSettings): Promise<MusicSettings> {
     return unwrap(await api.put(`${A}/settings`, input));
-  },
-  async setAccessMode(mode: AccessMode): Promise<{ mode: AccessMode }> {
-    return unwrap(await api.put(`${A}/access`, { mode }));
-  },
-  async addPilotMember(input: { userId: string; displayName?: string; note?: string }): Promise<PilotMember[]> {
-    return unwrap(await api.post(`${A}/pilot`, input));
-  },
-  async removePilotMember(userId: string): Promise<PilotMember[]> {
-    return unwrap(await api.delete(`${A}/pilot/${encodeURIComponent(userId)}`));
-  },
-  async listeners(q: string, days: number, page: number): Promise<PageOf<Listener>> {
-    return unwrap(await api.get(`${A}/listeners`, { params: { q, days, page } }));
-  },
-  async listener(userId: string, days: number): Promise<ListenerStats> {
-    return unwrap(await api.get(`${A}/listeners/${encodeURIComponent(userId)}`, { params: { days } }));
-  },
-  async playLogs(params: { userId?: string; eventType?: string; lyricsOn?: boolean; from: string; page: number }): Promise<PageOf<PlayLog>> {
-    return unwrap(await api.get(`${A}/play-logs`, { params }));
-  },
-  async wrappedPeriods(): Promise<WrappedPeriod[]> {
-    return unwrap(await api.get(`${A}/wrapped`));
-  },
-  async previewWrapped(userId: string, period: string): Promise<MusicWrapped> {
-    return unwrap(await api.get(`${A}/wrapped/${encodeURIComponent(userId)}`, { params: { period } }));
-  },
-  async publishWrapped(input: { periodKey: string; published: boolean }): Promise<{ listeners: number }> {
-    return unwrap(await api.post(`${A}/wrapped/publish`, input));
-  },
-  async listeningOverview(days: number): Promise<ListeningOverviewData> {
-    return unwrap(await api.get(`${A}/listening/overview`, { params: { days } }));
   },
   async plays(days = 30): Promise<WorkPlays[]> {
     return unwrap(await api.get(`${A}/plays`, { params: { days } }));
@@ -737,11 +709,10 @@ export interface WorkPreview {
 }
 export interface MusicSettings { primaryScript: Script }
 
-export type AccessMode = 'pilot' | 'open';
-export interface PilotMember { userId: string; displayName?: string; note?: string; addedBy?: string; addedAt?: string }
-export interface MusicAccessState { mode: AccessMode; members: PilotMember[] }
-export interface WorkPlays { workId: string; title: string; plays: number; completes: number; lyricsOnPlays: number }
-export const ACCESS_MODE_LABEL: Record<AccessMode, string> = { pilot: 'Kapalı Deneme', open: 'Herkese Açık' };
+export interface WorkPlays {
+  workId: string; title: string; artistName?: string; coverUrl?: string;
+  plays: number; completes: number; lyricsOnPlays: number; listeners: number; minutes: number;
+}
 
 // ── etiketler (durum etiketleri her kelime büyük harfle) ──
 
@@ -802,40 +773,3 @@ export const fmtMs = (ms?: number | null) => {
   return `${m}:${String(s).padStart(2, '0')}.${String(cs % 100).padStart(2, '0')}`;
 };
 export const COLLECTION_STATUS_LABEL: Record<CollectionStatus, string> = { draft: 'Taslak', published: 'Yayında', hidden: 'Gizli' };
-
-interface ListeningCounts {
-  userId: string; displayName?: string; plays: number; completes: number; lyricsOnPlays: number;
-  uniqueWorks: number; estimatedMinutes: number; activeDays: number; lastPlayedAt: string;
-}
-export interface Listener extends ListeningCounts { topGenre?: string; topEthnos?: string }
-interface ListeningTops {
-  topWorks: { workId: string; title: string; plays: number }[];
-  topArtists: { label: string; count: number }[];
-  topGenres: { label: string; count: number }[];
-}
-export interface ListenerStats extends ListeningCounts, ListeningTops { uniqueArtists: number }
-/** repeat: 10 dakika içinde yeniden dinleme; sayıya girmez, süresi sayılır. */
-export type PlayEventType = 'play' | 'complete' | 'repeat';
-export const PLAY_EVENT_LABEL: Record<PlayEventType, string> = { play: 'Dinleme', complete: 'Tamamlama', repeat: 'Tekrar' };
-const PLAY_SOURCE_LABEL: Record<string, string> = {
-  discover: 'Keşfet', search: 'Arama', library: 'Kitaplığım', playlist: 'Oynatma Listesi', album: 'Albüm',
-  collection: 'NartMusic Listesi', artist: 'Sanatçı Sayfası', song: 'Şarkı Sayfası', radio: 'Otomatik Devam', car: 'Araç',
-  other: 'Diğer', mobile: 'Eski Uygulama Sürümü', unknown: 'Bilinmiyor',
-};
-export const playSourceLabel = (source?: string | null) => (source ? PLAY_SOURCE_LABEL[source] ?? source : '—');
-export interface ListeningOverviewData {
-  days: number; listeners: number; plays: number; completes: number; minutes: number; minutesPerListener: number;
-  previousListeners: number; previousMinutes: number;
-  daily: { day: string; listeners: number; plays: number; minutes: number }[];
-  sources: { source: string; plays: number; minutes: number }[];
-  hourly: { hour: number; count: number }[];
-}
-export interface PlayLog {
-  id: string; userId: string; displayName?: string; workId: string; workTitle: string; recordingId: string;
-  eventType: PlayEventType; lyricsOn: boolean; playedAt: string; durationMs?: number; source?: string;
-}
-export interface WrappedPeriod { periodKey: string; listeners: number; publishedListeners: number; updatedAt: string }
-export interface MusicWrapped extends ListeningTops {
-  periodLabel: string; persona: string; totalPlays: number; estimatedMinutes: number;
-  longestStreakDays: number; published: boolean; topHour?: number;
-}

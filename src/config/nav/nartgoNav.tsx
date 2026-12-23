@@ -59,7 +59,7 @@ import {
     VolunteerActivism as MusicContributionsIcon,
     AccountTree as MusicCollectionsIcon,
     Album as MusicAlbumIcon,
-    Headphones as MusicAccessIcon,
+    Headphones as MusicListeningIcon,
     RecordVoiceOver as MusicPersonsIcon,
     Category as MusicGenresIcon,
     Star as StarIcon,
@@ -218,7 +218,7 @@ export const nartgoNavSections: NavSection[] = [
             { text: 'Listeler ve Albümler', icon: <MusicCollectionsIcon />, path: '/music/collections' },
             { text: 'Dinleyici Listeleri', icon: <MusicPlaylistsIcon />, path: '/music/playlists' },
             { text: 'Albüm Yükle', icon: <MusicAlbumIcon />, path: '/music/albums/yeni' },
-            { text: 'Erişim ve Dinleme', icon: <MusicAccessIcon />, path: '/music/access' },
+            { text: 'Dinleme', icon: <MusicListeningIcon />, path: '/music/listening' },
         ],
     },
     {

@@ -173,7 +173,7 @@ export const ROLE_ROUTE_MAP: RouteAccess[] = [
   { path: '/music/playlists', roles: MUSIC, description: 'NartMusic dinleyici listeleri: herkese açık çalma listeleri, bildirilenler, yayından kaldırma' },
   { path: '/music/albums', roles: MUSIC, description: 'NartMusic albüm yükleme: ses dosyaları, kapak, sanatçı ve parça sırası birlikte' },
   { path: '/music/genres', roles: MUSIC, description: 'NartMusic kategoriler: Mahalli Qafeler, Şeşenler gibi türler, şarkıları ve sırası' },
-  { path: '/music/access', roles: MUSIC, description: 'NartMusic kapalı deneme: kim dinleyebilir, deneme listesi (yalnız müzik yöneticisi değiştirir), dinleme sayıları' },
+  { path: '/music/listening', roles: MUSIC, description: 'NartMusic dinleme: istatistikler, şarkı bazında dinlenme; dinleyiciler ve geçmiş yalnız müzik yöneticisine' },
   { path: '/music/persons', roles: MUSIC, description: 'NartMusic sanatçılar ve emeği geçenler: ozan, derleyen, seslendiren, çevirmen, biyografi' },
   { path: '/music/contributions', roles: MUSIC, description: 'NartMusic topluluk katkıları: dinleyicinin gönderdiği söz, zamanlama, bilgi ve müzik' },
   { path: '/music/recordings', roles: MUSIC, description: 'NartMusic zamanlama editörü: satır ve kelime zamanı, önizleme' },

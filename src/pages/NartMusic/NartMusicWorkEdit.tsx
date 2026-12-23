@@ -1,18 +1,21 @@
-import { useState, type ReactNode } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link as RouterLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import {
-  Alert, Box, Button, Chip, LinearProgress, Paper, Skeleton, Stack, Tab, Tabs, Tooltip, Typography, alpha,
+  Alert, Box, Divider, IconButton, ListItemIcon, ListItemText, Menu, MenuItem, Skeleton, Stack, Tab, Tabs, Tooltip, Typography, type TabsActions,
 } from '@mui/material';
-import PhoneIphoneIcon from '@mui/icons-material/PhoneIphone';
-import CheckCircleIcon from '@mui/icons-material/CheckCircle';
-import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
-import ChevronRightIcon from '@mui/icons-material/ChevronRight';
+import ArchiveIcon from '@mui/icons-material/ArchiveOutlined';
+import CheckIcon from '@mui/icons-material/CheckCircle';
+import DeleteIcon from '@mui/icons-material/DeleteOutline';
+import ListeningIcon from '@mui/icons-material/InsightsOutlined';
+import MoreIcon from '@mui/icons-material/MoreVert';
+import WarningIcon from '@mui/icons-material/ErrorOutline';
 import { PageContainer, PageHeader } from '../../components/Page';
 import { ConfirmDialog } from '../../components/Actions';
 import { musicError, musicService, type Work } from '../../services/musicService';
-import { deleteWorkMessage, useDictionaries, useMusicCaps, WorkStatusChip } from './musicUi';
+import { deleteWorkMessage, fmtDate, useDictionaries, useMusicCaps, WorkStatusChip } from './musicUi';
+import { songPath } from './listening/parts';
 import WorkInfoTab from './work/WorkInfoTab';
 import RecordingsTab from './work/RecordingsTab';
 import LyricsTab from './work/LyricsTab';
@@ -22,18 +25,19 @@ import HistoryTab from './work/HistoryTab';
 import PreviewTab from './work/PreviewTab';
 
 /**
- * NartMusic › Şarkı düzenleme. Üstte yayın hazırlığı: üç zorunlu adım (söz ya da ses, önizleme, yayın) ve
- * isteğe bağlı eksikler. Kaynak, kişiler, zamanlama ve görseller yayını durdurmaz (Teslimat 7).
+ * NartMusic › Şarkı düzenleme. Tek gezinme sekmelerdir; her sekme altında o bölümün durumunu yazar (kaç satır söz,
+ * ses hazır mı, yayında mı). Yayın düğmesi başlıktadır ve kaydedilmemiş değişiklik varken kapalıdır; silme ve arşiv menüde.
  */
 const TABS = [
-  { key: 'bilgi', label: 'Bilgi & Görseller' },
+  { key: 'bilgi', label: 'Bilgi ve Görseller' },
   { key: 'sozler', label: 'Sözler' },
-  { key: 'kayitlar', label: 'Kayıt & Ses' },
+  { key: 'kayitlar', label: 'Kayıt ve Ses' },
   { key: 'onizleme', label: 'Telefon Önizlemesi' },
   { key: 'yayin', label: 'Yayın' },
   { key: 'kaynak', label: 'Kaynak' },
   { key: 'gecmis', label: 'Geçmiş' },
 ] as const;
+type TabKey = (typeof TABS)[number]['key'];
 
 export default function NartMusicWorkEdit() {
   const { id = '' } = useParams();
@@ -42,9 +46,13 @@ export default function NartMusicWorkEdit() {
   const { enqueueSnackbar } = useSnackbar();
   const [params, setParams] = useSearchParams();
   const tab = TABS.find((t) => t.key === params.get('sekme'))?.key ?? 'bilgi';
-  const { canEdit } = useMusicCaps();
+  const { canEdit, canRights } = useMusicCaps();
   const { data: dict } = useDictionaries();
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [menu, setMenu] = useState<HTMLElement | null>(null);
+  // Açık sekmede kaydedilmemiş değişiklik var; yayın yalnız kaydedilmiş hâli gönderir.
+  const [unsaved, setUnsaved] = useState(false);
+  const select = (key: TabKey) => setParams({ sekme: key }, { replace: true });
 
   const { data: work, isLoading, error } = useQuery({ queryKey: ['music', 'work', id], queryFn: () => musicService.work(id) });
 
@@ -80,47 +88,41 @@ export default function NartMusicWorkEdit() {
         ].filter(Boolean).join(' · ') : undefined}
         loading={isLoading}
         breadcrumbs={[{ label: 'NartMusic', href: '/music' }, { label: 'Şarkılar', href: '/music/works' }, { label: work?.title ?? '' }]}
+        titleStatus={work && (!canRights || work.status === 'archived') ? <WorkStatusChip status={work.status} /> : undefined}
+        mb={2}
         actions={work ? (
           <Stack direction="row" spacing={1} alignItems="center">
-            <WorkStatusChip status={work.status} />
-            {['onizleme', 'gecmis', 'kaynak'].includes(tab) && <QuickPublish work={work} />}
-            <Button variant="outlined" size="small" startIcon={<PhoneIphoneIcon />} onClick={() => setParams({ sekme: 'onizleme' }, { replace: true })}>
-              Önizle
-            </Button>
-            {canEdit ? (
-              <Button color="error" variant="outlined" size="small" disabled={remove.isPending} onClick={() => setConfirmDelete(true)}>
-                Sil
-              </Button>
-            ) : null}
-            {canEdit && work.status !== 'archived' && work.status !== 'draft' ? (
-              <Button disabled={archive.isPending} onClick={() => archive.mutate(true)}>Arşivle</Button>
-            ) : null}
-            {canEdit && work.status === 'archived' ? (
-              <Button disabled={archive.isPending} onClick={() => archive.mutate(false)}>Arşivden Çıkar</Button>
-            ) : null}
+            <QuickPublish work={work} disabled={unsaved} />
+            <Tooltip title="Diğer işlemler">
+              <IconButton aria-label="Diğer işlemler" aria-haspopup="menu" onClick={(e) => setMenu(e.currentTarget)}><MoreIcon /></IconButton>
+            </Tooltip>
+            <Menu anchorEl={menu} open={!!menu} onClose={() => setMenu(null)}>
+              <MenuItem component={RouterLink} to={songPath(id, 30)}>
+                <ListItemIcon><ListeningIcon fontSize="small" /></ListItemIcon><ListItemText>Dinlenme Sayıları</ListItemText>
+              </MenuItem>
+              {canEdit && work.status !== 'draft' ? (
+                <MenuItem disabled={archive.isPending} onClick={() => { setMenu(null); archive.mutate(work.status !== 'archived'); }}>
+                  <ListItemIcon><ArchiveIcon fontSize="small" /></ListItemIcon>
+                  <ListItemText>{work.status === 'archived' ? 'Arşivden Çıkar' : 'Arşivle'}</ListItemText>
+                </MenuItem>
+              ) : null}
+              {canEdit ? <Divider /> : null}
+              {canEdit ? (
+                <MenuItem sx={{ color: 'error.main' }} disabled={remove.isPending} onClick={() => { setMenu(null); setConfirmDelete(true); }}>
+                  <ListItemIcon><DeleteIcon fontSize="small" color="error" /></ListItemIcon><ListItemText>Şarkıyı Sil</ListItemText>
+                </MenuItem>
+              ) : null}
+            </Menu>
           </Stack>
         ) : undefined}
       />
 
-      {work ? (
-        <WorkReadinessBar
-          work={work}
-          activeTab={tab}
-          onSelectTab={(k) => setParams({ sekme: k }, { replace: true })}
-          onOpenTiming={(recId) => navigate(`/music/recordings/${recId}/timing`)}
-        />
-      ) : null}
-
-      <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 3 }}>
-        <Tabs value={tab} onChange={(_, v) => setParams({ sekme: v }, { replace: true })} variant="scrollable">
-          {TABS.map((t) => <Tab key={t.key} value={t.key} label={t.label} />)}
-        </Tabs>
-      </Box>
+      <WorkTabs work={work} id={id} value={tab} onSelect={select} />
 
       {!work ? <Skeleton variant="rounded" height={320} /> : (
         <>
-          {tab === 'bilgi' && <WorkInfoTab work={work} />}
-          {tab === 'sozler' && <LyricsTab work={work} />}
+          {tab === 'bilgi' && <WorkInfoTab work={work} onUnsaved={setUnsaved} />}
+          {tab === 'sozler' && <LyricsTab work={work} onUnsaved={setUnsaved} />}
           {tab === 'kayitlar' && <RecordingsTab work={work} />}
           {tab === 'kaynak' && <SourcesTab work={work} />}
           {tab === 'onizleme' && <PreviewTab work={work} />}
@@ -143,191 +145,77 @@ export default function NartMusicWorkEdit() {
   );
 }
 
-/**
- * Yayın hazırlığı: zorunlu adımlar (söz ya da ses, önizleme, yayın) numaralı; isteğe bağlı olanlar altta küçük
- * çiplerle. İsteğe bağlı eksik yayını durdurmaz, yalnız tamamlanınca işaretlenir.
- */
-function WorkReadinessBar({ work, activeTab, onSelectTab, onOpenTiming }: {
-  work: Work;
-  activeTab: string;
-  onSelectTab: (tab: string) => void;
-  onOpenTiming: (recordingId: string) => void;
-}) {
-  const { data: recordings = [] } = useQuery({
-    queryKey: ['music', 'recordings', work.id],
-    queryFn: () => musicService.recordings(work.id),
-  });
-  const { data: versions = [] } = useQuery({
-    queryKey: ['music', 'lyric-versions', work.id],
-    queryFn: () => musicService.lyricVersions(work.id),
-  });
-  const { data: sources = [] } = useQuery({
-    queryKey: ['music', 'sources', work.id],
-    queryFn: () => musicService.workSources(work.id),
-  });
+type Note = { text: string; mark?: 'done' | 'warn' };
 
-  const primaryRec = recordings.find((r) => r.kind === 'original' && r.originalStatus === 'ready')
-    ?? recordings.find((r) => r.originalStatus === 'ready')
-    ?? recordings[0];
-  const canCheckTiming = !!(primaryRec?.id && primaryRec.lyricVersionId && primaryRec.originalStatus === 'ready');
-  const { data: timing } = useQuery({
-    queryKey: ['music', 'timing', primaryRec?.id],
-    queryFn: () => musicService.timing(primaryRec!.id),
-    enabled: canCheckTiming,
-    staleTime: 30_000,
-  });
+/** Sekmeler ve altlarındaki kısa durum. Eksik bilgi yayını durdurmaz; yalnız dinleyicinin göremeyeceği şey uyarıyla gösterilir. */
+function WorkTabs({ work, id, value, onSelect }: { work?: Work; id: string; value: TabKey; onSelect: (key: TabKey) => void }) {
+  const recordings = useQuery({ queryKey: ['music', 'recordings', id], queryFn: () => musicService.recordings(id) }).data;
+  const versions = useQuery({ queryKey: ['music', 'lyric-versions', id], queryFn: () => musicService.lyricVersions(id) }).data;
+  const sources = useQuery({ queryKey: ['music', 'sources', id], queryFn: () => musicService.workSources(id) }).data;
 
-  const defaultVersion = versions.find((v) => v.workDefault) ?? versions[0];
-  const hasLyrics = !!defaultVersion && defaultVersion.lines > 0;
-  // Söz girilmiş ama hiçbir ses kaydına bağlanmamışsa dinleyici sözü görmez; adım tamam sayılmaz.
-  const originals = recordings.filter((r) => r.kind === 'original');
-  const lyricsLoose = hasLyrics && originals.length > 0 && !originals.some((r) => r.lyricVersionId);
-  const readyAudioCount = recordings.filter((r) => r.originalStatus === 'ready').length;
-  const publishedRecs = recordings.filter((r) => r.status === 'published').length;
-  const live = publishedRecs > 0 || !!work.lyricsPublishedAt;
-  const timed = !!timing && timing.lines.some((l) => l.startMs != null);
+  const originals = (recordings ?? []).filter((r) => r.kind === 'original');
+  const timedRec = originals.find((r) => r.lyricVersionId && r.originalStatus === 'ready');
+  const timing = useQuery({
+    queryKey: ['music', 'timing', timedRec?.id], queryFn: () => musicService.timing(timedRec!.id), enabled: !!timedRec, staleTime: 30_000,
+  }).data;
 
-  const steps: { key: string; num: number; label: string; detail: string; state: 'done' | 'todo'; onClick: () => void; tip: string }[] = [
-    {
-      key: 'sozler',
-      num: 1,
-      label: 'Söz',
-      detail: lyricsLoose ? 'Ses kaydına bağlı değil' : hasLyrics ? `${defaultVersion.lines} satır` : 'Söz girilmedi',
-      state: hasLyrics && !lyricsLoose ? 'done' : 'todo',
-      onClick: () => onSelectTab('sozler'),
-      tip: 'Sözü buldurun ya da yapıştırın',
-    },
-    {
-      key: 'kayitlar',
-      num: 2,
-      label: 'Ses',
-      detail: readyAudioCount ? `${readyAudioCount} ses hazır` : recordings.length ? 'Ses işleniyor ya da bekliyor' : 'Yalnız söz de yayınlanabilir',
-      state: readyAudioCount > 0 ? 'done' : 'todo',
-      onClick: () => onSelectTab('kayitlar'),
-      tip: 'Ses dosyasını yükleyin; sessiz şarkının yalnız sözü de yayınlanabilir',
-    },
-    {
-      key: 'onizleme',
-      num: 3,
-      label: 'Önizle',
-      detail: 'Telefonda nasıl görünür',
-      state: hasLyrics || readyAudioCount > 0 ? 'done' : 'todo',
-      onClick: () => onSelectTab('onizleme'),
-      tip: 'Yayından önce uygulamadaki görünümü deneyin',
-    },
-    {
-      key: 'yayin',
-      num: 4,
-      label: 'Yayın',
-      detail: publishedRecs > 0 ? `${publishedRecs} kayıt yayında` : work.lyricsPublishedAt ? 'Söz yayında' : 'Yayında değil',
-      state: live ? 'done' : 'todo',
-      onClick: () => onSelectTab('yayin'),
-      tip: 'Yayına alın',
-    },
-  ];
+  const notes: Partial<Record<TabKey, Note>> = { onizleme: { text: 'Uygulamadaki hâli' } };
+  if (work) {
+    const missing = [
+      !work.artists?.length && 'sanatçı', !work.visuals?.coverId && 'kapak', !work.ethnosCode && 'halk',
+    ].filter(Boolean).join(', ');
+    notes.bilgi = missing ? { text: `Eksik: ${missing}` } : { text: 'Tamam', mark: 'done' };
+    notes.gecmis = { text: fmtDate(work.updatedAt) };
+  }
+  if (versions && recordings) {
+    const lines = (versions.find((v) => v.workDefault) ?? versions[0])?.lines ?? 0;
+    // Söz girilmiş ama hiçbir ses kaydına bağlanmamışsa dinleyici sözü şarkıyla birlikte göremez.
+    const loose = lines > 0 && originals.length > 0 && !originals.some((r) => r.lyricVersionId);
+    const timed = !!timing?.lines.some((l) => l.startMs != null);
+    notes.sozler = !lines ? { text: 'Söz yok' }
+      : loose ? { text: 'Ses kaydına bağlı değil', mark: 'warn' }
+        : { text: `${lines} satır${timing ? (timed ? ', zamanlı' : ', zamansız') : ''}`, mark: 'done' };
+  }
+  if (recordings) {
+    const ready = recordings.filter((r) => r.originalStatus === 'ready').length;
+    const failed = recordings.some((r) => r.originalStatus === 'failed');
+    const working = recordings.some((r) => r.originalStatus === 'uploaded' || r.originalStatus === 'processing');
+    notes.kayitlar = failed ? { text: 'Ses dönüştürülemedi', mark: 'warn' }
+      : working ? { text: 'Ses hazırlanıyor' }
+        : ready ? { text: `${ready} ses hazır`, mark: 'done' } : { text: 'Ses yok' };
+    if (work) {
+      const live = recordings.some((r) => r.status === 'published');
+      notes.yayin = live ? { text: 'Yayında', mark: 'done' }
+        : work.lyricsPublishedAt ? { text: 'Yalnız söz yayında', mark: 'done' } : { text: 'Yayında değil' };
+    }
+  }
+  if (sources) notes.kaynak = { text: `${sources.length} kaynak` };
 
-  const optional: { key: string; label: string; done: boolean; onClick: () => void }[] = [
-    { key: 'gorsel', label: 'Kapak', done: !!work.visuals?.coverId, onClick: () => onSelectTab('bilgi') },
-    {
-      key: 'timing',
-      label: 'Zamanlama',
-      done: timed,
-      onClick: () => (canCheckTiming && primaryRec ? onOpenTiming(primaryRec.id) : onSelectTab('kayitlar')),
-    },
-    { key: 'kisi', label: 'Kişiler', done: work.credits.length > 0 || !!work.artists?.length, onClick: () => onSelectTab('bilgi') },
-    { key: 'kaynak', label: 'Kaynak', done: sources.length > 0, onClick: () => onSelectTab('kaynak') },
-  ];
-
-  const doneSteps = steps.filter((s) => s.state === 'done').length;
-  const optionalDone = optional.filter((o) => o.done).length;
+  // Durum yazıları sonradan gelince sekmeler genişler; seçili çizgisi yeniden yerleşmeli.
+  const tabs = useRef<TabsActions>(null);
+  const texts = Object.values(notes).map((x) => x.text).join('|');
+  useEffect(() => { tabs.current?.updateIndicator(); }, [texts]);
 
   return (
-    <Paper variant="outlined" sx={{ p: 2, mb: 2.5, borderRadius: 2 }}>
-      <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={2} sx={{ mb: 1.5 }} flexWrap="wrap" useFlexGap>
-        <Typography variant="caption" fontWeight={700} color="text.secondary">
-          Yayın Hazırlığı · {doneSteps}/{steps.length} adım hazır
-        </Typography>
-        <Box sx={{ flex: 1, minWidth: 120, maxWidth: 240 }}>
-          <LinearProgress
-            variant="determinate"
-            color={doneSteps === steps.length ? 'success' : 'primary'}
-            value={(doneSteps / steps.length) * 100}
-            sx={{ height: 6, borderRadius: 3 }}
-          />
-        </Box>
-      </Stack>
-      <Box sx={{ display: 'grid', gap: 1, gridTemplateColumns: { xs: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' } }}>
-        {steps.map((s, idx) => {
-          const selected = activeTab === s.key;
-          const isDone = s.state === 'done';
+    <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 3 }}>
+      <Tabs action={tabs} value={value} onChange={(_, v: TabKey) => onSelect(v)} variant="scrollable" aria-label="Şarkının bölümleri">
+        {TABS.map((t) => {
+          const note = notes[t.key];
           return (
-            <Tooltip key={s.key} title={s.tip}>
-              <Box
-                role="button"
-                tabIndex={0}
-                onClick={s.onClick}
-                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); s.onClick(); } }}
-                sx={(t) => ({
-                  p: 1.25,
-                  borderRadius: 1.5,
-                  border: 1,
-                  borderColor: selected ? 'primary.main' : isDone ? alpha(t.palette.success.main, 0.35) : 'divider',
-                  bgcolor: selected
-                    ? alpha(t.palette.primary.main, 0.06)
-                    : isDone ? alpha(t.palette.success.main, 0.04) : 'background.paper',
-                  cursor: 'pointer',
-                  transition: 'border-color .15s, background-color .15s',
-                  '&:hover': { borderColor: 'primary.main', bgcolor: alpha(t.palette.primary.main, 0.05) },
-                })}
-              >
-                <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 0.4 }}>
-                  {isDone ? (
-                    <CheckCircleIcon color="success" sx={{ fontSize: 18, flexShrink: 0 }} />
-                  ) : (
-                    <Box sx={{
-                      width: 18, height: 18, borderRadius: '50%', fontSize: 11, fontWeight: 700, flexShrink: 0,
-                      display: 'grid', placeItems: 'center',
-                      border: 1.5, borderColor: selected ? 'primary.main' : 'text.disabled',
-                      color: selected ? 'primary.main' : 'text.secondary',
-                    }}>
-                      {s.num}
-                    </Box>
-                  )}
-                  <Typography variant="caption" fontWeight={700} noWrap sx={{ flex: 1 }}>{s.label}</Typography>
-                  {s.key === 'onizleme'
-                    ? <ArrowForwardIcon sx={{ fontSize: 13, color: 'text.secondary' }} />
-                    : idx < steps.length - 1
-                      ? <ChevronRightIcon sx={{ fontSize: 14, color: 'text.disabled', display: { xs: 'none', md: 'block' } }} />
-                      : null}
-                </Stack>
-                <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block', pl: 3.25 }}>{s.detail}</Typography>
-              </Box>
-            </Tooltip>
+            <Tab key={t.key} value={t.key} sx={{ alignItems: 'flex-start', textAlign: 'left', textTransform: 'none', px: 2, py: 1.25 }}
+              label={(
+                <>
+                  <Box component="span" sx={{ fontWeight: 600 }}>{t.label}</Box>
+                  <Stack component="span" direction="row" spacing={0.5} alignItems="center" sx={{ minHeight: 20, color: note?.mark === 'warn' ? 'warning.dark' : 'text.secondary' }}>
+                    {note?.mark === 'done' ? <CheckIcon color="success" sx={{ fontSize: 14 }} /> : null}
+                    {note?.mark === 'warn' ? <WarningIcon sx={{ fontSize: 14 }} /> : null}
+                    <Typography component="span" variant="caption">{note?.text ?? ''}</Typography>
+                  </Stack>
+                </>
+              )} />
           );
         })}
-      </Box>
-      <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mt: 1.5, pt: 1.25, borderTop: 1, borderColor: 'divider' }}>
-        <Typography variant="caption" color="text.secondary" sx={{ mr: 0.5 }}>
-          İsteğe bağlı ({optionalDone}/{optional.length}):
-        </Typography>
-        {optional.map((o) => (
-          <OptionalChip key={o.key} done={o.done} onClick={o.onClick}>{o.label}</OptionalChip>
-        ))}
-      </Stack>
-    </Paper>
-  );
-}
-
-function OptionalChip({ done, onClick, children }: { done: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <Chip
-      size="small"
-      variant="outlined"
-      color={done ? 'success' : 'default'}
-      icon={done ? <CheckCircleIcon /> : undefined}
-      label={children}
-      onClick={onClick}
-      sx={{ height: 24 }}
-    />
+      </Tabs>
+    </Box>
   );
 }

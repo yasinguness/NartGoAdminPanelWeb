@@ -1,27 +1,24 @@
 import { useTitleCompletion } from '../useTitleCompletion';
-import { QuickPublish } from './PublishTab';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import {
-  Autocomplete, Avatar, Box, Button, Checkbox, CircularProgress, FormControlLabel, IconButton, Link, MenuItem, Paper, Stack, TextField, Typography, alpha,
+  Autocomplete, Avatar, Box, Button, Checkbox, CircularProgress, Collapse, FormControlLabel, IconButton, Link, MenuItem, Paper, Stack, TextField, Typography, alpha,
 } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/DeleteOutline';
 import UpIcon from '@mui/icons-material/KeyboardArrowUp';
 import DownIcon from '@mui/icons-material/KeyboardArrowDown';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
-import TitleOutlinedIcon from '@mui/icons-material/TitleOutlined';
-import PublicOutlinedIcon from '@mui/icons-material/PublicOutlined';
-import MenuBookOutlinedIcon from '@mui/icons-material/MenuBookOutlined';
-import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined';
 import {
   CERTAINTY_LABEL, CREDIT_ROLE_LABEL, musicError, musicService,
   type CreditRole, type Person, type SongArtist, type Title, type Work, type WorkInput,
 } from '../../../services/musicService';
 import { useDictionaries, useMusicCaps } from '../musicUi';
 import ArtistField from '../ArtistField';
+import { Panel } from '../listening/parts';
 import WorkVisualsCard from './WorkVisualsCard';
 
 const titleOf = (titles: Title[], script: Title['script']) => titles.find((t) => t.script === script && t.canonical)?.text ?? '';
@@ -61,7 +58,7 @@ const hasTitle = (f: Form) => !!(f.titleCyrl.trim() || f.titleLatn.trim());
  * Kendiliğinden kaydeder: yazı alanı bırakılınca, seçim yapılınca ve sekmeden çıkılınca. Yazarken kaydetmez, çünkü
  * yayındaki şarkının yarım yazılmış başlığı uygulamada görünürdü.
  */
-export default function WorkInfoTab({ work }: { work: Work }) {
+export default function WorkInfoTab({ work, onUnsaved }: { work: Work; onUnsaved: (unsaved: boolean) => void }) {
   const qc = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
   const { canEdit } = useMusicCaps();
@@ -154,98 +151,122 @@ export default function WorkInfoTab({ work }: { work: Work }) {
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty, saving]);
 
+  const unsaved = dirty || saving || !!failed;
+  useEffect(() => { onUnsaved(unsaved); }, [unsaved, onUnsaved]);
+  useEffect(() => () => onUnsaved(false), [onUnsaved]);
+
   const ro = !canEdit;
   // Eski eserler otomatik kaydedildiği için yalnız editörün uyguladığı öneri yazılır.
   const completion = useTitleCompletion(canEdit ? [f] : [], f.ethnosCode, f.dialectCode);
   const suggestion = completion.complete(f);
-  const grid3 = { display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: 'repeat(3, 1fr)' } } as const;
-  const grid2 = { display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' } } as const;
+  /** Öneri, boş kalan yazının altında durur. */
+  const titleHelp = (field: 'titleLatn' | 'titleCyrl', idle?: string): ReactNode => {
+    const other = field === 'titleLatn' ? f.titleCyrl : f.titleLatn;
+    if (ro || f[field].trim() || !other.trim() || !completion.message) return idle;
+    const offered = suggestion[field];
+    if (offered) return <>Öneri: <Link component="button" type="button" sx={{ verticalAlign: 'baseline' }} onClick={() => choose({ [field]: offered })}>{offered} yazımını ekle</Link></>;
+    return <>{completion.message}{completion.failed ? <> <Link component="button" type="button" sx={{ verticalAlign: 'baseline' }} onClick={completion.retry}>Yeniden Dene</Link></> : null}</>;
+  };
+  // Alan sayısı ekrana değil sütunun genişliğine göre değişir.
+  const fields = { display: 'grid', gap: 2, alignItems: 'start', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))' } as const;
+  const otherTitles = [f.altCyrl, f.altLatn].join('\n').split('\n').filter((x) => x.trim()).length;
+  const details = [f.subdialect, f.region, f.era, f.context].filter((x) => x.trim()).length;
 
   return (
-    <Stack spacing={3} onBlur={() => void commit()}>
-      <Paper variant="outlined" sx={{ p: 3, borderRadius: 2 }}>
-        <CardHeading
-          icon={<TitleOutlinedIcon fontSize="small" />}
-          title="Başlıklar ve Sanatçı"
-          subtitle="Latin ya da Kiril başlıktan biri yeter. Uygulamada hangisinin önce görüneceği Erişim ve Ayarlar sayfasından seçilir."
-        />
-        <Box sx={grid3}>
-          <TextField label="Latin harfle" helperText="Aramada ve bağlantı adresinde de kullanılır" value={f.titleLatn} onChange={(e) => set('titleLatn', e.target.value)} disabled={ro} />
-          <TextField label="Kiril" value={f.titleCyrl} onChange={(e) => set('titleCyrl', e.target.value)} disabled={ro} />
-          <TextField label="Türkçe okunuşu (isteğe bağlı)" value={f.titlePron} onChange={(e) => set('titlePron', e.target.value)} disabled={ro} />
-        </Box>
-        {canEdit && completion.message && (
-          <Stack direction="row" alignItems="center" flexWrap="wrap" sx={{ mt: 1 }}>
-            <Typography variant="caption" color="text.secondary">{completion.message}</Typography>
-            {completion.failed && <Button size="small" onClick={completion.retry}>Yeniden dene</Button>}
-            {suggestion !== f && <Button size="small" onClick={() => choose({ titleLatn: suggestion.titleLatn, titleCyrl: suggestion.titleCyrl })}>
-              {f.titleLatn.trim() ? suggestion.titleCyrl : suggestion.titleLatn} yazımını ekle
-            </Button>}
-          </Stack>
-        )}
-        <Box sx={{ mt: 2 }}><WorkArtists work={work} disabled={ro} /></Box>
-        <Box sx={{ ...grid2, mt: 2 }}>
-          <TextField label="Başka Kiril yazımları" helperText="Her satıra bir yazım; aramada bulunur" multiline minRows={2}
-            value={f.altCyrl} onChange={(e) => set('altCyrl', e.target.value)} disabled={ro} />
-          <TextField label="Başka Latin yazımları" helperText="Her satıra bir yazım; aramada bulunur" multiline minRows={2}
-            value={f.altLatn} onChange={(e) => set('altLatn', e.target.value)} disabled={ro} />
-        </Box>
-      </Paper>
+    <Stack spacing={2} onBlur={() => void commit()}>
+      <Box sx={{
+        display: 'grid', gap: 2.5, alignItems: 'start',
+        gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1fr) 320px' },
+        gridTemplateAreas: { xs: '"ana" "gorsel" "ek"', lg: '"ana gorsel" "ek gorsel"' },
+        gridTemplateRows: { lg: 'auto 1fr' },
+        '@media (min-width: 2200px)': {
+          gridTemplateColumns: 'minmax(0, 1.2fr) minmax(0, 1fr) 380px', gridTemplateAreas: '"ana ek gorsel"', gridTemplateRows: 'auto',
+        },
+      }}>
+        <Stack spacing={2.5} sx={{ gridArea: 'ana', minWidth: 0 }}>
+          <Panel title="Ad ve Sanatçı" note="Latin ya da Kiril yazımdan biri yeterli.">
+            <Box sx={fields}>
+              <TextField label="Latin harfle" helperText={titleHelp('titleLatn', 'Arama ve bağlantıda da kullanılır')} value={f.titleLatn} onChange={(e) => set('titleLatn', e.target.value)} disabled={ro} />
+              <TextField label="Kiril harfle" helperText={titleHelp('titleCyrl')} value={f.titleCyrl} onChange={(e) => set('titleCyrl', e.target.value)} disabled={ro} />
+              <TextField label="Türkçe okunuşu" helperText="İsteğe bağlı" value={f.titlePron} onChange={(e) => set('titlePron', e.target.value)} disabled={ro} />
+            </Box>
+            <Box sx={{ mt: 2 }}><WorkArtists work={work} disabled={ro} /></Box>
+            <Fold label="Başka yazımlar" count={otherTitles}>
+              <Box sx={fields}>
+                <TextField label="Başka Latin yazımları" helperText="Her satıra bir yazım; aramada bulunur" multiline minRows={2}
+                  value={f.altLatn} onChange={(e) => set('altLatn', e.target.value)} disabled={ro} />
+                <TextField label="Başka Kiril yazımları" helperText="Her satıra bir yazım; aramada bulunur" multiline minRows={2}
+                  value={f.altCyrl} onChange={(e) => set('altCyrl', e.target.value)} disabled={ro} />
+              </Box>
+            </Fold>
+          </Panel>
 
-      <WorkVisualsCard work={work} />
+          <Panel title="Köken ve Tür">
+            <Box sx={fields}>
+              <TextField select label="Halk" value={f.ethnosCode} disabled={ro}
+                onChange={(e) => choose({ ethnosCode: e.target.value, dialectCode: '' })}>
+                <MenuItem value="">Belirtilmedi</MenuItem>
+                {dict?.ethnos.map((e) => <MenuItem key={e.code} value={e.code}>{e.name_tr}</MenuItem>)}
+              </TextField>
+              <TextField select label="Lehçe" value={f.dialectCode} onChange={(e) => choose({ dialectCode: e.target.value })} disabled={ro || !dialects.length}>
+                <MenuItem value="">Belirtilmedi</MenuItem>
+                {dialects.map((d) => <MenuItem key={d.code} value={d.code}>{d.name_tr}</MenuItem>)}
+              </TextField>
+              <Autocomplete multiple options={dict?.genres.map((g) => g.code) ?? []} value={f.genres} disabled={ro}
+                getOptionLabel={(c) => dict?.genres.find((g) => g.code === c)?.name_tr ?? c}
+                onChange={(_, v) => choose({ genres: v })}
+                renderInput={(p) => <TextField {...p} label="Kategori" placeholder={f.genres.length ? undefined : 'Örnek: Mahalli Qafeler'} />} />
+            </Box>
+            <FormControlLabel sx={{ mt: 1 }} control={<Checkbox checked={f.isTraditional} onChange={(e) => choose({ isTraditional: e.target.checked })} disabled={ro} />}
+              label="Geleneksel, söyleyeni bilinmeyen halk şarkısı" />
+            <Fold label="Ağız, bölge, dönem ve ortam" count={details}>
+              <Box sx={fields}>
+                <TextField label="Ağız" helperText="Örnek: Bjeduğ, Şapsığ" value={f.subdialect} onChange={(e) => set('subdialect', e.target.value)} disabled={ro} />
+                <TextField label="Bölge" value={f.region} onChange={(e) => set('region', e.target.value)} disabled={ro} />
+                <TextField label="Dönem" value={f.era} onChange={(e) => set('era', e.target.value)} disabled={ro} />
+                <TextField label="Söylendiği ortam" helperText="Örnek: düğün, cenaze, yas" value={f.context} onChange={(e) => set('context', e.target.value)} disabled={ro} />
+                <TextField select label="Bilginin kesinliği" value={f.infoCertainty} disabled={ro}
+                  onChange={(e) => choose({ infoCertainty: e.target.value as Work['infoCertainty'] })}>
+                  {Object.entries(CERTAINTY_LABEL).map(([k, v]) => <MenuItem key={k} value={k}>{v}</MenuItem>)}
+                </TextField>
+              </Box>
+            </Fold>
+          </Panel>
+        </Stack>
 
-      <Paper variant="outlined" sx={{ p: 3, borderRadius: 2 }}>
-        <CardHeading
-          icon={<PublicOutlinedIcon fontSize="small" />}
-          title="Köken, Tür ve Bağlam"
-          subtitle="Şarkının ait olduğu halk, lehçe, kategori ve kültürel bağlam."
-        />
-        <Box sx={grid3}>
-          <TextField select label="Halk" value={f.ethnosCode} disabled={ro}
-            onChange={(e) => choose({ ethnosCode: e.target.value, dialectCode: '' })}>
-            <MenuItem value="">Belirtilmedi</MenuItem>
-            {dict?.ethnos.map((e) => <MenuItem key={e.code} value={e.code}>{e.name_tr}</MenuItem>)}
-          </TextField>
-          <TextField select label="Lehçe" value={f.dialectCode} onChange={(e) => choose({ dialectCode: e.target.value })} disabled={ro || !dialects.length}>
-            <MenuItem value="">Belirtilmedi</MenuItem>
-            {dialects.map((d) => <MenuItem key={d.code} value={d.code}>{d.name_tr}</MenuItem>)}
-          </TextField>
-          <TextField label="Ağız" helperText="Örnek: Bjeduğ, Şapsığ" value={f.subdialect} onChange={(e) => set('subdialect', e.target.value)} disabled={ro} />
-          <Autocomplete multiple options={dict?.genres.map((g) => g.code) ?? []} value={f.genres} disabled={ro}
-            getOptionLabel={(c) => dict?.genres.find((g) => g.code === c)?.name_tr ?? c}
-            onChange={(_, v) => choose({ genres: v })}
-            renderInput={(p) => <TextField {...p} label="Kategori (tür)" helperText="Örnek: Mahalli Qafeler, Şeşenler" />} />
-          <TextField label="Bölge" value={f.region} onChange={(e) => set('region', e.target.value)} disabled={ro} />
-          <TextField label="Dönem" value={f.era} onChange={(e) => set('era', e.target.value)} disabled={ro} />
-          <TextField label="Söylendiği ortam" helperText="Örnek: düğün, cenaze, yas" value={f.context} onChange={(e) => set('context', e.target.value)} disabled={ro} />
-          <TextField select label="Bilginin kesinliği" value={f.infoCertainty} disabled={ro}
-            onChange={(e) => choose({ infoCertainty: e.target.value as Work['infoCertainty'] })}>
-            {Object.entries(CERTAINTY_LABEL).map(([k, v]) => <MenuItem key={k} value={k}>{v}</MenuItem>)}
-          </TextField>
-          <FormControlLabel control={<Checkbox checked={f.isTraditional} onChange={(e) => choose({ isTraditional: e.target.checked })} disabled={ro} />}
-            label="Geleneksel (anonim halk şarkısı)" />
-        </Box>
-      </Paper>
+        <Box sx={{ gridArea: 'gorsel', minWidth: 0 }}><WorkVisualsCard work={work} /></Box>
 
-      <Paper variant="outlined" sx={{ p: 3, borderRadius: 2 }}>
-        <CardHeading
-          icon={<MenuBookOutlinedIcon fontSize="small" />}
-          title="Şarkının Hikâyesi"
-          subtitle="Şarkının doğuşu, anlamı veya derlenme öyküsü (isteğe bağlı)."
-        />
-        <Box sx={grid2}>
-          <TextField label="Türkçe" multiline minRows={4} value={f.storyTr} onChange={(e) => set('storyTr', e.target.value)} disabled={ro} />
-          <TextField label="İngilizce" multiline minRows={4} value={f.storyEn} onChange={(e) => set('storyEn', e.target.value)} disabled={ro} />
-        </Box>
-      </Paper>
-
-      <CreditsEditor subject="work" subjectId={work.id} credits={work.credits} />
+        <Stack spacing={2.5} sx={{ gridArea: 'ek', minWidth: 0 }}>
+          <CreditsEditor subject="work" subjectId={work.id} credits={work.credits} />
+          <Panel title="Hikâyesi" note="Nasıl doğdu, ne anlatıyor, kim derledi? Boş bırakılabilir.">
+            <Box sx={fields}>
+              <TextField label="Türkçe" multiline minRows={4} value={f.storyTr} onChange={(e) => set('storyTr', e.target.value)} disabled={ro} />
+              <TextField label="İngilizce" multiline minRows={4} value={f.storyEn} onChange={(e) => set('storyEn', e.target.value)} disabled={ro} />
+            </Box>
+          </Panel>
+        </Stack>
+      </Box>
 
       {canEdit ? (
-        <SaveBar work={work} dirty={dirty} saving={saving} failed={failed} titleMissing={!hasTitle(f)} changed={!same(f, opened)}
+        <SaveBar dirty={dirty} saving={saving} failed={failed} titleMissing={!hasTitle(f)} changed={!same(f, opened)}
           onSave={() => void commit()} onUndo={() => choose(opened)} />
-      ) : <QuickPublish work={work} />}
+      ) : null}
     </Stack>
+  );
+}
+
+/** Seyrek kullanılan alanlar; dolu olanı varsa açık gelir. */
+function Fold({ label, count, children }: { label: string; count: number; children: ReactNode }) {
+  const [open, setOpen] = useState(count > 0);
+  const id = useId();
+  return (
+    <Box sx={{ mt: 1 }}>
+      <Button size="small" color="inherit" aria-expanded={open} aria-controls={id} onClick={() => setOpen((v) => !v)} sx={{ ml: -0.75, color: 'text.secondary' }}
+        endIcon={<ExpandMoreIcon sx={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform .15s' }} />}>
+        {label}{count ? ` (${count})` : ''}
+      </Button>
+      <Collapse in={open} id={id}><Box sx={{ pt: 1.5 }}>{children}</Box></Collapse>
+    </Box>
   );
 }
 
@@ -266,37 +287,21 @@ function WorkArtists({ work, disabled }: { work: Work; disabled: boolean }) {
   return <ArtistField value={value} onChange={change} disabled={disabled} helperText="Uygulamada şarkının adının altında görünür" />;
 }
 
-/** Bölüm kart başlığı: simge kutusu + başlık + açıklama. */
-function CardHeading({ icon, title, subtitle }: { icon: React.ReactNode; title: string; subtitle?: string }) {
-  return (
-    <Stack direction="row" spacing={1.25} alignItems="center" sx={{ mb: 2 }}>
-      <Box sx={(t) => ({
-        width: 34, height: 34, borderRadius: 1.5, bgcolor: alpha(t.palette.primary.main, 0.1),
-        color: 'primary.main', display: 'grid', placeItems: 'center', flexShrink: 0,
-      })}>
-        {icon}
-      </Box>
-      <Box sx={{ minWidth: 0 }}>
-        <Typography variant="subtitle1" fontWeight={700}>{title}</Typography>
-        {subtitle ? <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>{subtitle}</Typography> : null}
-      </Box>
-    </Stack>
-  );
-}
-
-/** Altta sabit durum satırı: kaydedildi mi, kaydediliyor mu, neden kaydedilmedi. */
-function SaveBar({ work, dirty, saving, failed, titleMissing, changed, onSave, onUndo }: {
-  work: Work; dirty: boolean; saving: boolean; failed: string | null; titleMissing: boolean; changed: boolean; onSave: () => void; onUndo: () => void;
+/** Kayıt durumu. Bir şey değişmediyse tek satır yazı; değişince altta sabit durur. */
+function SaveBar({ dirty, saving, failed, titleMissing, changed, onSave, onUndo }: {
+  dirty: boolean; saving: boolean; failed: string | null; titleMissing: boolean; changed: boolean; onSave: () => void; onUndo: () => void;
 }) {
   const attention = dirty && !saving;
+  if (!attention && !saving && !changed) {
+    return <Typography variant="body2" color="text.secondary" role="status">Değişiklikler kendiliğinden kaydedilir.</Typography>;
+  }
   const text = saving ? 'Kaydediliyor'
     : dirty && titleMissing ? 'Kaydedilmedi: Latin ya da Kiril başlıktan biri gerekli'
       : dirty && failed ? `Kaydedilmedi: ${failed}`
-        : dirty ? 'Kaydedilmemiş değişiklik var'
-          : changed ? 'Değişiklikler kaydedildi' : 'Değişiklikler kendiliğinden kaydedilir';
+        : dirty ? 'Kaydedilmemiş değişiklik var' : 'Değişiklikler kaydedildi';
   return (
     <Paper elevation={3} role="status" sx={(t) => ({
-      position: 'sticky', bottom: 12, zIndex: 3, px: 2, py: 1.25, borderRadius: 2, border: 1,
+      position: 'sticky', bottom: 12, zIndex: 3, px: 2, py: 1, borderRadius: 2, border: 1, width: '100%', maxWidth: 760, alignSelf: 'center',
       borderColor: attention ? 'warning.main' : 'divider',
       backgroundImage: attention ? `linear-gradient(${alpha(t.palette.warning.main, 0.12)}, ${alpha(t.palette.warning.main, 0.12)})` : 'none',
     })}>
@@ -305,8 +310,7 @@ function SaveBar({ work, dirty, saving, failed, titleMissing, changed, onSave, o
           : attention ? <WarningAmberIcon fontSize="small" color="warning" /> : <CheckCircleIcon fontSize="small" color="success" />}
         <Typography variant="body2" fontWeight={600} sx={{ flex: 1, minWidth: 0 }}>{text}</Typography>
         {changed && !saving ? <Button onClick={onUndo}>Açtığım Hâline Döndür</Button> : null}
-        <QuickPublish work={work} disabled={dirty || saving || !!failed} />
-        {attention ? <Button variant="contained" size="large" disabled={titleMissing} onClick={onSave}>Kaydet</Button> : null}
+        {attention ? <Button variant="contained" disabled={titleMissing} onClick={onSave}>Kaydet</Button> : null}
       </Stack>
     </Paper>
   );
@@ -384,26 +388,10 @@ export function CreditsEditor({ subject, subjectId, credits }: {
   };
 
   return (
-    <Paper variant="outlined" sx={{ p: 3, borderRadius: 2 }}>
-      <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }} flexWrap="wrap" gap={1}>
-        <Stack direction="row" spacing={1.25} alignItems="center">
-          <Box sx={(t) => ({
-            width: 34, height: 34, borderRadius: 1.5, bgcolor: alpha(t.palette.primary.main, 0.1),
-            color: 'primary.main', display: 'grid', placeItems: 'center', flexShrink: 0,
-          })}>
-            <GroupsOutlinedIcon fontSize="small" />
-          </Box>
-          <Box>
-            <Typography variant="subtitle1" fontWeight={700}>Emek Verenler (İsteğe Bağlı)</Typography>
-            <Typography variant="caption" color="text.secondary">
-              Ekleme ve çıkarma hemen kaydedilir. Fotoğraf ve biyografi{' '}
-              <Link component={RouterLink} to="/music/persons" target="_blank">Sanatçılar</Link> sayfasından eklenir.
-            </Typography>
-          </Box>
-        </Stack>
-        {saving ? <Typography variant="caption" color="text.secondary">Kaydediliyor…</Typography> : null}
-      </Stack>
-
+    <Panel title="Emek Verenler"
+      note={subject === 'work' ? 'Ozan, derleyen, çevirmen. Ekleme ve çıkarma hemen kaydedilir.' : 'Ekleme ve çıkarma hemen kaydedilir.'}
+      action={saving ? <Typography variant="caption" color="text.secondary">Kaydediliyor…</Typography>
+        : <Link component={RouterLink} to="/music/persons" target="_blank" variant="body2">Fotoğraf ve biyografi</Link>}>
       <Stack spacing={1} sx={{ mb: 2 }}>
         {rows.length === 0 ? <Typography variant="body2" color="text.secondary">Henüz kimse eklenmedi.</Typography> : null}
         {rows.map((r, i) => (
@@ -443,6 +431,6 @@ export function CreditsEditor({ subject, subjectId, credits }: {
           </TextField>
         </Stack>
       ) : null}
-    </Paper>
+    </Panel>
   );
 }

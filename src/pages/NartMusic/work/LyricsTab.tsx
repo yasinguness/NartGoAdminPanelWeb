@@ -1,4 +1,3 @@
-import { QuickPublish } from './PublishTab';
 import { containsLyricJson, JSON_LYRIC_ERROR } from './lyricInput';
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
@@ -37,7 +36,8 @@ import LyricFinder, { useLyricFind } from './LyricFinder';
 import { lineRanges, parseLyricAnswer, type LyricAnswer } from './lyricAnswer';
 import LyricAuditPanel from './LyricAuditPanel';
 import { auditLyrics, fixMixedWords, moveCyrillic, type AuditFinding } from './lyricAudit';
-import { convertLine, type ScriptTarget } from './lyricScript';
+import { convertLine } from './lyricScript';
+import { draftable, draftLabel, draftMessage, useLyricDraft } from './useLyricDraft';
 
 /**
  * Sözler: ses referans oynatıcısı, katmanlı düzenleme (Latin, Kiril, Türkçe okunuş, TR/EN çeviri), satır
@@ -67,7 +67,7 @@ const toRows = (lines: LyricLine[]): Row[] => lines.map((l) => ({
   latn: l.latn?.text ?? '', orig: l.orig?.text ?? '', pron: l.pron?.text ?? '', tr: l.tr?.text ?? '', en: l.en?.text ?? '',
 }));
 
-export default function LyricsTab({ work }: { work: Work }) {
+export default function LyricsTab({ work, onUnsaved }: { work: Work; onUnsaved: (unsaved: boolean) => void }) {
   const qc = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
   const { canEdit } = useMusicCaps();
@@ -79,6 +79,8 @@ export default function LyricsTab({ work }: { work: Work }) {
   const [renameOpen, setRenameOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [editorDirty, setEditorDirty] = useState(false);
+  useEffect(() => { onUnsaved(editorDirty); }, [editorDirty, onUnsaved]);
+  useEffect(() => () => onUnsaved(false), [onUnsaved]);
   // Aktarma penceresinden gelen çok yazılı LRC; boş sözde kutulara, dolu sözde Sözleri Yapıştır penceresine gider.
   const [layeredText, setLayeredText] = useState<string | null>(null);
 
@@ -170,23 +172,16 @@ export default function LyricsTab({ work }: { work: Work }) {
       <Button size="small" variant="outlined" startIcon={<AddIcon />} disabled={editorDirty} onClick={() => setNewOpen(true)}>Yeni Sürüm</Button>
       {!version.workDefault ? <Button size="small" onClick={() => makeDefault.mutate(version.id)}>Esas Yap</Button> : null}
       <Button size="small" onClick={() => setRenameOpen(true)}>Adını Değiştir</Button>
+      <Button size="small" color="error" disabled={remove.isPending} onClick={() => setDeleteOpen(true)}>
+        {versions.length > 1 ? 'Bu Sürümü Sil' : 'Sözü Sil'}
+      </Button>
     </Stack>
   ) : null;
   const empty = versions.length === 0 || (!!version && version.lines.length === 0);
 
   return (
     <Stack spacing={2}>
-      {versions.length > 1 || (canEdit && version && !empty) ? (
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ sm: 'center' }}>
-          {versions.length > 1 ? versionSelect : null}
-          <Box sx={{ flex: 1 }} />
-          {canEdit && version ? (
-            <Button size="small" variant="outlined" color="error" disabled={remove.isPending} onClick={() => setDeleteOpen(true)}>
-              {versions.length > 1 ? 'Bu Sürümü Sil' : 'Sözü Sil'}
-            </Button>
-          ) : null}
-        </Stack>
-      ) : null}
+      {versions.length > 1 ? <Box>{versionSelect}</Box> : null}
       {version && !empty ? <BareRecordingsAlert work={work} version={version} disabled={editorDirty} onLinked={linked} /> : null}
 
       {empty ? (canEdit ? (
@@ -517,10 +512,31 @@ export function VersionEditor({ work, version, onSaved, studio, initialLineId, o
     [lateRows, convertible],
   );
   // Yalnız boş hücreler doldurulur; yazılmış metnin üstüne yazılmaz.
-  const fillable = (f: ScriptTarget) => convertible && rows.some((r) => r.orig.trim() && !r[f].trim());
-  const fillEmpty = (f: ScriptTarget) => {
-    setShown((cur) => FIELDS.filter((x) => cur.includes(x) || x === f));
-    setRows((rs) => rs.map((r) => (r.orig.trim() && !r[f].trim() ? { ...r, [f]: convertLine(r.orig, f) } : r)));
+  const pronFillable = convertible && rows.some((r) => r.orig.trim() && !r.pron.trim());
+  const draft = useLyricDraft(work.ethnosCode, work.dialectCode);
+  const draftWant = {
+    latn: rows.some((r) => draftable(r.orig) && !r.latn.trim()), tr: rows.some((r) => draftable(r.orig) && !r.tr.trim()),
+  };
+  const prepareDraft = async () => {
+    const want = draftWant;
+    const empty = rows.filter((r) => (want.latn && !r.latn.trim()) || (want.tr && !r.tr.trim()));
+    const result = await draft.prepare(empty.map((r) => r.orig), want, convertible, rows.map((r) => r.orig));
+    if (!result) return;
+    const { drafts } = result;
+    if ([...drafts.values()].some((d) => d.latn || d.tr)) {
+      setShown((cur) => FIELDS.filter((x) => cur.includes(x) || (x === 'latn' && want.latn) || (x === 'tr' && want.tr)));
+      // Bu sırada değişen ya da elle yazılan satıra dokunulmaz.
+      setRows((rs) => rs.map((r) => {
+        const d = drafts.get(r.orig.trim());
+        return d ? { ...r, latn: r.latn.trim() ? r.latn : d.latn, tr: r.tr.trim() ? r.tr : d.tr } : r;
+      }));
+    }
+    const message = draftMessage(result, want);
+    enqueueSnackbar(message.text, { variant: message.ok ? 'info' : 'warning', autoHideDuration: 12_000 });
+  };
+  const fillPron = () => {
+    setShown((cur) => FIELDS.filter((x) => cur.includes(x) || x === 'pron'));
+    setRows((rs) => rs.map((r) => (r.orig.trim() && !r.pron.trim() ? { ...r, pron: convertLine(r.orig, 'pron') } : r)));
     enqueueSnackbar('Boş satırlar taslak olarak dolduruldu. Okuyup düzelttikten sonra kaydedin.', { variant: 'info' });
   };
   const fixAlphabet = () => setRows((rs) => rs.map((r) => ({
@@ -601,7 +617,7 @@ export function VersionEditor({ work, version, onSaved, studio, initialLineId, o
         if (audio.current.paused) playFrom(audio.current.currentTime * 1000); else audio.current.pause();
       }
     }} disabled={save.isPending} spacing={2} sx={{ border: 0, p: 0, m: 0, minWidth: 0 }}>
-      <Paper variant="outlined" sx={{ position: 'sticky', top: studio ? 0 : { xs: 56, sm: 64 }, zIndex: 3, px: 1.5, py: 1 }}>
+      <Paper variant="outlined" sx={{ position: { xs: 'static', md: 'sticky' }, top: studio ? 0 : 64, zIndex: 3, px: 1.5, py: 1 }}>
         <Stack spacing={1}>
           <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
             {!studio && version.usedByRecordings.length > 0 && <>
@@ -617,16 +633,15 @@ export function VersionEditor({ work, version, onSaved, studio, initialLineId, o
                 style={{ height: 36, maxWidth: '100%' }} onLoadedMetadata={() => {
                   if (pendingPlay.current != null) playFrom(pendingPlay.current);
                 }} /> : <Button disabled={!audioId || url.isFetching} onClick={() => { setStream(true); if (url.isError) void url.refetch(); }}>
-                {url.isError ? 'Sesi yeniden yükle' : 'Dinleyerek kontrol et'}
+                {url.isError ? 'Sesi Yeniden Yükle' : 'Dinle'}
               </Button>}
             </>}
-            <ToggleButtonGroup size="small" value={shown} aria-label="Gösterilen yazılar"
+            <Box sx={{ maxWidth: '100%', overflowX: 'auto' }}>
+            <ToggleButtonGroup size="small" value={shown} aria-label="Gösterilen yazılar" sx={{ whiteSpace: 'nowrap' }}
               onChange={(_, v: Field[]) => setShown(v.length ? v : [baseField])}>
               {FIELDS.map(f => <ToggleButton key={f} value={f}>{LAYER_LABEL[f]}</ToggleButton>)}
             </ToggleButtonGroup>
-            {!studio && (audioId ? recordings.find(r => r.id === audioId) : version.workDefault) && (
-              <QuickPublish work={work} recording={recordings.find(r => r.id === audioId)} disabled={dirty || save.isPending} />
-            )}
+            </Box>
             {studio && <Button size="small" variant="outlined" disabled={dirty} onClick={() => setStudioImport(true)}>LRC / TTML / CSV Aktar</Button>}
             {!studio && <>
               <Box sx={{ flex: 1 }} />
@@ -640,12 +655,11 @@ export function VersionEditor({ work, version, onSaved, studio, initialLineId, o
               </Button>
             </>}
           </Stack>
-          {canEdit && rows.length > 0 && <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
-            <Button size="small" startIcon={<AddIcon />} onClick={() => add(rows.length)}>Satır Ekle</Button>
-            {movable > 0 && <Button size="small" variant="outlined" onClick={() => {
+          {canEdit && movable > 0 && <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+            <Button size="small" variant="outlined" onClick={() => {
               setRows(rs => rs.map(moveCyrillic));
               setShown(cur => FIELDS.filter(f => cur.includes(f) || f === 'orig' || f === 'latn'));
-            }}>Latin alanındaki {movable} Kiril satırını taşı</Button>}
+            }}>Latin alanındaki {movable} Kiril satırını taşı</Button>
           </Stack>}
           {selectedRows.length > 0 && canEdit && <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap" useFlexGap>
             <Typography variant="caption">{selectedRows.length} satır seçili</Typography>
@@ -761,7 +775,7 @@ export function VersionEditor({ work, version, onSaved, studio, initialLineId, o
         title={removing.length === rows.length ? 'Bu sürümün tüm sözleri silinsin mi?' : 'Seçilen satırlar silinsin mi?'}
         message={`“${version.label}” sürümünden ${removing.length} satır tüm yazı ve çevirileriyle kaldırılacak. ` +
           (version.usedByRecordings.length ? `Bu satırların ${version.usedByRecordings.length} bağlı kayıttaki zamanları da silinecek. ` : '') +
-          'Ses dosyaları ve diğer sürümler korunur. Değişiklik “Sözleri Kaydet” ile işlenir. Kaydetmeden önce geri alabilirsiniz.'}
+          'Ses dosyaları ve diğer sürümler korunur. Değişiklik “Kaydet” deyince işlenir; öncesinde geri alabilirsiniz.'}
         confirmText="Sil" severity="error" />
       {mismatches ? (
         <Alert severity="info">
@@ -776,7 +790,7 @@ export function VersionEditor({ work, version, onSaved, studio, initialLineId, o
       {rows.length === 0 ? (
         <Paper variant="outlined" sx={{ p: 4, textAlign: 'center' }}>
           <Typography color="text.secondary" sx={{ mb: 2 }}>
-            {version.lines.length ? 'Tüm satırlar kaldırıldı. Silmeyi tamamlamak için “Sözleri Kaydet”e, iptal etmek için “Geri Al”a basın.' : 'Henüz satır yok.'}
+            {version.lines.length ? 'Tüm satırlar kaldırıldı. Silmeyi tamamlamak için “Kaydet”e, iptal etmek için “Geri Al”a basın.' : 'Henüz satır yok.'}
           </Typography>
           {canEdit ? (
             <Stack direction="row" spacing={1} justifyContent="center">
@@ -927,30 +941,30 @@ export function VersionEditor({ work, version, onSaved, studio, initialLineId, o
       {nextBase && <Alert severity="info">Ana yazı boş kaldı. Kaydedince zamanlama için {SCRIPT_LABEL[nextBase]} kullanılacak.</Alert>}
       {jsonRow >= 0 && <Alert severity="error">{jsonRow + 1}. satırda JSON var. {JSON_LYRIC_ERROR}</Alert>}
       {canEdit ? (
-        <Paper
-          elevation={dirty ? 3 : 0}
-          variant={dirty ? 'elevation' : 'outlined'}
-          sx={(t) => ({
-            p: 1.5,
-            borderRadius: 2,
-            border: 1,
-            borderColor: dirty ? 'warning.main' : 'divider',
-            ...(dirty ? {
-              position: 'sticky', bottom: 12, zIndex: 3,
-              backgroundImage: `linear-gradient(${alpha(t.palette.warning.main, 0.08)}, ${alpha(t.palette.warning.main, 0.08)})`,
-            } : {}),
-          })}
-        >
-          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap alignItems="center">
-            <Button size="small" startIcon={<AddIcon />} variant="outlined" onClick={() => add(rows.length)}>Satır Ekle</Button>
-            <Button size="small" variant="outlined" onClick={() => add(rows.length, 'chorus')}>Nakarat Satırı</Button>
-            <Button size="small" onClick={() => setPasteOpen(true)}>Sözleri Yapıştır</Button>
-            {fillable('latn') ? <Button size="small" onClick={() => fillEmpty('latn')}>Kirilden Latin Doldur</Button> : null}
-            {fillable('pron') ? <Button size="small" onClick={() => fillEmpty('pron')}>Kirilden Okunuş Doldur</Button> : null}
-            <Box sx={{ flex: 1 }} />
-            {dirty ? <Chip size="small" color="warning" variant="outlined" label="Kaydedilmemiş değişiklik var" /> : null}
-            {dirty ? <Button size="small" onClick={() => { setRows(toRows(version.lines)); setSnapshot(null); setStamps({}); setImported({}); setSelectedRows([]); }}>Geri Al</Button> : null}
-            <Button variant="contained" disabled={!dirty || jsonRow >= 0 || incomplete || save.isPending} onClick={() => save.mutate()}>Sözleri Kaydet</Button>
+        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap alignItems="center">
+          <Button size="small" startIcon={<AddIcon />} variant="outlined" onClick={() => add(rows.length)}>Satır Ekle</Button>
+          <Button size="small" variant="outlined" onClick={() => add(rows.length, 'chorus')}>Nakarat Satırı</Button>
+          <Button size="small" onClick={() => setPasteOpen(true)}>Sözleri Yapıştır</Button>
+          {draftWant.latn || draftWant.tr ? (
+            <Button size="small" disabled={draft.running || save.isPending} onClick={() => void prepareDraft()}>
+              {draft.running ? 'Hazırlanıyor…' : draftLabel(draftWant)}
+            </Button>
+          ) : null}
+          {pronFillable ? <Button size="small" onClick={fillPron}>Kirilden Okunuş Doldur</Button> : null}
+        </Stack>
+      ) : null}
+      {canEdit && dirty ? (
+        <Paper elevation={3} role="status" sx={(t) => ({
+          position: 'sticky', bottom: 12, zIndex: 3, px: 2, py: 1, borderRadius: 2, border: 1, borderColor: 'warning.main',
+          width: '100%', maxWidth: 760, alignSelf: 'center',
+          backgroundImage: `linear-gradient(${alpha(t.palette.warning.main, 0.12)}, ${alpha(t.palette.warning.main, 0.12)})`,
+        })}>
+          <Stack direction="row" spacing={1} alignItems="center">
+            <Typography variant="body2" fontWeight={600} sx={{ flex: 1, minWidth: 0 }}>
+              {incomplete ? 'Boş satır var; yazın ya da satırı silin' : 'Kaydedilmemiş değişiklik var'}
+            </Typography>
+            <Button onClick={() => { setRows(toRows(version.lines)); setSnapshot(null); setStamps({}); setImported({}); setSelectedRows([]); }}>Geri Al</Button>
+            <Button variant="contained" disabled={jsonRow >= 0 || incomplete || save.isPending} onClick={() => save.mutate()}>Kaydet</Button>
           </Stack>
         </Paper>
       ) : null}

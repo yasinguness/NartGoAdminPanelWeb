@@ -42,9 +42,9 @@ export function useTitleCompletion(rows: TitlePair[], ethnos: string, dialect = 
     return item.target === 'latn' ? { ...row, titleLatn: value } : { ...row, titleCyrl: value };
   }
   const message = !missing.length ? '' : pending ? 'İkinci yazım hazırlanıyor…'
-    : status === 'off' ? 'Gemini yapılandırılmadı. İkinci yazımı elle ekleyebilirsiniz.'
+    : status === 'off' ? 'Yazım önerisi kapalı. İkinci yazımı elle ekleyebilirsiniz.'
     : status === 'failed' ? `${reason} Tek yazımla da kaydedebilirsiniz.`
     : missing.some((i) => !cache[key(i)]) ? 'Bazı başlıklar için ikinci yazım bulunamadı.'
-    : 'Gemini önerilerini kaydetmeden önce kontrol edin.';
+    : 'Önerilen yazımı kaydetmeden önce kontrol edin.';
   return { complete, pending, message, failed: status === 'failed', retry: () => setStatus('on') };
 }

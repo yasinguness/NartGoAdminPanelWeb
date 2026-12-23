@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import {
-  Autocomplete, Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, Link, MenuItem, Paper, Stack, TextField, Typography,
+  Autocomplete, Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, Link, MenuItem, Stack, TextField, Typography,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import UploadIcon from '@mui/icons-material/UploadFile';
@@ -10,7 +10,8 @@ import LinkIcon from '@mui/icons-material/LinkOutlined';
 import {
   musicError, musicService, SOURCE_ASPECT_LABEL, SOURCE_KIND_LABEL, type Source, type SourceAspect, type SourceInput, type SourceKind, type SourceLink, type Work,
 } from '../../../services/musicService';
-import { recordingLabel } from '../musicUi';
+import { recordingLabel, useMusicCaps } from '../musicUi';
+import { Panel } from '../listening/parts';
 
 /** Kaynak: şarkının hangi kitaptan, arşivden ya da kişiden geldiği. İzin kaydı 2026-12-21'de panelden kaldırıldı. */
 export default function SourcesTab({ work }: { work: Work }) {
@@ -32,6 +33,7 @@ function SourcesSection({ workId, sources, targets }: {
   const { enqueueSnackbar } = useSnackbar();
   const [editing, setEditing] = useState<Source | 'new' | null>(null);
   const [reuseOpen, setReuseOpen] = useState(false);
+  const { canEdit } = useMusicCaps();
 
   const targetLabel = (l: SourceLink) => targets.find((t) => t.subjectType === l.subjectType && t.subjectId === l.subjectId)?.label ?? l.subjectType;
   const unlink = useMutation({
@@ -43,40 +45,44 @@ function SourcesSection({ workId, sources, targets }: {
     try { window.open(await musicService.mediaUrl(id), '_blank', 'noopener'); } catch (e) { enqueueSnackbar(musicError(e), { variant: 'error' }); }
   };
 
-  return (
-    <Box>
-      <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'center' }} spacing={1} sx={{ mb: 1.5 }}>
-        <Typography variant="h6">Kaynaklar</Typography>
-        <Stack direction="row" spacing={1}>
-          <Button variant="outlined" startIcon={<LinkIcon />} onClick={() => setReuseOpen(true)}>Mevcut Kaynaktan Bağla</Button>
-          <Button variant="contained" startIcon={<AddIcon />} onClick={() => setEditing('new')}>Yeni Kaynak Ekle</Button>
-        </Stack>
-      </Stack>
+  const addButtons = canEdit ? (
+    <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+      <Button size="small" variant="contained" startIcon={<AddIcon />} onClick={() => setEditing('new')}>Kaynak Ekle</Button>
+      <Button size="small" startIcon={<LinkIcon />} onClick={() => setReuseOpen(true)}>Kayıtlı Kaynaktan Seç</Button>
+    </Stack>
+  ) : null;
 
-      {sources.length === 0 ? <Typography color="text.secondary">Bu şarkıya bağlı kaynak yok. Söz yayını için en az bir söz kaynağı gerekir.</Typography> : null}
-      <Stack spacing={2}>
-        {sources.map((s) => (
-          <Paper key={s.id} variant="outlined" sx={{ p: 2.5 }}>
-            <Stack direction="row" justifyContent="space-between" spacing={2}>
-              <Box>
-                <Typography fontWeight={600}>{s.citation}</Typography>
-                <Typography variant="body2" color="text.secondary">
-                  {SOURCE_KIND_LABEL[s.kind]}
-                </Typography>
-                {s.url ? <Link href={s.url} target="_blank" rel="noopener noreferrer" variant="body2" sx={{ display: 'inline-block', mr: 2 }}>{s.url}</Link> : null}
-                {s.evidenceAssetId ? <Link component="button" variant="body2" onClick={() => openEvidence(s.evidenceAssetId!)}>Belgeyi aç</Link> : null}
+  return (
+    <Box sx={{ maxWidth: 1100 }}>
+      <Panel title="Kaynaklar" note="Şarkının hangi kitaptan, arşivden ya da kişiden geldiği. İsteğe bağlı; yayını durdurmaz."
+        action={sources.length ? addButtons : undefined} flush>
+        {sources.length === 0 ? (
+          <Stack alignItems="center" spacing={2} sx={{ px: 2.5, pt: 3, pb: 4 }}>
+            <Typography variant="body2" color="text.secondary">Bu şarkıya henüz kaynak eklenmedi.</Typography>
+            {addButtons}
+          </Stack>
+        ) : sources.map((s) => (
+          <Box key={s.id} sx={{ px: 2.5, py: 2, borderTop: 1, borderColor: 'divider' }}>
+            <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={2}>
+              <Box sx={{ minWidth: 0 }}>
+                <Typography fontWeight={600} sx={{ overflowWrap: 'anywhere' }}>{s.citation}</Typography>
+                <Stack direction="row" columnGap={2} flexWrap="wrap">
+                  <Typography variant="body2" color="text.secondary">{SOURCE_KIND_LABEL[s.kind]}</Typography>
+                  {s.url ? <Link href={s.url} target="_blank" rel="noopener noreferrer" variant="body2" sx={{ overflowWrap: 'anywhere' }}>{s.url}</Link> : null}
+                  {s.evidenceAssetId ? <Link component="button" variant="body2" onClick={() => openEvidence(s.evidenceAssetId!)}>Belgeyi Aç</Link> : null}
+                </Stack>
               </Box>
-              <Button size="small" onClick={() => setEditing(s)}>Düzenle</Button>
+              {canEdit ? <Button size="small" onClick={() => setEditing(s)}>Düzenle</Button> : null}
             </Stack>
-            <Stack direction="row" spacing={1} sx={{ mt: 1.5 }} flexWrap="wrap" useFlexGap>
+            <Stack direction="row" spacing={1} sx={{ mt: 1 }} flexWrap="wrap" useFlexGap>
               {s.links.filter((l) => targets.some((t) => t.subjectId === l.subjectId)).map((l) => (
                 <Chip key={`${l.subjectId}-${l.aspect}`} size="small" label={`${targetLabel(l)}: ${SOURCE_ASPECT_LABEL[l.aspect]}`}
-                  onDelete={() => unlink.mutate({ id: s.id, link: l })} />
+                  onDelete={canEdit ? () => unlink.mutate({ id: s.id, link: l }) : undefined} />
               ))}
             </Stack>
-          </Paper>
+          </Box>
         ))}
-      </Stack>
+      </Panel>
 
       {editing ? <SourceDialog workId={workId} source={editing === 'new' ? null : editing} targets={targets} onClose={() => setEditing(null)} /> : null}
       {reuseOpen ? <LinkExistingSourceDialog workId={workId} targets={targets} onClose={() => setReuseOpen(false)} /> : null}
@@ -114,7 +120,7 @@ function LinkExistingSourceDialog({ workId, targets, onClose }: {
 
   return (
     <Dialog open onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle>Mevcut Kaynaktan Bağla</DialogTitle>
+      <DialogTitle>Kayıtlı Kaynaktan Seç</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ mt: 1 }}>
           <Autocomplete<Source>
@@ -128,10 +134,10 @@ function LinkExistingSourceDialog({ workId, targets, onClose }: {
             renderInput={(p) => <TextField {...p} label="Kayıtlı kaynaklarda ara" placeholder="Kitap, arşiv, derleyen..." />}
           />
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-            <TextField select fullWidth label="Konu" value={target} onChange={(e) => setTarget(e.target.value)}>
+            <TextField select fullWidth label="Hangisi için" value={target} onChange={(e) => setTarget(e.target.value)}>
               {targets.map((t) => <MenuItem key={t.subjectId} value={`${t.subjectType}:${t.subjectId}`}>{t.label}</MenuItem>)}
             </TextField>
-            <TextField select fullWidth label="Yön" value={aspect} onChange={(e) => setAspect(e.target.value as SourceAspect)}>
+            <TextField select fullWidth label="Neyin kaynağı" value={aspect} onChange={(e) => setAspect(e.target.value as SourceAspect)}>
               {(Object.keys(SOURCE_ASPECT_LABEL) as SourceAspect[]).map((a) => <MenuItem key={a} value={a}>{SOURCE_ASPECT_LABEL[a]}</MenuItem>)}
             </TextField>
           </Stack>
@@ -192,7 +198,7 @@ function SourceDialog({ workId, source, targets, onClose }: {
 
   return (
     <Dialog open onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle>{source ? 'Kaynağı Düzenle' : 'Yeni Kaynak Ekle'}</DialogTitle>
+      <DialogTitle>{source ? 'Kaynağı Düzenle' : 'Kaynak Ekle'}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ mt: 1 }}>
           <TextField select label="Kaynak türü" value={f.kind} onChange={(e) => setF((p) => ({ ...p, kind: e.target.value as SourceKind }))}>
@@ -213,17 +219,17 @@ function SourceDialog({ workId, source, targets, onClose }: {
           {source ? (
             <FormControlLabel
               control={<Checkbox checked={addLink} onChange={(e) => setAddLink(e.target.checked)} />}
-              label="Bu kaynağa yeni bir bağlantı daha ekle"
+              label="Bu kaynağı başka bir şey için de kullan"
             />
           ) : (
             <Typography variant="body2" fontWeight={600}>Neye kaynak?</Typography>
           )}
           {addLink ? (
             <Stack direction="row" spacing={2}>
-              <TextField select fullWidth label="Konu" value={target} onChange={(e) => setTarget(e.target.value)}>
+              <TextField select fullWidth label="Hangisi için" value={target} onChange={(e) => setTarget(e.target.value)}>
                 {targets.map((t) => <MenuItem key={t.subjectId} value={`${t.subjectType}:${t.subjectId}`}>{t.label}</MenuItem>)}
               </TextField>
-              <TextField select fullWidth label="Yön" value={aspect} onChange={(e) => setAspect(e.target.value as SourceAspect)}>
+              <TextField select fullWidth label="Neyin kaynağı" value={aspect} onChange={(e) => setAspect(e.target.value as SourceAspect)}>
                 {(Object.keys(SOURCE_ASPECT_LABEL) as SourceAspect[]).map((a) => <MenuItem key={a} value={a}>{SOURCE_ASPECT_LABEL[a]}</MenuItem>)}
               </TextField>
             </Stack>

@@ -29,7 +29,9 @@ const NartMusicContributions = lazy(() => import('./pages/NartMusic/NartMusicCon
 const NartMusicTiming = lazy(() => import('./pages/NartMusic/timing/NartMusicTiming'));
 const NartMusicCollections = lazy(() => import('./pages/NartMusic/NartMusicCollections'));
 const NartMusicPlaylists = lazy(() => import('./pages/NartMusic/NartMusicPlaylists'));
-const NartMusicAccess = lazy(() => import('./pages/NartMusic/NartMusicAccess'));
+const NartMusicListening = lazy(() => import('./pages/NartMusic/NartMusicListening'));
+const NartMusicListenerDetail = lazy(() => import('./pages/NartMusic/NartMusicListenerDetail'));
+const NartMusicSongListening = lazy(() => import('./pages/NartMusic/NartMusicSongListening'));
 const NartMusicGenres = lazy(() => import('./pages/NartMusic/NartMusicGenres'));
 const NartMusicPersons = lazy(() => import('./pages/NartMusic/NartMusicPersons'));
 const NartMusicAlbumUpload = lazy(() => import('./pages/NartMusic/NartMusicAlbumUpload'));
@@ -252,7 +254,11 @@ function App() {
                 <Route path="music/collections" element={<NartMusicCollections />} />
                 <Route path="music/playlists" element={<NartMusicPlaylists />} />
                 <Route path="music/genres" element={<NartMusicGenres />} />
-                <Route path="music/access" element={<NartMusicAccess />} />
+                <Route path="music/listening" element={<NartMusicListening />} />
+                <Route path="music/listening/dinleyici/:userId" element={<NartMusicListenerDetail />} />
+                <Route path="music/listening/sarki/:workId" element={<NartMusicSongListening />} />
+                {/* Eski "Erişim ve Dinleme" adresi; yer imleri kırılmasın. */}
+                <Route path="music/access" element={<Navigate to="/music/listening" replace />} />
                 <Route path="music/persons" element={<NartMusicPersons />} />
                 <Route path="music/recordings/:id/timing" element={<NartMusicTiming />} />
                 <Route path="users/:id" element={<UserDetails />} />

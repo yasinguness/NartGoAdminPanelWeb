@@ -2,8 +2,9 @@ import { useDeferredValue, useRef, useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import {
-  Alert, Box, Button, ButtonBase, Dialog, DialogActions, DialogContent, DialogTitle, LinearProgress, Stack, TextField, Typography,
+  Alert, Box, Button, ButtonBase, Dialog, DialogActions, DialogContent, DialogTitle, LinearProgress, Menu, MenuItem, Stack, TextField, Typography,
 } from '@mui/material';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ImageOutlinedIcon from '@mui/icons-material/ImageOutlined';
 import { musicError, musicService, type MusicImage } from '../../services/musicService';
 import ImageCropDialog, { type ImageShape } from './ImageCropDialog';
@@ -73,19 +74,24 @@ export function useImageUpload(onDone: (assetId: string, previewUrl: string) => 
   return { pct, input, pick, edit: (assetId: string) => void edit(assetId), open: () => ref.current?.click() };
 }
 
-/** Önizlemeli görsel alanı: yeni yükle, kadrajı düzenle (`assetId` verilirse), daha önce yüklenenlerden seç, kaldır. */
-export function ImageSlot({ label, hint, url, assetId, ratio, width, round, disabled, onChange }: {
-  label: string; hint: string; url?: string | null; assetId?: string | null; ratio: string; width: number; round?: boolean; disabled?: boolean;
+/**
+ * Önizlemeli görsel alanı. Görsel yokken yükle ya da yüklenenlerden seç; varken hepsi "Değiştir" menüsünde
+ * (kadraj yalnız `assetId` verilirse). `stacked` görseli yazının üstüne koyar.
+ */
+export function ImageSlot({ label, hint, url, assetId, ratio, width, round, stacked, disabled, onChange }: {
+  label: string; hint: string; url?: string | null; assetId?: string | null; ratio: string; width: number; round?: boolean; stacked?: boolean; disabled?: boolean;
   onChange: (assetId: string | null, previewUrl: string | null) => void;
 }) {
   const { pct, input, open, edit } = useImageUpload(onChange, undefined, round ? 'round' : ratio === '9 / 16' ? 'tall' : 'cover');
   const [picking, setPicking] = useState(false);
+  const [menu, setMenu] = useState<HTMLElement | null>(null);
+  const choose = (run: () => void) => () => { setMenu(null); run(); };
   const off = disabled || pct !== null;
 
   return (
-    <Stack direction="row" spacing={2} alignItems="flex-start">
+    <Stack direction={stacked ? 'column' : 'row'} spacing={stacked ? 1.5 : 2} alignItems="flex-start">
       <Box sx={{
-        width, aspectRatio: ratio, flexShrink: 0, borderRadius: round ? '50%' : 2, overflow: 'hidden', bgcolor: 'action.hover',
+        width, maxWidth: '100%', aspectRatio: ratio, flexShrink: 0, borderRadius: round ? '50%' : 2, overflow: 'hidden', bgcolor: 'action.hover',
         border: 1, borderColor: 'divider', display: 'flex', alignItems: 'center', justifyContent: 'center',
       }}>
         {url
@@ -98,10 +104,20 @@ export function ImageSlot({ label, hint, url, assetId, ratio, width, round, disa
         {pct !== null ? <LinearProgress variant="determinate" value={pct} sx={{ mb: 1 }} /> : null}
         {input}
         <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-          <Button size="small" variant="outlined" disabled={off} onClick={open}>{url ? 'Yenisini Yükle' : 'Görsel Yükle'}</Button>
-          {assetId ? <Button size="small" variant="outlined" disabled={off} onClick={() => edit(assetId)}>Kadrajı Düzenle</Button> : null}
-          <Button size="small" variant="outlined" disabled={off} onClick={() => setPicking(true)}>Yüklenenlerden Seç</Button>
-          {url ? <Button size="small" color="error" disabled={off} onClick={() => onChange(null, null)}>Kaldır</Button> : null}
+          {url ? (
+            <Button size="small" variant="outlined" disabled={off} endIcon={<ExpandMoreIcon />} aria-haspopup="menu" onClick={(e) => setMenu(e.currentTarget)}>Değiştir</Button>
+          ) : (
+            <>
+              <Button size="small" variant="outlined" disabled={off} onClick={open}>Görsel Yükle</Button>
+              <Button size="small" disabled={off} onClick={() => setPicking(true)}>Yüklenenlerden Seç</Button>
+            </>
+          )}
+          <Menu anchorEl={menu} open={!!menu} onClose={() => setMenu(null)}>
+            <MenuItem onClick={choose(open)}>Yenisini Yükle</MenuItem>
+            <MenuItem onClick={choose(() => setPicking(true))}>Yüklenenlerden Seç</MenuItem>
+            {assetId ? <MenuItem onClick={choose(() => edit(assetId))}>Kadrajı Düzenle</MenuItem> : null}
+            <MenuItem sx={{ color: 'error.main' }} onClick={choose(() => onChange(null, null))}>Kaldır</MenuItem>
+          </Menu>
         </Stack>
       </Box>
       {picking ? (

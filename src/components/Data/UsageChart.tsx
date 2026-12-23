@@ -26,13 +26,13 @@ function fillDays<T extends { day: string; minutes: number }>(rows: T[], days: n
 }
 
 /** Gün gün geçirilen süre. [detail] üzerine gelinen günün ikinci satırı. */
-export function MinutesByDay<T extends { day: string; minutes: number }>({ rows, days, detail }: {
-  rows: T[]; days: number; detail: (row: T) => string;
+export function MinutesByDay<T extends { day: string; minutes: number }>({ rows, days, detail, height = 240 }: {
+  rows: T[]; days: number; detail: (row: T) => string; height?: number;
 }) {
   const theme = useTheme();
   const tick = { fontSize: 11, fill: theme.palette.text.secondary };
   return (
-    <Box sx={{ height: 240 }}>
+    <Box sx={{ height }}>
       <ResponsiveContainer>
         <BarChart data={fillDays(rows, days)} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
           <CartesianGrid stroke={theme.palette.divider} vertical={false} />
@@ -48,7 +48,7 @@ export function MinutesByDay<T extends { day: string; minutes: number }>({ rows,
               </Paper>
             );
           }} />
-          <Bar dataKey="minutes" fill={theme.palette.primary.main} radius={[4, 4, 0, 0]} maxBarSize={28} />
+          <Bar dataKey="minutes" fill={theme.palette.primary.main} radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false} />
         </BarChart>
       </ResponsiveContainer>
     </Box>

@@ -176,6 +176,8 @@ function LayoutShell({ workspace, canSwitch }: LayoutShellProps) {
     const isZenMode = location.pathname.includes('seat-map') && new URLSearchParams(location.search).get('zen') === 'true';
     // Kendi tam ekran düzenini taşıyan sayfalar: kenar boşluğu ve genişlik sınırı yok.
     const fullBleed = ['seat-map', 'heritage/locations', 'editors-desk', 'editor-masasi'].some((p) => location.pathname.includes(p));
+    // Çok geniş ekranı kendi düzeniyle dolduran sayfalar; kenar boşluğu kalır.
+    const wide = /^\/music(\/works\/[^/]+)?$/.test(location.pathname) && location.pathname !== '/music/works/aktar';
 
     const currentPageTitle = useMemo(() => {
         for (const s of workspace.nav) {
@@ -187,6 +189,8 @@ function LayoutShell({ workspace, canSwitch }: LayoutShellProps) {
         if (/^\/events\/[^/]+$/.test(location.pathname)) return 'Etkinlik';
         if (/^\/music\/works\/[^/]+$/.test(location.pathname)) return 'Şarkı';
         if (/^\/music\/recordings\/[^/]+\/timing$/.test(location.pathname)) return 'Zamanlama';
+        if (location.pathname.startsWith('/music/listening/dinleyici/')) return 'Dinleyici';
+        if (location.pathname.startsWith('/music/listening/sarki/')) return 'Şarkının Dinlenmesi';
         return 'Kontrol Paneli';
     }, [location.pathname, workspace.nav]);
 
@@ -682,8 +686,10 @@ function LayoutShell({ workspace, canSwitch }: LayoutShellProps) {
                     width: isZenMode ? '100vw' : { sm: `calc(100% - ${DRAWER_W}px)` },
                     minHeight: isZenMode ? '100vh' : 'calc(100vh - 56px)',
                     mt: isZenMode ? 0 : '64px',
-                    maxWidth: fullBleed ? 'none' : '1600px',
-                    overflowX: 'hidden',
+                    maxWidth: fullBleed || wide ? 'none' : '1600px',
+                    minWidth: 0,
+                    // `hidden` kabı kaydırma alanına çevirir ve sabit kalması gereken çubuklar sabitlenmez.
+                    overflowX: location.pathname.startsWith('/music') ? 'clip' : 'hidden',
                 }}
             >
                 <Outlet />

@@ -25,10 +25,10 @@ import { fmtDateTime, recordingLabel, RecordingStatusChip, useMusicCaps } from '
 export default function PublishTab({ work }: { work: Work }) {
   const { data: recordings = [] } = useQuery({ queryKey: ['music', 'recordings', work.id], queryFn: () => musicService.recordings(work.id) });
   return (
-    <Stack spacing={3}>
+    <Box sx={{ display: 'grid', gap: 2.5, alignItems: 'start', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 460px), 1fr))' }}>
       {recordings.map((r) => <RecordingPublish key={r.id} r={r} />)}
       <LyricsOnlyPublish work={work} />
-    </Stack>
+    </Box>
   );
 }
 
@@ -54,7 +54,7 @@ export function QuickPublish({ work, summary, recording, disabled }: {
         label={recording ? recordingLabel(recording) : work?.title ?? summary?.title ?? 'Şarkı'} />
       {open && <Dialog open onClose={close} fullWidth maxWidth="md">
         <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <Box component="span" sx={{ flex: 1, overflowWrap: 'anywhere' }}>Yayın kontrolü{selected ? ' · ' + selected.title : ''}</Box>
+          <Box component="span" sx={{ flex: 1, overflowWrap: 'anywhere' }}>{selected ? `${selected.title}: yayın` : 'Yayın'}</Box>
           <IconButton aria-label="Yayın kontrolünü kapat" onClick={close}><CloseIcon /></IconButton>
         </DialogTitle>
         <DialogContent dividers>
@@ -103,13 +103,13 @@ function GateItems({ items, recordingId, blocking, workId }: { workId?: string; 
   );
 }
 
-function GateList({ check, recordingId, workId }: { workId?: string; check?: GateCheck; recordingId?: string }) {
+function GateList({ check, recordingId, workId, live }: { live: boolean; workId?: string; check?: GateCheck; recordingId?: string }) {
   if (!check) return null;
   const warnings = check.warnings ?? [];
   return (
     <Box sx={{ mt: 2 }}>
       {check.ok ? (
-        <Alert severity="success">Yayına alınabilir.</Alert>
+        <Alert severity="success">{live ? 'Yayın için eksik yok.' : 'Yayına alınabilir.'}</Alert>
       ) : (
         <>
           <Typography variant="body2" fontWeight={600} sx={{ mb: 0.5 }}>Yayını durduran ({check.missing.length})</Typography>
@@ -135,7 +135,7 @@ function History({ pub, onRollback, canRollback, busy }: {
   const older = pub.history.filter((h) => !h.current);
   return (
     <Box sx={{ mt: 2, pt: 2, borderTop: 1, borderColor: 'divider' }}>
-      <Typography variant="body2" fontWeight={600} sx={{ mb: 0.5 }}>Yayın geçmişi</Typography>
+      <Typography variant="body2" fontWeight={600} sx={{ mb: 0.5 }}>Yayınlanan sürümler</Typography>
       {pub.history.slice(0, 5).map((h) => (
         <Typography key={h.version} variant="body2" color={h.current ? 'text.primary' : 'text.secondary'}>
           Sürüm {h.version}, {fmtDateTime(h.publishedAt)}{h.current ? ' (şu an yayında)' : ''}
@@ -177,7 +177,7 @@ function ReasonDialog({ title, onClose, onConfirm, busy }: { title: string; onCl
       <DialogTitle>{title}</DialogTitle>
       <DialogContent>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-          Dinleyicide çalma hemen durur, söz kaybolur. Gerekçe denetim kaydına yazılır.
+          Dinleyicide çalma hemen durur, söz kaybolur. Gerekçe şarkının geçmişine yazılır.
         </Typography>
         <TextField label="Gerekçe" required fullWidth multiline minRows={2} value={reason} onChange={(e) => setReason(e.target.value)} autoFocus />
       </DialogContent>
@@ -214,11 +214,11 @@ function RecordingPublish({ r }: { r: Recording }) {
       <Stack direction={{ xs: 'column', md: 'row' }} justifyContent="space-between" spacing={2}>
         <Stack direction="row" spacing={1.5} alignItems="center">
           <Typography fontWeight={700}>{recordingLabel(r)}</Typography>
-          <RecordingStatusChip status={r.status} />
+          {canRights && live ? null : <RecordingStatusChip status={r.status} />}
         </Stack>
         {canRights ? (
           <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
-            {live && check?.ok && <Button variant="outlined" disabled={busy || !canPublish} onClick={() => publish.mutate()}>
+            {live && check?.ok && <Button size="small" variant="outlined" disabled={busy || !canPublish} onClick={() => publish.mutate()}>
               Yeniden Yayınla
             </Button>}
             <PublishSwitch live={live} label={recordingLabel(r) + ' yayını'} busy={busy}
@@ -229,13 +229,13 @@ function RecordingPublish({ r }: { r: Recording }) {
       </Stack>
       {r.status === 'published' ? (
         <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-          Kayıtta yapılan değişiklikler yeniden yayınlanana kadar dinleyiciye görünmez.
+          Ses, söz ve zamanlamada yaptığınız değişiklik “Yeniden Yayınla” dediğinizde dinleyiciye ulaşır.
         </Typography>
       ) : null}
       {isError && <Alert severity="error" action={<Button onClick={() => void refetch()}>Tekrar Dene</Button>}>Yayın şartları alınamadı.</Alert>}
-      <GateList check={check} workId={r.workId} recordingId={r.id} />
+      <GateList live={live} check={check} workId={r.workId} recordingId={r.id} />
       <History pub={pub} canRollback={canRights} onRollback={(v) => rollback.mutate(v)} busy={busy} />
-      {!canRights ? <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>Yayın kararını hak sorumlusu verir.</Typography> : null}
+      {!canRights ? <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>Yayına almak için yayın yetkisi gerekir.</Typography> : null}
       {asking ? <ReasonDialog title="Kaydı Yayından Kaldır" busy={unpublish.isPending} onClose={() => setAsking(false)} onConfirm={(x) => unpublish.mutate(x)} /> : null}
     </Paper>
   );
@@ -271,7 +271,7 @@ function LyricsOnlyPublish({ work }: { work: Work }) {
         </Box>
         {canRights ? (
           <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
-            {live && check?.ok && <Button variant="outlined" disabled={busy || !canPublish} onClick={() => publish.mutate()}>
+            {live && check?.ok && <Button size="small" variant="outlined" disabled={busy || !canPublish} onClick={() => publish.mutate()}>
               Yeniden Yayınla
             </Button>}
             <PublishSwitch live={live} label="Söz yayını" busy={busy}
@@ -282,7 +282,7 @@ function LyricsOnlyPublish({ work }: { work: Work }) {
       </Stack>
       {pubError && <Alert severity="error" action={<Button onClick={() => void reloadPub()}>Tekrar Dene</Button>}>Sözün yayın durumu alınamadı.</Alert>}
       {isError && <Alert severity="error" action={<Button onClick={() => void refetch()}>Tekrar Dene</Button>}>Yayın şartları alınamadı.</Alert>}
-      <GateList check={check} workId={work.id} />
+      <GateList live={live} check={check} workId={work.id} />
       <History pub={pub} canRollback={false} onRollback={() => undefined} />
       {asking ? <ReasonDialog title="Sözü Yayından Kaldır" busy={unpublish.isPending} onClose={() => setAsking(false)} onConfirm={(x) => unpublish.mutate(x)} /> : null}
     </Paper>

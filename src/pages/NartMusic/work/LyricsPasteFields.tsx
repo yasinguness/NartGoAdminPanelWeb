@@ -1,5 +1,5 @@
 import { useDeferredValue, useMemo, useRef, useState } from 'react';
-import { Alert, Box, Button, Chip, Stack, Tab, Tabs, TextField, Typography, alpha } from '@mui/material';
+import { Alert, Box, Button, Chip, CircularProgress, Stack, Tab, Tabs, TextField, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
@@ -8,6 +8,7 @@ import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh';
 import { containsLyricJson, detectScript, JSON_LYRIC_ERROR } from './lyricInput';
 import { BLANK_LINE, lrcTime, readStampedLyrics } from './lyricTime';
 import LyricAuditPanel from './LyricAuditPanel';
+import { draftable, draftLabel, draftMessage, useLyricDraft } from './useLyricDraft';
 import { isLyricAnswer, parseLyricAnswer } from './lyricAnswer';
 import {
   auditPaste, canConvert, checkPaste, fillFromCyrillic, fixPasteAlphabet, hasPaste, layeredPaste, PASTE_FIELDS, pasteLines, pasteTiming, swapLatinTurkish, type PasteField, type PasteTexts,
@@ -84,12 +85,33 @@ export default function LyricsPasteFields({ value, onChange, existing = 0, disab
   };
   const check = checkPaste(value, existing);
   const convertible = !!value.orig.trim() && canConvert(ethnosCode, dialectCode, value.orig);
-  const western = !!value.orig.trim() && ethnosCode === 'circassian' && !convertible;
-  const [drafted, setDrafted] = useState(false);
-  const fill = (target: 'latn' | 'pron') => {
-    choose(target);
-    setDrafted(true);
-    onChange(fillFromCyrillic(value, target));
+  const [note, setNote] = useState<{ text: string; ok: boolean } | null>(null);
+  const fillPron = () => {
+    choose('pron');
+    setNote({ text: 'Türkçe okunuş kurallarla dolduruldu ve taslaktır; çok düzeltme isteyebilir. Kaydetmeden önce okuyun.', ok: true });
+    onChange(fillFromCyrillic(value, 'pron'));
+  };
+  const draft = useLyricDraft(ethnosCode, dialectCode);
+  const origLines = pasteLines(value.orig).lines;
+  const want = { latn: !value.latn.trim(), tr: !value.tr.trim() };
+  const canDraft = (want.latn || want.tr) && origLines.some(draftable);
+  // Yanıt gelene kadar kutular değişmiş olabilir; öneri son hâline uygulanır.
+  const live = useRef({ value, onChange, disabled });
+  live.current = { value, onChange, disabled };
+  const prepare = async () => {
+    setNote(null);
+    const result = await draft.prepare(origLines, want, convertible);
+    if (!result || live.current.disabled) return;
+    const now = live.current.value;
+    const lines = pasteLines(now.orig).lines;
+    const next = { ...now };
+    (['latn', 'tr'] as const).forEach((f) => {
+      const texts = lines.map((l) => result.drafts.get(l.trim())?.[f] || (draftable(l) ? BLANK_LINE : l));
+      // Bu sırada elle yazılan kutuya dokunulmaz.
+      if (want[f] && !now[f].trim() && lines.some((l) => result.drafts.get(l.trim())?.[f])) next[f] = texts.join('\n');
+    });
+    live.current.onChange(next);
+    setNote(draftMessage(result, want));
   };
   const late = useDeferredValue(value);
   const findings = useMemo(() => auditPaste(late, ethnosCode === 'circassian' && canConvert(ethnosCode, dialectCode, late.orig)), [late, ethnosCode, dialectCode]);
@@ -182,13 +204,13 @@ export default function LyricsPasteFields({ value, onChange, existing = 0, disab
           </Button>
         ) : null}
         <Box sx={{ flex: 1 }} />
-        {convertible && !value.latn.trim() ? (
-          <Button size="small" variant="outlined" startIcon={<AutoFixHighIcon />} disabled={disabled} onClick={() => fill('latn')}>
-            Kirilden Latin Doldur
+        {canDraft ? (
+          <Button size="small" variant="outlined" startIcon={draft.running ? <CircularProgress size={16} /> : <AutoFixHighIcon />} disabled={disabled || draft.running} onClick={() => void prepare()}>
+            {draft.running ? 'Hazırlanıyor…' : draftLabel(want)}
           </Button>
         ) : null}
         {convertible && !value.pron.trim() ? (
-          <Button size="small" variant="outlined" startIcon={<AutoFixHighIcon />} disabled={disabled} onClick={() => fill('pron')}>
+          <Button size="small" variant="outlined" startIcon={<AutoFixHighIcon />} disabled={disabled} onClick={fillPron}>
             Kirilden Okunuş Doldur
           </Button>
         ) : null}
@@ -199,15 +221,15 @@ export default function LyricsPasteFields({ value, onChange, existing = 0, disab
             <Typography variant="subtitle2" fontWeight={700}>Satır Eşleşmeleri</Typography>
             <Typography variant="caption" color="text.secondary">Boş satırlar atlanır. Eksik karşılık için o satıra - yazın.</Typography>
           </Stack>
-          <Box sx={(t) => ({
+          <Box sx={{
             overflow: 'auto', maxHeight: 240, border: 1, borderColor: 'divider', borderRadius: 1.5,
             '& table': { width: '100%', borderCollapse: 'collapse', typography: 'body2' },
             '& th, & td': { textAlign: 'left', verticalAlign: 'top', px: 1.25, py: 0.85, borderBottom: 1, borderColor: 'divider', overflowWrap: 'anywhere' },
             '& thead th': { position: 'sticky', top: 0, bgcolor: 'background.default', fontSize: 12, fontWeight: 700, color: 'text.secondary', zIndex: 1 },
-            '& tbody tr:nth-of-type(even)': { bgcolor: alpha(t.palette.action.hover, 0.5) },
+            '& tbody tr:nth-of-type(even)': { bgcolor: 'background.default' },
             '& tbody tr:hover': { bgcolor: 'action.hover' },
             '& tbody th': { width: 38, fontFamily: 'monospace', color: 'text.secondary', fontWeight: 600 },
-          })}>
+          }}>
             <table aria-label="Satır eşleşmeleri">
               <thead><tr><th>#</th>{times && <th>Zaman</th>}{preview.map(({ field }) => <th key={field}>{labels[field]}</th>)}</tr></thead>
               <tbody>{Array.from({ length: Math.max(...preview.map((p) => p.lines.length)) }, (_, i) => (
@@ -229,12 +251,7 @@ export default function LyricsPasteFields({ value, onChange, existing = 0, disab
           {split.skipped ? ` ${split.skipped} satır hiçbir kutuya uymadığı için alınmadı.` : ''}
         </Alert>
       ) : null}
-      {drafted && (value.latn.trim() || value.pron.trim()) ? (
-        <Alert severity="info" onClose={() => setDrafted(false)}>
-          Kirilden doldurulan yazı taslaktır; kaydetmeden önce okuyup düzeltin. Türkçe okunuş Latin yazıdan daha çok düzeltme ister.
-        </Alert>
-      ) : null}
-      {western ? <Alert severity="info">Batı Çerkesçesi için Kirilden otomatik doldurma henüz yok; Latin yazıyı elle ekleyin.</Alert> : null}
+      {note && value.orig.trim() ? <Alert severity={note.ok ? 'info' : 'warning'} onClose={() => setNote(null)}>{note.text}</Alert> : null}
       {check.error ? <Alert severity="error">{check.error}</Alert> : null}
       {check.warning ? <Alert severity="warning">{check.warning}</Alert> : null}
       <LyricAuditPanel findings={findings} disabled={disabled} onGo={disabled ? undefined : f => {
