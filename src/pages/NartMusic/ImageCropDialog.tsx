@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type Poin
 import {
   Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, LinearProgress, Slider, Stack, Typography,
 } from '@mui/material';
+import { imageBands, type Bands } from './coverBands';
 
 /** Görselin kullanılacağı yer: kare kapak, yatay liste kapağı, dikey oynatıcı arka planı, yuvarlak kişi fotoğrafı. */
 export type ImageShape = 'cover' | 'wide' | 'tall' | 'round';
@@ -31,6 +32,18 @@ function clamp(f: Frame, img: HTMLImageElement, w: number, h: number): Frame {
   const limit = (size: number, frame: number) => Math.abs(size - frame) / 2 / frame;
   const mx = limit(img.naturalWidth * s, w), my = limit(img.naturalHeight * s, h);
   return { zoom, x: Math.min(mx, Math.max(-mx, f.x)), y: Math.min(my, Math.max(-my, f.y)) };
+}
+
+/** Siyah bantları dışarıda bırakıp çerçeveyi dolduran kadraj. Geçiş satırı da dışarıda kalsın diye pay bırakılır. */
+function bandless(b: Bands, img: HTMLImageElement, w: number, h: number): Frame {
+  const pad = (v: number) => (v ? v + 0.005 : 0);
+  const [t, bt, l, r] = [pad(b.top), pad(b.bottom), pad(b.left), pad(b.right)];
+  const s = Math.max(w / (img.naturalWidth * (1 - l - r)), h / (img.naturalHeight * (1 - t - bt)));
+  return clamp({
+    zoom: s / fillScale(img, w, h),
+    x: (((r - l) / 2) * img.naturalWidth * s) / w,
+    y: (((bt - t) / 2) * img.naturalHeight * s) / h,
+  }, img, w, h);
 }
 
 function paint(canvas: HTMLCanvasElement, img: HTMLImageElement, f: Frame, w: number, h: number) {
@@ -68,6 +81,7 @@ export default function ImageCropDialog({ source, shape, onClose, onDone }: {
   const { w: outW, h: outH, view: viewW } = SHAPES[shape];
   const viewH = Math.round((viewW * outH) / outW);
   const [img, setImg] = useState<HTMLImageElement | null>(null);
+  const [bands, setBands] = useState<Bands | null>(null);
   const [failed, setFailed] = useState(false);
   const [frame, setFrame] = useState<Frame>({ zoom: 1, x: 0, y: 0 });
   const [saving, setSaving] = useState(false);
@@ -80,11 +94,16 @@ export default function ImageCropDialog({ source, shape, onClose, onDone }: {
   useEffect(() => {
     const url = URL.createObjectURL(source);
     const el = new Image();
-    el.onload = () => setImg(el);
+    el.onload = () => {
+      const found = imageBands(el);
+      setBands(found);
+      if (found) setFrame(bandless(found, el, viewW, viewH));
+      setImg(el);
+    };
     el.onerror = () => setFailed(true);
     el.src = url;
     return () => { el.onload = null; el.onerror = null; URL.revokeObjectURL(url); };
-  }, [source]);
+  }, [source, viewW, viewH]);
 
   const draw = useCallback(() => {
     if (!img || !main.current) return;
@@ -178,6 +197,16 @@ export default function ImageCropDialog({ source, shape, onClose, onDone }: {
               <Typography variant="body2" color="text.secondary">
                 Görseli sürükleyip yakınlaştırın.{band ? ' Liste kartında yalnız iki çizginin arası görünür; yüzleri ve yazıları oraya alın.' : ''}
               </Typography>
+              {bands && img ? (
+                <Alert severity="info" action={(
+                  <Stack direction="row">
+                    <Button size="small" color="inherit" onClick={() => setFrame(bandless(bands, img, viewW, viewH))}>Kırp</Button>
+                    <Button size="small" color="inherit" onClick={() => setFrame({ zoom: 1, x: 0, y: 0 })}>Olduğu Gibi Bırak</Button>
+                  </Stack>
+                )}>
+                  Görselde siyah bant var, dışarıda bırakıldı.
+                </Alert>
+              ) : null}
               {small ? <Alert severity="warning">Bu görsel küçük ({img.naturalWidth}×{img.naturalHeight}). Telefonda bulanık görünebilir.</Alert> : null}
               {hasCard ? (
                 <Box>

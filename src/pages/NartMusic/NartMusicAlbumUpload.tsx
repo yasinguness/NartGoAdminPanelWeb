@@ -20,6 +20,7 @@ import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard';
 import { musicError, musicService, type AlbumImportTrack, type CollectionInput, type SoundCloudCollection, type Person } from '../../services/musicService';
 import { formatLabel, isGenericTitle, parseSong, type TitlePair } from './musicTitles';
 import { useTitleCompletion } from './useTitleCompletion';
+import { imageBands } from './coverBands';
 import { isAudioFile, MAX_AUDIO, readAudioTags, resolvePerson, titleFromFile, withAudioType } from './audioTags';
 import { ImageSlot, useImageUpload } from './ImageSlot';
 import AlbumImportStatus from './AlbumImportStatus';
@@ -118,11 +119,12 @@ export default function NartMusicAlbumUpload() {
     void el.play().catch(() => stopPlaying());
   };
 
-  /** Kareye yakın kapak doğrudan yüklenir; öbürleri kadraj penceresinde açılır. */
+  /** Kareye yakın kapak doğrudan yüklenir; siyah bantlılar ve öbürleri kadraj penceresinde açılır. */
   const uploadCover = async (file: File) => {
     try {
-      const { width, height } = await createImageBitmap(file);
-      if (Math.abs(width / height - 1) > 0.03 || file.size > 10 * 1024 * 1024) { coverUpload.pick(file); return; }
+      const bitmap = await createImageBitmap(file);
+      const { width, height } = bitmap;
+      if (imageBands(bitmap) || Math.abs(width / height - 1) > 0.03 || file.size > 10 * 1024 * 1024) { coverUpload.pick(file); return; }
       const asset = await musicService.upload(file, 'cover');
       setCover({ id: asset.id, url: URL.createObjectURL(file) });
     } catch (e) {
