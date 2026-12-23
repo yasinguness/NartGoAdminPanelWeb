@@ -33,6 +33,7 @@ export default function NartMusicPlaylists() {
       enqueueSnackbar(hidden ? 'Liste yayından kaldırıldı' : 'Liste herkese açık', { variant: 'success' });
       setHiding(null);
       qc.invalidateQueries({ queryKey: ['music', 'listener-playlists'] });
+      qc.invalidateQueries({ queryKey: ['admin-badge-counts'] });
     },
     onError: (e) => enqueueSnackbar(musicError(e), { variant: 'error' }),
   });

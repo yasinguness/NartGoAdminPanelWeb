@@ -98,6 +98,13 @@ function Queue() {
     queryKey: ['music', 'contributions', status, kind],
     queryFn: () => musicContributionService.list({ status, kind }),
   });
+  // Tür düğmelerindeki bekleyen sayıları; sayfa açıkken gelen yeni gönderi de listeye düşsün diye dakikada bir yenilenir.
+  const { data: waiting = [] } = useQuery({
+    queryKey: ['music', 'contributions', 'pending', ''],
+    queryFn: () => musicContributionService.list({ status: 'pending', kind: '' }),
+    refetchInterval: 60_000,
+  });
+  const waitingCount = (k: ContributionKind | '') => (k ? waiting.filter((c) => c.kind === k).length : waiting.length);
 
   return (
     <>
@@ -108,7 +115,12 @@ function Queue() {
         </ToggleButtonGroup>
         <ToggleButtonGroup size="small" exclusive value={kind} sx={toggleSx}
           onChange={(_, v) => { if (v !== null) { setKind(v); setSelected(null); } }}>
-          {KINDS.map((k) => <ToggleButton key={k || 'all'} value={k}>{k ? CONTRIBUTION_KIND_LABEL[k] : 'Tümü'}</ToggleButton>)}
+          {KINDS.map((k) => <ToggleButton key={k || 'all'} value={k}>
+            {k ? CONTRIBUTION_KIND_LABEL[k] : 'Tümü'}
+            {status === 'pending' && waitingCount(k) > 0 ? (
+              <Chip size="small" color="error" label={waitingCount(k)} sx={{ ml: 1, height: 18, fontSize: 11, fontWeight: 700, pointerEvents: 'none' }} />
+            ) : null}
+          </ToggleButton>)}
         </ToggleButtonGroup>
       </Stack>
       {isLoading ? <LinearProgress /> : null}
@@ -158,7 +170,7 @@ function DetailPanel({ id, onDone }: { id: string; onDone: () => void }) {
   const done = () => {
     qc.invalidateQueries({ queryKey: ['music', 'contributors'] });
     qc.invalidateQueries({ queryKey: ['music', 'contributions'] });
-    qc.invalidateQueries({ queryKey: ['music', 'contribution-count'] });
+    qc.invalidateQueries({ queryKey: ['admin-badge-counts'] });
     setNote('');
     onDone();
   };
