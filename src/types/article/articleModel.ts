@@ -116,6 +116,9 @@ export interface ArticleDto {
   coverMedia?: CoverMediaDto;
   readTimeMinutes: number;
   viewCount: number;
+  likeCount?: number;
+  dislikeCount?: number;
+  commentCount?: number;
   author?: string;
   tags?: string[];
   media?: ArticleMediaDto[];

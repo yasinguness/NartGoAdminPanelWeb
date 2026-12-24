@@ -5,7 +5,9 @@ import { emailTemplateService } from '../services/emailTemplateService';
 import { heritageVillageService } from '../services/heritageVillageService';
 import { deskQueueTotal, heritageDeskService } from '../services/heritageDeskService';
 import { musicContributionService } from '../services/musicContributionService';
+import { musicLyricScanService } from '../services/musicLyricScanService';
 import { musicPlaylistService } from '../services/musicPlaylistService';
+import { readingService } from '../services/readingService';
 import { instagramCandidateService } from '../services/events/instagramCandidateService';
 import { NARTBUSINESS_ENABLED } from '../config/workspaces';
 
@@ -34,6 +36,9 @@ export interface AdminBadgeCounts {
   '/heritage/families': number;
   '/music/contributions': number;
   '/music/playlists': number;
+  '/music/lyric-scan': number;
+  '/reading/comments': number;
+  '/reading/editor-applications': number;
   '/events/instagram-candidates': number;
 }
 
@@ -52,6 +57,9 @@ const EMPTY: AdminBadgeCounts = {
   '/heritage/families': 0,
   '/music/contributions': 0,
   '/music/playlists': 0,
+  '/music/lyric-scan': 0,
+  '/reading/comments': 0,
+  '/reading/editor-applications': 0,
   '/events/instagram-candidates': 0,
 };
 
@@ -81,7 +89,7 @@ async function safe<T>(fn: () => Promise<T>, fallback: T): Promise<T> {
 }
 
 async function fetchCounts(): Promise<AdminBadgeCounts> {
-  const [stats, moderation, opinions, news, claims, emailFailed, tasksToday, heritage, desk, music, musicPlaylists, instagram] = await Promise.all([
+  const [stats, moderation, opinions, news, claims, emailFailed, tasksToday, heritage, desk, music, musicPlaylists, musicLyrics, reading, instagram] = await Promise.all([
     // Üyelik dashboard istatistikleri — NartBusiness kapalıyken istek atılmaz.
     NARTBUSINESS_ENABLED
       ? safe(async () => {
@@ -144,6 +152,10 @@ async function fetchCounts(): Promise<AdminBadgeCounts> {
     safe(async () => Number((await musicContributionService.count(BADGE_REQ))?.pending ?? 0), 0),
     // NartMusic: bildirilen ve henüz bakılmamış dinleyici listeleri
     safe(async () => Number((await musicPlaylistService.count(BADGE_REQ))?.reported ?? 0), 0),
+    // NartMusic: taramanın bulduğu, editörün bakmadığı sözler
+    safe(async () => Number((await musicLyricScanService.count(BADGE_REQ))?.found ?? 0), 0),
+    // Okuma: şikâyet alan makale yorumu ve bekleyen editörlük başvurusu
+    safe(() => readingService.pending(BADGE_REQ), null),
     // Instagram'dan bekleyen etkinlik adayları
     safe(async () => (await instagramCandidateService.sources(BADGE_REQ)).reduce((sum, s) => sum + Number(s.pending ?? 0), 0), 0),
   ]);
@@ -167,6 +179,9 @@ async function fetchCounts(): Promise<AdminBadgeCounts> {
     '/heritage/families': (heritage?.communityDisputed ?? 0) + (heritage?.familySuggestions ?? 0) + (heritage?.instagramComments ?? 0),
     '/music/contributions': music,
     '/music/playlists': musicPlaylists,
+    '/music/lyric-scan': musicLyrics,
+    '/reading/comments': reading?.reportedComments ?? 0,
+    '/reading/editor-applications': reading?.editorApplications ?? 0,
     '/events/instagram-candidates': instagram,
   };
 }

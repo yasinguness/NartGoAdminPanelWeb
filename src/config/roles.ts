@@ -134,6 +134,8 @@ export const ROLE_ROUTE_MAP: RouteAccess[] = [
   // ── İçerik (editor için) ──
   { path: '/content', roles: CONTENT, description: 'Makale / blog yönetimi' },
   { path: '/articles', roles: CONTENT, description: 'Makale listesi' },
+  { path: '/reading/comments', roles: ADMIN_ONLY, description: 'Makale yorumları ve şikâyetler' },
+  { path: '/reading/editor-applications', roles: ADMIN_ONLY, description: 'Editör Ol başvuruları' },
 
   // ── Bildirim ──
   { path: '/notifications', roles: ADMIN_ONLY, description: 'Bildirim kampanyaları' },
@@ -170,6 +172,7 @@ export const ROLE_ROUTE_MAP: RouteAccess[] = [
   { path: '/music/works', roles: MUSIC, description: 'NartMusic şarkılar: bilgi, kayıt ve ses yükleme, kaynak, hak kaydı, yayın' },
   { path: '/music/works/aktar', roles: MUSIC, description: 'NartMusic toplu aktarma: kitaptan çıkarılan şarkıları taslak olarak açar (yayınlamaz)' },
   { path: '/music/collections', roles: MUSIC, description: 'NartMusic listeler: uygulamadaki Keşfet listeleri, şarkı sırası' },
+  { path: '/music/lyric-scan', roles: MUSIC, description: 'NartMusic bulunan sözler: sözsüz şarkıları sırayla arama, bulunanı inceleme; başlatma yalnız müzik yöneticisine' },
   { path: '/music/playlists', roles: MUSIC, description: 'NartMusic dinleyici listeleri: herkese açık çalma listeleri, bildirilenler, yayından kaldırma' },
   { path: '/music/albums', roles: MUSIC, description: 'NartMusic albüm yükleme: ses dosyaları, kapak, sanatçı ve parça sırası birlikte' },
   { path: '/music/genres', roles: MUSIC, description: 'NartMusic kategoriler: Mahalli Qafeler, Şeşenler gibi türler, şarkıları ve sırası' },

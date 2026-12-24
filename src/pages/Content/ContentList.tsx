@@ -504,6 +504,9 @@ export default function ContentList() {
                       {(article.viewCount || 0).toLocaleString('tr-TR')}
                     </Typography>
                   </Stack>
+                  <Typography variant="caption" color="text.secondary" component="div" noWrap>
+                    {article.likeCount ?? 0} beğeni · {article.dislikeCount ?? 0} beğenmeme · {article.commentCount ?? 0} yorum
+                  </Typography>
                 </TableCell>
                 <TableCell align="right" onClick={(e) => e.stopPropagation()}>
                   <Tooltip title="Düzenle">

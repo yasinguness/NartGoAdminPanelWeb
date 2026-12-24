@@ -20,7 +20,9 @@ import { ticketService } from '../../services/ticket/ticketService';
 import { api } from '../../services/api';
 import { jobMonitorService } from '../../services/jobMonitor/jobMonitorService';
 import { musicContributionService } from '../../services/musicContributionService';
+import { musicLyricScanService } from '../../services/musicLyricScanService';
 import { musicPlaylistService } from '../../services/musicPlaylistService';
+import { readingService } from '../../services/readingService';
 import { deskInstagramService } from '../../services/content/deskInstagramService';
 import { instagramInsightsService } from '../../services/events/instagramInsightsService';
 
@@ -198,6 +200,17 @@ export default function AttentionPanel() {
       musicContributionService.count(PANEL_REQ).then((m) =>
         push({ key: 'music-contributions', n: m.pending, title: 'İnceleme bekleyen topluluk katkısı',
           hint: 'söz, zamanlama, bilgi ya da müzik; kabul edin ya da geri çevirin', urgency: 'today', to: '/music/contributions' })),
+      // Söz Tarama (docs/plan/nartmusic-soz-tarama.md): bulunan söz editör kaydedene kadar şarkıya girmez.
+      musicLyricScanService.count(PANEL_REQ).then((m) =>
+        push({ key: 'music-lyric-scan', n: m.found, title: 'İnceleme bekleyen bulunmuş söz',
+          hint: 'şarkıyla karşılaştırın, doğruysa ekleyin', urgency: 'week', to: '/music/lyric-scan' })),
+      // Okuma: makale yorumu şikâyeti ve Editör Ol başvurusu (docs/plan/nartgo-okuma-etkilesim.md).
+      readingService.pending(PANEL_REQ).then((r) => {
+        push({ key: 'article-comments', n: r.reportedComments, title: 'Şikâyet alan makale yorumu',
+          hint: 'yayında bırakın ya da kaldırın', urgency: 'today', to: '/reading/comments' });
+        push({ key: 'editor-applications', n: r.editorApplications, title: 'Bekleyen editörlük başvurusu',
+          hint: 'okuyun, kabul edin ya da geri çevirin', urgency: 'today', to: '/reading/editor-applications' });
+      }),
       // Dinleyicilerin herkese açık çalma listeleri: uygunsuz ad ya da kapak bildirimi.
       musicPlaylistService.count(PANEL_REQ).then((m) =>
         push({ key: 'music-playlists', n: m.reported, title: 'Bildirilen çalma listesi',

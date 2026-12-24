@@ -28,6 +28,7 @@ const NartMusicWorkEdit = lazy(() => import('./pages/NartMusic/NartMusicWorkEdit
 const NartMusicContributions = lazy(() => import('./pages/NartMusic/NartMusicContributions'));
 const NartMusicTiming = lazy(() => import('./pages/NartMusic/timing/NartMusicTiming'));
 const NartMusicCollections = lazy(() => import('./pages/NartMusic/NartMusicCollections'));
+const NartMusicLyricScan = lazy(() => import('./pages/NartMusic/NartMusicLyricScan'));
 const NartMusicPlaylists = lazy(() => import('./pages/NartMusic/NartMusicPlaylists'));
 const NartMusicListening = lazy(() => import('./pages/NartMusic/NartMusicListening'));
 const NartMusicListenerDetail = lazy(() => import('./pages/NartMusic/NartMusicListenerDetail'));
@@ -78,6 +79,8 @@ const RaffleLivePage = lazy(() => import('./pages/Event/RaffleLivePage'));
 const FeedVideos = lazy(() => import('./pages/Feeds/FeedVideos'));
 const Bulletins = lazy(() => import('./pages/Bulletins/Bulletins'));
 const ContentDetail = lazy(() => import('./pages/Content/ContentDetail'));
+const ArticleComments = lazy(() => import('./pages/Reading/ArticleComments'));
+const EditorApplications = lazy(() => import('./pages/Reading/EditorApplications'));
 const ContentEditor = lazy(() => import('./pages/Content/ContentEditor'));
 const GamificationSettings = lazy(() => import('./pages/Gamification/GamificationSettings'));
 const RaffleCampaigns = lazy(() => import('./pages/Raffle/RaffleCampaigns'));
@@ -226,6 +229,8 @@ function App() {
                 <Route path="bulletins" element={<Bulletins />} />
                 <Route path="content" element={<Navigate to="/editor-masasi?tab=makaleler" replace />} />
                 <Route path="content/ingest" element={<Navigate to="/editor-masasi?tab=kaynak" replace />} />
+                <Route path="reading/comments" element={<ArticleComments />} />
+                <Route path="reading/editor-applications" element={<EditorApplications />} />
                 <Route path="content/new" element={<ContentEditor />} />
                 <Route path="content/:id" element={<ContentDetail />} />
                 <Route path="content/:id/edit" element={<ContentEditor />} />
@@ -252,6 +257,7 @@ function App() {
                 <Route path="music/contributions" element={<NartMusicContributions />} />
                 <Route path="music/albums/yeni" element={<NartMusicAlbumUpload />} />
                 <Route path="music/collections" element={<NartMusicCollections />} />
+                <Route path="music/lyric-scan" element={<NartMusicLyricScan />} />
                 <Route path="music/playlists" element={<NartMusicPlaylists />} />
                 <Route path="music/genres" element={<NartMusicGenres />} />
                 <Route path="music/listening" element={<NartMusicListening />} />
