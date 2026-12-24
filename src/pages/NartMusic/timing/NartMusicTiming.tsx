@@ -79,7 +79,7 @@ export default function NartMusicTiming() {
   const { id = '' } = useParams();
   const qc = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
-  const { canEdit } = useMusicCaps();
+  const { canEdit, canRights } = useMusicCaps();
   const theme = useTheme();
 
   const { data: recording, isLoading: recordingLoading, error: recordingError } = useQuery({
@@ -435,6 +435,24 @@ export default function NartMusicTiming() {
     onError: (e) => enqueueSnackbar(musicError(e), { variant: 'error' }),
   });
 
+  const live = recording?.status === 'published';
+  const publish = useMutation({
+    mutationFn: () => musicService.publish(id),
+    onSuccess: async (p) => {
+      const same = live && p.version === recording?.contentVersion;
+      enqueueSnackbar(same ? 'Yayındaki hali zaten güncel' : live ? 'Değişiklikler yayında' : 'Yayına alındı', { variant: same ? 'info' : 'success' });
+      await qc.invalidateQueries({ queryKey: ['music'] });
+    },
+    onError: (e) => enqueueSnackbar(musicError(e), { variant: 'error', style: { whiteSpace: 'pre-line' } }),
+  });
+  /** Sayfadan ayrılmadan yayın: kaydedilmemiş zaman varsa önce kaydeder; kayıt olmazsa yayına geçmez. */
+  const publishNow = async () => {
+    if (dirty) {
+      try { await save.mutateAsync(loadedLock!); } catch { return; } // hatayı save gösterir
+    }
+    publish.mutate();
+  };
+
   const takeServer = (t: Timing) => {
     localStorage.setItem(draftKey(id, t.lockVersion), JSON.stringify({ at: new Date().toISOString(), marks }));
     qc.setQueryData(['music', 'timing', id], t);
@@ -678,6 +696,21 @@ export default function NartMusicTiming() {
   const linkable = versions.filter((v) => v.lines > 0);
   const defaultPick = (linkable.find((v) => v.id === pickedVersion) ?? linkable.find((v) => v.workDefault) ?? linkable[0])?.id ?? '';
 
+  const publishBlocked = !!draft || save.isPending || previewed.isPending || publish.isPending || linkLyrics.isPending
+    || saveLinesMut.isPending || autoSaving || !!conflict || refreshLyrics;
+  // Yayındayken anahtar kaldırma ve önceki sürümler içindir; yayına almak ve güncellemek tek düğme.
+  const publishControls = recording ? (
+    <>
+      {live ? <QuickPublish work={work} recording={recording} disabled={dirty || publishBlocked} /> : null}
+      {canRights && work && work.status !== 'archived' ? (
+        <Button variant="contained" disabled={publishBlocked || (dirty && (!canEdit || errors.length > 0 || loadedLock == null))}
+          onClick={() => void publishNow()}>
+          {publish.isPending ? 'Yayınlanıyor…' : live ? (dirty ? 'Kaydet ve Yayınla' : 'Değişiklikleri Yayınla') : dirty ? 'Kaydet ve Yayına Al' : 'Yayına Al'}
+        </Button>
+      ) : null}
+    </>
+  ) : null;
+
   return (
     <PageContainer>
       <PageHeader
@@ -689,12 +722,12 @@ export default function NartMusicTiming() {
           { label: title || 'Şarkı', href: recording ? `/music/works/${recording.workId}?sekme=kayitlar` : undefined },
           { label: 'Kayıt Stüdyosu' },
         ]}
-        actions={!timing && recording ? <QuickPublish work={work} recording={recording} /> : undefined}
+        actions={!timing ? publishControls : undefined}
       />
       {timing && (
           <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap
             sx={{ position: { xs: 'static', md: 'sticky' }, top: 64, zIndex: 4, bgcolor: 'background.paper', borderRadius: 1, p: 1, mb: 1 }}>
-            <QuickPublish work={work} recording={recording} disabled={dirty || !!draft || save.isPending || previewed.isPending || !!conflict || refreshLyrics} />
+            {publishControls}
             <Chip
               size="small"
               variant="outlined"
@@ -720,11 +753,11 @@ export default function NartMusicTiming() {
             </Menu>
             {canEdit ? (
               <>
-                <Button variant={dirty ? 'contained' : 'outlined'} disabled={!dirty || save.isPending || errors.length > 0 || loadedLock == null}
+                <Button variant="outlined" disabled={!dirty || save.isPending || publish.isPending || errors.length > 0 || loadedLock == null}
                   onClick={() => save.mutate(loadedLock!)}>Kaydet</Button>
                 {timing.status !== 'previewed' || dirty ? (
-                  <Button variant={dirty ? 'outlined' : 'contained'}
-                    disabled={dirty || !allTimed || errors.length > 0 || previewed.isPending}
+                  <Button variant="outlined"
+                    disabled={dirty || publish.isPending || !allTimed || errors.length > 0 || previewed.isPending}
                     onClick={() => previewed.mutate()}>Önizledim, Onayla</Button>
                 ) : null}
               </>
@@ -820,7 +853,7 @@ export default function NartMusicTiming() {
           {canEdit ? (
             <Typography variant="body2" color="text.secondary">
               {timing.status === 'previewed' && !dirty
-                ? `Önizlendi${timing.previewedAt ? `, ${fmtDateTime(timing.previewedAt)}` : ''}. Kayıt bu haliyle yayına alınabilir.`
+                ? `Önizlendi${timing.previewedAt ? `, ${fmtDateTime(timing.previewedAt)}` : ''}. ${live ? 'Yaptığınız değişiklik yayınlayınca dinleyiciye ulaşır.' : 'Kayıt bu haliyle yayına alınabilir.'}`
                 : errors.length > 0 ? `Kaydetmeden önce ${errors.length} hatayı düzeltin (sağdaki Kontrol listesi).`
                   : !timing.lines.length ? 'Önce şarkının sözünü ekleyin.'
                   : !allTimed ? `${timing.lines.length - timedCount} satırın başlangıcı yok. Bütün satırlar zamanlanınca önizleyip onaylayın.`
