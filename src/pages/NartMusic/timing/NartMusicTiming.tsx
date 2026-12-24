@@ -46,6 +46,7 @@ import AutoTimingDialog, { type HeardLyric } from './AutoTimingDialog';
 import { applyFinal, type FinalRow } from './autoTiming';
 import { autoAnswerKey } from './autoTimingStore';
 import { editLines, type LyricEdit } from './lyricDiff';
+import UntimedPanel from './UntimedPanel';
 import TimingPreview, { createClock, useClock, type PreviewLine } from './TimingPreview';
 import { downloadTextFile, exportTimingJson, exportTimingLrc, exportTimingSrt } from './subtitleExport';
 
@@ -152,6 +153,11 @@ export default function NartMusicTiming() {
   const errors = issues.filter((i) => i.level === 'error');
   const allTimed = marks.length > 0 && marks.every((m) => m.start != null);
   const timedCount = marks.filter((m) => m.start != null).length;
+  // Hiç zamanlanmamış şarkının kendi yönlendirmesi var; liste yalnız eksik kalan satırlar içindir.
+  const untimed = timedCount ? marks.flatMap((m, index) => (m.start == null
+    ? [{ index, lineId: m.lineId, text: timing?.lines.find((l) => l.lineId === m.lineId)?.text ?? '' }] : [])) : [];
+  const [showUntimed, setShowUntimed] = useState(false);
+  const untimedRef = useRef<HTMLDivElement>(null);
 
   const [showKeys, setShowKeysState] = useState(() => localStorage.getItem('music.timing.keys') !== '0');
   const setShowKeys = (f: (v: boolean) => boolean) => setShowKeysState((v) => {
@@ -422,7 +428,17 @@ export default function NartMusicTiming() {
   };
   const save = useMutation({
     mutationFn: (lock: number) => musicService.saveTiming(id, lock, toSaveLines(marks, duration)),
-    onSuccess: (t) => { afterSave(t); setConflict(null); enqueueSnackbar('Zamanlama kaydedildi', { variant: 'success' }); },
+    onSuccess: (t) => {
+      afterSave(t);
+      setConflict(null);
+      const left = t.lines.filter((l) => l.startMs == null).length;
+      const partial = left > 0 && left < t.lines.length;
+      enqueueSnackbar(partial ? `Kaydedildi. ${left} satır zamanlanmamış, yukarıda listelendi.` : 'Zamanlama kaydedildi', { variant: partial ? 'warning' : 'success' });
+      if (partial) {
+        setShowUntimed(true);
+        window.setTimeout(() => untimedRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
+      }
+    },
     onError: async (e) => {
       if (musicErrorCode(e) === 'MUSIC_VERSION_CONFLICT') {
         try { setConflict(await musicService.timing(id)); } catch (err) { enqueueSnackbar(musicError(err), { variant: 'error' }); }
@@ -708,6 +724,19 @@ export default function NartMusicTiming() {
     saveLinesMut.mutate({ lines: next, msg: 'Söz satırı kaldırıldı' });
   };
 
+  const handleDeleteLines = async (indices: number[]) => {
+    if (!version) return;
+    const drop = new Set(indices);
+    await saveLinesMut.mutateAsync({ lines: toLineInputs(version).filter((_, i) => !drop.has(i)), msg: `${indices.length} satır sözden silindi` });
+  };
+  /** Satırı seçer ve sesi önceki zamanlı satıra getirir; satır başlayınca Enter'a basmak yeter. */
+  const goUntimed = (index: number) => {
+    setSel({ line: index, word: null, edge: 'start' });
+    const before = marks.slice(0, index).reverse().find((m) => m.start != null)?.start;
+    seek(before ?? 0);
+    waveRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+
   const previewLines: PreviewLine[] = useMemo(() => (timing?.lines ?? []).map((l) => ({
     orig: l.text, pron: l.pron, words: l.words, pronWords: l.pronWords,
     tr: version?.lines.find((v) => v.id === l.lineId)?.tr?.text,
@@ -900,7 +929,13 @@ export default function NartMusicTiming() {
               Bu tarayıcıda kaydedilmemiş bir taslak var ({fmtDateTime(draft.at)}).
             </Alert>
           ) : null}
-          {timing.warnings.map((w) => <Alert key={w} severity="warning">{w}</Alert>)}
+          {untimed.length ? (
+            <UntimedPanel ref={untimedRef} lines={untimed} open={showUntimed} onToggle={() => setShowUntimed((v) => !v)} onGo={goUntimed} onDelete={handleDeleteLines}
+              canDelete={canEdit && !!version} otherRecordings={version?.usedByRecordings.filter((r) => r !== id).length ?? 0}
+              busy={saveLinesMut.isPending || save.isPending || publish.isPending || previewed.isPending || autoSaving || refreshLyrics || !!draft || !!conflict} />
+          ) : null}
+          {/* Zamanlanmamış satır uyarısı yukarıdaki listede. */}
+          {timing.warnings.filter((w) => !w.endsWith('satır zamanlanmamış.')).map((w) => <Alert key={w} severity="warning">{w}</Alert>)}
           {audioError ? <Alert severity="error">{musicError(audioError, 'Ses açılamadı')}</Alert> : null}
 
           {canEdit && !timing.lines.length ? (
