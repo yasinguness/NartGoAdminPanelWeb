@@ -213,6 +213,36 @@ export function finalRows(rows: readonly PlacedRow[], keep: (p: PlacedRow) => bo
   });
 }
 
+/** Yazılı söz kayda ait değilken söz yapılacak duyulan satır. */
+export interface HeardLine { start: number; end: number; heard: string }
+
+/** Duyulan her satır, söyleniş sırasıyla. Duyulanı yazılmamış kayıtta eşleştiği satırın metni kullanılır; metni hiç olmayan atlanır. */
+export function heardLines(rows: readonly AutoRow[], segments: readonly AutoSegment[], durationMs?: number | null): HeardLine[] {
+  const limit = durationMs ?? Infinity;
+  const starts = new Set<number>();
+  return segments.map((s) => ({
+    start: Math.round(s.start * 1000), end: Math.min(Math.round(Math.max(s.end, s.start) * 1000), limit),
+    heard: s.heard.trim() || (s.line > 0 ? matchText(rows[s.line - 1]).trim() : ''),
+  })).sort((a, b) => a.start - b.start).filter((l) => {
+    if (!l.heard || l.start < 0 || l.start >= limit || starts.has(l.start)) return false;
+    starts.add(l.start);
+    return true;
+  });
+}
+
+/** Duyulanların çoğu hiçbir satıra uymuyorsa yazılı söz büyük olasılıkla başka bir şarkının ya da yorumun sözüdür. */
+export const wrongLyrics = (p: Placement) => p.loose.length >= 4 && p.loose.length > 2 * p.rows.filter((r) => r.how === 'heard').length;
+
+/** Duyulan satırların zamanları; `row` yeni sözdeki satır sırası. */
+export const heardTimes = (lines: readonly HeardLine[]) =>
+  finalRows(lines.map((l, row): PlacedRow => ({ row, how: 'heard', start: l.start, end: l.end, conf: 3, heard: l.heard })));
+
+/** Bütün satırlar aynı yazıdaysa o yazı, karışıksa null. */
+export function scriptOf(texts: readonly string[]): 'cyrl' | 'latn' | null {
+  const cyrl = texts.filter((t) => CYRILLIC.test(t)).length;
+  return cyrl === 0 ? 'latn' : cyrl === texts.length ? 'cyrl' : null;
+}
+
 /** Zamanları kendi satırlarına yazar. Eski kelime zamanları yeni satır zamanına uymayacağı için silinir. */
 export function applyFinal(marks: Marks, ids: readonly string[], rows: readonly FinalRow[]): LineMark[] {
   const byId = new Map(ids.map((id, i) => [id, rows[i]]));

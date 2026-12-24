@@ -32,7 +32,7 @@ import { ConfirmDialog } from '../../../components/Actions';
 import { PageContainer, PageHeader } from '../../../components/Page';
 import {
   fmtMs, musicError, musicErrorCode, musicService, SCRIPT_LABEL, SECTION_LABEL,
-  type LineInput, type LyricVersion, type Recording, type Timing,
+  type LineInput, type LyricVersion, type Recording, type RecordingInput, type Timing,
 } from '../../../services/musicService';
 import { fmtDateTime, useMusicCaps } from '../musicUi';
 import {
@@ -41,7 +41,7 @@ import {
   type History, type LineMark, type Marks, type Target,
 } from './timingModel';
 import { VersionEditor } from '../work/LyricsTab';
-import AutoTimingDialog from './AutoTimingDialog';
+import AutoTimingDialog, { type HeardLyric } from './AutoTimingDialog';
 import { applyFinal, type FinalRow } from './autoTiming';
 import { autoAnswerKey } from './autoTimingStore';
 import { editLines, type LyricEdit } from './lyricDiff';
@@ -74,6 +74,11 @@ const SHORTCUTS: [string, string][] = [
   ['← / →', 'Seçili işareti 100 ms kaydır (Shift ile 1 sn)'],
   ['Ctrl+Z / Ctrl+Y', 'Geri al / yinele (Mac: Cmd)'],
 ];
+
+const withLyrics = (r: Recording, lyricVersionId: string | null): RecordingInput => ({
+  kind: r.kind, instrumentalOfId: r.instrumentalOfId ?? null, titleNote: r.titleNote ?? null, year: r.year ?? null,
+  originalAssetId: r.originalAssetId ?? null, coverAssetId: r.coverAssetId ?? null, lyricVersionId, downloadable: r.downloadable,
+});
 
 export default function NartMusicTiming() {
   const { id = '' } = useParams();
@@ -509,16 +514,7 @@ export default function NartMusicTiming() {
   const linkLyrics = useMutation({
     mutationFn: (nextVersionId: string | null) => {
       if (!recording) throw new Error('Kayıt yüklenmedi.');
-      return musicService.updateRecording(recording.id, {
-        kind: recording.kind,
-        instrumentalOfId: recording.instrumentalOfId ?? null,
-        titleNote: recording.titleNote ?? null,
-        year: recording.year ?? null,
-        originalAssetId: recording.originalAssetId ?? null,
-        coverAssetId: recording.coverAssetId ?? null,
-        lyricVersionId: nextVersionId,
-        downloadable: recording.downloadable,
-      });
+      return musicService.updateRecording(recording.id, withLyrics(recording, nextVersionId));
     },
     onSuccess: (updated: Recording) => {
       if (loadedLock != null) localStorage.removeItem(draftKey(id, loadedLock));
@@ -589,11 +585,7 @@ export default function NartMusicTiming() {
         let linked = false;
         try {
           const v = await musicService.saveStudio(copy.id, copy.updatedAt, arrange(editLines(toLineInputs(copy), edits, 'own')));
-          const updated = await musicService.updateRecording(recording.id, {
-            kind: recording.kind, instrumentalOfId: recording.instrumentalOfId ?? null, titleNote: recording.titleNote ?? null, year: recording.year ?? null,
-            originalAssetId: recording.originalAssetId ?? null, coverAssetId: recording.coverAssetId ?? null, lyricVersionId: v.id,
-            downloadable: recording.downloadable,
-          });
+          const updated = await musicService.updateRecording(recording.id, withLyrics(recording, v.id));
           linked = true;
           saved(v);
           qc.setQueryData(['music', 'recording', id], updated);
@@ -636,6 +628,49 @@ export default function NartMusicTiming() {
     setSel({ line: 0, word: null, edge: 'start' });
     const text = own ? 'Bu kayda özel söz sürümü oluşturuldu.' : fixesBase ? 'Söz düzeltildi.' : '';
     enqueueSnackbar([text, rows ? 'Zamanlar stüdyoya yazıldı. Dinleyip düzeltin, sonra kaydedin.' : ''].filter(Boolean).join(' '), { variant: 'info' });
+  };
+
+  /** Yazılı söz kayda ait değil: duyulan söz yeni sürüm olur ve bu kayda bağlanır; zamanlar kaydedilmemiş değişiklik olarak gelir. */
+  const applyHeard = async (h: HeardLyric) => {
+    if (!recording) return;
+    setAutoSaving(true);
+    try {
+      const created = await musicService.createLyricVersion(recording.workId, { label: h.label, baseScript: h.script });
+      let v: LyricVersion;
+      let updated: Recording;
+      try {
+        v = await musicService.saveStudio(created.id, created.updatedAt, h.texts.map((t) => (h.script === 'cyrl' ? { orig: t } : { latn: t })));
+        updated = await musicService.updateRecording(recording.id, withLyrics(recording, v.id));
+      } catch (e) {
+        await musicService.deleteLyricVersion(created.id).catch(() => undefined);
+        throw e;
+      }
+      // Bundan sonrası bağlama yapıldıktan sonradır; hata olursa söz kalır.
+      if (h.makeDefault) {
+        try { v = await musicService.makeDefaultLyricVersion(v.id); } catch (e) {
+          enqueueSnackbar(`Söz bu kayda bağlandı ama şarkının esas sözü yapılamadı. ${musicError(e)}`, { variant: 'warning' });
+        }
+      }
+      if (loadedLock != null) localStorage.removeItem(draftKey(id, loadedLock));
+      localStorage.removeItem(autoAnswerKey(id));
+      setAutoOpen(false);
+      setLoopLine(false);
+      setSel({ line: 0, word: null, edge: 'start' });
+      qc.setQueryData(['music', 'lyric-version', v.id], v);
+      qc.setQueryData(['music', 'recording', id], updated);
+      void qc.invalidateQueries({ queryKey: ['music', 'lyric-versions', v.workId] });
+      void qc.invalidateQueries({ queryKey: ['music', 'recordings', v.workId] });
+      void qc.invalidateQueries({ queryKey: ['music', 'work', v.workId] });
+      const next = await musicService.timing(id);
+      qc.setQueryData(['music', 'timing', id], next);
+      load(next);
+      const ids = v.lines.map((l) => l.id);
+      apply((m) => applyFinal(m, ids, h.rows));
+      enqueueSnackbar('Duyulan söz bu kayda bağlandı. Zamanları dinleyip kontrol edin, sonra yayınlayın.', { variant: 'success' });
+    } catch (e) {
+      enqueueSnackbar(musicError(e), { variant: 'error' });
+      void qc.invalidateQueries({ queryKey: ['music', 'timing', id] });
+    } finally { setAutoSaving(false); }
   };
 
   const requestSwitchLyrics = (nextVersionId: string | null) => {
@@ -1122,7 +1157,7 @@ export default function NartMusicTiming() {
           onListen={(ms) => { seek(ms); void wsRef.current?.play(); }}
           onStop={() => wsRef.current?.pause()}
           versionLabel={version.label} dirty={dirty} clock={clock} playing={playing} onToggle={() => void wsRef.current?.playPause()}
-          onApply={(rows, edits, label) => void applyAuto(rows, edits, label)} onClose={() => { wsRef.current?.pause(); setAutoOpen(false); }}
+          onApply={(rows, edits, label) => void applyAuto(rows, edits, label)} onUseHeard={(h) => void applyHeard(h)} onClose={() => { wsRef.current?.pause(); setAutoOpen(false); }}
         />
       ) : null}
       {editLyrics && work && (

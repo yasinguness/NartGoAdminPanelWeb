@@ -18,12 +18,13 @@ import PlayIcon from '@mui/icons-material/PlayArrow';
 import { fmtMs, musicError, musicService, type AutoTimingJob, type Timing } from '../../../services/musicService';
 import type { Marks } from './timingModel';
 import {
-  chatPrompt, compareWith, finalRows, hasWordTimes, parseAnswer, placeSegments,
+  chatPrompt, compareWith, finalRows, hasWordTimes, heardLines, heardTimes, parseAnswer, placeSegments, scriptOf, wrongLyrics,
   type AutoRow, type AutoSegment, type FinalRow, type PlacedHow, type PlacedRow,
 } from './autoTiming';
 import { autoAnswerKey } from './autoTimingStore';
 import { Step, useAudioDownload } from './DialogParts';
 import { findDiffs, type LyricEdit } from './lyricDiff';
+import HeardLyricPanel from './HeardLyricPanel';
 import LyricDiffPanel, { type Decisions } from './LyricDiffPanel';
 import { useClock, type createClock } from './TimingPreview';
 
@@ -34,6 +35,9 @@ const HOW: Record<PlacedHow, { label: string; color: 'success' | 'info' | 'warni
   shifted: { label: 'Kaydırıldı', color: 'warning', hint: 'Duyulmadı; eski zamanı yanındaki satırlara göre kaydırıldı' },
   empty: { label: 'Boş', color: 'default', hint: 'Duyulmadı, zaman yazılmaz' },
 };
+
+/** Duyulandan yazılan yeni söz; `makeDefault`: şarkının esas sözü de bu olur. */
+export interface HeardLyric { texts: string[]; script: 'cyrl' | 'latn'; rows: FinalRow[]; label: string; makeDefault: boolean }
 
 interface Props {
   recordingId: string; timing: Timing; marks: Marks; durationMs: number | null; audioUrl?: string; fileName: string;
@@ -46,6 +50,7 @@ interface Props {
   onListen: (ms: number) => void; onStop: () => void;
   /** `rows` null: zamanlara dokunulmaz, yalnız söz kaydedilir. */
   onApply: (rows: FinalRow[] | null, edits: LyricEdit[], ownLabel: string) => void;
+  onUseHeard: (lyric: HeardLyric) => void;
   onClose: () => void;
 }
 
@@ -70,7 +75,7 @@ const readAnswerSegments = (id: string, lines: number): AutoSegment[] | null => 
  * İki yöntemin sonucu ayrı tutulur, karşılaştırılabilir.
  */
 export default function AutoTimingDialog({
-  recordingId, timing, marks, durationMs, audioUrl, fileName, otherRecordings, saving, versionLabel, dirty, clock, playing, onToggle, onListen, onStop, onApply, onClose,
+  recordingId, timing, marks, durationMs, audioUrl, fileName, otherRecordings, saving, versionLabel, dirty, clock, playing, onToggle, onListen, onStop, onApply, onUseHeard, onClose,
 }: Props) {
   const { enqueueSnackbar } = useSnackbar();
   const [picked, setMethod] = useState<Method | null>(() => (readJob(recordingId) ? 'api' : localStorage.getItem(autoAnswerKey(recordingId)) ? 'chat' : null));
@@ -82,7 +87,12 @@ export default function AutoTimingDialog({
   const [answer, setAnswer] = useState(() => localStorage.getItem(autoAnswerKey(recordingId)) ?? '');
   const [chat, setChat] = useState<AutoSegment[] | null>(() => readAnswerSegments(recordingId, timing.lines.length));
   const [step, setStep] = useState<'prepare' | 'review'>(() => (chat && picked === 'chat' ? 'review' : 'prepare'));
-  const [tab, setTab] = useState<'lines' | 'diffs'>('lines');
+  const [pickedTab, setTab] = useState<'lines' | 'diffs' | 'heard' | null>(null);
+  const [heardTexts, setHeardTexts] = useState<Record<string, string>>({});
+  const [heardOff, setHeardOff] = useState<ReadonlySet<number>>(new Set());
+  const [heardLabel, setHeardLabel] = useState('Duyulan söz');
+  const [heardDefault, setHeardDefault] = useState(otherRecordings === 0);
+  const clearHeard = () => { setHeardTexts({}); setHeardOff(new Set()); setTab(null); };
   const [onlyOpen, setOnlyOpen] = useState(false);
   const [chatError, setChatError] = useState('');
   const [job, setJob] = useState<AutoTimingJob | null>(() => readJob(recordingId));
@@ -105,7 +115,7 @@ export default function AutoTimingDialog({
   };
   const start = useMutation({
     mutationFn: () => musicService.startAutoTiming(recordingId),
-    onSuccess: (next) => { setSkipped(new Set()); saveJob(next); },
+    onSuccess: (next) => { setSkipped(new Set()); clearHeard(); saveJob(next); },
   });
   const result = useQuery({
     queryKey: ['music', 'auto-timing', recordingId, job?.jobId],
@@ -122,6 +132,13 @@ export default function AutoTimingDialog({
     [method, chat, jobStale, result.data],
   );
   const placement = useMemo(() => (segments ? placeSegments(rows, segments, durationMs) : null), [segments, rows, durationMs]);
+  // Yazılı söz bu kayda uymuyorsa pencere duyulan sözle açılır.
+  const mismatch = !!placement && wrongLyrics(placement);
+  const tab = pickedTab ?? (mismatch ? 'heard' : 'lines');
+  const heard = useMemo(() => (segments ? heardLines(rows, segments, durationMs) : []), [rows, segments, durationMs]);
+  const heardKept = heard.filter((l) => !heardOff.has(l.start));
+  const heardFinal = heardKept.map((l) => (heardTexts[l.heard] ?? l.heard).trim());
+  const heardScript = scriptOf(heardFinal);
   const match = useMemo(() => (placement ? compareWith(marks, placement.rows) : null), [placement, marks]);
   const diffs = useMemo(() => (placement ? findDiffs(rows, placement.rows) : []), [placement, rows]);
   const edits = diffs.flatMap((d): LyricEdit[] => (decisions[d.key] ? [{ ...decisions[d.key], rows: d.rows }] : []));
@@ -150,6 +167,7 @@ export default function AutoTimingDialog({
     setAnswer(text);
     setSkipped(new Set());
     setDecisions({});
+    clearHeard();
     setChat(null);
     setChatError('');
     localStorage.removeItem(autoAnswerKey(recordingId));
@@ -177,7 +195,7 @@ export default function AutoTimingDialog({
   const ownEdits = edits.length - baseEdits;
   const shown = placement?.rows.filter((p) => !onlyOpen || needsLook(p)) ?? [];
   const close = () => {
-    if (saving || (edits.length && !window.confirm('Aktarılmamış söz düzeltmeleri silinsin mi? ChatGPT yanıtınız saklanır.'))) return;
+    if (saving || ((edits.length || Object.keys(heardTexts).length) && !window.confirm('Aktarılmamış söz düzeltmeleri silinsin mi? Dinleme sonucu saklanır.'))) return;
     onClose();
   };
 
@@ -294,7 +312,7 @@ export default function AutoTimingDialog({
             )}
             {status.data?.enabled && !running ? (
               <Box>
-                <Button size="small" onClick={() => { onStop(); setMethod(method === 'api' ? 'chat' : 'api'); }}>
+                <Button size="small" onClick={() => { onStop(); clearHeard(); setMethod(method === 'api' ? 'chat' : 'api'); }}>
                   {method === 'api' ? 'ChatGPT\'ye elle sor (ek ücret yok)' : 'Tek düğmeyle yap'}
                 </Button>
               </Box>
@@ -319,9 +337,10 @@ export default function AutoTimingDialog({
               ) : null}
             </Stack>
             <Stack direction="row" alignItems="center" justifyContent="space-between" flexWrap="wrap" useFlexGap>
-              <Tabs value={tab} onChange={(_, v: 'lines' | 'diffs') => setTab(v)} sx={{ borderBottom: 0 }}>
+              <Tabs value={tab} onChange={(_, v: 'lines' | 'diffs' | 'heard') => setTab(v)} sx={{ borderBottom: 0 }}>
                 <Tab value="lines" label={`Satırlar (${placement!.rows.length})`} />
                 <Tab value="diffs" label={openDiffs ? `Söz Farkları (${openDiffs})` : 'Söz Farkları'} />
+                {heard.length ? <Tab value="heard" label={`Duyulan Söz (${heard.length})`} /> : null}
               </Tabs>
               {tab === 'lines' && open ? (
                 <FormControlLabel control={<Switch size="small" checked={onlyOpen} onChange={(e) => setOnlyOpen(e.target.checked)} />}
@@ -329,9 +348,18 @@ export default function AutoTimingDialog({
               ) : null}
             </Stack>
           </Box>
-          <DialogContent sx={{ px: tab === 'lines' ? 0 : 3, py: tab === 'lines' ? 0 : 2 }}>
+          <DialogContent sx={{ px: tab === 'diffs' ? 3 : 0, py: tab === 'diffs' ? 2 : 0 }}>
             {placement!.dropped ? <Alert severity="warning" sx={{ m: 2 }}>{placement!.dropped} zaman kaydın süresini aştığı için atıldı. Yanıt başka bir kayda ait olabilir.</Alert> : null}
-            {tab === 'diffs' ? (
+            {mismatch && tab !== 'heard' ? (
+              <Alert severity="warning" sx={{ m: 2 }} action={<Button color="inherit" size="small" onClick={() => setTab('heard')}>Duyulan Söze Bak</Button>}>
+                Yazılı söz bu kayda uymuyor. Sözünüz başka bir şarkıya ait olabilir.
+              </Alert>
+            ) : null}
+            {tab === 'heard' ? (
+              <HeardLyricPanel lines={heard} texts={heardTexts} onText={(h, text) => setHeardTexts((t) => ({ ...t, [h]: text }))}
+                off={heardOff} onSwitch={(at) => setHeardOff((s) => { const n = new Set(s); if (!n.delete(at)) n.add(at); return n; })}
+                mixed={heardFinal.length > 0 && !heardScript} clock={clock} playing={playing} onListen={onListen} onToggle={onToggle} />
+            ) : tab === 'diffs' ? (
               <LyricDiffPanel rows={rows} diffs={diffs} decisions={decisions} onDecide={setDecisions} kept={kept} onKeep={keep}
                 otherRecordings={otherRecordings} onListen={onListen} />
             ) : (
@@ -366,6 +394,34 @@ export default function AutoTimingDialog({
                 <IconButton color="primary" aria-label={playing ? 'Durdur' : 'Çal'} onClick={onToggle}>{playing ? <PauseIcon /> : <PlayIcon />}</IconButton>
                 <PlayerTime clock={clock} durationMs={durationMs} />
               </Stack>
+              {tab === 'heard' ? (
+                <>
+                  <Box sx={{ flex: 1, minWidth: 260 }}>
+                    <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" useFlexGap>
+                      <TextField size="small" label="Yeni Sözün Adı" value={heardLabel} inputProps={{ maxLength: 120 }} onChange={(e) => setHeardLabel(e.target.value)} />
+                      <FormControlLabel control={<Checkbox size="small" checked={heardDefault} onChange={(_, v) => setHeardDefault(v)} />}
+                        label={<Typography variant="body2">Şarkının esas sözü olsun</Typography>} />
+                    </Stack>
+                    <Typography variant="caption" color="text.secondary">
+                      {heardKept.length} satır zamanlarıyla yeni söz olur ve bu kayda bağlanır. Eski söz silinmez, söz sürümlerinde kalır.
+                      {marks.some((m) => m.start != null) ? ' Bu kaydın eski zamanları silinir.' : ''} Yayın değişmez, siz yayınlayana kadar bekler.
+                    </Typography>
+                  </Box>
+                  <Tooltip title={dirty ? 'Önce stüdyodaki zamanları kaydedin' : ''}>
+                    <span>
+                      <Button variant="contained"
+                        disabled={saving || dirty || !heardKept.length || !heardScript || !heardLabel.trim() || heardFinal.some((t) => !t)}
+                        onClick={() => {
+                          if (!heardScript) return;
+                          onStop();
+                          onUseHeard({ texts: heardFinal, script: heardScript, rows: heardTimes(heardKept), label: heardLabel.trim(), makeDefault: heardDefault });
+                        }}>
+                        {saving ? 'Aktarılıyor…' : 'Onayla, Söz Yap'}
+                      </Button>
+                    </span>
+                  </Tooltip>
+                </>
+              ) : <>
               <Box sx={{ flex: 1, minWidth: 260 }}>
                 <Typography variant="body2" color="text.secondary">
                   {[
@@ -393,6 +449,7 @@ export default function AutoTimingDialog({
               <Button variant="contained" disabled={!timed || saving || (own && !ownLabel.trim())} onClick={() => { onStop(); onApply(final, edits, ownLabel.trim()); }}>
                 {saving ? 'Aktarılıyor…' : 'Stüdyoya Aktar'}
               </Button>
+              </>}
             </>
           ) : <Button variant="contained" onClick={() => setStep('review')}>Sonucu Kontrol Et</Button>}
         </DialogActions>

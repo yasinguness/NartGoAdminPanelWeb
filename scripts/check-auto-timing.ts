@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  applyFinal, chatPrompt, compareWith, finalRows, parseAnswer, placeSegments, type AutoRow, type AutoSegment, type Confidence,
+  applyFinal, chatPrompt, compareWith, finalRows, heardLines, heardTimes, parseAnswer, placeSegments, scriptOf, wrongLyrics, type AutoRow, type AutoSegment, type Confidence,
 } from '../src/pages/NartMusic/timing/autoTiming.ts';
 import { carryWords, differingWords, editLines, findDiffs } from '../src/pages/NartMusic/timing/lyricDiff.ts';
 import { emptyMarks, validate } from '../src/pages/NartMusic/timing/timingModel.ts';
@@ -31,6 +31,15 @@ const weak = placeSegments(song([A, B]), [seg(1, 10), seg(2, 20), seg(1, 50, 'lo
 assert.deepEqual([weak.rows.length, weak.loose.map((l) => l.start), weak.dropped], [2, [50_000, 70_000], 1]);
 // Duyulan metin başka satıra açıkça daha yakınsa o satır sayılır.
 assert.equal(placeSegments(song([A, B]), [seg(1, 10, 'high', 'nadire daxeti sidihahash')]).rows.find((r) => r.row === 1)!.how, 'heard');
+
+// Yazılı söz başka şarkının: duyulanlar hiçbir satıra uymaz, sırayla yeni söz olur.
+const other = [seg(0, 24, 'high', 'Uegur sinan'), seg(0, 30, 'high', 'Se si murad'), seg(0, 12, 'high', 'Uegur sinan'), seg(0, 60, 'high', 'Ue uneblheghube'), seg(0, 400, 'high', 'x'), seg(0, 70)];
+assert.equal(wrongLyrics(placeSegments(song([A, B]), other, 300_000)), true);
+assert.equal(wrongLyrics(placeSegments(song([A, B]), [seg(1, 10), seg(2, 20), seg(0, 70)], 300_000)), false);
+const told = heardLines(song([A, B]), other, 300_000);
+assert.deepEqual(told.map((l) => [l.start, l.heard]), [[12_000, 'Uegur sinan'], [24_000, 'Uegur sinan'], [30_000, 'Se si murad'], [60_000, 'Ue uneblheghube']]);
+assert.deepEqual(heardTimes(told).map((r) => [r.row, r.start, r.end]), [[0, 12_000, 16_000], [1, 24_000, 28_000], [2, 30_000, 34_000], [3, 60_000, 64_000]]);
+assert.deepEqual([scriptOf(['a', 'b']), scriptOf(['Си нан']), scriptOf(['a', 'Си'])], ['latn', 'cyrl', null]);
 
 // Yanıt: açıklama ve kod bloğu içinden okunur; bozuk, boş ve başka söze ait yanıt anlaşılır hata verir.
 assert.equal(parseAnswer('İşte:\n```json\n{"segments":[{"line":2,"start":1.5,"end":3,"confidence":"high","heard":"x"}]}\n```\nBitti.', 3)[0].line, 2);
