@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import {
   Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, List, ListItem, ListItemIcon, ListItemText,
-  MenuItem, Paper, Stack, TextField, Typography,
+  MenuItem, Paper, Stack, TextField, Tooltip, Typography,
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import MissingIcon from '@mui/icons-material/RadioButtonUnchecked';
@@ -15,6 +15,8 @@ import { ConfirmDialog } from '../../../components/Actions';
 import {
   musicError, musicService, type GateCheck, type Publication, type Recording, type Work, type WorkSummary,
 } from '../../../services/musicService';
+import { planSong } from './publishSong';
+import { usePublishSong } from './usePublishSong';
 import { fmtDateTime, recordingLabel, RecordingStatusChip, useMusicCaps } from '../musicUi';
 
 /**
@@ -63,6 +65,37 @@ export function QuickPublish({ work, summary, recording, disabled }: {
         </DialogContent>
         <DialogActions><Button onClick={close}>{workId ? 'Listeye Dön' : 'Düzenlemeye Dön'}</Button></DialogActions>
       </Dialog>}
+    </>
+  );
+}
+
+/**
+ * Şarkı sayfasının başlığı, her sekmede: ses ve söz tek düğmeyle yayınlanır. Yanındaki anahtar kaldırma ve ayrıntı penceresidir.
+ * Birden çok yayınlanmamış kayıt varsa yalnız anahtar görünür, hangisi olacağı pencerede seçilir.
+ */
+export function SongPublish({ work, unsaved }: { work: Work; unsaved: boolean }) {
+  const { canRights } = useMusicCaps();
+  const { data: recordings } = useQuery({ queryKey: ['music', 'recordings', work.id], queryFn: () => musicService.recordings(work.id) });
+  const { data: versions } = useQuery({ queryKey: ['music', 'lyric-versions', work.id], queryFn: () => musicService.lyricVersions(work.id) });
+  const publish = usePublishSong(work.id);
+  if (!canRights || work.status === 'archived') return null;
+  const plan = recordings && versions ? planSong(work, recordings, versions) : null;
+  const empty = !!plan && !plan.recordings.length && plan.lyrics !== 'publish';
+  const lyricsOnly = !!plan && !plan.recordings.length && plan.lyrics === 'publish';
+  const live = !!plan && (plan.live || (lyricsOnly && !!work.lyricsPublishedAt));
+  return (
+    <>
+      {work.status === 'published' || plan?.choose ? <QuickPublish work={work} disabled={unsaved || publish.isPending} /> : null}
+      {plan?.choose ? null : (
+        <Tooltip title={unsaved ? 'Önce değişiklikleri kaydedin' : empty ? 'Yayınlanacak hazır ses ya da söz yok'
+          : lyricsOnly ? 'Şarkının sözünü yayınlar' : plan?.lyrics === 'publish' ? 'Ses ve sözü birlikte yayınlar' : ''}>
+          <span>
+            <Button variant="contained" disabled={!plan || empty || unsaved || publish.isPending} onClick={() => publish.mutate()}>
+              {publish.isPending ? 'Yayınlanıyor…' : live ? 'Değişiklikleri Yayınla' : lyricsOnly ? 'Sözü Yayına Al' : 'Yayına Al'}
+            </Button>
+          </span>
+        </Tooltip>
+      )}
     </>
   );
 }

@@ -1,5 +1,6 @@
 import LrcTimingDialog from './LrcTimingDialog';
 import { QuickPublish } from '../work/PublishTab';
+import { usePublishSong } from '../work/usePublishSong';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link as RouterLink, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -441,15 +442,7 @@ export default function NartMusicTiming() {
   });
 
   const live = recording?.status === 'published';
-  const publish = useMutation({
-    mutationFn: () => musicService.publish(id),
-    onSuccess: async (p) => {
-      const same = live && p.version === recording?.contentVersion;
-      enqueueSnackbar(same ? 'Yayındaki hali zaten güncel' : live ? 'Değişiklikler yayında' : 'Yayına alındı', { variant: same ? 'info' : 'success' });
-      await qc.invalidateQueries({ queryKey: ['music'] });
-    },
-    onError: (e) => enqueueSnackbar(musicError(e), { variant: 'error', style: { whiteSpace: 'pre-line' } }),
-  });
+  const publish = usePublishSong(recording?.workId, id);
   /** Sayfadan ayrılmadan yayın: kaydedilmemiş zaman varsa önce kaydeder; kayıt olmazsa yayına geçmez. */
   const publishNow = async () => {
     if (dirty) {

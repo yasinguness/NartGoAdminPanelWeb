@@ -20,7 +20,7 @@ import WorkInfoTab from './work/WorkInfoTab';
 import RecordingsTab from './work/RecordingsTab';
 import LyricsTab from './work/LyricsTab';
 import SourcesTab from './work/SourcesTab';
-import PublishTab, { QuickPublish } from './work/PublishTab';
+import PublishTab, { SongPublish } from './work/PublishTab';
 import HistoryTab from './work/HistoryTab';
 import PreviewTab from './work/PreviewTab';
 
@@ -92,7 +92,7 @@ export default function NartMusicWorkEdit() {
         mb={2}
         actions={work ? (
           <Stack direction="row" spacing={1} alignItems="center">
-            <QuickPublish work={work} disabled={unsaved} />
+            <SongPublish work={work} unsaved={unsaved} />
             <Tooltip title="Diğer işlemler">
               <IconButton aria-label="Diğer işlemler" aria-haspopup="menu" onClick={(e) => setMenu(e.currentTarget)}><MoreIcon /></IconButton>
             </Tooltip>
