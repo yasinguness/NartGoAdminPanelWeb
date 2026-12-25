@@ -4,7 +4,9 @@ import {
   Alert, Autocomplete, Box, Button, Chip, CircularProgress, Divider, Link, List, ListItemButton,
   MenuItem, Paper, Stack, Tab, Tabs, TextField, Typography,
 } from '@mui/material';
+import { useQuery } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
+import { heritageVillageService } from '../../services/heritageVillageService';
 import { useRole } from '../../hooks/useRole';
 import SendToAdminDialog, { AdminRequestBadge } from '../../components/heritage/SendToAdminDialog';
 import { useAdminRequestTargets } from '../../hooks/useAdminRequestTargets';
@@ -15,6 +17,7 @@ import {
   type CleanupReport, type CrossRaceMergeReport, type IgComment, type NameSuggestion, type TrustItem, type ImportReport, type FamilyDetail, type FamilyListItem, type VillageDetail, type MergeItem, type MergeSide, type MemberLinksReport, type ProfileCleanupReport, type VillageHit,
 } from '../../services/familyAtlasService';
 import { askConfirm } from '../../components/Feedback/confirm';
+import TrustRecordList from '../../components/heritage/TrustRecordList';
 
 /**
  * Sülale atlası yönetimi. Kaynak listesi içe aktarma (önce kuru çalıştırma), birleştirme masası
@@ -28,19 +31,21 @@ export default function HeritageFamilies() {
   // Köy Editörü: kaynak listesi içe aktarma sekmesi gizli (sekme sırası değişmesin diye yalnız görünmez).
   const { isAdmin } = useRole();
   // ?tab=: panel ana sayfasındaki "bekleyenler" kartı doğrudan ilgili sekmeye götürür.
+  const counts = useQuery({ queryKey: ['admin-badge-counts', 'sulale-atlasi'], queryFn: () => heritageVillageService.pendingSummary({ skipAuthRedirect: true }), staleTime: 30_000 }).data;
+  const withCount = (label: string, n?: number) => (n ? `${label} (${n.toLocaleString('tr-TR')})` : label);
   const [tab, setTab] = useState(() => Math.min(6, Math.max(0, Number(new URLSearchParams(window.location.search).get('tab')) || 0)));
   return (
     <PageContainer>
       <PageHeader title="Sülale Atlası" mb={2}
         subtitle="Her sülalenin tek bir ana kaydı var; yazım çeşitleri ona bağlanır. Eşleştirme anahtarı yalnız aday önerir, birleştirme kararı burada verilir ve geri alınabilir. Açık sayfada kişi bilgisi ve Türkçe soyadı görünmez." />
-      <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}>
+      <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable" allowScrollButtonsMobile sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}>
         <Tab label="Sülaleler" />
         <Tab label="Köyler" />
         <Tab label="Kaynak listesi" sx={isAdmin ? undefined : { display: 'none' }} />
         <Tab label="Birleştirme" />
-        <Tab label="Instagram yorumları" />
-        <Tab label="Yeni ad önerileri" />
-        <Tab label="Tartışmalı kayıtlar" />
+        <Tab label={withCount('Instagram yorumları', counts?.instagramComments)} />
+        <Tab label={withCount('Yeni ad önerileri', counts?.familySuggestions)} />
+        <Tab label={withCount('İtiraz edilenler', counts?.communityDisputed)} />
       </Tabs>
       {tab === 0 && <FamiliesPanel />}
       {tab === 1 && <VillagesPanel />}
@@ -458,7 +463,7 @@ function VillageDetailView({ d, onLinked }: { d: VillageDetail; onLinked: () => 
             yaratılmaz — yeni ad önerisi kendi kuyruğundan geçer. */}
         <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.75 }}>
           Buradan eklenen bağ, admin eklese de <b>köylü teyidi bekleyen</b> olarak girer ve
-          onaylanana kadar yukarıdaki listede görünmez. Teyit durumu “Tartışmalı kayıtlar”
+          onaylanana kadar yukarıdaki listede görünmez. Teyit durumu “İtiraz edilenler”
           sekmesinden izlenir.
         </Typography>
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ sm: 'center' }}>
@@ -1360,52 +1365,34 @@ function TrustPanel() {
   const { enqueueSnackbar } = useSnackbar();
   const [state, setState] = useState<'disputed' | 'pending'>('disputed');
   const [rows, setRows] = useState<TrustItem[] | null>(null);
-  const load = useCallback(async () => {
-    setRows(null);
+  // quiet: karardan sonra liste yerinde durur, arkadan yenilenir.
+  const load = useCallback(async (quiet = false) => {
+    if (!quiet) setRows(null);
     try { setRows(await familyAtlasService.trustQueue(state)); } catch (e) { enqueueSnackbar(errorText(e), { variant: 'error' }); setRows([]); }
   }, [state, enqueueSnackbar]);
   useEffect(() => { void load(); }, [load]);
-  const decide = async (item: TrustItem, action: 'keep' | 'remove') => {
-    try {
-      await familyAtlasService.trustDecide(item.type, item.id, action);
-      setRows((r) => r && r.filter((x) => x.id !== item.id));
-      enqueueSnackbar(action === 'keep' ? 'Kayıt doğru olarak işaretlendi; itirazlar kapandı.' : 'Kayıt köyden kaldırıldı.', { variant: 'success' });
-    } catch (e) { enqueueSnackbar(errorText(e), { variant: 'error' }); }
-  };
   return (
     <Stack spacing={2}>
       <Tabs value={state} onChange={(_, v) => setState(v)}>
-        <Tab value="disputed" label="Tartışmalı (bakılmalı)" />
-        <Tab value="pending" label="Teyit bekleyen" />
+        <Tab value="disputed" label="İtiraz Edilenler" />
+        <Tab value="pending" label="Teyit Bekleyenler" />
       </Tabs>
       <Alert severity="info">
         {state === 'disputed'
-          ? 'Birisi “Bu yanlış” dedi. Gerekçeyi oku: kayıt doğruysa “Doğru, kalsın” (itirazlar kapanır), yanlışsa “Köyden kaldır”. İtiraz edenin ve ekleyenin kim olduğu gösterilmez.'
-          : 'Topluluğun eklediği ve henüz iki köylü teyidi almamış kayıtlar. Görünür durumdalar; bakmak zorunlu değil. Bildiğin bir kaydı buradan da kabul edebilirsin.'}
+          ? 'Bir üye bu sülale ya da ad için “bu köyde yanlış” dedi. Kayıtlar siz karar verene kadar köy sayfasında görünmeye devam eder. Ekleyenin ve itiraz edenin adı gösterilmez.'
+          : 'Topluluğun eklediği ve henüz iki köylü teyidi almamış kayıtlar. Köy sayfasında görünüyorlar; bakmanız zorunlu değil.'}
       </Alert>
       {!rows && <CircularProgress />}
-      {rows && rows.length === 0 && <Typography color="text.secondary">{state === 'disputed' ? 'Tartışmalı kayıt yok.' : 'Teyit bekleyen kayıt yok.'}</Typography>}
-      {rows?.map((item) => (
-        <Paper key={item.id} variant="outlined" sx={{ p: 2 }}>
-          <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
-            <Chip size="small" label={item.type === 'family' ? 'Sülale' : 'Çerkesçe ad'} />
-            <Typography fontWeight={700}>{item.label}</Typography>
-            <Typography variant="body2" color="text.secondary">
-              · {item.villageName} ({item.district}, {item.province}) · {item.confirms} köylü teyidi · {item.source === 'community' ? 'Topluluk ekledi' : 'Kaynak listesinden'}
-            </Typography>
-          </Stack>
-          {item.disputes.length > 0 && (
-            <Box component="ul" sx={{ m: 0, mt: 1, pl: 3 }}>
-              {item.disputes.map((d, i) => <li key={i}><Typography variant="body2">“{d.reason}”</Typography></li>)}
-            </Box>
-          )}
-          <Stack direction="row" spacing={1} sx={{ mt: 1.5 }}>
-            <Button size="small" variant="contained" onClick={() => decide(item, 'keep')}>Doğru, kalsın</Button>
-            <Button size="small" color="error" onClick={() => decide(item, 'remove')}>Köyden kaldır</Button>
-            {item.villageSlug && <Button size="small" color="inherit" href={`https://nartgo.net/harita?koy=${encodeURIComponent(item.villageSlug)}`} target="_blank">Köy sayfası</Button>}
-          </Stack>
-        </Paper>
-      ))}
+      {rows && rows.length === 0 && <Typography color="text.secondary">{state === 'disputed' ? 'İtiraz edilen kayıt yok.' : 'Teyit bekleyen kayıt yok.'}</Typography>}
+      {rows && rows.length > 0 && (
+        <TrustRecordList onDone={() => void load(true)}
+          records={rows.map((t) => ({
+            id: t.id, type: t.type, villageId: t.village_id, label: t.label, trust: state, confirms: t.confirms, disputes: t.disputes, addedAt: t.added_at,
+            place: `${t.villageName} (${t.district}, ${t.province})`,
+            link: t.villageSlug ? `https://nartgo.net/harita?koy=${encodeURIComponent(t.villageSlug)}` : undefined,
+          }))}
+          resolve={(r, action) => familyAtlasService.trustDecide(r.type, r.id, action)} />
+      )}
     </Stack>
   );
 }

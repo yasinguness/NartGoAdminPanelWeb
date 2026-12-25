@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
-import { Alert, Box, Button, Chip, Divider, Paper, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Chip, Paper, Stack, TextField, Typography } from '@mui/material';
+import { useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import { useRole } from '../../hooks/useRole';
 import SendToAdminDialog, { AdminRequestBadge } from '../../components/heritage/SendToAdminDialog';
@@ -8,7 +9,8 @@ import { useAdminRequestTargets } from '../../hooks/useAdminRequestTargets';
 import type { AdminRequestTarget } from '../../services/heritageEditorService';
 import { errorText } from '../../services/heritageReviewService';
 import { heritageVillageService, type ContributionItem, type VillageContributions } from '../../services/heritageVillageService';
-import { askConfirm } from '../../components/Feedback/confirm';
+import TrustRecordList from '../../components/heritage/TrustRecordList';
+import { EmptyState } from '../../components/Data';
 
 const TASK_OPTION: Record<string, string> = { circassian_name: 'Çerkesçe adı', old_name: 'Eski adı', unknown: 'Bilinmiyor' };
 const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
@@ -20,6 +22,7 @@ const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleString('tr-TR',
  */
 export default function ContributionsTab({ villageId, data, onChange }: { villageId: string; data: VillageContributions; onChange: () => void }) {
   const { enqueueSnackbar } = useSnackbar();
+  const queryClient = useQueryClient();
   const [busy, setBusy] = useState<string | null>(null);
   // Teyitli kaydı kaldıran öneri: editör onaylayamaz, yöneticiye gönderir.
   const { isAdmin } = useRole();
@@ -28,18 +31,19 @@ export default function ContributionsTab({ villageId, data, onChange }: { villag
 
   const act = async (key: string, fn: () => Promise<void>, done: string) => {
     setBusy(key);
-    try { await fn(); enqueueSnackbar(done, { variant: 'success' }); onChange(); }
+    try { await fn(); enqueueSnackbar(done, { variant: 'success' }); void queryClient.invalidateQueries({ queryKey: ['admin-badge-counts'] }); onChange(); }
     catch (e) { enqueueSnackbar(errorText(e), { variant: 'error' }); }
     finally { setBusy(null); }
   };
 
   const nothing = data.pending.length === 0 && data.community.length === 0 && data.tasks.length === 0 && data.locationPending.length === 0;
+  const disputed = data.community.some((c) => c.trust === 'disputed');
   const answers = data.locationAnswers ?? {};
   const answerTotal = Object.values(answers).reduce((a, b) => a + b, 0);
 
   return (
     <Stack spacing={3}>
-      {nothing && <Alert severity="success">Bu köy için onay bekleyen kullanıcı katkısı yok.</Alert>}
+      {nothing && <EmptyState compact title="Bekleyen katkı yok" description="Bu köy için karar verilecek bir şey kalmadı." />}
 
       {data.pending.length > 0 && (
         <Section title="Onay bekleyen öneriler" hint="Onaylanan bilgi köy sayfasına girer; reddedilen yayına girmez. Not yazmak isteğe bağlı.">
@@ -57,34 +61,13 @@ export default function ContributionsTab({ villageId, data, onChange }: { villag
       )}
 
       {data.community.length > 0 && (
-        <Section title="Topluluğun eklediği, teyit bekleyen kayıtlar"
-          hint={`Bunlar köy sayfasında "teyit bekliyor" ya da "tartışmalı" etiketiyle zaten görünüyor. Köyden ${data.trustNeeded} kişi teyit edince kendiliğinden teyitli olur; burada doğrudan kabul ya da kaldırabilirsin.`}>
-          {data.community.map((c) => (
-            <Paper key={c.id} variant="outlined" sx={{ p: 2, borderRadius: 2 }}>
-              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ sm: 'center' }}>
-                <Box sx={{ flex: 1 }}>
-                  <Stack direction="row" spacing={1} alignItems="center">
-                    <Chip size="small" label={c.type === 'name' ? 'Ad' : 'Sülale'} />
-                    <Typography fontWeight={700}>{c.label}</Typography>
-                    {c.detail && <Typography variant="caption" color="text.secondary">{c.type === 'name' ? (c.detail === 'cyrillic' ? 'Kiril' : 'Latin') : c.detail}</Typography>}
-                    <Chip size="small" color={c.trust === 'disputed' ? 'error' : 'warning'} variant="outlined" label={c.trust === 'disputed' ? 'Tartışmalı' : `Teyit bekliyor · ${c.confirms}/${data.trustNeeded}`} />
-                  </Stack>
-                  <Typography variant="caption" color="text.secondary">Eklenme: {fmt(c.added_at)}</Typography>
-                  {c.disputes.map((d, i) => <Typography key={i} variant="body2" color="error.main">İtiraz: {d.reason || 'gerekçe yazılmamış'}</Typography>)}
-                </Box>
-                <Stack direction="row" spacing={1}>
-                  <Button size="small" variant="contained" color={c.disputes.length ? 'warning' : 'primary'} disabled={busy === c.id}
-                    onClick={async () => {
-                      // İtiraz edilmiş kayıt: kabul itirazı kapatır, bu yüzden açıkça sorulur.
-                      if (c.disputes.length && !await askConfirm({ message: `"${c.label}" için ${c.disputes.length} itiraz var. İtiraza rağmen kabul edilsin mi? İtiraz kapanır ve kayıt teyitli olur.`, confirmText: 'Devam Et' })) return;
-                      void act(c.id, () => heritageVillageService.resolveCommunity(villageId, c.type, c.id, 'keep'), 'Kabul edildi.');
-                    }}>{c.disputes.length ? 'İtiraza rağmen kabul et' : 'Doğru, kabul et'}</Button>
-                  <Button size="small" color="error" disabled={busy === c.id}
-                    onClick={async () => { if (await askConfirm({ message: `"${c.label}" bu köyden kaldırılsın mı?`, confirmText: 'Kaldır', danger: true })) void act(c.id, () => heritageVillageService.resolveCommunity(villageId, c.type, c.id, 'remove'), 'Kaldırıldı.'); }}>Kaldır</Button>
-                </Stack>
-              </Stack>
-            </Paper>
-          ))}
+        <Section title={disputed ? 'İtiraz edilen sülale ve adlar' : 'Doğrulanmayı bekleyen sülale ve adlar'}
+          hint={disputed
+            ? 'Üyeler bu sülale ve adları köye ekledi; bazılarına başka bir üye "yanlış" dedi. Kayıtlar siz karar verene kadar köy sayfasında görünmeye devam eder.'
+            : `Üyeler bu sülale ve adları köye ekledi, köy sayfasında görünüyorlar. Köyden ${data.trustNeeded} kişi doğrularsa kendiliğinden kesinleşir; beklemeden siz de karar verebilirsiniz.`}>
+          <TrustRecordList onDone={onChange}
+            records={data.community.map((c) => ({ id: c.id, type: c.type, villageId, label: c.label, detail: c.detail, trust: c.trust, confirms: c.confirms, disputes: c.disputes, addedAt: c.added_at }))}
+            resolve={(r, action) => heritageVillageService.resolveCommunity(villageId, r.type, r.id, action)} />
         </Section>
       )}
 
@@ -110,17 +93,17 @@ export default function ContributionsTab({ villageId, data, onChange }: { villag
       )}
 
       {(data.locationPending.length > 0 || answerTotal > 0) && (
-        <Section title="Konum" hint="Konum önerileri haritayla birlikte Köy Konumları masasında incelenir.">
+        <Section title="Konum" hint={data.locationPending.length > 0 ? 'Konum önerileri haritayla birlikte Köy Konumları sayfasında incelenir.' : undefined}>
           {answerTotal > 0 && (
             <Typography variant="body2">
-              Köylülerin konum cevabı: {answers.yes ?? 0} "doğru", {answers.no ?? 0} "yanlış", {answers.unknown ?? 0} "bilmiyorum".
+              Köylülere göre konum: <b>{answers.yes ?? 0} doğru</b> · <b>{answers.no ?? 0} yanlış</b>{answers.unknown ? ` · ${answers.unknown} bilmiyorum` : ''}
             </Typography>
           )}
           {data.locationPending.map((c) => (
             <Paper key={c.id} variant="outlined" sx={{ p: 2, borderRadius: 2 }}>
               <Stack direction="row" alignItems="center" spacing={2}>
                 <Box sx={{ flex: 1 }}><Typography fontWeight={600}>{c.title}</Typography><Lines item={c} /></Box>
-                <Button size="small" component={RouterLink} to="/heritage/locations">Konum masasında aç</Button>
+                <Button size="small" component={RouterLink} to="/heritage/locations">Köy Konumlarında Aç</Button>
               </Stack>
             </Paper>
           ))}
@@ -129,11 +112,19 @@ export default function ContributionsTab({ villageId, data, onChange }: { villag
 
       {data.recent.length > 0 && (
         <Section title="Son kararlar">
-          {data.recent.map((r) => (
-            <Typography key={r.id} variant="body2" color="text.secondary">
-              {fmt(r.reviewed_at)} · {r.status === 'approved' ? 'Onaylandı' : 'Reddedildi'} · {r.contributor ?? 'Kullanıcı'}{r.reviewer ? ` · karar: ${r.reviewer}` : ''}{r.review_note ? ` · "${r.review_note}"` : ''}
-            </Typography>
-          ))}
+          <Paper variant="outlined" sx={{ borderRadius: 2 }}>
+            {data.recent.map((r, i) => (
+              <Stack key={r.id} direction="row" spacing={1.5} sx={{ px: 2, py: 1.25, borderTop: i ? 1 : 0, borderColor: 'divider' }}>
+                <Chip size="small" variant="outlined" color={r.status === 'approved' ? 'success' : 'default'} label={r.status === 'approved' ? 'Onaylandı' : 'Reddedildi'} sx={{ flexShrink: 0 }} />
+                <Box sx={{ minWidth: 0 }}>
+                  {r.review_note && <Typography variant="body2" sx={{ wordBreak: 'break-word' }}>{r.review_note}</Typography>}
+                  <Typography variant="body2" color="text.secondary">
+                    {[fmt(r.reviewed_at), `öneren: ${r.contributor ?? 'Kullanıcı'}`, r.reviewer ? `karar: ${r.reviewer}` : null].filter(Boolean).join(' · ')}
+                  </Typography>
+                </Box>
+              </Stack>
+            ))}
+          </Paper>
         </Section>
       )}
     </Stack>
@@ -143,10 +134,9 @@ export default function ContributionsTab({ villageId, data, onChange }: { villag
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
     <Box>
-      <Typography variant="subtitle1" fontWeight={700}>{title}</Typography>
-      {hint && <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>{hint}</Typography>}
-      <Stack spacing={1.5}>{children}</Stack>
-      <Divider sx={{ mt: 3 }} />
+      <Typography component="h3" variant="subtitle1" fontWeight={700}>{title}</Typography>
+      {hint && <Typography variant="body2" color="text.secondary">{hint}</Typography>}
+      <Stack spacing={1.5} sx={{ mt: 1.25 }}>{children}</Stack>
     </Box>
   );
 }
@@ -227,19 +217,19 @@ function PendingCard({ item, busy, onDecide, onTrustChanged, adminRequest, onSen
         {approving ? (
           <>
             <Button size="small" variant="contained" color="warning" disabled={busy || !note.trim()}
-              onClick={() => onDecide(true, note.trim(), field && item.needsValue ? { [field]: value.trim() } : undefined)}>İtiraza rağmen onayla</Button>
+              onClick={() => onDecide(true, note.trim(), field && item.needsValue ? { [field]: value.trim() } : undefined)}>İtiraza Rağmen Onayla</Button>
             <Button size="small" disabled={busy} onClick={() => { setApproving(false); setNote(''); }}>Vazgeç</Button>
           </>
         ) : !rejecting && adminOnly ? (
           <>
-            <Button size="small" variant="contained" disabled={busy || adminRequest?.status === 'open'} onClick={onSendToAdmin}>Yöneticiye gönder</Button>
+            <Button size="small" variant="contained" disabled={busy || adminRequest?.status === 'open'} onClick={onSendToAdmin}>Yöneticiye Gönder</Button>
             <Button size="small" color="error" disabled={busy} onClick={() => setRejecting(true)}>Reddet</Button>
           </>
         ) : !rejecting ? (
           <>
             <Button size="small" variant="contained" color={contested ? 'warning' : 'primary'} disabled={busy || familyFix || unchanged || (field !== null && item.needsValue && !value.trim())}
               title={unchanged ? 'Önce doğru değeri yazın.' : undefined}
-              onClick={() => { if (contested) { setApproving(true); return; } onDecide(true, undefined, field && item.needsValue ? { [field]: value.trim() } : undefined); }}>{contested ? 'İtiraza rağmen onayla' : 'Onayla'}</Button>
+              onClick={() => { if (contested) { setApproving(true); return; } onDecide(true, undefined, field && item.needsValue ? { [field]: value.trim() } : undefined); }}>{contested ? 'İtiraza Rağmen Onayla' : 'Onayla'}</Button>
             <Button size="small" color="error" disabled={busy} onClick={() => setRejecting(true)}>Reddet</Button>
             {item.contributorId && isAdmin && (
               <Button size="small" disabled={busy} sx={{ ml: 'auto' }}
@@ -250,7 +240,7 @@ function PendingCard({ item, busy, onDecide, onTrustChanged, adminRequest, onSen
           </>
         ) : (
           <>
-            <Button size="small" variant="contained" color="error" disabled={busy} onClick={() => onDecide(false, note.trim() || undefined)}>Reddi kaydet</Button>
+            <Button size="small" variant="contained" color="error" disabled={busy} onClick={() => onDecide(false, note.trim() || undefined)}>Reddet</Button>
             <Button size="small" disabled={busy} onClick={() => { setRejecting(false); setNote(''); }}>Vazgeç</Button>
           </>
         )}

@@ -94,7 +94,7 @@ export default function ConfirmDialog({
         {title}
       </DialogTitle>
       <DialogContent>
-        <DialogContentText>
+        <DialogContentText sx={{ whiteSpace: 'pre-line' }}>
           {message}
         </DialogContentText>
         {children}

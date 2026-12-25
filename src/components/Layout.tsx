@@ -234,7 +234,7 @@ function LayoutShell({ workspace, canSwitch }: LayoutShellProps) {
                 </Box>
             )}
 
-            <SidebarNav sections={visibleSections} activePath={activePath} badges={badgeCounts} onNavigate={() => setMobileOpen(false)} />
+            <SidebarNav sections={visibleSections} activePath={activePath} badges={badgeCounts} notes={attention.badgeNotes} onNavigate={() => setMobileOpen(false)} />
 
             {/* User footer */}
             <Box sx={{ borderTop: '1px solid rgba(255,255,255,0.08)', p: 1.5 }}>

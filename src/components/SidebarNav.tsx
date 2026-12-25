@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Box, Typography } from '@mui/material';
+import { Box, Tooltip, Typography } from '@mui/material';
 import type { NavItem, NavSection } from '../config/nav/types';
 import { tabPaths } from '../config/nav/lookup';
 import { nb } from '../theme/nbBrand';
@@ -22,11 +22,13 @@ interface Props {
     sections: NavSection[];
     activePath: string;
     badges: Record<string, number>;
+    /** Sayının neyden oluştuğu; rozetin üzerine gelince yazar. */
+    notes: Record<string, string[]>;
     /** Satıra tıklanınca (mobil çekmeceyi kapatmak için). */
     onNavigate: () => void;
 }
 
-export default function SidebarNav({ sections, activePath, badges, onNavigate }: Props) {
+export default function SidebarNav({ sections, activePath, badges, notes, onNavigate }: Props) {
     const activeTitle = sections.find((s) => s.items.some((i) => i.path === activePath))?.title ?? null;
     const [openTitle, setOpenTitle] = useState<string | null>(activeTitle);
     useEffect(() => { setOpenTitle(activeTitle); }, [activeTitle, activePath]);
@@ -43,6 +45,8 @@ export default function SidebarNav({ sections, activePath, badges, onNavigate }:
     // Sekmeli sayfada bütün sekmelerin bekleyen işi tek satırda toplanır.
     const count = (item: NavItem) => tabPaths(item).filter((p, i, all) => all.indexOf(p) === i).reduce((sum, p) => sum + (badges[p] ?? 0), 0);
 
+    const note = (items: NavItem[]) => [...new Set(items.flatMap(tabPaths))].flatMap((p) => notes[p] ?? []);
+
     return (
             <Box component="nav" ref={nav} aria-label="Ana menü" sx={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', px: 1.5, pt: 1.5, pb: 2 }}>
                 {sections.map((section, index) => {
@@ -58,18 +62,18 @@ export default function SidebarNav({ sections, activePath, badges, onNavigate }:
                             )}
                             {single ? (
                                 <NavRow item={{ ...single, icon: section.icon }} main active={single.path === activePath}
-                                    badge={count(single)} onClick={onNavigate} />
+                                    badge={count(single)} note={note([single])} onClick={onNavigate} />
                             ) : (
                                 <>
                                     <SectionRow section={section} open={open} hasActive={section.title === activeTitle}
-                                        badge={section.items.reduce((sum, i) => sum + count(i), 0)}
+                                        badge={section.items.reduce((sum, i) => sum + count(i), 0)} note={note(section.items)}
                                         onClick={() => setOpenTitle(open ? null : section.title)} />
                                     {open && (
                                         <Box role="group" aria-label={section.title}
                                             sx={{ ml: 2.25, pl: 1, mb: 1, borderLeft: '1px solid rgba(255,255,255,0.12)' }}>
                                             {section.items.map((item) => (
                                                 <NavRow key={item.path} item={item} sub active={item.path === activePath}
-                                                    badge={count(item)} onClick={onNavigate} />
+                                                    badge={count(item)} note={note([item])} onClick={onNavigate} />
                                             ))}
                                         </Box>
                                     )}
@@ -88,8 +92,8 @@ const rowSx = {
     '&:focus-visible': FOCUS,
 } as const;
 
-function SectionRow({ section, open, hasActive, badge, onClick }: {
-    section: NavSection; open: boolean; hasActive: boolean; badge: number; onClick: () => void;
+function SectionRow({ section, open, hasActive, badge, note, onClick }: {
+    section: NavSection; open: boolean; hasActive: boolean; badge: number; note: string[]; onClick: () => void;
 }) {
     return (
         <Box component="button" type="button" onClick={onClick} aria-expanded={open}
@@ -101,7 +105,7 @@ function SectionRow({ section, open, hasActive, badge, onClick }: {
             {section.icon && <Box aria-hidden sx={{ display: 'flex', '& svg': { fontSize: 19 } }}>{section.icon}</Box>}
             <Box component="span" sx={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 600, lineHeight: 1.25 }}>{section.title}</Box>
             {/* Kapalıyken içerideki bekleyen iş gizlenmesin; açıkken sayı kendi satırında. */}
-            {!open && <Badge count={badge} />}
+            {!open && <Badge count={badge} note={note} />}
             <Box component="svg" viewBox="0 0 8 12" aria-hidden
                 sx={{ width: 7, height: 10, flexShrink: 0, opacity: 0.6, transition: 'transform 0.15s', transform: open ? 'rotate(90deg)' : 'none' }}>
                 <path d="M1 1l5 5-5 5" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" />
@@ -110,8 +114,8 @@ function SectionRow({ section, open, hasActive, badge, onClick }: {
     );
 }
 
-function NavRow({ item, active, badge = 0, main, sub, onClick }: {
-    item: NavItem; active: boolean; badge?: number; main?: boolean; sub?: boolean; onClick: () => void;
+function NavRow({ item, active, badge = 0, note = [], main, sub, onClick }: {
+    item: NavItem; active: boolean; badge?: number; note?: string[]; main?: boolean; sub?: boolean; onClick: () => void;
 }) {
     return (
         <Box component={Link} to={item.path} onClick={onClick} aria-current={active ? 'page' : undefined}
@@ -125,20 +129,22 @@ function NavRow({ item, active, badge = 0, main, sub, onClick }: {
             <Box component="span" sx={{ flex: 1, minWidth: 0 }}>
                 <Box component="span" sx={{ display: 'block', fontSize: main ? 14 : 13, fontWeight: main || active ? 600 : 400, lineHeight: 1.3 }}>{item.text}</Box>
             </Box>
-            <Badge count={badge} />
+            <Badge count={badge} note={note} />
         </Box>
     );
 }
 
-function Badge({ count }: { count: number }) {
+function Badge({ count, note }: { count: number; note: string[] }) {
     if (!count) return null;
     return (
-        <Box component="span" aria-label={`${count} bekleyen`}
+        <Tooltip placement="right" title={note.map((n) => <Box key={n}>{n}</Box>)}>
+        <Box component="span" aria-label={`${count} bekleyen: ${note.join(', ')}`}
             sx={{
                 flexShrink: 0, minWidth: 18, height: 18, px: 0.6, boxSizing: 'border-box', borderRadius: 9, bgcolor: '#C0392B',
                 color: 'white', fontSize: 12, fontWeight: 700, lineHeight: '18px', textAlign: 'center',
             }}>
             {count > 99 ? '99+' : count}
         </Box>
+        </Tooltip>
     );
 }

@@ -50,7 +50,8 @@ export default function EmailLogs({
   const [page, setPage] = useState(0);
   const [recipient, setRecipient] = useState('');
   const [debouncedRecipient, setDebouncedRecipient] = useState('');
-  const [status, setStatus] = useState('');
+  // Kontrol Paneli'ndeki "Gönderilemeyen e-posta" satırı ?status=FAILED ile gelir.
+  const [status, setStatus] = useState(() => (new URLSearchParams(window.location.search).get('status') === 'FAILED' ? 'FAILED' : ''));
   const [product, setProduct] = useState(lockedProduct ?? '');
   const [detailId, setDetailId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);

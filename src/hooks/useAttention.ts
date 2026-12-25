@@ -51,7 +51,7 @@ export interface AttentionItem {
   hint?: string;
   urgency: Urgency;
   to: string;
-  /** Yalnız bilgi: menüdeki sayıya eklenmez. */
+  /** Yalnız bilgi: karar istemez, zilde ve menüde sayılmaz. */
   info?: boolean;
 }
 
@@ -138,8 +138,11 @@ const SOURCES: Source[] = [
   },
   {
     name: 'E-posta kayıtları', path: '/email-logs',
-    load: (push) => emailTemplateService.logs({ status: 'FAILED', page: 0, size: 1 }, REQ).then((p) =>
-      push({ key: 'email-failed', n: Number(p?.totalElements ?? 0), title: 'Gönderilemeyen e-posta', hint: 'nedenini görüp yeniden gönderin', urgency: 'week', to: '/email-logs' })),
+    // Kayıtlar silinmez ve buradan yeniden gönderilemez: eskiler sayılırsa sayı hiç düşmez. Yeniden eskiye gelir.
+    load: (push) => emailTemplateService.logs({ status: 'FAILED', page: 0, size: 100 }, REQ).then((p) => {
+      const since = Date.now() - 3 * 24 * 60 * 60 * 1000;
+      push({ key: 'email-failed', n: (p?.content ?? []).filter((e) => new Date(e.createdAt).getTime() >= since).length, title: 'Gönderilemeyen e-posta', hint: 'son 3 gün; satıra tıklayınca nedeni yazar', urgency: 'week', to: '/email-logs?status=FAILED', info: true });
+    }),
   },
   {
     name: 'Dolandırıcılık tespiti', path: '/security/fraud',
@@ -190,7 +193,7 @@ const SOURCES: Source[] = [
       push({ key: 'h-location', n: h.locationQueue, title: 'Köy konumu incelemesi', urgency: 'today', to: '/heritage/locations' });
       push({ key: 'h-village', n: h.villageContributions, title: 'Köy bilgisi önerisi', urgency: 'week', to: '/heritage/villages?pending=1' });
       push({ key: 'h-family', n: h.familySuggestions, title: 'Yeni sülale önerisi', urgency: 'week', to: '/heritage/families?tab=5' });
-      push({ key: 'h-ig', n: h.instagramComments, title: 'İçe aktarılmayı bekleyen Instagram yorumu', hint: 'toplu işlenebilir', urgency: 'week', to: '/heritage/families?tab=4' });
+      push({ key: 'h-ig', n: h.instagramComments, title: 'Köye bağlanmamış Instagram yorumu', hint: 'acelesi yok; boş vaktinizde eşleştirin', urgency: 'week', to: '/heritage/families?tab=4', info: true });
     }),
   },
   {
@@ -328,8 +331,10 @@ export interface Attention {
   loading: boolean;
   refetch: () => void;
   updatedAt: number;
-  /** Menü yolu → bekleyen iş sayısı. */
+  /** Menü yolu → bugün karar bekleyen iş sayısı. Acelesi olmayanlar yalnız Kontrol Paneli ve zilde durur. */
   badges: Record<string, number>;
+  /** Menü yolu → sayının neyden oluştuğu (üzerine gelince yazar). */
+  badgeNotes: Record<string, string[]>;
 }
 
 async function loadAll(paths: string[]): Promise<{ items: AttentionItem[]; failed: string[] }> {
@@ -367,19 +372,21 @@ export function useAttention(enabled = true): Attention {
   });
 
   const { items, failed } = query.data ?? NONE;
-  const badges = useMemo(() => {
+  const { badges, badgeNotes } = useMemo(() => {
     const out: Record<string, number> = {};
+    const notes: Record<string, string[]> = {};
     for (const i of items) {
-      if (i.info) continue;
+      if (i.info || i.urgency === 'week') continue;
       // Etkinliğe giden havale satırı menüde "Tüm Etkinlikler" altında sayılır.
       const path = i.to.split('?')[0].replace(/^\/events\/(?!instagram-candidates).+/, '/events');
       out[path] = (out[path] ?? 0) + i.n;
+      (notes[path] ??= []).push(`${i.n.toLocaleString('tr-TR')} ${i.title}`);
     }
-    return out;
+    return { badges: out, badgeNotes: notes };
   }, [items]);
 
   return {
-    items, failed, badges,
+    items, failed, badges, badgeNotes,
     loading: query.isLoading,
     refetch: () => void query.refetch(),
     updatedAt: query.dataUpdatedAt,
