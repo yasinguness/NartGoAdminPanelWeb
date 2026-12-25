@@ -1,12 +1,14 @@
+import { PageContainer, PageHeader } from '../../components/Page';
 import { useCallback, useEffect, useState } from 'react';
 import {
-  Alert, Box, Button, CircularProgress, Paper, Stack, Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, TextField, Typography,
+  Alert, Button, CircularProgress, Paper, Stack, Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, TextField, Typography,
 } from '@mui/material';
 import { useSnackbar } from 'notistack';
 import { errorText } from '../../services/heritageReviewService';
 import {
   VOICE_PROMPT_LABEL, heritageVoiceService, type VoiceDecision, type VoiceMemory, type VoiceStatus,
 } from '../../services/heritageVoiceService';
+import { askConfirm } from '../../components/Feedback/confirm';
 
 /**
  * Büyüklerden ses kaydı inceleme (yönetici ve Köy Editörü). Kayıt onaylanmadan köy sayfasında görünmez.
@@ -35,7 +37,7 @@ export default function HeritageVoices() {
   useEffect(() => { setData(null); void load(); }, [load]);
 
   const decide = async (v: VoiceMemory, decision: VoiceDecision) => {
-    if (decision !== 'approve' && !window.confirm('Ses dosyası kalıcı olarak silinecek. Devam edilsin mi?')) return;
+    if (decision !== 'approve' && !await askConfirm({ message: 'Ses dosyası kalıcı olarak silinecek.', confirmText: 'Sil', danger: true })) return;
     setBusy(v.id);
     try {
       await heritageVoiceService.decide(v.id, decision, notes[v.id]?.trim() || undefined);
@@ -49,12 +51,9 @@ export default function HeritageVoices() {
   };
 
   return (
-    <Box>
-      <Typography variant="h5" fontWeight={700}>Ses Kayıtları</Typography>
-      <Typography color="text.secondary" sx={{ mb: 1, maxWidth: 820 }}>
-        Üyelerin köy sayfasına eklediği, büyüklerin anlattığı ses kayıtları. Kayıt siz onaylamadan yayınlanmaz.
-        Kaydı dinleyin; köyle ilgili değilse, anlatanın izni şüpheliyse ya da uygunsuz içerik varsa reddedin.
-      </Typography>
+    <PageContainer>
+      <PageHeader title="Ses Kayıtları" mb={2}
+        subtitle="Üyelerin köy sayfasına eklediği, büyüklerin anlattığı ses kayıtları. Kayıt siz onaylamadan yayınlanmaz. Kaydı dinleyin; köyle ilgili değilse, anlatanın izni şüpheliyse ya da uygunsuz içerik varsa reddedin." />
       <Tabs value={status} onChange={(_, v: VoiceStatus) => setStatus(v)} sx={{ mb: 2 }}>
         <Tab value="pending" label={data && status === 'pending' ? `İnceleme Bekleyen · ${data.pending}` : 'İnceleme Bekleyen'} />
         <Tab value="published" label="Yayındakiler" />
@@ -125,6 +124,6 @@ export default function HeritageVoices() {
           </Table>
         </Paper>
       )}
-    </Box>
+    </PageContainer>
   );
 }

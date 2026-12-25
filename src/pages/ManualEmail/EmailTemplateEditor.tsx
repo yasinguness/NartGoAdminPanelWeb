@@ -1,3 +1,4 @@
+import { PageContainer, PageHeader } from '../../components/Page';
 import { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
@@ -24,6 +25,7 @@ import {
   type EmailTemplateDef,
   type EmailTemplateDetail,
 } from '../../services/emailTemplateService';
+import { askConfirm } from '../../components/Feedback/confirm';
 
 /**
  * E-posta şablonu editörü.
@@ -75,7 +77,7 @@ export default function EmailTemplateEditor() {
   }, [templates]);
 
   const selectTemplate = async (key: string) => {
-    if (dirty && !window.confirm('Kaydedilmemiş değişiklikler var. Başka şablona geçilsin mi?')) return;
+    if (dirty && !await askConfirm({ message: 'Kaydedilmemiş değişiklikler var. Başka şablona geçilsin mi?', confirmText: 'Geç' })) return;
     setSelectedKey(key);
     setDetailLoading(true);
     setMsg(null);
@@ -145,7 +147,7 @@ export default function EmailTemplateEditor() {
 
   const doRevert = async () => {
     if (!selectedKey || !detail?.hasOverride) return;
-    if (!window.confirm('Bu şablon orijinal (varsayılan) içeriğine döndürülsün mü? Düzenlemeniz silinecek.')) return;
+    if (!await askConfirm({ message: 'Bu şablon orijinal (varsayılan) içeriğine döndürülsün mü? Düzenlemeniz silinecek.', confirmText: 'Varsayılana Döndür', danger: true })) return;
     setSaving(true);
     setMsg(null);
     try {
@@ -172,16 +174,9 @@ export default function EmailTemplateEditor() {
   }
 
   return (
-    <Box sx={{ p: 2 }}>
-      <Typography variant="h5" fontWeight={700} gutterBottom>
-        E-posta Şablonları
-      </Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        Şablonların konusunu ve HTML gövdesini düzenleyin. Kaydedilen değişiklik, o şablonla
-        giden tüm e-postaları (otomatik olanlar dahil) etkiler. Değişkenler{' '}
-        <code>{'${...}'}</code> / Thymeleaf <code>th:text</code> ile gelir; önizlemede
-        örnek değerlerle gösterilir.
-      </Typography>
+    <PageContainer>
+      <PageHeader title="E-posta Şablonları" mb={2}
+        subtitle="Şablonun konusunu ve metnini düzenleyin. Kaydettiğiniz değişiklik, otomatik gidenler dahil o şablonla giden bütün e-postaları etkiler. Önizlemede örnek değerler görünür." />
 
       {msg && <Alert severity={msg.severity} sx={{ mb: 2 }} onClose={() => setMsg(null)}>{msg.text}</Alert>}
 
@@ -329,6 +324,6 @@ export default function EmailTemplateEditor() {
           ) : null}
         </Grid>
       </Grid>
-    </Box>
+    </PageContainer>
   );
 }

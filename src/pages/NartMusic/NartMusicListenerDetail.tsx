@@ -25,8 +25,6 @@ export default function NartMusicListenerDetail() {
       <PageHeader
         title={name}
         subtitle={d?.lastPlayedAt ? `Son dinleme: ${when(d.lastPlayedAt)}` : undefined}
-        breadcrumbs={[{ label: 'NartMusic', href: '/music' }, { label: 'Dinleme', href: `/music/listening?gun=${days}` },
-          { label: 'Dinleyiciler', href: `/music/listening?sekme=dinleyiciler&gun=${days}` }, { label: name }]}
         actions={<PeriodPicker />}
       />
       {error ? <LoadError error={error} retry={() => void refetch()} /> : !d || !o ? <Loading /> : (

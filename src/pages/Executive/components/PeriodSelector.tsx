@@ -7,11 +7,11 @@ interface Props {
 }
 
 const OPTIONS: { key: TimeRange; label: string }[] = [
-  { key: '24h', label: '24s' },
-  { key: '7d', label: '7G' },
-  { key: '30d', label: '30G' },
-  { key: '90d', label: '90G' },
-  { key: 'ytd', label: 'YTD' },
+  { key: '24h', label: '24 saat' },
+  { key: '7d', label: '7 gün' },
+  { key: '30d', label: '30 gün' },
+  { key: '90d', label: '90 gün' },
+  { key: 'ytd', label: 'Bu yıl' },
 ];
 
 export default function PeriodSelector({ value, onChange }: Props) {
@@ -23,21 +23,20 @@ export default function PeriodSelector({ value, onChange }: Props) {
       onChange={(_, v) => v && onChange(v)}
       sx={{
         bgcolor: 'rgba(0,0,0,0.03)',
-        border: '1px solid rgba(201,162,39,0.2)',
+        border: '1px solid rgba(26,92,40,0.2)',
         '& .MuiToggleButton-root': {
           color: 'rgba(30,41,59,0.60)',
-          fontSize: 11,
+          fontSize: 12,
           fontWeight: 700,
           px: 1.5,
           py: 0.5,
           border: 'none',
           textTransform: 'none',
-          letterSpacing: 0.5,
           '&.Mui-selected': {
-            bgcolor: 'rgba(201,162,39,0.18)',
-            color: '#C9A227',
+            bgcolor: 'rgba(26,92,40,0.18)',
+            color: '#1A5C28',
             '&:hover': {
-              bgcolor: 'rgba(201,162,39,0.22)',
+              bgcolor: 'rgba(26,92,40,0.22)',
             },
           },
           '&:hover': {

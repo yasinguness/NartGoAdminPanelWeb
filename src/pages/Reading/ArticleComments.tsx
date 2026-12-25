@@ -29,8 +29,7 @@ export default function ArticleComments() {
   return (
     <PageContainer>
       <PageHeader title="Makale Yorumları"
-        subtitle="Üç farklı kişinin şikâyet ettiği yorum, siz bakana kadar kendiliğinden gizlenir."
-        breadcrumbs={[{ label: 'İçerik', href: '/editor-masasi?tab=makaleler' }, { label: 'Makale Yorumları' }]} />
+        subtitle="Üç farklı kişinin şikâyet ettiği yorum, siz bakana kadar kendiliğinden gizlenir." />
       <ToggleButtonGroup size="small" exclusive value={reported} sx={{ mb: 2 }} onChange={(_, v) => { if (v !== null) setReported(v); }}>
         <ToggleButton value={true}>Şikâyet Alanlar</ToggleButton>
         <ToggleButton value={false}>Tüm Yorumlar</ToggleButton>

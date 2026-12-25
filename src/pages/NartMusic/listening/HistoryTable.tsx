@@ -84,7 +84,7 @@ export default function HistoryTable({ userId, workId }: { userId?: string; work
           <MenuItem value="">Hepsi</MenuItem>
           {SOURCES.map(([k, label]) => <MenuItem key={k} value={k}>{label}</MenuItem>)}
         </TextField>
-        {filtered ? <Button size="small" onClick={() => { setPerson(null); setCompleted(''); setLyrics(''); setSource(''); }}>Süzgeçleri Temizle</Button> : null}
+        {filtered ? <Button size="small" onClick={() => { setPerson(null); setCompleted(''); setLyrics(''); setSource(''); }}>Filtreleri Temizle</Button> : null}
       </Stack>
       <Box sx={{ height: 2 }}>{query.isFetching ? <LinearProgress sx={{ height: 2 }} /> : null}</Box>
       <TableContainer>
@@ -114,7 +114,7 @@ export default function HistoryTable({ userId, workId }: { userId?: string; work
           </TableBody>
         </Table>
       </TableContainer>
-      {data?.total === 0 ? <Empty>{filtered ? 'Seçtiğiniz süzgeçlere uyan dinleme yok.' : 'Bu dönemde dinleme yok.'}</Empty> : null}
+      {data?.total === 0 ? <Empty>{filtered ? 'Seçtiğiniz filtrelere uyan dinleme yok.' : 'Bu dönemde dinleme yok.'}</Empty> : null}
       {data && data.total > data.size
         ? <Stack alignItems="center" sx={{ p: 1.5 }}><Pagination count={Math.ceil(data.total / data.size)} page={page + 1} onChange={(_, p) => setPage(p - 1)} /></Stack> : null}
     </Panel>

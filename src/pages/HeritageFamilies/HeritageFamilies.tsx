@@ -1,3 +1,4 @@
+import { PageContainer, PageHeader } from '../../components/Page';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert, Autocomplete, Box, Button, Chip, CircularProgress, Divider, Link, List, ListItemButton,
@@ -13,6 +14,7 @@ import {
   familyAtlasService, parseCommentFile,
   type CleanupReport, type CrossRaceMergeReport, type IgComment, type NameSuggestion, type TrustItem, type ImportReport, type FamilyDetail, type FamilyListItem, type VillageDetail, type MergeItem, type MergeSide, type MemberLinksReport, type ProfileCleanupReport, type VillageHit,
 } from '../../services/familyAtlasService';
+import { askConfirm } from '../../components/Feedback/confirm';
 
 /**
  * Sülale atlası yönetimi. Kaynak listesi içe aktarma (önce kuru çalıştırma), birleştirme masası
@@ -28,12 +30,9 @@ export default function HeritageFamilies() {
   // ?tab=: panel ana sayfasındaki "bekleyenler" kartı doğrudan ilgili sekmeye götürür.
   const [tab, setTab] = useState(() => Math.min(6, Math.max(0, Number(new URLSearchParams(window.location.search).get('tab')) || 0)));
   return (
-    <Box>
-      <Typography variant="h5" fontWeight={700}>Sülale atlası</Typography>
-      <Typography color="text.secondary" sx={{ mb: 2, maxWidth: 820 }}>
-        Her sülalenin tek bir ana kaydı var; yazım çeşitleri ona bağlanır. Eşleştirme anahtarı yalnız aday önerir, birleştirme kararı burada verilir ve geri alınabilir.
-        Açık sayfada kişi bilgisi ve Türkçe soyadı görünmez.
-      </Typography>
+    <PageContainer>
+      <PageHeader title="Sülale Atlası" mb={2}
+        subtitle="Her sülalenin tek bir ana kaydı var; yazım çeşitleri ona bağlanır. Eşleştirme anahtarı yalnız aday önerir, birleştirme kararı burada verilir ve geri alınabilir. Açık sayfada kişi bilgisi ve Türkçe soyadı görünmez." />
       <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}>
         <Tab label="Sülaleler" />
         <Tab label="Köyler" />
@@ -50,7 +49,7 @@ export default function HeritageFamilies() {
       {tab === 4 && <InstagramPanel />}
       {tab === 5 && <SuggestionPanel />}
       {tab === 6 && <TrustPanel />}
-    </Box>
+    </PageContainer>
   );
 }
 
@@ -231,8 +230,8 @@ function FamilyDetailView({ d, onChanged }: { d: FamilyDetail; onChanged: () => 
           <Typography color="text.secondary" variant="body2">Bu sülale henüz hiçbir köye bağlanmamış.</Typography>
         ) : d.groups.map((g) => (
           <Box key={g.tribe || 'kabilesiz'} sx={{ mb: 1.5 }}>
-            <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700, letterSpacing: 0.4 }}>
-              {(g.tribe || 'KABİLE BELİRTİLMEMİŞ').toLocaleUpperCase('tr')} · {g.villages.length}
+            <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700 }}>
+              {(g.tribe || 'Kabile Belirtilmemiş').toLocaleUpperCase('tr')} · {g.villages.length}
             </Typography>
             <Stack spacing={0.5} sx={{ mt: 0.5 }}>
               {g.villages.map((v) => (
@@ -500,7 +499,7 @@ function ImportPanel() {
     try { setReport(await familyAtlasService.dryRun()); } catch (e) { enqueueSnackbar(errorText(e), { variant: 'error' }); } finally { setBusy(false); }
   };
   const apply = async () => {
-    if (!window.confirm(`${report?.links ?? 0} köy-sülale bağı "Kaynak listesinden" etiketiyle yayına girecek ve ${report?.newFamilies ?? 0} yeni sülale kaydı açılacak. Devam edilsin mi?`)) return;
+    if (!await askConfirm({ message: `${report?.links ?? 0} köy-sülale bağı "Kaynak listesinden" etiketiyle yayına girecek ve ${report?.newFamilies ?? 0} yeni sülale kaydı açılacak.`, confirmText: 'Devam Et' })) return;
     setBusy(true);
     try {
       const r = await familyAtlasService.apply();
@@ -727,13 +726,11 @@ function ProfileMatchBox({ onApplied }: { onApplied: () => void }) {
 
   const apply = async () => {
     if (!r || serverOutdated) return;
-    if (!window.confirm(
-      `Yalnız ${r.autoLinked} bağ ve ${r.queuedForReview} öneri yazılır; ` +
+    if (!await askConfirm({ message: `Yalnız ${r.autoLinked} bağ ve ${r.queuedForReview} öneri yazılır; ` +
       `${r.ambiguous} çakışma dokunulmadan kalır.\n\n` +
       'Bu işlem köy bağlarını da yeniden hesaplar (üye bildirimlerinden gelen bağlar açılır, ' +
       'yükselir ya da geri çekilir).\n\n' +
-      'Çakışmalar birleştirme kuyruğu çözüldükçe tekrar çalıştırılabilir. Devam edilsin mi?',
-    )) return;
+      'Çakışmalar birleştirme kuyruğu çözüldükçe tekrar çalıştırılabilir.', confirmText: 'Devam Et' })) return;
     setBusy(true);
     try {
       const x = await familyAtlasService.profileCleanupApply();
@@ -838,11 +835,9 @@ function MemberLinksBox({ onApplied }: { onApplied: () => void }) {
 
   const apply = async () => {
     if (!r) return;
-    if (!window.confirm(
-      `${r.created} yeni bağ açılacak (${r.createdVerified} doğrudan teyitli), ` +
+    if (!await askConfirm({ message: `${r.created} yeni bağ açılacak (${r.createdVerified} doğrudan teyitli), ` +
       `${r.upgraded} bağ teyitliye yükselecek.\n\n` +
-      `${r.downgraded} bağ teyit bekleyene düşecek, ${r.withdrawn} bağ geri çekilecek. Devam edilsin mi?`,
-    )) return;
+      `${r.downgraded} bağ teyit bekleyene düşecek, ${r.withdrawn} bağ geri çekilecek.`, confirmText: 'Devam Et' })) return;
     setBusy(true);
     try {
       const x = await familyAtlasService.memberLinksApply();
@@ -964,7 +959,7 @@ function CleanupBox({ onApplied }: { onApplied: () => void }) {
   const [busy, setBusy] = useState(false);
   const dry = async () => { setBusy(true); try { setR(await familyAtlasService.cleanupDryRun()); } catch (e) { enqueueSnackbar(errorText(e), { variant: 'error' }); } finally { setBusy(false); } };
   const apply = async () => {
-    if (!r || !window.confirm(`${r.merges.length} birleştirme ve ${r.renames.length} parantez düzeltmesi uygulanacak. Her biri sonradan geri alınabilir. Devam edilsin mi?`)) return;
+    if (!r || !await askConfirm({ message: `${r.merges.length} birleştirme ve ${r.renames.length} parantez düzeltmesi uygulanacak. Her biri sonradan geri alınabilir.`, confirmText: 'Devam Et' })) return;
     setBusy(true);
     try { const x = await familyAtlasService.cleanupApply(); enqueueSnackbar(`${x.merged ?? 0} birleştirme, ${x.renamed ?? 0} düzeltme uygulandı.`, { variant: 'success' }); setR(null); onApplied(); }
     catch (e) { enqueueSnackbar(errorText(e), { variant: 'error' }); } finally { setBusy(false); }
@@ -1010,7 +1005,7 @@ function CrossRaceMergeBox({ onApplied }: { onApplied: () => void }) {
   const [busy, setBusy] = useState(false);
   const dry = async () => { setBusy(true); try { setR(await familyAtlasService.crossRaceMergeDryRun()); } catch (e) { enqueueSnackbar(errorText(e), { variant: 'error' }); } finally { setBusy(false); } };
   const apply = async () => {
-    if (!r || !window.confirm(`${r.groups} gruptaki ${r.pairs} boş kayıt, dolu ikizine katılacak. Her biri ayrı karar olarak yazılır ve geri alınabilir. Devam edilsin mi?`)) return;
+    if (!r || !await askConfirm({ message: `${r.groups} gruptaki ${r.pairs} boş kayıt, dolu ikizine katılacak. Her biri ayrı karar olarak yazılır ve geri alınabilir.`, confirmText: 'Devam Et' })) return;
     setBusy(true);
     try {
       const x = await familyAtlasService.crossRaceMergeApply();
@@ -1260,7 +1255,7 @@ function CommentCard({ c, onDone }: { c: IgComment; onDone: () => void }) {
 
   return (
     <Paper variant="outlined" sx={{ p: 2.5 }}>
-      <Typography variant="caption" color="text.secondary" sx={{ letterSpacing: 0.4 }}>
+      <Typography variant="caption" color="text.secondary" sx={{ }}>
         INSTAGRAM YORUMU{c.commented_at ? ` · ${new Date(c.commented_at).toLocaleString('tr-TR')}` : ''}
       </Typography>
 

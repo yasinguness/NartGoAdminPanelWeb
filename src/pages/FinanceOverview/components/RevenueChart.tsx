@@ -12,14 +12,14 @@ interface Props {
 
 export default function RevenueChart({ data, currency = 'TRY', loading }: Props) {
   return (
-    <Paper variant="outlined" sx={{ p: 3, borderRadius: 2, bgcolor: '#FFFFFF', borderColor: 'rgba(201,162,39,0.12)' }}>
+    <Paper variant="outlined" sx={{ p: 3, borderRadius: 2, bgcolor: '#FFFFFF', borderColor: 'rgba(26,92,40,0.12)' }}>
       <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
-        <Typography sx={{ fontSize: 11, letterSpacing: 1.5, fontWeight: 700, color: 'rgba(30,41,59,0.60)', textTransform: 'uppercase' }}>
+        <Typography sx={{ fontSize: 12, fontWeight: 700, color: 'rgba(30,41,59,0.60)' }}>
           Günlük Gelir Trendi
         </Typography>
         <Stack direction="row" spacing={2}>
           <LegendDot color="#22c55e" label="Brüt" />
-          <LegendDot color="#C9A227" label="Net" />
+          <LegendDot color="#1A5C28" label="Net" />
         </Stack>
       </Stack>
 
@@ -42,7 +42,7 @@ function LegendDot({ color, label }: { color: string; label: string }) {
   return (
     <Stack direction="row" spacing={0.5} alignItems="center">
       <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: color }} />
-      <Typography sx={{ fontSize: 11, color: 'rgba(30,41,59,0.70)', fontWeight: 600 }}>{label}</Typography>
+      <Typography sx={{ fontSize: 12, color: 'rgba(30,41,59,0.70)', fontWeight: 600 }}>{label}</Typography>
     </Stack>
   );
 }
@@ -100,7 +100,7 @@ function Chart({ data, currency }: { data: FinanceTimeseriesPoint[]; currency: s
         <polyline points={grossPoints} fill="none" stroke="#22c55e" strokeWidth={2} strokeLinejoin="round" />
 
         {/* Net line */}
-        <polyline points={netPoints} fill="none" stroke="#C9A227" strokeWidth={2} strokeLinejoin="round" strokeDasharray="4,2" />
+        <polyline points={netPoints} fill="none" stroke="#1A5C28" strokeWidth={2} strokeLinejoin="round" strokeDasharray="4,2" />
 
         {/* X labels */}
         {data.map((d, i) => {

@@ -1,3 +1,4 @@
+import { PageContainer, PageHeader } from '../../components/Page';
 import { useEffect, useState } from 'react';
 import {
   Alert,
@@ -22,7 +23,6 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
-import HistoryOutlinedIcon from '@mui/icons-material/HistoryOutlined';
 import SearchIcon from '@mui/icons-material/Search';
 import { emailTemplateService, type EmailLogEntry } from '../../services/emailTemplateService';
 import EmailLogDetailDialog from './EmailLogDetailDialog';
@@ -37,8 +37,8 @@ import EmailLogDetailDialog from './EmailLogDetailDialog';
  */
 export default function EmailLogs({
   lockedProduct,
-  heading = 'E-posta Kayıtları',
-  subheading = 'Sistemden giden tüm e-postalar (otomatik + elle). Durum, alıcı ve ürüne göre süzülebilir.',
+  heading = 'Gönderim Kayıtları',
+  subheading = 'Otomatik ve elle gönderilen bütün e-postalar.',
 }: {
   lockedProduct?: string;
   heading?: string;
@@ -97,16 +97,8 @@ export default function EmailLogs({
   }, [debouncedRecipient, status, product, page, lockedProduct]);
 
   return (
-    <Box p={3} maxWidth={1000} mx="auto">
-      <Stack direction="row" spacing={1.5} alignItems="center" mb={0.5}>
-        <HistoryOutlinedIcon color="primary" />
-        <Typography variant="h5" fontWeight={700}>
-          {heading}
-        </Typography>
-      </Stack>
-      <Typography variant="body2" color="text.secondary" mb={3}>
-        {subheading}
-      </Typography>
+    <PageContainer>
+      <PageHeader title={heading} subtitle={subheading} />
 
       {error && (
         <Alert severity="error" sx={{ mb: 2 }}>
@@ -236,6 +228,6 @@ export default function EmailLogs({
       )}
 
       <EmailLogDetailDialog id={detailId} onClose={() => setDetailId(null)} />
-    </Box>
+    </PageContainer>
   );
 }

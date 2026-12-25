@@ -285,11 +285,6 @@ export default function SubMerchantForm() {
         subtitle="Bilet satışından düzenleyenin payı, burada kaydedilen hesaba geçer."
         showBackButton
         backPath={backPath}
-        breadcrumbs={[
-          { label: 'Kontrol Paneli', href: '/dashboard' },
-          { label: 'Alt Üye İşyerleri', href: '/sub-merchants' },
-          { label: editing ? 'Düzenle' : 'Yeni', active: true },
-        ]}
       />
 
       {!editing && (

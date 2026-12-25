@@ -15,9 +15,9 @@ export default function TopEventsTable({ rows, currency = 'TRY', loading }: Prop
   const navigate = useNavigate();
 
   return (
-    <Paper variant="outlined" sx={{ borderRadius: 2, bgcolor: '#FFFFFF', borderColor: 'rgba(201,162,39,0.12)', overflow: 'hidden' }}>
+    <Paper variant="outlined" sx={{ borderRadius: 2, bgcolor: '#FFFFFF', borderColor: 'rgba(26,92,40,0.12)', overflow: 'hidden' }}>
       <Box sx={{ px: 2.5, py: 2, borderBottom: '1px solid rgba(0,0,0,0.05)' }}>
-        <Typography sx={{ fontSize: 11, letterSpacing: 1.5, fontWeight: 700, color: 'rgba(30,41,59,0.60)', textTransform: 'uppercase' }}>
+        <Typography sx={{ fontSize: 12, fontWeight: 700, color: 'rgba(30,41,59,0.60)' }}>
           En Çok Kazandıran Etkinlikler
         </Typography>
       </Box>
@@ -40,11 +40,11 @@ export default function TopEventsTable({ rows, currency = 'TRY', loading }: Prop
         }}>
           <TableHead>
             <TableRow>
-              <TableCell sx={{ fontSize: 10, fontWeight: 800, letterSpacing: 1, color: 'rgba(30,41,59,0.55) !important', textTransform: 'uppercase' }}>#</TableCell>
-              <TableCell sx={{ fontSize: 10, fontWeight: 800, letterSpacing: 1, color: 'rgba(30,41,59,0.55) !important', textTransform: 'uppercase' }}>Etkinlik</TableCell>
-              <TableCell align="right" sx={{ fontSize: 10, fontWeight: 800, letterSpacing: 1, color: 'rgba(30,41,59,0.55) !important', textTransform: 'uppercase' }}>Sipariş</TableCell>
-              <TableCell align="right" sx={{ fontSize: 10, fontWeight: 800, letterSpacing: 1, color: 'rgba(30,41,59,0.55) !important', textTransform: 'uppercase' }}>Brüt</TableCell>
-              <TableCell align="right" sx={{ fontSize: 10, fontWeight: 800, letterSpacing: 1, color: 'rgba(30,41,59,0.55) !important', textTransform: 'uppercase' }}>Net</TableCell>
+              <TableCell sx={{ fontSize: 12, fontWeight: 700, color: 'rgba(30,41,59,0.55) !important' }}>#</TableCell>
+              <TableCell sx={{ fontSize: 12, fontWeight: 700, color: 'rgba(30,41,59,0.55) !important' }}>Etkinlik</TableCell>
+              <TableCell align="right" sx={{ fontSize: 12, fontWeight: 700, color: 'rgba(30,41,59,0.55) !important' }}>Sipariş</TableCell>
+              <TableCell align="right" sx={{ fontSize: 12, fontWeight: 700, color: 'rgba(30,41,59,0.55) !important' }}>Brüt</TableCell>
+              <TableCell align="right" sx={{ fontSize: 12, fontWeight: 700, color: 'rgba(30,41,59,0.55) !important' }}>Net</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -55,22 +55,22 @@ export default function TopEventsTable({ rows, currency = 'TRY', loading }: Prop
                 onClick={() => r.eventId && navigate(`/events/${r.eventId}`)}
                 sx={{
                   cursor: r.eventId ? 'pointer' : 'default',
-                  '&:hover': { bgcolor: 'rgba(201,162,39,0.05) !important' },
+                  '&:hover': { bgcolor: 'rgba(26,92,40,0.05) !important' },
                 }}
               >
-                <TableCell sx={{ fontSize: 11, fontFamily: 'monospace', color: 'rgba(30,41,59,0.55)' }}>
+                <TableCell sx={{ fontSize: 12, color: 'rgba(30,41,59,0.55)' }}>
                   {idx + 1}
                 </TableCell>
                 <TableCell sx={{ fontSize: 12, fontWeight: 600 }}>
                   {r.eventName || (r.eventId ? `${r.eventId.slice(0, 8)}…` : '—')}
                 </TableCell>
-                <TableCell align="right" sx={{ fontSize: 12, fontFamily: 'monospace' }}>
+                <TableCell align="right" sx={{ fontSize: 12 }}>
                   {formatCount(r.orderCount)}
                 </TableCell>
-                <TableCell align="right" sx={{ fontSize: 12, fontFamily: 'monospace', fontWeight: 700, color: '#22c55e' }}>
+                <TableCell align="right" sx={{ fontSize: 12, fontWeight: 700, color: '#22c55e' }}>
                   {formatMoneyFull(r.grossAmount, currency)}
                 </TableCell>
-                <TableCell align="right" sx={{ fontSize: 12, fontFamily: 'monospace', fontWeight: 700, color: '#C9A227' }}>
+                <TableCell align="right" sx={{ fontSize: 12, fontWeight: 700, color: '#1A5C28' }}>
                   {formatMoneyFull(r.netAmount, currency)}
                 </TableCell>
               </TableRow>

@@ -97,7 +97,7 @@ export const ImageUploader = ({
                             <ImageListItem key={index}>
                                 <img
                                     src={url}
-                                    alt={`Preview ${index + 1}`}
+                                    alt={`Önizleme ${index + 1}`}
                                     loading="lazy"
                                     style={{ height: '164px', objectFit: 'cover' }}
                                 />
@@ -148,7 +148,7 @@ export const ImageUploader = ({
                             <Box position="relative">
                                 <img
                                     src={preview as string}
-                                    alt="Preview"
+                                    alt="Önizleme"
                                     style={{ maxWidth: '100%', maxHeight: '200px', objectFit: 'contain' }}
                                 />
                                 <IconButton

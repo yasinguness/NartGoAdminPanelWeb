@@ -42,8 +42,8 @@ export const spacing = {
  * Usage: sx={{ p: pageSpacing.padding }}
  */
 export const pageSpacing = {
-  /** Responsive page padding */
-  padding: { xs: 2, sm: 3, md: 4 },
+  /** Kenar boşluğunu kabuk (Layout) verir; sayfa ayrıca eklemez. */
+  padding: 0,
   
   /** Top margin after header */
   headerMargin: { xs: 2, md: 3 },
@@ -97,13 +97,13 @@ export const componentSpacing = {
  */
 export const borderRadius = {
   /** Small radius for chips, badges */
-  sm: 8,
+  sm: 6,
   
   /** Medium radius for inputs, buttons */
-  md: 12,
+  md: 8,
   
   /** Large radius for cards, dialogs */
-  lg: 16,
+  lg: 10,
   
   /** Full radius for circular elements */
   full: '50%',

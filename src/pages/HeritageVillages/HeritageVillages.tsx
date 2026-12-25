@@ -1,10 +1,9 @@
+import { PageContainer, PageHeader } from '../../components/Page';
 import { useCallback, useEffect, useState } from 'react';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
-import HeritagePendingCard from '../../components/HeritagePendingCard';
 import {
-  Alert, Box, Button, Chip, CircularProgress, InputAdornment, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableHead, TablePagination,
-  TableRow, TextField, Typography,
-} from '@mui/material';
+  Alert, Button, Chip, CircularProgress, InputAdornment, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableHead, TablePagination,
+  TableRow, TextField, Typography, Tab, Tabs } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import AddIcon from '@mui/icons-material/Add';
 import { errorText } from '../../services/heritageReviewService';
@@ -16,9 +15,9 @@ const PAGE = 50;
 
 /** Süzgeç kartları: tıklanınca tablo o görünüme geçer (sunucu `view`). */
 const VIEWS: { v: VillageView; label: string; hint: string }[] = [
-  { v: 'all', label: 'Tüm köyler', hint: 'arama ve il süzgecine göre' },
-  { v: 'pending', label: 'Karar bekleyen', hint: 'katkı, düzeltme ya da itiraz' },
-  { v: 'noLocation', label: 'Konum eksik', hint: 'koordinatsız ya da ilçe düzeyi' },
+  { v: 'all', label: 'Tüm Köyler', hint: 'arama ve il filtresine göre' },
+  { v: 'pending', label: 'Karar Bekleyen', hint: 'katkı, düzeltme ya da itiraz' },
+  { v: 'noLocation', label: 'Konumu Eksik', hint: 'koordinatsız ya da ilçe düzeyi' },
   { v: 'disputed', label: 'Tartışmalı', hint: 'itiraz edilmiş ad ya da sülale' },
 ];
 
@@ -56,38 +55,19 @@ export default function HeritageVillages() {
   useEffect(() => { void load(); }, [load]);
 
   return (
-    <Box>
-      <Stack direction="row" alignItems="center" spacing={2} sx={{ mb: 0.5 }}>
-        <Typography variant="h5" fontWeight={700} sx={{ flex: 1 }}>Köyler</Typography>
-        <Button component={RouterLink} to="/heritage/locations">Konum inceleme masası</Button>
-        <Button variant="contained" startIcon={<AddIcon />} onClick={() => setEditing({ id: 'new', tab: 0 })}>Yeni köy ekle</Button>
-      </Stack>
-      <Typography color="text.secondary" sx={{ mb: 2, maxWidth: 860 }}>
-        Haritada eksik köyü buradan ekleyin; konumu Google ya da OpenStreetMap'ten bulabilir, Abhazya, Adıgey ya da Kosova gibi Türkiye dışındaki köyleri de girebilirsiniz.
-        Bir köyü açıp adını, konumunu, Çerkesçe adlarını ve sülalelerini düzenleyebilirsiniz.
-      </Typography>
-      <HeritagePendingCard />
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(4, 1fr)' }, gap: 1.5, mb: 2 }} role="group" aria-label="Köy görünümü">
+    <PageContainer>
+      <PageHeader title="Köyler" subtitle="Köyün adını, konumunu, Çerkesçe adlarını ve sülalelerini düzenlemek için satıra tıklayın. Türkiye dışındaki köyleri de ekleyebilirsiniz."
+        actions={<Button variant="contained" startIcon={<AddIcon />} onClick={() => setEditing({ id: 'new', tab: 0 })}>Yeni Köy Ekle</Button>} />
+      <Tabs value={view} onChange={(_, v: typeof view) => { setView(v); setPage(0); }} variant="scrollable" allowScrollButtonsMobile
+        aria-label="Köy görünümü" sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}>
         {VIEWS.map((x) => {
-          const on = view === x.v;
           const n = data?.counts?.[x.v] ?? (x.v === 'pending' ? data?.villagesWithPending : x.v === 'all' ? data?.total : undefined);
-          return (
-            <Paper key={x.v} component="button" type="button" variant="outlined" aria-pressed={on}
-              onClick={() => { setView(x.v); setPage(0); }}
-              sx={{ p: 1.5, textAlign: 'left', cursor: 'pointer', font: 'inherit', bgcolor: on ? 'action.selected' : 'background.paper',
-                borderColor: on ? 'primary.main' : 'divider', borderWidth: on ? 2 : 1, '&:hover': { borderColor: 'primary.main' } }}>
-              <Typography variant="body2" color="text.secondary">{x.label}</Typography>
-              <Typography variant="h5" fontWeight={700} color={x.v !== 'all' && (n ?? 0) > 0 ? (x.v === 'disputed' ? 'error.main' : 'warning.main') : 'text.primary'}>
-                {n == null ? '–' : n.toLocaleString('tr-TR')}
-              </Typography>
-              <Typography variant="caption" color="text.secondary">{x.hint}</Typography>
-            </Paper>
-          );
+          return <Tab key={x.v} value={x.v} title={x.hint} label={n == null ? x.label : `${x.label} (${n.toLocaleString('tr-TR')})`} />;
         })}
-      </Box>
+      </Tabs>
       {data && data.pendingWithoutLocation > 0 && (
         <Alert severity="info" sx={{ mb: 2 }} action={<Button component={RouterLink} to="/heritage/locations" size="small">İncele</Button>}>
-          {data.pendingWithoutLocation} köy kaydının konumu henüz yok. Konum inceleme masasında "Konumsuz" sekmesinden tamamlanır.
+          {data.pendingWithoutLocation} köy kaydının konumu henüz yok. Köy Konumları sayfasında "Konumsuz" sekmesinden tamamlanır.
         </Alert>
       )}
       <Paper variant="outlined" sx={{ p: 2, mb: 2 }}>
@@ -140,6 +120,6 @@ export default function HeritageVillages() {
         {data && <TablePagination component="div" count={data.total} page={data.page} onPageChange={(_, p) => setPage(p)} rowsPerPage={PAGE} rowsPerPageOptions={[PAGE]} labelDisplayedRows={({ from, to, count }) => `${from}-${to} / ${count}`} />}
       </Paper>
       {editing && <VillageEditor key={editing.id} villageId={editing.id} initialTab={editing.tab} onClose={() => setEditing(null)} onChanged={() => void load()} />}
-    </Box>
+    </PageContainer>
   );
 }

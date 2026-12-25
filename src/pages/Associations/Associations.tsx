@@ -1,295 +1,124 @@
-import { useState, useMemo } from 'react';
-import {
-  Typography,
-  Button,
-  Stack,
-  Avatar,
-  Box,
-  Grid,
-} from '@mui/material';
+import { useCallback, useState } from 'react';
+import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
+import { useSnackbar } from 'notistack';
+import { Avatar, Box, Button, Link, MenuItem, Paper, Stack, Typography } from '@mui/material';
+import { Add as AddIcon } from '@mui/icons-material';
+import { PageContainer, PageHeader } from '../../components/Page';
+import { DataTable, DataTableColumn } from '../../components/Data';
+import { SearchInput } from '../../components/Filter';
 import { ActionMenu } from '../../components/Actions';
-import { MenuItem, ListItemIcon, ListItemText } from '@mui/material';
-import {
-  Add as AddIcon,
-  Business as BusinessIcon,
-  People as PeopleIcon,
-  Assessment as AssessmentIcon,
-  Visibility as VisibilityIcon,
-  Edit as EditIcon,
-  Delete as DeleteIcon,
-  TrendingUp as TrendingUpIcon,
-} from '@mui/icons-material';
-import { useNavigate } from 'react-router-dom';
+import { ErrorState, askConfirm } from '../../components/Feedback';
+import { useAssociations, useDeleteAssociation } from '../../hooks/associations/useAssociations';
+import { useRole } from '../../hooks/useRole';
+import type { AssociationSummaryResponse } from '../../types/association/associationSummaryResponse';
+import { apiErrorMessage } from '../../utils/apiError';
+import AssociationEditDialog from './components/AssociationEditDialog';
 
-// Import standardized components
-import { PageContainer, PageHeader, PageSection } from '../../components/Page';
-import { StatCard, DataTable, StatusChip } from '../../components/Data';
-import { FilterBar } from '../../components/Filter';
-import { ConfirmDialog } from '../../components/Feedback';
+const PAGE_SIZE = 20;
 
-import { useAssociations, useCreateAssociation, useUpdateAssociation, useDeleteAssociation } from '../../hooks/associations/useAssociations';
-import { AssociationCreateRequest } from '../../types/association/associationCreateRequest';
-import { AssociationUpdateRequest } from '../../types/association/associationUpdateRequest';
-import AssociationForm from './AssociationForm';
-import { AssociationCharts } from './components/AssociationCharts';
-import { AssociationSummaryResponse } from '../../types/association/associationSummaryResponse';
+const pathOf = (a: AssociationSummaryResponse) => `/associations/${a.id}/${a.ownerId}`;
 
-const Associations = () => {
+export default function Associations() {
   const navigate = useNavigate();
-  const [searchTerm, setSearchTerm] = useState('');
-  const [isFormOpen, setIsFormOpen] = useState(false);
-  const [isEdit, setIsEdit] = useState(false);
-  const [editAssociationId, setEditAssociationId] = useState<string | undefined>();
-  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
-  const [associationToDelete, setAssociationToDelete] = useState<AssociationSummaryResponse | null>(null);
+  const { isAdmin } = useRole();
+  const { enqueueSnackbar } = useSnackbar();
+  const [params, setParams] = useSearchParams();
+  const query = params.get('q') ?? '';
+  const page = Math.max(1, Number(params.get('page')) || 1);
+  const [editing, setEditing] = useState<string | null>(null);
 
-  // CRUD hooks
-  const { data: associations, isLoading } = useAssociations({ searchTerm });
-  const createAssociation = useCreateAssociation();
-  const updateAssociation = useUpdateAssociation();
-  const deleteAssociation = useDeleteAssociation();
+  const { data, isLoading, isFetching, error, refetch } = useAssociations({
+    searchTerm: query || undefined, page: page - 1, size: PAGE_SIZE,
+  });
+  const remove = useDeleteAssociation();
 
-  const handleCreateAssociation = () => {
-    navigate('/associations/new');
+  const update = useCallback((change: { q?: string; page?: number }) => {
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (change.q !== undefined) { if (change.q) next.set('q', change.q); else next.delete('q'); next.delete('page'); }
+      if (change.page !== undefined) { if (change.page > 1) next.set('page', String(change.page)); else next.delete('page'); }
+      return next;
+    }, { replace: true });
+  }, [setParams]);
+
+  const handleSearch = useCallback((value: string) => {
+    const next = value.trim();
+    if (next !== query) update({ q: next });
+  }, [query, update]);
+
+  const handleDelete = async (a: AssociationSummaryResponse) => {
+    const ok = await askConfirm({
+      title: 'Dernek silinsin mi?',
+      message: `"${a.name}" uygulamadan kalkar ve bütün üyelikleri iptal edilir.`,
+      confirmText: 'Derneği Sil', danger: true,
+    });
+    if (!ok) return;
+    remove.mutate(a.id, {
+      onSuccess: () => enqueueSnackbar('Dernek silindi.', { variant: 'success' }),
+      onError: (e) => enqueueSnackbar(apiErrorMessage(e, 'Dernek silinemedi.'), { variant: 'error' }),
+    });
   };
 
-  const handleEditAssociation = (association: AssociationSummaryResponse) => {
-    setIsEdit(true);
-    setEditAssociationId(association.id);
-    setIsFormOpen(true);
-  };
-
-  const handleDeleteClick = (association: AssociationSummaryResponse) => {
-    setAssociationToDelete(association);
-    setIsDeleteDialogOpen(true);
-  };
-
-  const handleDeleteConfirm = () => {
-    if (associationToDelete) {
-      deleteAssociation.mutate(associationToDelete.id, {
-        onSuccess: () => {
-          setIsDeleteDialogOpen(false);
-          setAssociationToDelete(null);
-        },
-      });
-    }
-  };
-
-  const handleFormSubmit = (values: AssociationCreateRequest) => {
-    if (isEdit && editAssociationId) {
-      const updateRequest: AssociationUpdateRequest = {
-        name: values.name,
-        description: values.description,
-        taxNumber: values.taxNumber,
-        website: values.website,
-        email: values.email,
-        phoneNumber: values.phoneNumber,
-        membershipFee: values.membershipFee,
-        membershipDurationMonths: values.membershipDurationMonths,
-      };
-
-      updateAssociation.mutate({
-        id: editAssociationId,
-        request: updateRequest,
-      }, {
-        onSuccess: () => {
-          setIsFormOpen(false);
-          setEditAssociationId(undefined);
-        },
-      });
-    } else {
-      createAssociation.mutate(values, {
-        onSuccess: () => {
-          setIsFormOpen(false);
-        },
-      });
-    }
-  };
-
-  const handleViewAssociation = (association: AssociationSummaryResponse) => {
-    navigate(`/associations/${association.id}/${association.ownerId}`);
-  };
-
-  // Stats calculation
-  const stats = useMemo(() => {
-    const content = associations?.content || [];
-    return {
-      total: content.length,
-      active: content.length, // Placeholder logic
-      members: 0,
-      growth: '+12%',
-    };
-  }, [associations]);
-
-  const columns = [
+  const columns: DataTableColumn<AssociationSummaryResponse>[] = [
     {
-      id: 'name',
-      label: 'Dernek',
-      render: (row: AssociationSummaryResponse) => (
-        <Stack direction="row" spacing={2} alignItems="center">
-          <Avatar 
-            sx={{ 
-              width: 40, 
-              height: 40, 
-              bgcolor: 'primary.light',
-              color: 'primary.main',
-              fontWeight: 600,
-              fontSize: '0.875rem'
-            }}
-          >
-            {row.name.charAt(0)}
+      id: 'name', label: 'Dernek', render: (a) => (
+        <Stack direction="row" spacing={1.5} alignItems="center">
+          <Avatar src={a.logoUrl || a.profileImageUrl || undefined} variant="rounded" sx={{ width: 40, height: 40 }}>
+            {a.name.charAt(0)}
           </Avatar>
-          <Box>
-            <Typography variant="body2" fontWeight={600}>{row.name}</Typography>
-            <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block', maxWidth: 200 }}>
-              {row.description || 'Açıklama yok'}
-            </Typography>
+          <Box sx={{ minWidth: 0 }}>
+            <Link component={RouterLink} to={pathOf(a)} underline="hover" color="text.primary" fontWeight={600}
+              onClick={(e) => e.stopPropagation()}>{a.name}</Link>
+            {a.description && (
+              <Typography variant="body2" color="text.secondary" noWrap sx={{ maxWidth: 520 }}>{a.description}</Typography>
+            )}
           </Box>
         </Stack>
-      )
+      ),
     },
-    {
-      id: 'taxNumber',
-      label: 'Vergi No',
-      accessor: 'taxNumber' as keyof AssociationSummaryResponse,
-    },
-    {
-      id: 'status',
-      label: 'Durum',
-      render: () => <StatusChip status="ACTIVE" />,
-    },
-    {
-      id: 'createdAt',
-      label: 'Oluşturulma',
-      render: (row: AssociationSummaryResponse) => (
-        <Typography variant="body2" color="text.secondary">
-          {row.createdAt ? new Date(row.createdAt).toLocaleDateString() : 'N/A'}
-        </Typography>
-      )
-    }
   ];
+
+  const total = data?.totalElements ?? 0;
 
   return (
     <PageContainer>
-      <PageHeader
-        title="Dernek Yönetimi"
-        subtitle="Üye kuruluşları, vergi detaylarını ve abonelikleri yönetin"
-        actions={
-          <Button
-            variant="contained"
-            startIcon={<AddIcon />}
-            onClick={handleCreateAssociation}
-          >
-            Dernek Oluştur
-          </Button>
-        }
-        breadcrumbs={[
-          { label: 'Kontrol Paneli', href: '/' },
-          { label: 'Dernekler', active: true },
-        ]}
-      />
+      <PageHeader title="Dernekler" actions={isAdmin && (
+        <Button component={RouterLink} to="/associations/new" variant="contained" startIcon={<AddIcon />}>Yeni Dernek</Button>
+      )} />
 
-      <Grid container spacing={3} sx={{ mb: 4 }}>
-        <Grid item xs={12} sm={6} md={3}>
-          <StatCard
-            title="Toplam Dernek"
-            value={String(stats.total)}
-            icon={<BusinessIcon />}
-            trend={8}
-            color="primary"
+      <Paper variant="outlined" sx={{ overflow: 'hidden' }}>
+        <Stack direction="row" spacing={2} alignItems="center" sx={{ p: 2, borderBottom: 1, borderColor: 'divider' }}>
+          <SearchInput value={query} onChange={handleSearch} debounceMs={300} loading={isFetching && !isLoading}
+            placeholder="Dernek adı ya da vergi numarası" sx={{ flex: 1, maxWidth: 420 }} />
+          {data && <Typography variant="body2" color="text.secondary">{total.toLocaleString('tr-TR')} dernek</Typography>}
+        </Stack>
+        {error ? (
+          <ErrorState title="Dernekler yüklenemedi" message={apiErrorMessage(error, 'Bağlantınızı kontrol edip tekrar deneyin.')}
+            onRetry={() => { void refetch(); }} />
+        ) : (
+          <DataTable
+            columns={columns}
+            data={data?.content ?? []}
+            loading={isLoading}
+            onRowClick={(a) => navigate(pathOf(a))}
+            getRowHref={pathOf}
+            emptyState={{
+              title: query ? 'Bu aramayla dernek bulunamadı' : 'Henüz dernek yok',
+              description: query ? 'Yazımı kontrol edin ya da aramayı temizleyin.' : undefined,
+            }}
+            pagination={total > PAGE_SIZE ? { page, pageSize: PAGE_SIZE, total, onPageChange: (p) => update({ page: p }) } : undefined}
+            renderRowActions={(a) => (
+              <ActionMenu>
+                <MenuItem onClick={() => navigate(pathOf(a))}>Aç</MenuItem>
+                <MenuItem onClick={() => setEditing(a.id)}>Düzenle</MenuItem>
+                {isAdmin && <MenuItem onClick={() => { void handleDelete(a); }} sx={{ color: 'error.main' }}>Sil</MenuItem>}
+              </ActionMenu>
+            )}
           />
-        </Grid>
-        <Grid item xs={12} sm={6} md={3}>
-          <StatCard
-            title="Aktif Gruplar"
-            value={String(stats.active)}
-            icon={<TrendingUpIcon />}
-            color="success"
-          />
-        </Grid>
-        <Grid item xs={12} sm={6} md={3}>
-          <StatCard
-            title="Toplam Üye"
-            value="1.2k"
-            icon={<PeopleIcon />}
-            trend={15}
-            color="info"
-          />
-        </Grid>
-        <Grid item xs={12} sm={6} md={3}>
-          <StatCard
-            title="Gelir Artışı"
-            value={stats.growth}
-            icon={<AssessmentIcon />}
-            color="warning"
-          />
-        </Grid>
-      </Grid>
+        )}
+      </Paper>
 
-      <PageSection title="Analiz Genel Bakışı" sx={{ mb: 4 }}>
-        <AssociationCharts />
-      </PageSection>
-
-      <PageSection title="Dernek Listesi">
-        <FilterBar
-          search={{
-            value: searchTerm,
-            onChange: setSearchTerm,
-            placeholder: "Ad, açıklama veya vergi numarası ile ara...",
-          }}
-          sx={{ mb: 3 }}
-        />
-        
-        <DataTable
-          columns={columns}
-          data={associations?.content || []}
-          loading={isLoading}
-          onRowClick={handleViewAssociation}
-          renderRowActions={(row) => (
-            <ActionMenu>
-                <MenuItem onClick={() => handleViewAssociation(row)}>
-                  <ListItemIcon>
-                    <VisibilityIcon fontSize="small" />
-                  </ListItemIcon>
-                  <ListItemText>Görüntüle</ListItemText>
-                </MenuItem>
-                <MenuItem onClick={() => handleEditAssociation(row)}>
-                  <ListItemIcon>
-                    <EditIcon fontSize="small" />
-                  </ListItemIcon>
-                  <ListItemText>Düzenle</ListItemText>
-                </MenuItem>
-                <MenuItem onClick={() => handleDeleteClick(row)} sx={{ color: 'error.main' }}>
-                  <ListItemIcon>
-                    <DeleteIcon fontSize="small" color="error" />
-                  </ListItemIcon>
-                  <ListItemText>Sil</ListItemText>
-                </MenuItem>
-            </ActionMenu>
-          )}
-        />
-      </PageSection>
-
-      <AssociationForm
-        open={isFormOpen}
-        onClose={() => setIsFormOpen(false)}
-        onSubmit={handleFormSubmit}
-        associationId={editAssociationId}
-        isEdit={isEdit}
-      />
-
-      <ConfirmDialog
-        open={isDeleteDialogOpen}
-        title="Derneği Sil"
-        message={`${associationToDelete?.name} derneğini silmek istediğinize emin misiniz? Tüm ilişkili üye verileri kaldırılacaktır.`}
-        severity="error"
-        confirmText="Kalıcı Olarak Sil"
-        onConfirm={handleDeleteConfirm}
-        onClose={() => setIsDeleteDialogOpen(false)}
-      />
+      <AssociationEditDialog associationId={editing} onClose={() => setEditing(null)} />
     </PageContainer>
   );
-};
-
-export default Associations;
- 
+}

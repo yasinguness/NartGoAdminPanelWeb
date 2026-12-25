@@ -249,7 +249,7 @@ export default function Bulletins() {
                     <Chip
                         label={STATUS_LABELS[row.status as BulletinStatus] ?? row.status}
                         size="small"
-                        sx={{ fontWeight: 700, fontSize: 11, borderRadius: 1.5, bgcolor: cfg.bg, color: cfg.color }}
+                        sx={{ fontWeight: 700, fontSize: 12, borderRadius: 1.5, bgcolor: cfg.bg, color: cfg.color }}
                     />
                 );
             },
@@ -293,10 +293,6 @@ export default function Bulletins() {
             <PageHeader
                 title="Bültenler"
                 subtitle={`Platforma özel duyuru ve bildirim bültenleri · ${totalElements} bülten`}
-                breadcrumbs={[
-                    { label: 'Kontrol Paneli', href: '/dashboard' },
-                    { label: 'Bültenler' },
-                ]}
                 actions={
                     <Button variant="contained" startIcon={<AddIcon />} onClick={() => openDialog()}
                         sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 700 }}>
@@ -311,17 +307,17 @@ export default function Bulletins() {
                     <Grid item xs={6} sm={3} key={s.label}>
                         <Card elevation={0} sx={{
                             p: 2.5, borderRadius: 3,
-                            background: `linear-gradient(135deg, ${alpha(s.color, 0.07)} 0%, ${alpha(s.color, 0.02)} 100%)`,
+                            bgcolor: 'background.paper',
                             border: `1px solid ${alpha(s.color, 0.12)}`,
                             cursor: 'default',
                         }}>
                             <Stack direction="row" justifyContent="space-between" alignItems="center">
                                 <Box>
                                     <Typography variant="caption" color="text.secondary" fontWeight={600}
-                                        sx={{ textTransform: 'uppercase', letterSpacing: 0.5, fontSize: 10 }}>
+                                        sx={{ fontSize: 12 }}>
                                         {s.label}
                                     </Typography>
-                                    <Typography variant="h4" fontWeight={800} sx={{ color: s.color, mt: 0.5 }}>
+                                    <Typography variant="h4" fontWeight={800} sx={{ color: 'text.primary', mt: 0.5 }}>
                                         {s.value}
                                     </Typography>
                                 </Box>
@@ -406,7 +402,7 @@ export default function Bulletins() {
             {/* ─── Create / Edit Dialog ─── */}
             <Dialog open={dialogOpen} onClose={closeDialog} maxWidth="md" fullWidth
                 PaperProps={{ sx: { borderRadius: 3 } }}>
-                <DialogTitle sx={{ fontWeight: 800, pb: 1 }}>
+                <DialogTitle sx={{ fontWeight: 700, pb: 1 }}>
                     <Stack direction="row" alignItems="center" spacing={1.5}>
                         <Box sx={{
                             width: 36, height: 36, borderRadius: 2,
@@ -475,7 +471,7 @@ export default function Bulletins() {
                         />
 
                         <Divider>
-                            <Typography variant="caption" color="text.disabled" fontWeight={600} sx={{ textTransform: 'uppercase', letterSpacing: 0.5, fontSize: 10 }}>
+                            <Typography variant="caption" color="text.disabled" fontWeight={600} sx={{ fontSize: 12 }}>
                                 Yayın Zamanlaması
                             </Typography>
                         </Divider>
@@ -533,7 +529,7 @@ export default function Bulletins() {
             {/* ─── Status Dialog ─── */}
             <Dialog open={statusDialogOpen} onClose={() => setStatusDialogOpen(false)}
                 maxWidth="xs" fullWidth PaperProps={{ sx: { borderRadius: 3 } }}>
-                <DialogTitle sx={{ fontWeight: 800 }}>Durum Güncelle</DialogTitle>
+                <DialogTitle sx={{ fontWeight: 700 }}>Durum Güncelle</DialogTitle>
                 <DialogContent>
                     <TextField
                         select label="Yeni Durum" value={statusValue} fullWidth sx={{ mt: 1 }}

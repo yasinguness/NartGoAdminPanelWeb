@@ -117,7 +117,7 @@ export default function FeedVideoCard({ video, selected, onSelect, onClick, onSt
 
         <Box sx={{ p: 1.75 }}>
           <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 1, height: 40, overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
-            {video.title || 'Untitled video'}
+            {video.title || 'Başlıksız video'}
           </Typography>
 
           <Stack direction="row" alignItems="center" justifyContent="space-between">
@@ -129,7 +129,7 @@ export default function FeedVideoCard({ video, selected, onSelect, onClick, onSt
                 onDelete={(e) => { e.stopPropagation(); setStatusAnchor(e.currentTarget as HTMLElement); }}
                 deleteIcon={<ChevronDown size={12} />}
                 sx={{
-                  height: 24, fontSize: '0.65rem', fontWeight: 600,
+                  height: 24, fontSize: '0.75rem', fontWeight: 600,
                   color: cfg.color, bgcolor: cfg.bg, border: `1px solid ${cfg.border}`,
                 }}
               />

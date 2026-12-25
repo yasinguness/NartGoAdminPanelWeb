@@ -784,7 +784,6 @@ export default function SeatMapLive() {
       <Box ref={svgContainerRef} sx={{ flex: 1, position: 'relative', overflow: 'auto', bgcolor: theme.palette.mode === 'dark' ? '#0f172a' : '#f8fafc' }}>
         {allSeats.length === 0 ? (
           <Stack alignItems="center" justifyContent="center" sx={{ height: '100%' }} spacing={2}>
-            <Typography sx={{ fontSize: 48, opacity: 0.3 }}>🪑</Typography>
             <Typography color="text.secondary">Bu etkinlik için koltuk haritası bulunamadı</Typography>
             <Button variant="outlined" onClick={() => navigate('/seat-map')} sx={{ textTransform: 'none', borderRadius: 2 }}>
               Seat Map Designer'da Oluştur

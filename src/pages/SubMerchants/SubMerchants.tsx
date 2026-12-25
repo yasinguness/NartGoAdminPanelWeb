@@ -89,10 +89,6 @@ export default function SubMerchants() {
       <PageHeader
         title="Alt Üye İşyerleri"
         subtitle="Bilet satışından payı iyzico ile aktarılan dernek, işletme ve kişiler."
-        breadcrumbs={[
-          { label: 'Kontrol Paneli', href: '/dashboard' },
-          { label: 'Alt Üye İşyeri', active: true },
-        ]}
         actions={
           <Button variant="contained" startIcon={<AddIcon />} onClick={() => navigate('/sub-merchants/new')}>
             Yeni Alt Üye İşyeri

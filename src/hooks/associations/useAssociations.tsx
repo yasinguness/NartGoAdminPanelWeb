@@ -99,6 +99,7 @@ export const useUpdateAssociation = () => {
       associationService.updateAssociation(id, request),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['associations'] });
+      queryClient.invalidateQueries({ queryKey: ['association'] });
     },
   });
 };

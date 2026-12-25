@@ -24,7 +24,7 @@ export default function OwnedEvent() {
   }
   return (
     <PageContainer sx={{ p: 0 }}>
-      <PageHeader title={detail.data.name} breadcrumbs={[{ label: 'Etkinliklerim', href: '/my-events' }, { label: 'Düzenle' }]} />
+      <PageHeader title={detail.data.name} />
       <EditSection key={eventId} event={detail.data} ownerOnly />
     </PageContainer>
   );

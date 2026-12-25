@@ -86,7 +86,7 @@ export default function TimingPreview({ clock, marks, lines, durationMs }: {
             '& .MuiToggleButton-root': {
               py: 0.25,
               px: 1,
-              fontSize: 11,
+              fontSize: 12,
               color: dark ? 'rgba(255,255,255,0.7)' : undefined,
               borderColor: dark ? 'rgba(255,255,255,0.2)' : undefined,
             },

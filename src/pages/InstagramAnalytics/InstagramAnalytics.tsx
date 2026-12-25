@@ -10,7 +10,6 @@ import {
   Box, Stack, Paper, Grid, Typography, Table, TableHead, TableBody, TableRow, TableCell,
   Skeleton, Alert, MenuItem, Select, FormControl, InputLabel, Chip, Tooltip, Link,
 } from '@mui/material';
-import { CameraAlt as InstagramIcon } from '@mui/icons-material';
 import {
   ResponsiveContainer, AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as ChartTooltip,
 } from 'recharts';
@@ -75,8 +74,8 @@ function LongTrend({ history }: { history: IgInsights['history'] }) {
       <ResponsiveContainer width="100%" height={180}>
         <AreaChart data={history} margin={{ top: 5, right: 8, left: -8, bottom: 0 }}>
           <CartesianGrid stroke={darkAdmin.border.subtle} vertical={false} />
-          <XAxis dataKey="date" tickFormatter={(d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}`} tick={{ fontSize: 10 }} minTickGap={32} />
-          <YAxis tickFormatter={short} tick={{ fontSize: 10 }} width={48} />
+          <XAxis dataKey="date" tickFormatter={(d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}`} tick={{ fontSize: 12 }} minTickGap={32} />
+          <YAxis tickFormatter={short} tick={{ fontSize: 12 }} width={48} />
           <ChartTooltip formatter={(v: number) => [full(v), 'Erişim']} labelFormatter={(d: string) => d.split('-').reverse().join('.')} />
           <Area type="monotone" dataKey="reach" stroke={GREEN} strokeWidth={2} fill={GREEN} fillOpacity={0.12} connectNulls />
         </AreaChart>
@@ -122,7 +121,7 @@ function Heatmap({ heat }: { heat: IgInsights['heat'] }) {
   const color = (v: number | null) => (v == null ? darkAdmin.border.default : HEAT[Math.min(4, Math.floor(((v - lo) / (hi - lo || 1)) * 5))]);
   return (
     <Box sx={{ overflowX: 'auto' }}>
-      <Box sx={{ display: 'grid', gridTemplateColumns: '40px repeat(24, minmax(20px, 1fr))', gap: '2px', minWidth: 600, fontSize: 10, color: darkAdmin.text.muted, fontFamily: darkAdmin.font.monoFamily }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: '40px repeat(24, minmax(20px, 1fr))', gap: '2px', minWidth: 600, fontSize: 12, color: darkAdmin.text.muted, fontFamily: darkAdmin.font.monoFamily }}>
         <span />
         {Array.from({ length: 24 }, (_, h) => <Box key={h} sx={{ textAlign: 'center' }}>{h % 3 === 0 ? String(h).padStart(2, '0') : ''}</Box>)}
         {heat.map((row, d) => {
@@ -138,7 +137,7 @@ function Heatmap({ heat }: { heat: IgInsights['heat'] }) {
           ];
         })}
       </Box>
-      <Stack direction="row" spacing={2} alignItems="center" sx={{ mt: 1.5, fontSize: 11, color: darkAdmin.text.muted, flexWrap: 'wrap' }}>
+      <Stack direction="row" spacing={2} alignItems="center" sx={{ mt: 1.5, fontSize: 12, color: darkAdmin.text.muted, flexWrap: 'wrap' }}>
         <span>Az</span>
         <Stack direction="row" spacing={0.25}>{HEAT.map(c => <Box key={c} sx={{ width: 14, height: 14, borderRadius: '3px', bgcolor: c }} />)}</Stack>
         <span>Çok çevrimiçi</span>
@@ -209,12 +208,9 @@ export default function InstagramAnalytics() {
     <AdminShell
       title="Instagram Hesap Analizi"
       subtitle={data ? `@${data.account.username} · ${full(data.account.followers)} takipçi · ${data.posts.length} paylaşım` : 'Paylaşım performansı, en iyi saatler ve kitle'}
-      icon={<InstagramIcon sx={{ fontSize: 26 }} />}
-      label="İçerik"
       isFetching={isFetching}
       lastUpdatedAt={dataUpdatedAt}
       onRefresh={() => (refresh === 0 ? setRefresh(1) : refetch())}
-      footerText={data ? `Instagram'dan çekilme: ${new Date(data.fetchedAt).toLocaleString('tr-TR')} · sunucu 3 saat önbellekler, yenile tuşu yeniden çeker.` : undefined}
     >
       {error && <Alert severity="error" sx={{ mb: 3 }}>{errMsg || 'Instagram verisi alınamadı.'}</Alert>}
       {isLoading && (
@@ -265,8 +261,8 @@ export default function InstagramAnalytics() {
                 <ResponsiveContainer width="100%" height={150}>
                   <AreaChart data={data.dailyReach.slice(-28)} margin={{ top: 5, right: 8, left: -8, bottom: 0 }}>
                     <CartesianGrid stroke={darkAdmin.border.subtle} vertical={false} />
-                    <XAxis dataKey="date" tickFormatter={(d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}`} tick={{ fontSize: 10 }} minTickGap={24} />
-                    <YAxis tickFormatter={short} tick={{ fontSize: 10 }} width={48} />
+                    <XAxis dataKey="date" tickFormatter={(d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}`} tick={{ fontSize: 12 }} minTickGap={24} />
+                    <YAxis tickFormatter={short} tick={{ fontSize: 12 }} width={48} />
                     <ChartTooltip formatter={(v: number) => [full(v), 'Erişim']} labelFormatter={(d: string) => d.split('-').reverse().join('.')} />
                     <Area type="monotone" dataKey="value" stroke={GREEN} strokeWidth={2} fill={GREEN} fillOpacity={0.12} />
                   </AreaChart>
@@ -275,8 +271,8 @@ export default function InstagramAnalytics() {
                 <ResponsiveContainer width="100%" height={110}>
                   <BarChart data={data.dailyFollows.filter(p => p.value > 0).slice(-28)} margin={{ top: 5, right: 8, left: -8, bottom: 0 }}>
                     <CartesianGrid stroke={darkAdmin.border.subtle} vertical={false} />
-                    <XAxis dataKey="date" tickFormatter={(d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}`} tick={{ fontSize: 10 }} minTickGap={24} />
-                    <YAxis tick={{ fontSize: 10 }} width={48} />
+                    <XAxis dataKey="date" tickFormatter={(d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}`} tick={{ fontSize: 12 }} minTickGap={24} />
+                    <YAxis tick={{ fontSize: 12 }} width={48} />
                     <ChartTooltip formatter={(v: number) => [full(v), 'Yeni takipçi']} labelFormatter={(d: string) => d.split('-').reverse().join('.')} />
                     <Bar dataKey="value" fill={GREEN} radius={[3, 3, 0, 0]} />
                   </BarChart>
@@ -300,7 +296,7 @@ export default function InstagramAnalytics() {
                     <Box key={d} sx={{ border: `1px solid ${darkAdmin.border.default}`, borderRadius: 1.5, p: 1.25 }}>
                       <Typography sx={{ fontSize: 12, color: darkAdmin.text.secondary }}>{DAYS_LONG[d]}</Typography>
                       <Typography sx={{ fontSize: 20, fontWeight: 700 }}>{hh(h)}</Typography>
-                      <Typography sx={{ fontSize: 11, color: darkAdmin.text.muted }}>sonraki 3 saatte ~{short(Math.round(s))} kişi</Typography>
+                      <Typography sx={{ fontSize: 12, color: darkAdmin.text.muted }}>sonraki 3 saatte ~{short(Math.round(s))} kişi</Typography>
                     </Box>
                   ))}
                 </Box>
@@ -309,7 +305,7 @@ export default function InstagramAnalytics() {
             <Grid item xs={12} md={6}>
               <Section title="Geçmiş paylaşımlar · paylaşım saatine göre ortanca erişim">
                 <Bars rows={a.hours} dim={r => (r.n ?? 0) < 4} />
-                <Typography sx={{ fontSize: 11, color: darkAdmin.text.muted, mt: 1.5 }}>
+                <Typography sx={{ fontSize: 12, color: darkAdmin.text.muted, mt: 1.5 }}>
                   Sağdaki küçük sayı o saatteki paylaşım adedi. Açık renkli çubuklar 4'ten az paylaşıma dayanıyor; temkinli okuyun.
                 </Typography>
               </Section>
@@ -320,7 +316,7 @@ export default function InstagramAnalytics() {
             <Grid item xs={12} md={6}>
               <Section title="Konuya göre ortanca erişim">
                 <Bars rows={a.topics} />
-                <Typography sx={{ fontSize: 11, color: darkAdmin.text.muted, mt: 1.5 }}>Konu, açıklamanın ilk satırlarından otomatik tahmin ediliyor.</Typography>
+                <Typography sx={{ fontSize: 12, color: darkAdmin.text.muted, mt: 1.5 }}>Konu, açıklamanın ilk satırlarından otomatik tahmin ediliyor.</Typography>
               </Section>
             </Grid>
             <Grid item xs={12} md={6}>
@@ -377,7 +373,7 @@ export default function InstagramAnalytics() {
                       <TableCell sx={{ minWidth: 240 }}>
                         {p.permalink ? <Link href={p.permalink} target="_blank" rel="noopener" underline="hover" color="inherit">{p.title || '(açıklama yok)'}</Link> : p.title}
                       </TableCell>
-                      <TableCell><Chip size="small" label={p.topic} sx={{ fontSize: 11, bgcolor: '#e2efe7' }} /></TableCell>
+                      <TableCell><Chip size="small" label={p.topic} sx={{ fontSize: 12, bgcolor: '#e2efe7' }} /></TableCell>
                       <TableCell align="right">{full(p.reach)}</TableCell>
                       <TableCell align="right">{full(p.interactions)}</TableCell>
                       <TableCell align="right">{pct(p.er)}</TableCell>

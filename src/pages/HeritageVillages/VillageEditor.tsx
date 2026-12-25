@@ -18,6 +18,7 @@ import { countryLabel } from '../../data/heritagePlaces';
 import ContributionsTab from './ContributionsTab';
 import GeocodeFinder from './GeocodeFinder';
 import PickMap, { type LatLng } from './PickMap';
+import { askConfirm } from '../../components/Feedback/confirm';
 
 const toBody = (d: VillageDetail): VillageBody => ({
   officialName: d.official_name, province: d.province, district: d.district, countryCode: d.country_code, adminType: d.admin_type,
@@ -117,7 +118,7 @@ export default function VillageEditor({ villageId, onClose, onChanged, initialTa
   const removeOrRestore = async () => {
     if (!id || !detail) return;
     const removing = detail.status === 'approved';
-    if (removing && !window.confirm(`"${detail.official_name}" haritadan ve aramadan kalkacak${detail.memberCount ? `; ${detail.memberCount} kişi bu köyü profiline bağlamış` : ''}. Silinmez, "Kaldırılanlar" listesinden geri alınabilir. Devam edilsin mi?`)) return;
+    if (removing && !await askConfirm({ message: `"${detail.official_name}" haritadan ve aramadan kalkacak${detail.memberCount ? `; ${detail.memberCount} kişi bu köyü profiline bağlamış` : ''}. Silinmez, "Kaldırılanlar" listesinden geri alınabilir.`, confirmText: 'Sil', danger: true })) return;
     setSaving(true); setError('');
     try {
       if (removing) await heritageVillageService.remove(id); else await heritageVillageService.restore(id);
@@ -312,7 +313,7 @@ function FamiliesTab({ detail, onChange }: { detail: VillageDetail; onChange: ()
       <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
         {active.map((f) => (
           <Chip key={f.id} label={`${f.name}${f.trust === 'pending' ? ' · teyit bekliyor' : f.trust === 'disputed' ? ' · tartışmalı' : ''}`}
-            onDelete={() => { if (window.confirm(`"${f.name}" bu köyden kaldırılsın mı?`)) void act(() => heritageVillageService.removeFamily(detail.id, f.id)); }} />
+            onDelete={async () => { if (await askConfirm({ message: `"${f.name}" bu köyden kaldırılsın mı?`, confirmText: 'Kaldır', danger: true })) void act(() => heritageVillageService.removeFamily(detail.id, f.id)); }} />
         ))}
       </Stack>
     </Stack>

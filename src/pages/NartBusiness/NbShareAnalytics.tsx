@@ -4,7 +4,6 @@ import { useQuery } from '@tanstack/react-query';
 import {
   Box, Grid, Paper, Typography, ToggleButton, ToggleButtonGroup,
 } from '@mui/material';
-import ShareIcon from '@mui/icons-material/Share';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
   ResponsiveContainer, PieChart, Pie, Cell,
@@ -104,8 +103,6 @@ export default function NbShareAnalytics() {
     <AdminShell
       title="Paylaşım Analitikleri"
       subtitle="NB ilan / işletme / soru paylaşım linkleri — açılış (tıklama) ve uygulama içi paylaşım"
-      icon={<ShareIcon sx={{ fontSize: 26 }} />}
-      label="NartBusiness • Paylaşım"
       isFetching={query.isFetching}
       lastUpdatedAt={query.dataUpdatedAt || null}
       onRefresh={() => query.refetch()}

@@ -18,6 +18,17 @@ export interface NavItem {
      * menüyü sadeleştirmek içindir, güvenlik sınırı değildir.
      */
     allowedRoles?: string[];
+    /**
+     * Aynı işin öteki sayfaları: menüde ayrı satır olmaz, sayfanın üstünde
+     * sekme olarak görünür. İlk sekme `path` sayfasının kendisidir.
+     */
+    tabs?: NavTab[];
+}
+
+export interface NavTab {
+    text: string;
+    path: string;
+    allowedRoles?: string[];
 }
 
 export interface NavSection {

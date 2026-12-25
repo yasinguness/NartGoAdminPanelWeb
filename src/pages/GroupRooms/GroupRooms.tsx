@@ -1,3 +1,4 @@
+import { PageContainer, PageHeader } from '../../components/Page';
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -18,7 +19,7 @@ import { CommentsPanel, TopicReportsPanel, TopicsPanel } from './RoomTopics';
  * Sohbet odaları (yalnız yönetici). Odalar: ad, kurallar, durum (Açık, Gizli, Kapalı), sohbet akışı, üye konusu,
  * haftalık sohbet saati, moderatörler. Konular ve yorumlar (v0.5) ayrı sekmelerde. Şikâyetler: üç farklı kişiden
  * şikâyet alan mesaj, konu ya da yorum kendiliğinden gizlenir, karar burada.
- * Mobildeki görünürlük: Özellik Bayrakları › Topluluk › rooms.enabled.
+ * Mobildeki görünürlük: Özellik Açma / Kapama › Topluluk › rooms.enabled.
  * Bkz. docs/plan/nartgo-sohbet-odalari.md
  */
 type TabKey = 'rooms' | 'topics' | 'comments' | 'reports' | 'words' | 'chocolate';
@@ -100,17 +101,10 @@ export default function GroupRooms() {
   const reportTotal = reports && topicReportCount !== null ? reports.length + topicReportCount : null;
 
   return (
-    <Box>
-      <Stack direction="row" justifyContent="space-between" alignItems="center" gap={2} flexWrap="wrap">
-        <Typography variant="h5" fontWeight={700}>Sohbet Odaları</Typography>
-        {tab === 'rooms' && <Button variant="contained" onClick={() => setEditing('new')}>Oda Ekle</Button>}
-      </Stack>
-      <Typography color="text.secondary" sx={{ mb: 1, maxWidth: 860 }}>
-        Odalar herkese açık; yazmak için 18 yaş, ad ve soyad gerekiyor. Odaya giren kişi önce konuları görür, sohbet
-        akışını oda başına açıp kapatabilirsiniz. Moderatör yalnız kendi odasında gizler ve susturur. Üç farklı kişiden
-        şikâyet alan mesaj, konu ya da yorum siz bakana kadar gizli kalır. Oda adına halk, köken ya da bölge adı
-        yazmayın. Odaların hepsini uygulamadan kaldırmak için Özellik Bayrakları › Topluluk › rooms.enabled.
-      </Typography>
+    <PageContainer>
+      <PageHeader title="Sohbet Odaları" mb={2}
+        subtitle="Odalar herkese açık; yazmak için 18 yaş, ad ve soyad gerekir. Üç farklı kişiden şikâyet alan mesaj, konu ya da yorum siz bakana kadar gizli kalır. Oda adına halk, köken ya da bölge adı yazmayın. Odaları uygulamadan tümden kaldırmak için Özellik Açma / Kapama sayfasındaki Topluluk bölümünü kullanın."
+        actions={tab === 'rooms' ? <Button variant="contained" onClick={() => setEditing('new')}>Oda Ekle</Button> : undefined} />
       <Tabs value={tab} onChange={(_, v: TabKey) => { if (v !== 'comments') setCommentTopic(null); goTab(v); }} sx={{ mb: 2 }}
         variant="scrollable" allowScrollButtonsMobile>
         <Tab value="rooms" label="Odalar" />
@@ -268,7 +262,7 @@ export default function GroupRooms() {
             } catch (e) { enqueueSnackbar(errorText(e), { variant: 'error' }); }
           }} />
       )}
-    </Box>
+    </PageContainer>
   );
 }
 

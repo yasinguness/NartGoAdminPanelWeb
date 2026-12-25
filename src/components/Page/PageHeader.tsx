@@ -76,7 +76,7 @@ export default function PageHeader({
   onBack,
   backPath,
   loading = false,
-  mb = 4,
+  mb = 2.5,
 }: PageHeaderProps) {
   const navigate = useNavigate();
 
@@ -120,6 +120,7 @@ export default function PageHeader({
             <IconButton
               onClick={handleBack}
               size="small"
+              aria-label="Geri"
               sx={{
                 mr: 1,
                 bgcolor: 'background.paper',
@@ -148,9 +149,9 @@ export default function PageHeader({
             </Typography>
             {subtitle && (
               <Typography
-                variant="body1"
+                variant="body2"
                 color="text.secondary"
-                sx={{ mt: 0.5 }}
+                sx={{ mt: 0.5, maxWidth: 860 }}
               >
                 {subtitle}
               </Typography>
@@ -163,9 +164,15 @@ export default function PageHeader({
           <Stack
             direction="row"
             spacing={1}
+            useFlexGap
+            flexWrap="wrap"
+            alignItems="center"
             sx={{
+              flexShrink: 0,
+              maxWidth: { sm: '60%' },
               width: { xs: '100%', sm: 'auto' },
-              justifyContent: { xs: 'flex-end', sm: 'flex-start' },
+              justifyContent: 'flex-start',
+              '& > .MuiStack-root': { flexWrap: 'wrap', rowGap: 1 },
             }}
           >
             {actions}

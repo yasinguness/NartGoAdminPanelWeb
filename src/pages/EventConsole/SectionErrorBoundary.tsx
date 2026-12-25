@@ -46,7 +46,7 @@ export class SectionErrorBoundary extends Component<Props, State> {
               Sorun devam ederse sayfayı yenileyin.
             </Typography>
             {this.state.error?.message && (
-              <Typography variant="caption" color="text.disabled" sx={{ fontFamily: 'monospace', fontSize: 11 }}>
+              <Typography variant="caption" color="text.disabled" sx={{ fontSize: 12 }}>
                 {this.state.error.message}
               </Typography>
             )}

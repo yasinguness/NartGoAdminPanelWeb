@@ -1,3 +1,4 @@
+import { PageContainer, PageHeader } from '../../components/Page';
 import { useCallback, useEffect, useState } from 'react';
 import {
   Avatar,
@@ -107,28 +108,20 @@ export default function RaffleCampaigns() {
   };
 
   return (
-    <Box sx={{ p: 3 }}>
-      <Stack direction="row" alignItems="flex-start" justifyContent="space-between" spacing={2} sx={{ mb: 2 }}>
-        <Box>
-          <Stack direction="row" spacing={1} alignItems="center">
-            <Typography variant="h5" fontWeight={700}>Çekilişler</Typography>
+    <PageContainer>
+      <PageHeader title="Çekilişler" mb={2}
+        subtitle="Uygulamadaki hediye çekilişleri. Katılımcılar, kura ve hikâye için satıra tıklayın."
+        actions={(
+          <>
             <Tooltip title="Nasıl çalışır?">
-              <IconButton size="small" onClick={() => setHelpOpen((v) => !v)} aria-expanded={helpOpen}>
-                <HelpOutlineIcon fontSize="small" />
-              </IconButton>
+              <IconButton aria-label="Nasıl çalışır?" onClick={() => setHelpOpen((v) => !v)} aria-expanded={helpOpen}><HelpOutlineIcon /></IconButton>
             </Tooltip>
-          </Stack>
-          <Typography variant="body2" color="text.secondary">
-            Uygulamada hediye çekilişleri. Bir satıra tıkla: katılımcılar, kura ve story orada.
-          </Typography>
-        </Box>
-        <Stack direction="row" spacing={1}>
-          <Tooltip title="Yenile">
-            <IconButton onClick={load}><RefreshIcon /></IconButton>
-          </Tooltip>
-          <Button variant="contained" startIcon={<AddIcon />} onClick={openCreate}>Yeni çekiliş</Button>
-        </Stack>
-      </Stack>
+            <Tooltip title="Yenile">
+              <IconButton aria-label="Yenile" onClick={load}><RefreshIcon /></IconButton>
+            </Tooltip>
+            <Button variant="contained" startIcon={<AddIcon />} onClick={openCreate}>Yeni Çekiliş</Button>
+          </>
+        )} />
 
       <Collapse in={helpOpen}>
         <Paper variant="outlined" sx={{ p: 2, mb: 2, bgcolor: 'action.hover' }}>
@@ -138,7 +131,7 @@ export default function RaffleCampaigns() {
               Kura her hediyeye adedi kadar kazanan çeker; bir kişi iki hediye kazanamaz.
             </Typography>
             <Typography variant="body2">
-              <strong>XP ile hak:</strong> kullanıcı ayrıca katılmaz; hak = çekiliş süresinde kazanılan XP ÷ hak başına XP.
+              <strong>Puanla hak:</strong> üye ayrıca katılmaz; çekiliş süresinde kazandığı puana göre hakkı olur.
             </Typography>
             <Typography variant="body2" color="text.secondary">
               Uygulamada yalnız katılımcı sayısı ve kazananların baş harfleri görünür. Tam ad ve e-posta yalnız burada.
@@ -188,7 +181,7 @@ export default function RaffleCampaigns() {
                         <Box sx={{ minWidth: 0 }}>
                           <Typography fontWeight={600} noWrap>{c.name}</Typography>
                           <Typography variant="caption" color="text.secondary" noWrap component="div">
-                            {join ? 'Çekilişe katıl' : `XP ile hak · ${c.xpPerEntry} XP = 1 hak`} · {c.prize}
+                            {join ? 'Çekilişe katıl' : `Puanla hak · ${c.xpPerEntry} puan = 1 hak`} · {c.prize}
                           </Typography>
                         </Box>
                       </Stack>
@@ -238,6 +231,6 @@ export default function RaffleCampaigns() {
       />
 
       <RaffleCampaignForm open={formOpen} editing={editing} onClose={() => setFormOpen(false)} onSaved={onSaved} />
-    </Box>
+    </PageContainer>
   );
 }

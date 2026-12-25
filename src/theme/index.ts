@@ -6,9 +6,9 @@
  */
 
 import { createTheme } from '@mui/material/styles';
+import { trTR } from '@mui/material/locale';
 import { muiPalette } from './palette';
 import { muiTypography } from './typography';
-import { borderRadius } from './spacing';
 import { muiComponents } from './components';
 
 // =============================================================================
@@ -19,10 +19,11 @@ export const theme = createTheme({
   palette: muiPalette,
   typography: muiTypography,
   shape: {
-    borderRadius: borderRadius.md,
+    // sx içindeki `borderRadius: 1` bu değerdir; 1.5 = 9px, 2 = 12px.
+    borderRadius: 6,
   },
   components: muiComponents,
-});
+}, trTR);
 
 // =============================================================================
 // RE-EXPORTS

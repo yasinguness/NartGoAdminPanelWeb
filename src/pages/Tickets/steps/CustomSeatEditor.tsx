@@ -150,9 +150,7 @@ export default function CustomSeatEditor({ sections, onChange, isEditingExisting
             Koltuklar asla silinmez
           </Typography>
           <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-            Bu etkinliğin mevcut salonu: <strong>{existingRowCount ?? '-'} sıra, {existingSeatCount ?? '-'} koltuk</strong>.
-            Sıra/koltuk azaltırsanız backend onları silmek yerine BLOCKED durumuna alır —
-            istediğiniz zaman yeniden açabilirsiniz.
+            Bu etkinliğin mevcut salonu: <strong>{existingRowCount ?? '-'} sıra, {existingSeatCount ?? '-'} koltuk</strong>. Sıra ya da koltuk azaltırsanız silinmez, kapatılır; istediğiniz zaman yeniden açabilirsiniz.
           </Typography>
         </Alert>
       )}
@@ -263,7 +261,7 @@ export default function CustomSeatEditor({ sections, onChange, isEditingExisting
                           <MenuItem key={m.value} value={m.value}>
                             <Stack>
                               <Typography sx={{ fontSize: 13 }}>{m.label}</Typography>
-                              <Typography sx={{ fontSize: 10, color: 'text.disabled' }}>{m.example}</Typography>
+                              <Typography sx={{ fontSize: 12, color: 'text.disabled' }}>{m.example}</Typography>
                             </Stack>
                           </MenuItem>
                         ))}
@@ -274,7 +272,7 @@ export default function CustomSeatEditor({ sections, onChange, isEditingExisting
                   <Divider sx={{ mb: 2 }} />
 
                   {/* Rows */}
-                  <Typography variant="caption" color="text.secondary" fontWeight={700} sx={{ mb: 1, display: 'block', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                  <Typography variant="caption" color="text.secondary" fontWeight={700} sx={{ mb: 1, display: 'block' }}>
                     Sıralar
                   </Typography>
 
@@ -306,7 +304,7 @@ export default function CustomSeatEditor({ sections, onChange, isEditingExisting
                             <Box key={seat.id} sx={{ width: 8, height: 8, borderRadius: 1, bgcolor: section.color, opacity: 0.6 }} />
                           ))}
                           {row.seats.length > 20 && (
-                            <Typography variant="caption" color="text.disabled" sx={{ ml: 0.5, fontSize: 9 }}>+{row.seats.length - 20}</Typography>
+                            <Typography variant="caption" color="text.disabled" sx={{ ml: 0.5, fontSize: 12 }}>+{row.seats.length - 20}</Typography>
                           )}
                         </Stack>
 
@@ -352,20 +350,20 @@ export default function CustomSeatEditor({ sections, onChange, isEditingExisting
       {/* Live preview */}
       {sections.length > 0 && (
         <Paper variant="outlined" sx={{ mt: 3, p: 2, borderRadius: 2, bgcolor: 'grey.50' }}>
-          <Typography variant="caption" color="text.secondary" fontWeight={700} sx={{ mb: 1.5, display: 'block', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+          <Typography variant="caption" color="text.secondary" fontWeight={700} sx={{ mb: 1.5, display: 'block' }}>
             Önizleme
           </Typography>
           <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.5 }}>
             {/* Stage */}
             <Box sx={{ width: '60%', py: 0.8, bgcolor: alpha('#16a34a', 0.12), borderRadius: 1, textAlign: 'center', mb: 1.5 }}>
-              <Typography variant="caption" fontWeight={600} color="#16a34a" sx={{ fontSize: 10 }}>SAHNE</Typography>
+              <Typography variant="caption" fontWeight={600} color="#16a34a" sx={{ fontSize: 12 }}>SAHNE</Typography>
             </Box>
             {sections.map((sec) => (
               <Box key={sec.id} sx={{ width: '100%', mb: 1 }}>
-                <Typography variant="caption" fontWeight={600} sx={{ color: sec.color, fontSize: 9, mb: 0.3, display: 'block', textAlign: 'center' }}>{sec.name}</Typography>
+                <Typography variant="caption" fontWeight={600} sx={{ color: sec.color, fontSize: 12, mb: 0.3, display: 'block', textAlign: 'center' }}>{sec.name}</Typography>
                 {sec.rows.map((row) => (
                   <Stack key={row.id} direction="row" justifyContent="center" spacing={0.3} sx={{ mb: 0.3 }}>
-                    <Typography sx={{ fontSize: 8, color: 'text.disabled', width: 12, textAlign: 'right', mr: 0.5, lineHeight: '10px' }}>{row.label}</Typography>
+                    <Typography sx={{ fontSize: 12, color: 'text.disabled', width: 12, textAlign: 'right', mr: 0.5, lineHeight: '10px' }}>{row.label}</Typography>
                     {row.seats.map((seat) => (
                       <Box key={seat.id} sx={{ width: 7, height: 7, borderRadius: 0.5, bgcolor: sec.color, opacity: 0.5 }} />
                     ))}

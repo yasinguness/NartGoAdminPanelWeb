@@ -1,3 +1,5 @@
+import LoadError from '../../components/Feedback/LoadError';
+import { NumberStrip } from '../../components/Data';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Box, Button, Card, CardContent, Chip, Dialog, DialogActions, DialogContent,
@@ -20,6 +22,7 @@ import {
   GamificationMonthlyRewardsDto, MonthlyRewardItemDto, GamificationConfigRecordDto,
 } from '../../types/gamification/gamificationAdmin';
 import { gamificationAdminService } from '../../services/gamification/gamificationAdminService';
+import { askConfirm } from '../../components/Feedback/confirm';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 const colorRegex = /^[A-Fa-f0-9]{6}$/;
@@ -140,7 +143,7 @@ export default function GamificationSettings() {
   };
 
   const handleDelete = async (key: string) => {
-    if (key === 'DEFAULT' || !window.confirm(`${key} silinecek?`)) return;
+    if (key === 'DEFAULT' || !await askConfirm({ message: `${key} kuralı silinsin mi?`, confirmText: 'Sil', danger: true })) return;
     try {
       setSaving(true);
       await gamificationAdminService.deleteConfig(key);
@@ -188,7 +191,14 @@ export default function GamificationSettings() {
     );
   }
 
-  if (!config) return null;
+  if (!config) {
+    return (
+      <PageContainer>
+        <PageHeader title="Puan ve Rozetler" />
+        <LoadError message="Puan ayarları alınamadı." onRetry={loadAll} />
+      </PageContainer>
+    );
+  }
 
   const sortedRewards = [...config.monthlyRewards.rewards].sort((a, b) => a.rank - b.rank);
 
@@ -197,9 +207,8 @@ export default function GamificationSettings() {
       {saving && <LinearProgress sx={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 1300, height: 3 }} />}
 
       <PageHeader
-        title="Puan & Rozet Ayarları"
-        subtitle={`"${selectedKey}" konfigürasyonu üzerinde düzenleme yapıyorsunuz`}
-        breadcrumbs={[{ label: 'Panel', href: '/dashboard' }, { label: 'Oyunlaştırma' }]}
+        title="Puan ve Rozetler"
+        subtitle="Hangi hareketin kaç puan kazandırdığı ve ayın birincilerine verilen ödüller."
         actions={
           <Stack direction="row" spacing={1}>
             <Button variant="outlined" startIcon={<RefreshIcon />} onClick={loadAll}
@@ -214,34 +223,15 @@ export default function GamificationSettings() {
         }
       />
 
-      {/* ─── Summary Cards ─── */}
-      <Grid container spacing={2} mb={3}>
-        {[
-          { label: 'Toplam Aksiyon', value: stats.totalActions, color: theme.palette.primary.main, icon: <BoltIcon /> },
-          { label: 'Ort. XP', value: stats.avgXp, color: '#f59e0b', icon: <StarIcon /> },
-          { label: 'Maks XP / İşlem', value: config.maxXpPerAction, color: '#3b82f6', icon: <ShieldIcon /> },
-          { label: 'Günlük Limit', value: `${config.dailySocialCap.maxXp} XP`, color: '#ef4444', icon: <BlockIcon /> },
-          { label: 'Kalan Süre', value: `${config.monthlyRewards.daysRemaining || 0} gün`, color: '#8b5cf6', icon: <TimeIcon /> },
-        ].map((s, i) => (
-          <Grid item xs={6} sm={4} md={2.4} key={i}>
-            <Card elevation={0} sx={{
-              p: 2, borderRadius: 3,
-              background: `linear-gradient(135deg, ${alpha(s.color, 0.08)} 0%, ${alpha(s.color, 0.03)} 100%)`,
-              border: `1px solid ${alpha(s.color, 0.12)}`,
-            }}>
-              <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
-                <Box>
-                  <Typography sx={{ fontSize: 10.5, fontWeight: 600, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.5 }}>{s.label}</Typography>
-                  <Typography sx={{ fontSize: 22, fontWeight: 800, color: s.color, mt: 0.5 }}>{s.value}</Typography>
-                </Box>
-                <Avatar sx={{ width: 36, height: 36, bgcolor: alpha(s.color, 0.12), color: s.color, borderRadius: 2 }}>
-                  {s.icon}
-                </Avatar>
-              </Stack>
-            </Card>
-          </Grid>
-        ))}
-      </Grid>
+      <Box sx={{ mb: 3 }}>
+        <NumberStrip items={[
+          { label: 'Puan Kazandıran Hareket', value: stats.totalActions },
+          { label: 'Ortalama Puan', value: stats.avgXp },
+          { label: 'Tek Seferde En Fazla', value: config.maxXpPerAction },
+          { label: 'Günlük Sınır', value: `${config.dailySocialCap.maxXp} puan` },
+          { label: 'Ayın Bitmesine', value: `${config.monthlyRewards.daysRemaining || 0} gün` },
+        ]} />
+      </Box>
 
       {/* ─── Config Selector + Tabs ─── */}
       <Card elevation={0} sx={{ border: `1px solid ${theme.palette.divider}`, borderRadius: 3, mb: 3 }}>
@@ -303,21 +293,21 @@ export default function GamificationSettings() {
                     <Box sx={{ flex: 1, minWidth: 0 }}>
                       <Stack direction="row" alignItems="center" spacing={1}>
                         <Typography sx={{ fontSize: 13, fontWeight: 700 }} noWrap>{action.label || action.reason}</Typography>
-                        <Chip label={action.category} size="small" sx={{ height: 20, fontSize: 10, fontWeight: 600 }} />
+                        <Chip label={action.category} size="small" sx={{ height: 20, fontSize: 12, fontWeight: 600 }} />
                         {action.dailyCap && (
-                          <Chip label="Günlük Limit" size="small" color="warning" variant="outlined" sx={{ height: 20, fontSize: 10, fontWeight: 600 }} />
+                          <Chip label="Günlük Limit" size="small" color="warning" variant="outlined" sx={{ height: 20, fontSize: 12, fontWeight: 600 }} />
                         )}
                       </Stack>
-                      <Typography sx={{ fontSize: 11, color: 'text.secondary' }} noWrap>{action.description || action.reason}</Typography>
+                      <Typography sx={{ fontSize: 12, color: 'text.secondary' }} noWrap>{action.description || action.reason}</Typography>
                     </Box>
                     <Box sx={{ width: 120, mr: 1 }}>
                       <Stack direction="row" justifyContent="space-between" mb={0.25}>
-                        <Typography sx={{ fontSize: 10, color: 'text.secondary' }}>XP</Typography>
-                        <Typography sx={{ fontSize: 12, fontWeight: 800, color: 'primary.main', fontFamily: 'monospace' }}>+{action.xp}</Typography>
+                        <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>XP</Typography>
+                        <Typography sx={{ fontSize: 12, fontWeight: 700, color: 'primary.main' }}>+{action.xp}</Typography>
                       </Stack>
                       <LinearProgress variant="determinate" value={pct} sx={{
                         height: 4, borderRadius: 2, bgcolor: alpha(theme.palette.primary.main, 0.08),
-                        '& .MuiLinearProgress-bar': { borderRadius: 2, background: `linear-gradient(90deg, ${theme.palette.primary.main}, ${theme.palette.primary.light})` },
+                        '& .MuiLinearProgress-bar': { borderRadius: 2, bgcolor: 'primary.main' },
                       }} />
                     </Box>
                     <Tooltip title="Düzenle">
@@ -345,7 +335,7 @@ export default function GamificationSettings() {
                   <TextField type="number" label="Günlük Maks Sosyal Puan" size="small" fullWidth
                     value={config.dailySocialCap.maxXp}
                     onChange={(e) => setConfig(prev => prev ? { ...prev, dailySocialCap: { ...prev.dailySocialCap, maxXp: Number(e.target.value) || 0 } } : prev)}
-                    helperText="Sosyal etkileşimlerle günlük kazanılacak maks XP" />
+                    helperText="Beğeni ve yorum gibi hareketlerle bir günde en çok kazanılabilecek puan" />
                   <TextField type="number" label="Tek İşlemde Maks Puan" size="small" fullWidth
                     value={config.maxXpPerAction}
                     onChange={(e) => setConfig(prev => prev ? { ...prev, maxXpPerAction: Number(e.target.value) || 0 } : prev)}
@@ -431,7 +421,7 @@ export default function GamificationSettings() {
                       <Card elevation={0} sx={{
                         height: '100%', borderRadius: 3,
                         border: `1px solid ${alpha(rc, 0.2)}`,
-                        background: `linear-gradient(180deg, ${alpha(rc, 0.06)} 0%, transparent 40%)`,
+                        bgcolor: 'background.paper',
                         overflow: 'visible',
                       }}>
                         {/* Medal header */}
@@ -446,10 +436,10 @@ export default function GamificationSettings() {
                             {RANK_ICONS[reward.rank] || <TrophyIcon />}
                           </Avatar>
                           <Box>
-                            <Typography sx={{ fontSize: 15, fontWeight: 800, color: rc }}>
+                            <Typography sx={{ fontSize: 15, fontWeight: 700, color: rc }}>
                               {reward.rank}. Sıra — {RANK_LABELS[reward.rank] || 'Ödül'}
                             </Typography>
-                            <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>
+                            <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
                               Liderlik tablosu ödülü
                             </Typography>
                           </Box>
@@ -492,7 +482,7 @@ export default function GamificationSettings() {
 
       {/* ─── Edit Action Dialog ─── */}
       <Dialog open={!!editingAction} onClose={() => setEditingAction(null)} maxWidth="md" fullWidth PaperProps={{ sx: { borderRadius: 3 } }}>
-        <DialogTitle sx={{ fontWeight: 800 }}>Aksiyon Puanlamasını Düzenle</DialogTitle>
+        <DialogTitle sx={{ fontWeight: 700 }}>Aksiyon Puanlamasını Düzenle</DialogTitle>
         <DialogContent dividers sx={{ p: 3 }}>
           {editingAction && (
             <Grid container spacing={2}>
@@ -500,7 +490,7 @@ export default function GamificationSettings() {
                 <TextField label="Sistem Kodu" value={editingAction.reason} disabled fullWidth size="small" helperText="Değiştirilemez" />
               </Grid>
               <Grid item xs={12} md={6}>
-                <TextField type="number" label="Kazanılacak Puan (XP)" value={editingAction.xp} fullWidth size="small"
+                <TextField type="number" label="Kazanılacak Puan" value={editingAction.xp} fullWidth size="small"
                   onChange={(e) => setEditingAction(prev => prev ? { ...prev, xp: Number(e.target.value) || 0 } : prev)}
                   InputProps={{ startAdornment: <InputAdornment position="start"><StarIcon color="primary" sx={{ fontSize: 18 }} /></InputAdornment> }} />
               </Grid>
@@ -527,7 +517,7 @@ export default function GamificationSettings() {
                     label={
                       <Box>
                         <Typography variant="body2" fontWeight={600}>Günlük Sosyal Limite Tabi</Typography>
-                        <Typography variant="caption" color="text.secondary">Aktifse, günlük sosyal XP kotasından harcar</Typography>
+                        <Typography variant="caption" color="text.secondary">Açıksa günlük puan sınırına sayılır</Typography>
                       </Box>
                     }
                   />
@@ -544,7 +534,7 @@ export default function GamificationSettings() {
 
       {/* ─── Create Config Dialog ─── */}
       <Dialog open={createOpen} onClose={() => setCreateOpen(false)} maxWidth="xs" fullWidth PaperProps={{ sx: { borderRadius: 3 } }}>
-        <DialogTitle sx={{ fontWeight: 800 }}>Yeni Konfigürasyon</DialogTitle>
+        <DialogTitle sx={{ fontWeight: 700 }}>Yeni Konfigürasyon</DialogTitle>
         <DialogContent>
           <Box py={2}>
             <TextField label="Konfigürasyon Anahtarı" placeholder="RAMAZAN_PAKETI" fullWidth size="small"

@@ -27,6 +27,7 @@ import { findDiffs, type LyricEdit } from './lyricDiff';
 import HeardLyricPanel from './HeardLyricPanel';
 import LyricDiffPanel, { type Decisions } from './LyricDiffPanel';
 import { useClock, type createClock } from './TimingPreview';
+import { askConfirm } from '../../../components/Feedback/confirm';
 
 type Method = 'chat' | 'api';
 const HOW: Record<PlacedHow, { label: string; color: 'success' | 'info' | 'warning' | 'default'; hint: string }> = {
@@ -194,8 +195,8 @@ export default function AutoTimingDialog({
   const baseEdits = edits.filter((e) => e.target === 'base').length;
   const ownEdits = edits.length - baseEdits;
   const shown = placement?.rows.filter((p) => !onlyOpen || needsLook(p)) ?? [];
-  const close = () => {
-    if (saving || ((edits.length || Object.keys(heardTexts).length) && !window.confirm('Aktarılmamış söz düzeltmeleri silinsin mi? Dinleme sonucu saklanır.'))) return;
+  const close = async () => {
+    if (saving || ((edits.length || Object.keys(heardTexts).length) && !await askConfirm({ message: 'Aktarılmamış söz düzeltmeleri silinsin mi? Dinleme sonucu saklanır.', confirmText: 'Sil', danger: true }))) return;
     onClose();
   };
 

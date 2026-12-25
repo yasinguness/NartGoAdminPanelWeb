@@ -59,7 +59,6 @@ export default function NartMusicGenres() {
       <PageHeader
         title="Kategoriler"
         subtitle="Şarkıları türüne göre gruplayın. Yayında şarkısı olan kategori uygulamada Gözat bölümünde kart olur; boş kategori görünmez."
-        breadcrumbs={[{ label: 'NartMusic', href: '/music' }, { label: 'Kategoriler' }]}
         actions={canEdit ? <Button variant="contained" startIcon={<AddIcon />} onClick={() => setAdding(true)}>Kategori Ekle</Button> : undefined}
       />
 

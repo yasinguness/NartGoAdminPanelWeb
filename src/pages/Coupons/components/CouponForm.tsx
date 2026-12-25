@@ -66,7 +66,7 @@ export default function CouponForm({ open, editing, onClose, onSubmit, loading }
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth
-      PaperProps={{ sx: { bgcolor: '#FFFFFF', color: '#1E293B', border: '1px solid rgba(201,162,39,0.2)' } }}>
+      PaperProps={{ sx: { bgcolor: '#FFFFFF', color: '#1E293B', border: '1px solid rgba(26,92,40,0.2)' } }}>
       <DialogTitle sx={{ borderBottom: '1px solid rgba(0,0,0,0.05)' }}>
         <Typography sx={{ fontFamily: 'inherit', fontStyle: 'normal', fontSize: 20, fontWeight: 700 }}>
           {editing ? 'Kuponu Düzenle' : 'Yeni Kupon'}
@@ -116,7 +116,7 @@ export default function CouponForm({ open, editing, onClose, onSubmit, loading }
           </Grid>
           <Grid item xs={6}>
             <TextField
-              fullWidth size="small" label="Min. Sepet (₺)"
+              fullWidth size="small" label="En Az Sepet Tutarı (₺)"
               type="number"
               value={form.minBasketAmount ?? ''}
               onChange={e => setForm({ ...form, minBasketAmount: e.target.value ? Number(e.target.value) : undefined })}
@@ -160,7 +160,7 @@ export default function CouponForm({ open, editing, onClose, onSubmit, loading }
           variant="contained"
           onClick={handleSubmit}
           disabled={!canSubmit || loading}
-          sx={{ bgcolor: '#C9A227', color: '#FFFFFF', fontWeight: 800, '&:hover': { bgcolor: '#b58f1f' }, '&.Mui-disabled': { bgcolor: 'rgba(0,0,0,0.05)' } }}
+          sx={{ bgcolor: '#1A5C28', color: '#FFFFFF', fontWeight: 700, '&:hover': { bgcolor: '#b58f1f' }, '&.Mui-disabled': { bgcolor: 'rgba(0,0,0,0.05)' } }}
         >
           {loading ? 'Kaydediliyor…' : (editing ? 'Güncelle' : 'Oluştur')}
         </Button>
@@ -171,12 +171,12 @@ export default function CouponForm({ open, editing, onClose, onSubmit, loading }
 
 const fieldSx = {
   '& .MuiInputLabel-root': { color: 'rgba(30,41,59,0.60)', fontSize: 12 },
-  '& .MuiInputLabel-root.Mui-focused': { color: '#C9A227' },
+  '& .MuiInputLabel-root.Mui-focused': { color: '#1A5C28' },
   '& .MuiOutlinedInput-root': {
     bgcolor: 'rgba(0,0,0,0.02)', fontSize: 12, color: '#1E293B',
     '& fieldset': { borderColor: 'rgba(0,0,0,0.06)' },
-    '&:hover fieldset': { borderColor: 'rgba(201,162,39,0.3)' },
-    '&.Mui-focused fieldset': { borderColor: '#C9A227' },
+    '&:hover fieldset': { borderColor: 'rgba(26,92,40,0.3)' },
+    '&.Mui-focused fieldset': { borderColor: '#1A5C28' },
   },
-  '& .MuiFormHelperText-root': { color: 'rgba(30,41,59,0.45)', fontSize: 10 },
+  '& .MuiFormHelperText-root': { color: 'rgba(30,41,59,0.45)', fontSize: 12 },
 };

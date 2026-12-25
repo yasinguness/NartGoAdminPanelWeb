@@ -2,17 +2,16 @@
    Tasarımın CSS'i birebir; .app → .hrd, sol menü (rail) panelin kendi kenar
    menüsü olduğu için yok, temsilî SVG zemin yerine gerçek harita (Leaflet). */
 
-.hrd{--bg:#f5f3ee;--panel:#fff;--ink:#14231a;--muted:#5a6a5f;--line:#e4e0d6;--brand:#1d3b2a;--gold:#8a6210;--ember:#b3412a;--amber:#8f5b00;--ok:#2f7a46;--blue:#2b5b8c;--violet:#6a4c93;
+.hrd{--bg:#F4F6F8;--panel:#fff;--ink:#1E293B;--muted:#64748B;--line:#E2E8F0;--brand:#1A5C28;--gold:#8a6210;--ember:#b3412a;--amber:#8f5b00;--ok:#2f7a46;--blue:#2b5b8c;--violet:#6a4c93;
   display:grid;grid-template-rows:auto auto minmax(0,1fr);height:calc(100vh - 64px);min-height:620px;background:var(--bg);color:var(--ink);font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-size:14px;line-height:1.45;overflow:hidden}
 .hrd *{box-sizing:border-box}
 :where(.hrd) button,:where(.hrd) select,:where(.hrd) textarea{font:inherit}
 .hrd :focus-visible{outline:2px solid #d8b243;outline-offset:2px}
-.hrd .mono{font-family:'IBM Plex Mono',ui-monospace,monospace}
-.hrd .serif{font-family:'Spectral',Georgia,serif;font-style:italic}
+.hrd .mono{font-family:inherit}
+.hrd .serif{font-family:inherit}
 
 /* top */
 .hrd .top{display:flex;align-items:center;gap:24px;padding:12px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
-.hrd .crumb{font-size:12.5px;color:var(--muted);display:flex;gap:6px;align-items:center}
 .hrd .top h1{margin:2px 0 0;font-size:20px;font-weight:800;letter-spacing:-.01em}
 .hrd .prog{margin-left:auto;display:flex;align-items:center;gap:18px}
 .hrd .progNum{font-size:13px;color:var(--muted);text-align:right;line-height:1.3}
@@ -135,9 +134,9 @@
 .hrd .mini{border:1px solid var(--line);background:#fff;border-radius:8px;min-height:30px;padding:0 9px;cursor:pointer;font-size:12px;color:var(--muted);font-weight:600;display:inline-flex;align-items:center;gap:5px;text-decoration:none}
 .hrd .mini:hover{border-color:#c9c3b4;color:var(--ink)}
 .hrd .mini[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:#fff}
-.hrd .rec{margin-top:18px;border-radius:16px;padding:14px 16px 16px;border:1px solid #cfe0d2;background:linear-gradient(180deg,#eef5ef,#fff 80%)}
-.hrd .recWarn{border-color:#ecd9b5;background:linear-gradient(180deg,#fbf3e4,#fff 80%)}
-.hrd .recAsk{border-color:#ddd2ea;background:linear-gradient(180deg,#f3eff8,#fff 80%)}
+.hrd .rec{margin-top:18px;border-radius:16px;padding:14px 16px 16px;border:1px solid #cfe0d2;background:#eef5ef}
+.hrd .recWarn{border-color:#ecd9b5;background:#fbf3e4}
+.hrd .recAsk{border-color:#ddd2ea;background:#f3eff8}
 .hrd .recDone{border-color:var(--line);background:#faf9f5}
 .hrd .recL{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--ok);display:flex;align-items:center;gap:6px}
 .hrd .recWarn .recL{color:var(--amber)}.hrd .recAsk .recL{color:var(--violet)}.hrd .recDone .recL{color:var(--muted)}

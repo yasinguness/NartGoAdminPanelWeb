@@ -61,7 +61,7 @@ export default function MismatchTable({ rows, loading, onResolve }: Props) {
   };
 
   return (
-    <Paper variant="outlined" sx={{ borderRadius: 2, bgcolor: '#FFFFFF', borderColor: 'rgba(201,162,39,0.12)', overflow: 'hidden' }}>
+    <Paper variant="outlined" sx={{ borderRadius: 2, bgcolor: '#FFFFFF', borderColor: 'rgba(26,92,40,0.12)', overflow: 'hidden' }}>
       {/* Filter bar */}
       <Box sx={{ px: 2.5, py: 2, borderBottom: '1px solid rgba(0,0,0,0.05)', display: 'flex', flexWrap: 'wrap', gap: 2, alignItems: 'center' }}>
         <ToggleGroup value={severityFilter} onChange={setSeverityFilter} options={FILTERS} />
@@ -97,7 +97,7 @@ export default function MismatchTable({ rows, loading, onResolve }: Props) {
       ) : !rows || rows.length === 0 ? (
         <Box sx={{ py: 6, textAlign: 'center' }}>
           <Typography sx={{ fontSize: 14, color: '#22c55e', fontWeight: 700 }}>
-            ✓ Hiç uyumsuzluk yok
+            Hiç uyumsuzluk yok
           </Typography>
           <Typography sx={{ fontSize: 12, color: 'rgba(30,41,59,0.55)', mt: 0.5 }}>
             Son tarama temiz
@@ -119,7 +119,7 @@ export default function MismatchTable({ rows, loading, onResolve }: Props) {
                 <HeaderCell>Severity</HeaderCell>
                 <HeaderCell>Tip</HeaderCell>
                 <HeaderCell>Payment / Order</HeaderCell>
-                <HeaderCell>Durum (DB / Provider)</HeaderCell>
+                <HeaderCell>Durum (Bizde / iyzico'da)</HeaderCell>
                 <HeaderCell align="right">Tutar</HeaderCell>
                 <HeaderCell align="center">Yaş</HeaderCell>
                 <HeaderCell>Oluşturuldu</HeaderCell>
@@ -128,7 +128,7 @@ export default function MismatchTable({ rows, loading, onResolve }: Props) {
             </TableHead>
             <TableBody>
               {paginated.map(m => (
-                <TableRow key={m.paymentId} hover sx={{ '&:hover': { bgcolor: 'rgba(201,162,39,0.05) !important' } }}>
+                <TableRow key={m.paymentId} hover sx={{ '&:hover': { bgcolor: 'rgba(26,92,40,0.05) !important' } }}>
                   <TableCell>
                     <Chip
                       label={SEVERITY_LABEL[m.severity] || m.severity}
@@ -136,33 +136,31 @@ export default function MismatchTable({ rows, loading, onResolve }: Props) {
                       sx={{
                         bgcolor: `${SEVERITY_COLOR[m.severity] || '#64748b'}22`,
                         color: SEVERITY_COLOR[m.severity] || '#64748b',
-                        fontSize: 9,
-                        fontWeight: 800,
-                        letterSpacing: 0.5,
+                        fontSize: 12,
+                        fontWeight: 700,
                         height: 20,
-                        textTransform: 'uppercase',
                       }}
                     />
                   </TableCell>
                   <TableCell>
-                    <Typography sx={{ fontSize: 11, fontWeight: 700, color: TYPE_COLOR[m.type] || '#1E293B' }}>
+                    <Typography sx={{ fontSize: 12, fontWeight: 700, color: TYPE_COLOR[m.type] || '#1E293B' }}>
                       {TYPE_LABEL[m.type] || m.type}
                     </Typography>
                   </TableCell>
                   <TableCell>
                     <Stack spacing={0.25}>
                       <Stack direction="row" spacing={0.5} alignItems="center">
-                        <Typography sx={{ fontSize: 10, fontFamily: 'monospace', color: 'rgba(30,41,59,0.70)' }}>
+                        <Typography sx={{ fontSize: 12, color: 'rgba(30,41,59,0.70)' }}>
                           {m.paymentId ? `${m.paymentId.slice(0, 8)}…` : '—'}
                         </Typography>
-                        <Tooltip title="Payment ID kopyala" arrow>
+                        <Tooltip title="Ödeme numarasını kopyala" arrow>
                           <IconButton size="small" onClick={() => handleCopy(m.paymentId)} sx={{ p: 0.25 }}>
-                            <CopyIcon sx={{ fontSize: 10, color: 'rgba(30,41,59,0.35)' }} />
+                            <CopyIcon sx={{ fontSize: 12, color: 'rgba(30,41,59,0.35)' }} />
                           </IconButton>
                         </Tooltip>
                       </Stack>
                       {m.orderId && (
-                        <Typography sx={{ fontSize: 9, fontFamily: 'monospace', color: 'rgba(30,41,59,0.45)' }}>
+                        <Typography sx={{ fontSize: 12, color: 'rgba(30,41,59,0.45)' }}>
                           order: {m.orderId.slice(0, 8)}…
                         </Typography>
                       )}
@@ -170,33 +168,32 @@ export default function MismatchTable({ rows, loading, onResolve }: Props) {
                   </TableCell>
                   <TableCell>
                     <Stack spacing={0.25}>
-                      <Chip label={m.dbStatus || '—'} size="small" sx={{ fontSize: 9, fontWeight: 700, height: 18, bgcolor: 'rgba(0,0,0,0.05)', color: '#1E293B' }} />
+                      <Chip label={m.dbStatus || '—'} size="small" sx={{ fontSize: 12, fontWeight: 700, height: 22, bgcolor: 'rgba(0,0,0,0.05)', color: '#1E293B' }} />
                       {m.providerResponseCode && (
-                        <Typography sx={{ fontSize: 9, fontFamily: 'monospace', color: 'rgba(30,41,59,0.55)' }}>
+                        <Typography sx={{ fontSize: 12, color: 'rgba(30,41,59,0.55)' }}>
                           Iyzico: {m.providerResponseCode}
                         </Typography>
                       )}
                     </Stack>
                   </TableCell>
-                  <TableCell align="right" sx={{ fontSize: 12, fontFamily: 'monospace', fontWeight: 700 }}>
+                  <TableCell align="right" sx={{ fontSize: 12, fontWeight: 700 }}>
                     {formatMoney(m.dbAmount, m.currency)}
                   </TableCell>
                   <TableCell align="center">
                     <Typography sx={{
-                      fontSize: 11,
-                      fontFamily: 'monospace',
+                      fontSize: 12,
                       fontWeight: 700,
                       color: (m.ageMinutes ?? 0) > 1440 ? '#ef4444' : (m.ageMinutes ?? 0) > 360 ? '#f59e0b' : 'rgba(30,41,59,0.70)',
                     }}>
                       {formatAge(m.ageMinutes)}
                     </Typography>
                   </TableCell>
-                  <TableCell sx={{ fontSize: 10, fontFamily: 'monospace', color: 'rgba(30,41,59,0.60)' }}>
+                  <TableCell sx={{ fontSize: 12, color: 'rgba(30,41,59,0.60)' }}>
                     {safeDate(m.createdAt)}
                   </TableCell>
                   <TableCell align="center">
                     <Tooltip title="Manuel çöz" arrow>
-                      <IconButton size="small" onClick={() => onResolve(m)} sx={{ color: '#C9A227' }}>
+                      <IconButton size="small" onClick={() => onResolve(m)} sx={{ color: '#1A5C28' }}>
                         <FixIcon sx={{ fontSize: 16 }} />
                       </IconButton>
                     </Tooltip>
@@ -229,7 +226,7 @@ export default function MismatchTable({ rows, loading, onResolve }: Props) {
 
 function HeaderCell({ children, align }: { children: React.ReactNode; align?: 'right' | 'center' }) {
   return (
-    <TableCell align={align} sx={{ fontSize: 10, fontWeight: 800, letterSpacing: 1, color: 'rgba(30,41,59,0.55) !important', textTransform: 'uppercase' }}>
+    <TableCell align={align} sx={{ fontSize: 12, fontWeight: 700, color: 'rgba(30,41,59,0.55) !important' }}>
       {children}
     </TableCell>
   );
@@ -247,15 +244,15 @@ function ToggleGroup({ value, onChange, options }: { value: string; onChange: (v
         border: '1px solid rgba(0,0,0,0.06)',
         '& .MuiToggleButton-root': {
           color: 'rgba(30,41,59,0.60)',
-          fontSize: 10,
+          fontSize: 12,
           fontWeight: 700,
           px: 1.25,
           py: 0.5,
           border: 'none',
           textTransform: 'none',
           '&.Mui-selected': {
-            bgcolor: 'rgba(201,162,39,0.18)',
-            color: '#C9A227',
+            bgcolor: 'rgba(26,92,40,0.18)',
+            color: '#1A5C28',
           },
         },
       }}

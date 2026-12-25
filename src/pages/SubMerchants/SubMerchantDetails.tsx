@@ -77,11 +77,6 @@ export default function SubMerchantDetails() {
         title={detail?.name || 'Alt Üye İşyeri Detayı'}
         showBackButton
         backPath="/sub-merchants"
-        breadcrumbs={[
-          { label: 'Kontrol Paneli', href: '/dashboard' },
-          { label: 'Alt Üye İşyeri', href: '/sub-merchants' },
-          { label: detail?.name || 'Detay', active: true },
-        ]}
         actions={
           <Stack direction="row" spacing={1}>
             <Button variant="outlined" onClick={() => navigate('/sub-merchants')}>
@@ -174,7 +169,7 @@ export default function SubMerchantDetails() {
           </Grid>
           <Grid item xs={12} md={4}>
             <DetailItem
-              label="Harici ID"
+              label="iyzico Numarası"
               value={iyzico?.iyzicoSubMerchantExternalId || detail?.iyzicoSubMerchantExternalId}
             />
           </Grid>

@@ -16,12 +16,12 @@ const fmtPct = (v: number) => `%${v.toFixed(1)}`;
 
 export default function OperationalSection({ data, loading, partial }: Props) {
   return (
-    <SectionCard partial={partial} partialMessage="Operasyonel metrikler etkinlik listesinden türetildi. Anlık zaman serisi için /admin/executive/operational endpoint'i gerekli.">
+    <SectionCard partial={partial}>
       <SectionHeader
         title="Operasyonel Sağlık"
         subtitle="Aktif etkinlik, yaklaşan 72 saat, doluluk"
         icon={<EventIcon sx={{ fontSize: 20 }} />}
-        refreshLabel="1dk"
+        refreshLabel="Dakikada bir yenilenir"
         accent="#8b5cf6"
       />
 
@@ -41,7 +41,7 @@ export default function OperationalSection({ data, loading, partial }: Props) {
             metric={{ value: data?.upcomingEvents72h ?? 0 }}
             format={fmtNum}
             loading={loading}
-            color="#C9A227"
+            color="#1A5C28"
             helperText="Önümüzdeki 3 gün"
           />
         </Grid>

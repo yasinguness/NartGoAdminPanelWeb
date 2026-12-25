@@ -85,14 +85,13 @@ const TemplateCard = styled(Paper, { shouldForwardProp: (p) => p !== '$selected'
 
 // ─── Template metadata + default sections ───────────────
 interface TemplateDefinition {
-  icon: string;
   description: string;
   defaultSections: { name: string; category: string; color: string; rows: { label: string; seats: number }[] }[];
 }
 
 const TEMPLATE_DEFS: Record<string, TemplateDefinition> = {
   [VenueLayoutType.THEATER]: {
-    icon: '🎭', description: 'Klasik tiyatro düzeni, sahne önünde sıralar',
+    description: 'Klasik tiyatro düzeni, sahne önünde sıralar',
     defaultSections: [
       { name: 'VIP', category: 'VIP', color: '#FFD700', rows: [{ label: 'A', seats: 10 }, { label: 'B', seats: 10 }] },
       { name: 'Standart', category: 'STANDARD', color: '#4CAF50', rows: [{ label: 'C', seats: 15 }, { label: 'D', seats: 15 }, { label: 'E', seats: 15 }, { label: 'F', seats: 15 }] },
@@ -100,7 +99,7 @@ const TEMPLATE_DEFS: Record<string, TemplateDefinition> = {
     ],
   },
   [VenueLayoutType.CONCERT]: {
-    icon: '🎵', description: 'Konser salonu, yarım daire sahne',
+    description: 'Konser salonu, yarım daire sahne',
     defaultSections: [
       { name: 'Altın Çember', category: 'VIP', color: '#FFD700', rows: [{ label: 'A', seats: 20 }, { label: 'B', seats: 20 }] },
       { name: 'Ön Bölge', category: 'STANDARD', color: '#4CAF50', rows: [{ label: 'C', seats: 30 }, { label: 'D', seats: 30 }, { label: 'E', seats: 30 }] },
@@ -108,7 +107,7 @@ const TEMPLATE_DEFS: Record<string, TemplateDefinition> = {
     ],
   },
   [VenueLayoutType.STADIUM]: {
-    icon: '🏟️', description: 'Büyük etkinlik, tribün düzeni',
+    description: 'Büyük etkinlik, tribün düzeni',
     defaultSections: [
       { name: 'Tribün VIP', category: 'VIP', color: '#FFD700', rows: [{ label: 'A', seats: 25 }, { label: 'B', seats: 25 }] },
       { name: 'Tribün A', category: 'PREMIUM', color: '#9C27B0', rows: [{ label: 'C', seats: 40 }, { label: 'D', seats: 40 }, { label: 'E', seats: 40 }] },
@@ -117,7 +116,7 @@ const TEMPLATE_DEFS: Record<string, TemplateDefinition> = {
     ],
   },
   [VenueLayoutType.CLASSROOM]: {
-    icon: '🎓', description: 'Konferans/seminer, podyum düzeni',
+    description: 'Konferans/seminer, podyum düzeni',
     defaultSections: [
       { name: 'Ön Sıra', category: 'VIP', color: '#FFD700', rows: [{ label: 'A', seats: 8 }] },
       { name: 'Orta Bölge', category: 'STANDARD', color: '#4CAF50', rows: [{ label: 'B', seats: 12 }, { label: 'C', seats: 12 }, { label: 'D', seats: 12 }] },
@@ -125,11 +124,11 @@ const TEMPLATE_DEFS: Record<string, TemplateDefinition> = {
     ],
   },
   [VenueLayoutType.GENERAL_ADMISSION]: {
-    icon: '🎪', description: 'Ayakta izleme, koltuksuz alan',
+    description: 'Ayakta izleme, koltuksuz alan',
     defaultSections: [{ name: 'Genel Giriş', category: 'STANDARD', color: '#4CAF50', rows: [{ label: 'A', seats: 50 }] }],
   },
   [VenueLayoutType.CONCERT_HALL]: {
-    icon: '🎼', description: 'Konser salonu, orkestra düzeni',
+    description: 'Konser salonu, orkestra düzeni',
     defaultSections: [
       { name: 'Orkestra VIP', category: 'VIP', color: '#FFD700', rows: [{ label: 'A', seats: 15 }, { label: 'B', seats: 15 }] },
       { name: 'Parter', category: 'STANDARD', color: '#4CAF50', rows: [{ label: 'C', seats: 20 }, { label: 'D', seats: 20 }, { label: 'E', seats: 20 }] },
@@ -137,7 +136,7 @@ const TEMPLATE_DEFS: Record<string, TemplateDefinition> = {
     ],
   },
   [VenueLayoutType.CONFERENCE_CENTER]: {
-    icon: '📋', description: 'Konferans merkezi, masa düzeni',
+    description: 'Konferans merkezi, masa düzeni',
     defaultSections: [
       { name: 'VIP Masalar', category: 'VIP', color: '#FFD700', rows: [{ label: 'A', seats: 6 }] },
       { name: 'Standart Oturma', category: 'STANDARD', color: '#4CAF50', rows: [{ label: 'B', seats: 10 }, { label: 'C', seats: 10 }, { label: 'D', seats: 10 }] },
@@ -248,7 +247,7 @@ function TemplateSVG({ type }: { type: string }) {
       return (
         <svg viewBox="0 0 200 160" width="100%" height="140">
           <rect x="20" y="10" width="160" height="140" rx="12" fill={stageColor} {...common} strokeDasharray="6 3" />
-          <text x="100" y="75" textAnchor="middle" fontSize="12" fill="#16a34a" fontWeight="600">SERBEST ALAN</text>
+          <text x="100" y="75" textAnchor="middle" fontSize="12" fill="#16a34a" fontWeight="600">Serbest Alan</text>
           <text x="100" y="92" textAnchor="middle" fontSize="9" fill={alpha('#16a34a', 0.6)}>Koltuk ataması yok</text>
         </svg>
       );
@@ -534,8 +533,8 @@ export default function SeatPlanStep({
                                     <Stack key={cat.name} direction="row" spacing={1} alignItems="center">
                                       <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: cat.color, flexShrink: 0 }} />
                                       <Typography variant="caption" color="text.secondary" sx={{ flex: 1 }}>{cat.name}</Typography>
-                                      <Typography variant="caption" color="text.disabled" fontSize={10}>{rowRange}</Typography>
-                                      <Typography variant="caption" fontWeight={700} fontFamily="monospace" fontSize={11}>{catSeats}</Typography>
+                                      <Typography variant="caption" color="text.disabled" fontSize={12}>{rowRange}</Typography>
+                                      <Typography variant="caption" fontWeight={700} fontFamily="monospace" fontSize={12}>{catSeats}</Typography>
                                     </Stack>
                                   );
                                 })}
@@ -544,7 +543,7 @@ export default function SeatPlanStep({
                               <Stack direction="row" spacing={0.5} flexWrap="wrap">
                                 {savedRows.slice(0, 8).map(r => (
                                   <Chip key={r.name} label={`${r.name}:${r.seatCount}`} size="small"
-                                    sx={{ height: 18, fontSize: 9, fontWeight: 600, bgcolor: alpha('#16a34a', 0.08) }} />
+                                    sx={{ height: 18, fontSize: 12, fontWeight: 600, bgcolor: alpha('#16a34a', 0.08) }} />
                                 ))}
                                 {savedRows.length > 8 && <Chip label={`+${savedRows.length - 8}`} size="small" sx={{ height: 18, fontSize: 9, color: 'text.disabled' }} />}
                               </Stack>
@@ -567,7 +566,7 @@ export default function SeatPlanStep({
                     </Grid>
                   )}
                   {templates.map((tmpl) => {
-                    const def = TEMPLATE_DEFS[tmpl.type] || { icon: '📍', description: '', defaultSections: [] };
+                    const def = TEMPLATE_DEFS[tmpl.type] || { description: '', defaultSections: [] };
                     const isSelected = selectedTemplate?.id === tmpl.id;
                     const totalCap = calcTemplateCapacity(def);
                     return (
@@ -583,7 +582,6 @@ export default function SeatPlanStep({
                           {isSelected && <Box sx={{ position: 'absolute', top: 8, right: 8, width: 26, height: 26, borderRadius: '50%', bgcolor: '#16a34a', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 6px rgba(22,163,74,0.3)' }}><CheckIcon sx={{ color: '#fff', fontSize: 16 }} /></Box>}
                           <Stack spacing={1.5}>
                             <Stack direction="row" spacing={1.5} alignItems="center">
-                              <Typography fontSize={28}>{def.icon}</Typography>
                               <Box sx={{ flex: 1 }}>
                                 <Typography variant="subtitle2" fontWeight={700} noWrap>{tmpl.name}</Typography>
                                 <Typography variant="caption" color="text.secondary" fontWeight={600}>{totalCap} koltuk · özelleştirilebilir</Typography>
@@ -596,7 +594,7 @@ export default function SeatPlanStep({
                                   <Stack key={sec.name} direction="row" spacing={1} alignItems="center">
                                     <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: sec.color, flexShrink: 0 }} />
                                     <Typography variant="caption" color="text.secondary" sx={{ flex: 1 }}>{sec.name}</Typography>
-                                    <Typography variant="caption" fontWeight={700} fontFamily="monospace" fontSize={11}>{secCap}</Typography>
+                                    <Typography variant="caption" fontWeight={700} fontFamily="monospace" fontSize={12}>{secCap}</Typography>
                                   </Stack>
                                 );
                               })}
@@ -604,7 +602,7 @@ export default function SeatPlanStep({
                             {isSelected && (
                               <Chip icon={<EditIcon sx={{ fontSize: 12 }} />} label="Düzenle" size="small"
                                 onClick={(e) => { e.stopPropagation(); onCustomSectionsChange(templateToSections(def)); onEditorModeChange(true); }}
-                                sx={{ height: 24, fontSize: 10, fontWeight: 700, cursor: 'pointer', bgcolor: '#16a34a', color: '#fff', '&:hover': { bgcolor: '#15803d' }, alignSelf: 'flex-start' }} />
+                                sx={{ height: 24, fontSize: 12, fontWeight: 700, cursor: 'pointer', bgcolor: '#16a34a', color: '#fff', '&:hover': { bgcolor: '#15803d' }, alignSelf: 'flex-start' }} />
                             )}
                           </Stack>
                         </TemplateCard>
@@ -618,7 +616,6 @@ export default function SeatPlanStep({
                       onClick={() => { onTemplateSelect({ id: '__custom__', name: 'Özel Düzen', description: '', type: VenueLayoutType.GENERAL_ADMISSION, capacity: 0, thumbnail: '', layout: { sections: [] }, seatMap: { sections: [] } } as unknown as VenueTemplate); onCustomSectionsChange([]); onEditorModeChange(true); }}>
                       <Stack spacing={1.5}>
                         <Stack direction="row" spacing={1.5} alignItems="center">
-                          <Typography fontSize={28}>✏️</Typography>
                           <Box sx={{ flex: 1 }}><Typography variant="subtitle2" fontWeight={700}>Özel Düzen</Typography><Typography variant="caption" color="text.secondary">Sıfırdan oluştur</Typography></Box>
                         </Stack>
                         <Typography variant="caption" color="text.secondary" sx={{ lineHeight: 1.5 }}>Bölge, sıra ve koltukları sıfırdan kendiniz yerleştirin.</Typography>
@@ -636,12 +633,12 @@ export default function SeatPlanStep({
                           <CheckIcon sx={{ color: '#16a34a' }} />
                         </Box>
                         <Box sx={{ flex: 1 }}>
-                          <Typography variant="body2" fontWeight={700}>{selectedTemplate.name} seçildi — {calcTemplateCapacity(TEMPLATE_DEFS[selectedTemplate.type] || { icon: '', description: '', defaultSections: [] })} koltuk</Typography>
+                          <Typography variant="body2" fontWeight={700}>{selectedTemplate.name} seçildi, {calcTemplateCapacity(TEMPLATE_DEFS[selectedTemplate.type] || { description: '', defaultSections: [] })} koltuk</Typography>
                           <Typography variant="caption" color="text.secondary">Devam edebilir veya editörde özelleştirebilirsiniz.</Typography>
                         </Box>
                         <Chip label="Düzenle" size="small" variant="outlined"
-                          onClick={() => { onCustomSectionsChange(templateToSections(TEMPLATE_DEFS[selectedTemplate.type] || { icon: '', description: '', defaultSections: [] })); onEditorModeChange(true); }}
-                          sx={{ height: 28, fontSize: 11, fontWeight: 700, cursor: 'pointer', borderColor: '#16a34a', color: '#16a34a' }} />
+                          onClick={() => { onCustomSectionsChange(templateToSections(TEMPLATE_DEFS[selectedTemplate.type] || { description: '', defaultSections: [] })); onEditorModeChange(true); }}
+                          sx={{ height: 28, fontSize: 12, fontWeight: 700, cursor: 'pointer', borderColor: '#16a34a', color: '#16a34a' }} />
                       </Stack>
                     </Paper>
                   </Fade>
@@ -671,13 +668,12 @@ export default function SeatPlanStep({
       {/* ━━━ ONIZLEME MODAL ━━━ */}
       <Dialog open={!!previewTemplate} onClose={() => setPreviewTemplate(null)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 3 } }}>
         {previewTemplate && (() => {
-          const def = TEMPLATE_DEFS[previewTemplate.type] || { icon: '📍', description: '', defaultSections: [] };
+          const def = TEMPLATE_DEFS[previewTemplate.type] || { description: '', defaultSections: [] };
           const totalCap = calcTemplateCapacity(def);
           return (
             <>
               <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', pb: 1 }}>
                 <Stack direction="row" spacing={1.5} alignItems="center">
-                  <Typography fontSize={24}>{def.icon}</Typography>
                   <Box>
                     <Typography variant="subtitle1" fontWeight={700}>{previewTemplate.name}</Typography>
                     <Typography variant="caption" color="text.secondary">{totalCap} koltuk · {def.defaultSections.length} bölge</Typography>
@@ -693,7 +689,7 @@ export default function SeatPlanStep({
                 <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>{previewTemplate.description || def.description}</Typography>
 
                 {/* Bolge bazli kapasite breakdown — card ile ayni format */}
-                <Typography variant="caption" color="text.secondary" fontWeight={700} sx={{ textTransform: 'uppercase', letterSpacing: 0.5, mb: 1, display: 'block' }}>
+                <Typography variant="caption" color="text.secondary" fontWeight={700} sx={{ mb: 1, display: 'block' }}>
                   Bölge Dağılımı
                 </Typography>
                 <Stack spacing={0.75} sx={{ mb: 2.5 }}>

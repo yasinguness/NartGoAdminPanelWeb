@@ -26,19 +26,19 @@ export default function RevenueSection({ data, loading, partial }: Props) {
     : null;
 
   return (
-    <SectionCard partial={partial} partialMessage="Gelir verileri settlement servisinden türetildi. Detaylı zaman serisi için /admin/executive/revenue endpoint'i gerekli.">
+    <SectionCard partial={partial}>
       <SectionHeader
         title="Gelir"
-        subtitle="GMV, net gelir, ortalama sipariş değeri"
+        subtitle="Satış, net gelir ve ortalama sipariş tutarı"
         icon={<MoneyIcon sx={{ fontSize: 20 }} />}
-        refreshLabel="30sn gerçek zamanlı"
+        refreshLabel="30 saniyede bir yenilenir"
         accent="#22c55e"
       />
 
       <Grid container spacing={2}>
         <Grid item xs={12} sm={6} md={4} lg={2.4}>
           <ExecutiveStatCard
-            label="GMV • Bugün"
+            label="Satış, Bugün"
             metric={data?.gmvToday}
             format={money}
             loading={loading}
@@ -47,7 +47,7 @@ export default function RevenueSection({ data, loading, partial }: Props) {
         </Grid>
         <Grid item xs={12} sm={6} md={4} lg={2.4}>
           <ExecutiveStatCard
-            label="GMV • 7 Gün"
+            label="Satış, 7 Gün"
             metric={data?.gmvWeek}
             format={money}
             loading={loading}
@@ -56,7 +56,7 @@ export default function RevenueSection({ data, loading, partial }: Props) {
         </Grid>
         <Grid item xs={12} sm={6} md={4} lg={2.4}>
           <ExecutiveStatCard
-            label="GMV • 30 Gün"
+            label="Satış, 30 Gün"
             metric={data?.gmvMonth}
             format={money}
             loading={loading}
@@ -64,7 +64,7 @@ export default function RevenueSection({ data, loading, partial }: Props) {
         </Grid>
         <Grid item xs={12} sm={6} md={4} lg={2.4}>
           <ExecutiveStatCard
-            label="Net Gelir • 30G"
+            label="Net Gelir, 30 Gün"
             metric={data?.netRevenueMonth}
             format={money}
             loading={loading}
@@ -73,7 +73,7 @@ export default function RevenueSection({ data, loading, partial }: Props) {
         </Grid>
         <Grid item xs={12} sm={6} md={4} lg={2.4}>
           <ExecutiveStatCard
-            label="AOV"
+            label="Ortalama Sipariş"
             metric={data?.aov}
             format={money}
             loading={loading}
@@ -91,7 +91,7 @@ export default function RevenueSection({ data, loading, partial }: Props) {
                 metric={data.mrr}
                 format={money}
                 loading={loading}
-                color="#C9A227"
+                color="#1A5C28"
                 helperText="Aylık tekrarlayan gelir"
               />
             </Grid>
@@ -102,10 +102,10 @@ export default function RevenueSection({ data, loading, partial }: Props) {
       {paidPct != null && (
         <Box sx={{ mt: 3, p: 2, borderRadius: 2, bgcolor: 'rgba(0,0,0,0.02)', border: '1px solid rgba(0,0,0,0.05)' }}>
           <Stack direction="row" justifyContent="space-between" alignItems="baseline" sx={{ mb: 1 }}>
-            <Typography sx={{ fontSize: 11, letterSpacing: 1.2, fontWeight: 700, color: 'rgba(30,41,59,0.60)', textTransform: 'uppercase' }}>
+            <Typography sx={{ fontSize: 12, fontWeight: 700, color: 'rgba(30,41,59,0.60)' }}>
               Ücretli / Ücretsiz Etkinlik
             </Typography>
-            <Typography sx={{ fontSize: 11, fontFamily: 'monospace', color: '#1E293B' }}>
+            <Typography sx={{ fontSize: 12, color: '#1E293B' }}>
               %{paidPct.toFixed(1)} ücretli
             </Typography>
           </Stack>
@@ -117,7 +117,7 @@ export default function RevenueSection({ data, loading, partial }: Props) {
               borderRadius: 3,
               bgcolor: 'rgba(0,0,0,0.05)',
               '& .MuiLinearProgress-bar': {
-                bgcolor: '#C9A227',
+                bgcolor: '#1A5C28',
               },
             }}
           />

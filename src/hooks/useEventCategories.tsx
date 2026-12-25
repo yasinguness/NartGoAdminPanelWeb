@@ -1,6 +1,8 @@
 import { useCallback, useState } from 'react';
 import { useEventStore } from '../store/events/eventStore';
 import { useSnackbar } from 'notistack';
+import { askConfirm } from '../components/Feedback/confirm';
+import { apiErrorMessage } from '../utils/apiError';
 import { EventCategoryDto } from '../types/events/eventModel';
 
 export const useEventCategories = () => {
@@ -49,30 +51,33 @@ export const useEventCategories = () => {
     try {
       if (selectedCategory) {
         await updateCategory(selectedCategory.id, editedCategory as EventCategoryDto);
-        enqueueSnackbar('Category updated successfully', { variant: 'success' });
+        enqueueSnackbar('Kategori güncellendi.', { variant: 'success' });
       } else {
         await createCategory(editedCategory as EventCategoryDto);
-        enqueueSnackbar('Category created successfully', { variant: 'success' });
+        enqueueSnackbar('Kategori eklendi.', { variant: 'success' });
       }
       handleCloseDialog();
       fetchCategories();
     } catch (error) {
-      enqueueSnackbar('Failed to save category', { variant: 'error' });
+      enqueueSnackbar(apiErrorMessage(error, 'Kategori kaydedilemedi.'), { variant: 'error' });
     }
   }, [selectedCategory, editedCategory, updateCategory, createCategory, fetchCategories, handleCloseDialog, enqueueSnackbar]);
 
-  const handleDelete = useCallback(async () => {
-    if (!selectedCategory) return;
-
+  const handleDelete = useCallback(async (category: EventCategoryDto) => {
+    const ok = await askConfirm({
+      title: 'Kategori silinsin mi?',
+      message: `"${category.name}" kategorisi silinir. Bu işlem geri alınamaz.`,
+      confirmText: 'Kategoriyi Sil', danger: true,
+    });
+    if (!ok) return;
     try {
-      await deleteCategory(selectedCategory.id);
-      enqueueSnackbar('Category deleted successfully', { variant: 'success' });
-      handleCloseDialog();
+      await deleteCategory(category.id);
+      enqueueSnackbar('Kategori silindi.', { variant: 'success' });
       fetchCategories();
     } catch (error) {
-      enqueueSnackbar('Failed to delete category', { variant: 'error' });
+      enqueueSnackbar(apiErrorMessage(error, 'Kategori silinemedi.'), { variant: 'error' });
     }
-  }, [selectedCategory, deleteCategory, fetchCategories, handleCloseDialog, enqueueSnackbar]);
+  }, [deleteCategory, fetchCategories, enqueueSnackbar]);
 
   return {
     categories,

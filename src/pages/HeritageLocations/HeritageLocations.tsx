@@ -500,8 +500,7 @@ export default function HeritageLocations() {
     <div className="hrd">
       <header className="top">
         <div>
-          <div className="crumb"><span>Yönetim</span><span aria-hidden="true">›</span><span>Ortak Hafıza</span><span aria-hidden="true">›</span><span>Köy konumları</span></div>
-          <h1>Köy konumu inceleme</h1>
+          <h1>Köy Konumları</h1>
         </div>
         <div className="prog">
           <div className="progNum"><b>{doneTotal.toLocaleString('tr-TR')}</b> karara bağlandı · <b>{Math.max(0, total - doneTotal).toLocaleString('tr-TR')}</b> bekliyor<br /><span>Bu oturumda {sessCount} karar</span></div>
@@ -574,7 +573,7 @@ export default function HeritageLocations() {
               })}
             </div>
           ))}
-          {visible.length === 0 && <div className="qEmpty">Bu süzgeçte bekleyen kayıt yok.</div>}
+          {visible.length === 0 && <div className="qEmpty">Bu filtrede bekleyen kayıt yok.</div>}
         </nav>
 
         <section className="mapCol" aria-label="Harita">
@@ -609,7 +608,7 @@ export default function HeritageLocations() {
             {detail && !point && !moving && (
               <div className="noLoc">
                 <div className="noLocCard">
-                  <div style={{ fontWeight: 800, fontSize: 15 }}>Bu kaydın konumu yok</div>
+                  <div style={{ fontWeight: 700, fontSize: 15 }}>Bu kaydın konumu yok</div>
                   <p style={{ margin: '6px 0 12px', color: 'var(--muted)', fontSize: 13 }}>Haritada köyün yerine tıklayarak nokta koy ya da bir adayı seç. Bulamazsan atla.</p>
                   <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
                     <button type="button" className="mini" onClick={() => setMoving(true)}>Haritada işaretle</button>
@@ -738,7 +737,7 @@ export default function HeritageLocations() {
                             <div className="fixes">
                               {c.options.map((o) => (
                                 <button key={o.v} type="button" className="fix" aria-pressed={eff[c.key!] === o.v} onClick={() => pickFix(c.key!, o.v)}>
-                                  {o.label}{rec?.kind === 'approve' && rec.resolutions[c.key!] === o.v && <span style={{ fontSize: 10.5, fontWeight: 600, opacity: 0.7 }}>önerilen</span>}
+                                  {o.label}{rec?.kind === 'approve' && rec.resolutions[c.key!] === o.v && <span style={{ fontSize: 12, fontWeight: 600, opacity: 0.7 }}>önerilen</span>}
                                 </button>
                               ))}
                             </div>

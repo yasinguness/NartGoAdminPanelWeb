@@ -15,7 +15,6 @@ import {
   Skeleton, Alert, MenuItem, Select, FormControl, InputLabel,
 } from '@mui/material';
 import {
-  PersonOff as PersonOffIcon,
   NotificationsActive as NotifyIcon,
 } from '@mui/icons-material';
 import AdminShell from '../../components/AdminShell';
@@ -40,8 +39,8 @@ function safeDate(iso?: string | null): string {
 function HeaderCell({ children, align }: { children: React.ReactNode; align?: 'right' | 'center' | 'left' }) {
   return (
     <TableCell align={align} sx={{
-      fontSize: 10, fontWeight: 800, letterSpacing: 1,
-      color: 'rgba(30,41,59,0.55) !important', textTransform: 'uppercase',
+      fontSize: 12, fontWeight: 700, 
+      color: 'rgba(30,41,59,0.55) !important', 
     }}>
       {children}
     </TableCell>
@@ -155,15 +154,12 @@ export default function InactiveUsers() {
 
   return (
     <AdminShell
-      title="Uzun Süre Giriş Yapmayanlar"
-      subtitle="Belirli süredir giriş yapmamış kullanıcılar · retention kampanyası"
-      icon={<PersonOffIcon sx={{ fontSize: 26 }} />}
-      label="Kullanım Analitiği • Yalnızca Admin"
+      title="Uzun Süredir Girmeyenler"
+      subtitle="Bir süredir uygulamaya girmeyen üyeler. Seçtiklerinize bildirim ya da e-posta gönderebilirsiniz."
       isFetching={isFetching}
       lastUpdatedAt={dataUpdatedAt}
       onRefresh={() => refetch()}
       showEmptyDataAlert={showEmptyAlert}
-      emptyDataMessage="/auth/admin/analytics/inactive-users endpoint'ine ulaşılamadı."
       onEmptyDataRetry={() => refetch()}
       actions={
         <Button
@@ -184,7 +180,7 @@ export default function InactiveUsers() {
             },
           }}
         >
-          Seçili Kullanıcılara Push ({selected.size})
+          Seçilenlere Bildirim ({selected.size})
         </Button>
       }
     >
@@ -192,7 +188,7 @@ export default function InactiveUsers() {
       <Paper variant="outlined" sx={{ p: 2, mb: 3, borderRadius: 2, bgcolor: darkAdmin.bg.card, borderColor: darkAdmin.border.default }}>
         <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems={{ xs: 'stretch', md: 'center' }}>
           <Box>
-            <Typography sx={{ fontSize: 10, letterSpacing: 1.2, fontWeight: 700, color: 'rgba(30,41,59,0.55)', textTransform: 'uppercase', mb: 0.5 }}>
+            <Typography sx={{ fontSize: 12, fontWeight: 700, color: 'rgba(30,41,59,0.55)', mb: 0.5 }}>
               İnaktivite Süresi
             </Typography>
             <ToggleButtonGroup
@@ -202,10 +198,10 @@ export default function InactiveUsers() {
                 bgcolor: darkAdmin.bg.surface,
                 border: `1px solid ${darkAdmin.border.default}`,
                 '& .MuiToggleButton-root': {
-                  color: 'rgba(30,41,59,0.65)', fontSize: 11, fontWeight: 700,
+                  color: 'rgba(30,41,59,0.65)', fontSize: 12, fontWeight: 700,
                   px: 1.5, py: 0.5, border: 'none', textTransform: 'none',
                   '&.Mui-selected': {
-                    bgcolor: 'rgba(201,162,39,0.18)',
+                    bgcolor: 'rgba(26,92,40,0.18)',
                     color: darkAdmin.status.primary,
                   },
                 },
@@ -224,7 +220,7 @@ export default function InactiveUsers() {
               value={platform}
               onChange={(e) => { setPlatform(String(e.target.value)); setPage(0); }}
             >
-              <MenuItem value="MOBILE">Mobile (tümü)</MenuItem>
+              <MenuItem value="MOBILE">Mobil (Tümü)</MenuItem>
               <MenuItem value="ANDROID">Android</MenuItem>
               <MenuItem value="IOS">iOS</MenuItem>
               <MenuItem value="WEB">Web</MenuItem>
@@ -234,7 +230,7 @@ export default function InactiveUsers() {
 
           <Box sx={{ flex: 1 }} />
 
-          <Typography sx={{ fontSize: 11, color: darkAdmin.text.secondary }}>
+          <Typography sx={{ fontSize: 12, color: darkAdmin.text.secondary }}>
             Toplam <strong>{totalElements.toLocaleString('tr-TR')}</strong> kullanıcı · Sayfa {page + 1}/{Math.max(totalPages, 1)}
           </Typography>
         </Stack>
@@ -269,17 +265,17 @@ export default function InactiveUsers() {
       {lastErrors && lastErrors.length > 0 && (
         <Alert severity="warning" sx={{ mb: 2 }} onClose={() => setLastErrors([])}>
           <Typography sx={{ fontSize: 12, fontWeight: 700, mb: 0.5 }}>
-            {lastErrors.length} kullanıcıya push gönderilemedi:
+            {lastErrors.length} kullanıcıya bildirim gönderilemedi:
           </Typography>
-          <Box sx={{ maxHeight: 120, overflowY: 'auto', fontSize: 11 }}>
+          <Box sx={{ maxHeight: 120, overflowY: 'auto', fontSize: 12 }}>
             {lastErrors.slice(0, 10).map((e, idx) => (
               <Box key={idx} sx={{ display: 'flex', gap: 1, py: 0.25 }}>
-                <code style={{ fontFamily: 'monospace', color: '#64748b' }}>{e.userId.slice(0, 8)}…</code>
-                <Typography sx={{ fontSize: 11 }}>{e.reason}</Typography>
+                <code style={{ color: '#64748b' }}>{e.userId.slice(0, 8)}…</code>
+                <Typography sx={{ fontSize: 12 }}>{e.reason}</Typography>
               </Box>
             ))}
             {lastErrors.length > 10 && (
-              <Typography sx={{ fontSize: 11, color: darkAdmin.text.secondary, mt: 0.5 }}>
+              <Typography sx={{ fontSize: 12, color: darkAdmin.text.secondary, mt: 0.5 }}>
                 … ve {lastErrors.length - 10} daha
               </Typography>
             )}
@@ -315,7 +311,7 @@ export default function InactiveUsers() {
                   />
                 </HeaderCell>
                 <HeaderCell>Kullanıcı</HeaderCell>
-                <HeaderCell>Email</HeaderCell>
+                <HeaderCell>E-posta</HeaderCell>
                 <HeaderCell align="center">Son Giriş</HeaderCell>
                 <HeaderCell align="center">Kaç Gündür</HeaderCell>
                 <HeaderCell align="center">Platform</HeaderCell>
@@ -331,8 +327,8 @@ export default function InactiveUsers() {
                     selected={isSel}
                     sx={{
                       cursor: 'pointer',
-                      '&:hover': { bgcolor: 'rgba(201,162,39,0.05) !important' },
-                      '&.Mui-selected': { bgcolor: 'rgba(201,162,39,0.08) !important' },
+                      '&:hover': { bgcolor: 'rgba(26,92,40,0.05) !important' },
+                      '&.Mui-selected': { bgcolor: 'rgba(26,92,40,0.08) !important' },
                     }}
                     onClick={() => toggleOne(u.userId)}
                   >
@@ -347,10 +343,10 @@ export default function InactiveUsers() {
                     <TableCell sx={{ fontSize: 12, fontWeight: 700 }}>
                       {u.userName || <span style={{ opacity: 0.5 }}>—</span>}
                     </TableCell>
-                    <TableCell sx={{ fontSize: 11, fontFamily: 'monospace', color: darkAdmin.status.primary }}>
+                    <TableCell sx={{ fontSize: 12, color: darkAdmin.status.primary }}>
                       {u.userEmail || u.userId.slice(0, 12)}
                     </TableCell>
-                    <TableCell align="center" sx={{ fontSize: 11, color: darkAdmin.text.secondary }}>
+                    <TableCell align="center" sx={{ fontSize: 12, color: darkAdmin.text.secondary }}>
                       {safeDate(u.lastLoginAt)}
                     </TableCell>
                     <TableCell align="center">
@@ -360,20 +356,19 @@ export default function InactiveUsers() {
                         sx={{
                           bgcolor: u.daysSinceLastLogin > 90 ? 'rgba(220,38,38,0.12)'
                             : u.daysSinceLastLogin > 60 ? 'rgba(245,158,11,0.15)'
-                            : u.daysSinceLastLogin > 30 ? 'rgba(201,162,39,0.18)'
+                            : u.daysSinceLastLogin > 30 ? 'rgba(26,92,40,0.18)'
                             : 'rgba(100,116,139,0.15)',
                           color: u.daysSinceLastLogin > 90 ? darkAdmin.status.error
                             : u.daysSinceLastLogin > 60 ? '#f59e0b'
                             : u.daysSinceLastLogin > 30 ? darkAdmin.status.primary
                             : darkAdmin.status.neutral,
-                          fontSize: 10,
-                          fontWeight: 800,
-                          letterSpacing: 0.3,
+                          fontSize: 12,
+                          fontWeight: 700,
                           height: 20,
                         }}
                       />
                     </TableCell>
-                    <TableCell align="center" sx={{ fontSize: 10, color: darkAdmin.text.muted, letterSpacing: 1 }}>
+                    <TableCell align="center" sx={{ fontSize: 12, color: darkAdmin.text.muted }}>
                       {u.platform || '—'}
                     </TableCell>
                   </TableRow>
@@ -396,7 +391,7 @@ export default function InactiveUsers() {
             sx={{
               '& .MuiPaginationItem-root': { fontSize: 12, color: darkAdmin.text.primary },
               '& .Mui-selected': {
-                bgcolor: 'rgba(201,162,39,0.18) !important',
+                bgcolor: 'rgba(26,92,40,0.18) !important',
                 color: `${darkAdmin.status.primary} !important`,
                 fontWeight: 700,
               },
@@ -408,8 +403,8 @@ export default function InactiveUsers() {
       {/* Push dialog */}
       <Dialog open={pushOpen} onClose={() => !pushMutation.isPending && setPushOpen(false)} maxWidth="sm" fullWidth>
         <DialogTitle sx={{ fontWeight: 700, fontSize: 16 }}>
-          Bulk Push Bildirimi
-          <Typography sx={{ fontSize: 11, color: darkAdmin.text.secondary, mt: 0.5 }}>
+          Toplu Bildirim
+          <Typography sx={{ fontSize: 12, color: darkAdmin.text.secondary, mt: 0.5 }}>
             {selected.size} kullanıcıya gönderilecek
           </Typography>
         </DialogTitle>
@@ -421,7 +416,7 @@ export default function InactiveUsers() {
               onChange={(e) => setPushTitle(e.target.value)}
               fullWidth
               size="small"
-              helperText="Min. 5 karakter"
+              helperText="En az 5 karakter"
               error={pushTitle.length > 0 && pushTitle.trim().length < 5}
               inputProps={{ maxLength: 80 }}
             />
@@ -433,7 +428,7 @@ export default function InactiveUsers() {
               multiline
               rows={3}
               size="small"
-              helperText={`${pushBody.length}/200 · Min. 5 karakter`}
+              helperText={`${pushBody.length}/200 · en az 5 karakter`}
               error={pushBody.length > 0 && pushBody.trim().length < 5}
               inputProps={{ maxLength: 200 }}
             />

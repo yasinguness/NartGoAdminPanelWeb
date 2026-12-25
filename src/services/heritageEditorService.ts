@@ -47,8 +47,8 @@ export const heritageAdminRequestService = {
     return unwrap<AdminRequestTarget[]>(await api.get(`${REQ}/open-targets`)) ?? [];
   },
   /** Yalnız yönetici. status: open (varsayılan) ya da closed. */
-  async list(status: 'open' | 'closed' = 'open'): Promise<{ items: AdminRequest[]; open: number }> {
-    return unwrap(await api.get(REQ, { params: { status } }));
+  async list(status: 'open' | 'closed' = 'open', opts: Record<string, unknown> = {}): Promise<{ items: AdminRequest[]; open: number }> {
+    return unwrap(await api.get(REQ, { params: { status }, ...opts }));
   },
   async resolve(id: string, status: 'done' | 'declined', note: string): Promise<void> {
     await api.post(`${REQ}/${id}/resolve`, { status, note });
@@ -68,7 +68,7 @@ export const heritageEditorService = {
   async revoke(userId: string): Promise<boolean> {
     return unwrap<{ editor: boolean }>(await api.delete(`${ROOT}/${userId}`)).editor;
   },
-  async actions(): Promise<EditorActionSummary> {
-    return unwrap(await api.get(`${ROOT}/actions`));
+  async actions(opts: Record<string, unknown> = {}): Promise<EditorActionSummary> {
+    return unwrap(await api.get(`${ROOT}/actions`, opts));
   },
 };

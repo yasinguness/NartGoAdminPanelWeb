@@ -226,8 +226,8 @@ export default function RaffleCampaignForm({
                   <ModeCard
                     selected={!join} disabled={modeLocked}
                     icon={<BoltOutlinedIcon color={!join ? 'primary' : 'action'} />}
-                    title="XP ile hak"
-                    text="Kullanıcı ayrıca katılmaz; çekiliş süresinde kazandığı XP kadar hakkı olur."
+                    title="Puanla Hak"
+                    text="Üye ayrıca katılmaz; çekiliş süresinde kazandığı puan kadar hakkı olur."
                     onClick={() => set('entryMode', 'XP' as RaffleEntryMode)}
                   />
                 </Stack>
@@ -340,14 +340,14 @@ export default function RaffleCampaignForm({
                 </Stack>
               </Section>
             ) : (
-              <Section title="Ödül ve hak" hint="Hak = çekiliş süresinde kazanılan XP ÷ hak başına XP.">
+              <Section title="Ödül ve hak" hint="Hak sayısı, çekiliş süresinde kazanılan puanın hak başına puana bölümüdür.">
                 <TextField id="raffle-prize" label="Ödül" required fullWidth value={form.prize} placeholder="örn. Akordeon"
                   error={!!errors.prize} helperText={errors.prize}
                   onChange={(e) => set('prize', e.target.value)} />
                 <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-                  <TextField id="raffle-xpPerEntry" label="Hak başına XP" type="number" fullWidth value={form.xpPerEntry}
-                    error={!!errors.xpPerEntry} helperText={errors.xpPerEntry ?? 'örn. 50 XP = 1 hak'}
-                    InputProps={{ endAdornment: <InputAdornment position="end">XP</InputAdornment> }}
+                  <TextField id="raffle-xpPerEntry" label="Hak Başına Puan" type="number" fullWidth value={form.xpPerEntry}
+                    error={!!errors.xpPerEntry} helperText={errors.xpPerEntry ?? 'örn. 50 puan = 1 hak'}
+                    InputProps={{ endAdornment: <InputAdornment position="end">puan</InputAdornment> }}
                     onChange={(e) => set('xpPerEntry', Number(e.target.value))} />
                   <TextField label="Kişi başı en fazla hak" type="number" fullWidth value={form.maxEntriesPerUser}
                     helperText="Boş bırakırsan sınır yok."
@@ -358,9 +358,9 @@ export default function RaffleCampaignForm({
 
             {/* ── Çekiliş sayfası (JOIN) ── */}
             {join && (
-              <Section title="Çekiliş sayfası" hint="Kullanıcının uygulamada gördüğü sayfa ve story görseli.">
+              <Section title="Çekiliş sayfası" hint="Üyenin uygulamada gördüğü sayfa ve hikâye görseli.">
                 <RaffleImageField label="Kapak görseli" value={form.coverImageUrl} pathPrefix="raffles/covers"
-                  helperText="Yatay görsel önerilir. Story'de de bu kullanılır."
+                  helperText="Yatay görsel önerilir. Hikâyede de bu kullanılır."
                   onChange={(url) => set('coverImageUrl', url)} />
                 <TextField label="Katılım koşulları" fullWidth multiline minRows={4} value={form.rules}
                   placeholder={'örn.\n• 18 yaşından büyük NartGo üyeleri katılabilir.\n• Kazananlarla uygulama içinden iletişime geçilir.'}

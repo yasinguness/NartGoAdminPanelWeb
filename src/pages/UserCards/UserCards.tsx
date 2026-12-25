@@ -89,10 +89,6 @@ export default function UserCards() {
       <PageHeader
         title="Üye Kartları"
         subtitle="Kullanıcıların kişisel NartGo kartları — mobil görünürlüklerini yönetin"
-        breadcrumbs={[
-          { label: 'Dashboard', href: '/dashboard' },
-          { label: 'Üye Kartları', active: true },
-        ]}
         actions={
           <Button variant="outlined" onClick={load} disabled={loading}>
             Yenile
@@ -168,7 +164,7 @@ export default function UserCards() {
                         </Stack>
                       </TableCell>
                       <TableCell>
-                        <Chip label={card.cardNumber} size="small" sx={{ fontFamily: 'monospace' }} />
+                        <Chip label={card.cardNumber} size="small" sx={{ }} />
                       </TableCell>
                       <TableCell>{formatDate(card.createdAt)}</TableCell>
                       <TableCell align="center">

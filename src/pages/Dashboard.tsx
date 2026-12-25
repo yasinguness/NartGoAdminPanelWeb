@@ -1,256 +1,233 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
-import { Alert, Box, Button, Paper, Stack, Typography } from '@mui/material';
-import EventIcon from '@mui/icons-material/EventAvailable';
-import NotifyIcon from '@mui/icons-material/CampaignOutlined';
-import BusinessIcon from '@mui/icons-material/AddBusiness';
-import DotIcon from '@mui/icons-material/FiberManualRecord';
-import { PageContainer } from '../components/Page';
-import { useRole } from '../hooks/useRole';
-import { useAuthStore } from '../store/authStore';
-import { api } from '../services/api';
-import { adminLoginStatsService } from '../services/auth/adminLoginStatsService';
-import { executiveService } from '../services/executive/executiveService';
-import type { ActiveAlertDto, EngagementOverviewDto } from '../types/security/loginStats';
-import type { PlatformHealthKpi, RevenueKpi } from '../services/executive/executiveTypes';
-import AttentionPanel from '../components/dashboard/AttentionPanel';
+import { Link as RouterLink } from 'react-router-dom';
+import { Alert, Box, Button, Paper, Skeleton, Stack, Typography } from '@mui/material';
+import { PageContainer, PageHeader } from '../components/Page';
+import { NumberStrip, type NumberItem } from '../components/Data';
+import AttentionList from '../components/shell/AttentionList';
 import AudienceHealth from '../components/dashboard/AudienceHealth';
 import OnboardingFunnelCard from '../components/dashboard/OnboardingFunnelCard';
 import HeritageStatsCard from '../components/dashboard/HeritageStatsCard';
-import {
-  dashboardStatsService, type HeritageAdminStats, type OnboardingFunnel,
-} from '../services/dashboardStatsService';
+import { nartgoNavSections } from '../config/nav/nartgoNav';
+import { useAttention } from '../hooks/useAttention';
+import { useMyEvents } from '../hooks/useEventData';
+import { useRole } from '../hooks/useRole';
+import { api } from '../services/api';
+import { adminLoginStatsService } from '../services/auth/adminLoginStatsService';
+import { dashboardStatsService } from '../services/dashboardStatsService';
+import { executiveService } from '../services/executive/executiveService';
+import { useAuthStore } from '../store/authStore';
+import { formatEventDateTime, parseDate } from '../utils/dateUtils';
+import { eventPhase, eventPlace } from '../utils/eventStatus';
 
 /**
- * Kontrol paneli.
+ * Kontrol Paneli: bugün neye bakmalıyım.
  *
- * Tek soruyu cevaplar: bugün neye bakmalıyım. Üstte ne yapılması gerektiği
- * (dikkat isteyenler), yanında kitlenin sağlığı, altında platformun dört temel
- * sayısı.
- *
- * Kişi bazlı listeler (son girişler, en aktif kullanıcılar, kullanıcı zaman
- * çizelgesi) buradan kaldırıldı: kontrol paneli "kim" sorusunun değil "ne"
- * sorusunun yeri. O listeler Kullanım ve Tutunma Analitiği bölümündeki kendi
- * sayfalarında duruyor ve orada filtrelenebiliyor da.
- *
- * Widget'ların hepsi `skipAuthRedirect` ile çağrılır: bunlar süs sayaçlar,
- * birinin 401'i oturumu kapatmamalı.
+ * Önce bekleyen işler, sonra platformun sayıları. Yönetici olmayan kişi kendi
+ * alanını görür: bekleyen işleri, yaklaşan etkinlikleri ve açabildiği sayfalar.
  */
-const DASH_REQ: Record<string, unknown> = { skipAuthRedirect: true };
 
-const greeting = (d = new Date()) => {
-  const h = d.getHours();
-  if (h < 6) return 'İyi geceler';
-  if (h < 12) return 'Günaydın';
-  if (h < 18) return 'İyi günler';
-  if (h < 22) return 'İyi akşamlar';
-  return 'İyi geceler';
-};
+// Buradaki sayılardan birinin 401 dönmesi oturumu kapatmamalı.
+const REQ: Record<string, unknown> = { skipAuthRedirect: true };
 
-const longDate = (d = new Date()) =>
-  d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' });
+const greeting = (h = new Date().getHours()) =>
+  h < 6 ? 'İyi geceler' : h < 12 ? 'Günaydın' : h < 18 ? 'İyi günler' : h < 22 ? 'İyi akşamlar' : 'İyi geceler';
 
-const tl = (n?: number | null) => (n == null ? '—' : `${Math.round(n).toLocaleString('tr-TR')} ₺`);
-const nn = (n?: number | null) => (n == null ? '—' : n.toLocaleString('tr-TR'));
-
-interface UserStats { total: number; newThisMonth: number }
+const nn = (n?: number | null) => (n == null ? null : n.toLocaleString('tr-TR'));
+const unwrap = (body: unknown) =>
+  (body && typeof body === 'object' && 'data' in body ? (body as { data: unknown }).data : body) as Record<string, unknown> | null;
 
 export default function Dashboard() {
-  const navigate = useNavigate();
-  const { isAdmin } = useRole();
+  const { isAdmin, canAccess } = useRole();
   const user = useAuthStore((s) => s.user);
 
-  const loginCounts = useQuery({
-    queryKey: ['dashboard', 'successful-login-users'],
-    queryFn: adminLoginStatsService.getLoginCounts,
-    enabled: isAdmin,
-    refetchInterval: 60_000,
-    staleTime: 0,
-  });
-  const [engagement, setEngagement] = useState<EngagementOverviewDto | null>(null);
-  const [userStats, setUserStats] = useState<UserStats | null>(null);
-  const [businessCount, setBusinessCount] = useState<number | null>(null);
-  const [eventCount, setEventCount] = useState<number | null>(null);
-  const [upcoming, setUpcoming] = useState<number | null>(null);
-  const [revenue, setRevenue] = useState<RevenueKpi | null>(null);
-  const [health, setHealth] = useState<PlatformHealthKpi | null>(null);
-  const [alerts, setAlerts] = useState<ActiveAlertDto[]>([]);
-  const [funnel, setFunnel] = useState<OnboardingFunnel | null>(null);
-  const [heritage, setHeritage] = useState<HeritageAdminStats | null>(null);
-  const [dismissed, setDismissed] = useState<string[]>([]);
-
-  const unwrap = (body: any) => (body && typeof body === 'object' && 'data' in body ? body.data : body);
-
-  const load = useCallback(async () => {
-    // Hepsi bağımsız: biri düşerse yalnız o kutu boş kalır.
-    await Promise.allSettled([
-      adminLoginStatsService.getEngagementOverview(DASH_REQ).then(setEngagement),
-      api.get<any>('/auth/admin/users/stats', DASH_REQ).then((r) => {
-        const d = unwrap(r.data);
-        if (d) setUserStats({ total: Number(d.total ?? 0), newThisMonth: Number(d.newThisMonth ?? 0) });
-      }),
-      api.get<any>('/businesses', { params: { page: 0, size: 1 }, ...DASH_REQ })
-        .then((r) => setBusinessCount(Number(unwrap(r.data)?.totalElements ?? 0))),
-      api.get<any>('/events/popular/all', { params: { page: 0, size: 1 }, ...DASH_REQ })
-        .then((r) => setEventCount(Number(unwrap(r.data)?.totalElements ?? 0))),
-      executiveService.getRevenue?.('30d').then(setRevenue).catch(() => null),
-      executiveService.getPlatformHealth?.().then(setHealth).catch(() => null),
-      executiveService.getOperational?.()
-        .then((o) => setUpcoming(o?.upcomingEvents72h ?? null)).catch(() => null),
-      adminLoginStatsService.getActiveAlerts().then((a) => setAlerts(a ?? [])).catch(() => null),
-      // Bu iki uç yayına alınmadan 404 dönüyor; servis hatayı yutup null
-      // döndürüyor, kart da görünmüyor. Yayına girince kendiliğinden açılırlar.
-      dashboardStatsService.onboardingFunnel(30).then(setFunnel),
-      dashboardStatsService.heritageStats().then(setHeritage),
-    ]);
-  }, []);
-
-  useEffect(() => { void load(); }, [load]);
-
-  const services = health?.services ?? [];
-  const down = services.filter((s) => s.status === 'down' || s.status === 'degraded');
-  const serviceLine = services.length === 0
-    ? null
-    : down.length === 0
-      ? { text: 'Tüm servisler çalışıyor', ok: true }
-      : { text: `${down.length} serviste sorun var: ${down.map((s) => s.name).join(', ')}`, ok: false };
-
-  const topAlert = useMemo(
-    () => alerts.filter((a) => a.severity === 'HIGH' && !dismissed.includes(a.code))[0] ?? null,
-    [alerts, dismissed],
-  );
-
   return (
-    <PageContainer>
-      {/* ── Selamlama ve hızlı eylemler ─────────────────────── */}
-      <Stack direction={{ xs: 'column', md: 'row' }} alignItems={{ md: 'flex-start' }} spacing={2} sx={{ mb: 3 }}>
-        <Box sx={{ flex: 1 }}>
-          <Typography sx={{ fontSize: 28, fontWeight: 700, lineHeight: 1.2 }}>
-            {greeting()}{user?.firstName ? `, ${user.firstName}` : ''}
-          </Typography>
-          <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 0.5 }}>
-            <Typography variant="body2" color="text.secondary">{longDate()}</Typography>
-            {serviceLine && (
-              <>
-                <Typography variant="body2" color="text.secondary">·</Typography>
-                <DotIcon sx={{ fontSize: 10, color: serviceLine.ok ? '#1f8a4c' : '#b3261e' }} />
-                <Typography variant="body2" sx={{ color: serviceLine.ok ? 'text.secondary' : '#b3261e' }}>
-                  {serviceLine.text}
-                </Typography>
-              </>
-            )}
-          </Stack>
-        </Box>
-        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-          <Button size="small" variant="outlined" startIcon={<EventIcon />}
-            onClick={() => navigate('/event-creation')}>Etkinlik oluştur</Button>
-          <Button size="small" variant="outlined" startIcon={<NotifyIcon />}
-            onClick={() => navigate('/notifications')}>Bildirim gönder</Button>
-          <Button size="small" variant="outlined" startIcon={<BusinessIcon />}
-            onClick={() => navigate('/businesses')}>İşletme ekle</Button>
-        </Stack>
-      </Stack>
-
-      {isAdmin && (
-        <Box component="section" aria-label="Giriş yapan kullanıcılar" sx={{ mb: 3 }}>
-          <Typography variant="h6">Giriş yapan kullanıcılar</Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-            Türkiye saatine göre her hesap, her dönemde bir kez sayılır.
-          </Typography>
-          {loginCounts.isError ? (
-            <Alert severity="warning" action={<Button onClick={() => void loginCounts.refetch()}>Tekrar dene</Button>}>
-              Giriş sayıları alınamadı.
-            </Alert>
-          ) : (
-            <Box aria-busy={loginCounts.isPending} sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, minmax(0, 1fr))' } }}>
-              <Tile label="Bugün" value={nn(loginCounts.data?.today)} />
-              <Tile label="Dün" value={nn(loginCounts.data?.yesterday)} />
-              <Tile label="Bu hafta" value={nn(loginCounts.data?.thisWeek)} hint="Pazartesiden bugüne" />
-            </Box>
-          )}
-        </Box>
-      )}
-
-      {/* ── Açık uyarı ───────────────────────────────────────── */}
-      {topAlert && (
-        <Alert
-          severity="warning" sx={{ mb: 3, borderRadius: 2 }}
-          action={
-            <Stack direction="row" spacing={1}>
-              <Button size="small" variant="contained" color="warning"
-                onClick={() => navigate('/security/anomalies')}>İncele</Button>
-              <Button size="small" onClick={() => setDismissed([...dismissed, topAlert.code])}>Gördüm</Button>
-            </Stack>
-          }
-        >
-          <b>{topAlert.title}:</b> {topAlert.description}
-        </Alert>
-      )}
-
-      {/* ── Dikkat isteyenler + kitle sağlığı ─────────────────── */}
-      {isAdmin && (
-        <Box sx={{
-          display: 'grid', gap: 2.5, mb: 3,
-          gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1.7fr) minmax(0, 1fr)' },
-          alignItems: 'start',
-        }}>
-          <AttentionPanel />
-          <AudienceHealth engagement={engagement} totalUsers={userStats?.total ?? null} />
-        </Box>
-      )}
-
-      {/* ── Dört temel sayı ──────────────────────────────────── */}
-      <Box sx={{
-        display: 'grid', gap: 2.5, mb: 3,
-        gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', lg: 'repeat(4, 1fr)' },
-      }}>
-        <Tile label="Toplam kullanıcı" value={nn(userStats?.total)}
-          hint={userStats ? `+${nn(userStats.newThisMonth)} bu ay` : undefined}
-          onClick={() => navigate('/users')} />
-        <Tile label="İşletme" value={nn(businessCount)}
-          hint="rehberdeki toplam kayıt" onClick={() => navigate('/businesses')} />
-        <Tile label="Etkinlik" value={nn(upcoming ?? eventCount)}
-          hint={upcoming != null ? `72 saat içinde · ${nn(eventCount)} toplam` : 'toplam etkinlik'}
-          onClick={() => navigate('/events')} />
-        <Tile label="Gelir · son 30 gün" value={tl(revenue?.gmvMonth?.value)}
-          hint="bilet · mağaza · öne çıkarma" onClick={() => navigate('/finance/overview')} />
-      </Box>
-
-      {(funnel || heritage) && (
-        <Box sx={{
-          display: 'grid', gap: 2.5, mb: 3,
-          gridTemplateColumns: { xs: '1fr', lg: funnel && heritage ? 'repeat(2, minmax(0, 1fr))' : '1fr' },
-          alignItems: 'start',
-        }}>
-          {funnel && <OnboardingFunnelCard data={funnel} />}
-          {heritage && <HeritageStatsCard data={heritage} />}
-        </Box>
-      )}
-
-      <Typography variant="caption" color="text.secondary">
-        Kişi bazlı listeler (son girişler, en aktif kullanıcılar) Kullanım ve Tutunma Analitiği
-        bölümündeki kendi sayfalarına taşındı.
-      </Typography>
+    <PageContainer sx={{ p: 0 }}>
+      <PageHeader
+        mb={3}
+        title={`${greeting()}${user?.firstName ? `, ${user.firstName}` : ''}`}
+        subtitle={new Date().toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' })}
+        actions={(
+          <>
+            {canAccess('/businesses/new') && <Button component={RouterLink} to="/businesses/new" variant="outlined">İşletme Ekle</Button>}
+            {canAccess('/notifications') && <Button component={RouterLink} to="/notifications" variant="outlined">Bildirim Gönder</Button>}
+            {canAccess('/event-creation') && <Button component={RouterLink} to="/event-creation" variant="contained">Yeni Etkinlik</Button>}
+          </>
+        )}
+      />
+      {isAdmin && <SystemAlerts />}
+      <AttentionSection />
+      {isAdmin ? <PlatformNumbers /> : <MyArea />}
     </PageContainer>
   );
 }
 
-function Tile({ label, value, hint, onClick }: {
-  label: string; value: string; hint?: string; onClick?: () => void;
-}) {
+/** Kapalı servis ve güvenlik uyarısı; sorun yoksa hiç yer kaplamaz. */
+function SystemAlerts() {
+  const [dismissed, setDismissed] = useState<string[]>([]);
+  const health = useQuery({ queryKey: ['dashboard', 'health'], queryFn: () => executiveService.getPlatformHealth(), staleTime: 60_000, retry: 1 });
+  const alerts = useQuery({ queryKey: ['dashboard', 'alerts'], queryFn: () => adminLoginStatsService.getActiveAlerts(), staleTime: 60_000, retry: 1 });
+
+  const down = (health.data?.services ?? []).filter((s) => s.status === 'down' || s.status === 'degraded');
+  const top = (alerts.data ?? []).find((a) => a.severity === 'HIGH' && !dismissed.includes(a.code));
+
   return (
-    <Paper
-      variant="outlined" onClick={onClick}
-      sx={{
-        px: 2.5, py: 2, borderRadius: 3,
-        cursor: onClick ? 'pointer' : 'default',
-        '&:hover': onClick ? { bgcolor: 'action.hover' } : undefined,
-      }}
-    >
-      <Typography variant="caption" color="text.secondary">{label}</Typography>
-      <Typography sx={{ fontSize: 28, fontWeight: 700, lineHeight: 1.15, mt: 0.25 }}>{value}</Typography>
-      {hint && <Typography variant="caption" color="text.secondary">{hint}</Typography>}
+    <>
+      {down.length > 0 && (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          {down.length} serviste sorun var: {down.map((s) => s.name).join(', ')}
+        </Alert>
+      )}
+      {top && (
+        <Alert severity="warning" sx={{ mb: 2 }} action={(
+          <Stack direction="row" spacing={1}>
+            <Button size="small" color="inherit" component={RouterLink} to="/security/anomalies">İncele</Button>
+            <Button size="small" color="inherit" onClick={() => setDismissed((d) => [...d, top.code])}>Gizle</Button>
+          </Stack>
+        )}>
+          <b>{top.title}:</b> {top.description}
+        </Alert>
+      )}
+    </>
+  );
+}
+
+const SHORT = 8;
+
+function AttentionSection() {
+  const { items, failed, loading, refetch } = useAttention();
+  const [all, setAll] = useState(false);
+  const shown = all ? items : items.slice(0, SHORT);
+
+  return (
+    <Paper variant="outlined" component="section" sx={{ mb: 3, overflow: 'hidden' }}>
+      <Stack direction="row" alignItems="center" sx={{ px: 2.5, py: 1.75 }}>
+        <Typography variant="h6" component="h2" sx={{ flex: 1 }}>Dikkat İsteyenler</Typography>
+        <Button size="small" onClick={refetch}>Yenile</Button>
+      </Stack>
+      {loading ? (
+        <Box sx={{ px: 2.5, pb: 2 }}>{[0, 1, 2, 3].map((i) => <Skeleton key={i} height={44} />)}</Box>
+      ) : items.length === 0 && failed.length === 0 ? (
+        <Typography color="text.secondary" sx={{ px: 2.5, pb: 2.5 }}>Bekleyen iş yok.</Typography>
+      ) : (
+        <AttentionList items={shown} />
+      )}
+      {failed.length > 0 && (
+        <Alert severity="warning" sx={{ borderRadius: 0 }} action={<Button size="small" color="inherit" onClick={refetch}>Tekrar Dene</Button>}>
+          Şu bölümler okunamadı, bekleyen iş olabilir: {failed.join(', ')}
+        </Alert>
+      )}
+      {items.length > SHORT && (
+        <Box sx={{ borderTop: 1, borderColor: 'divider', px: 1.5, py: 0.75 }}>
+          <Button size="small" onClick={() => setAll((v) => !v)}>
+            {all ? 'Kısalt' : `${items.length - SHORT} Satır Daha`}
+          </Button>
+        </Box>
+      )}
+    </Paper>
+  );
+}
+
+function PlatformNumbers() {
+  const opts = { staleTime: 60_000, retry: 1 } as const;
+  const users = useQuery({
+    queryKey: ['dashboard', 'users'], ...opts,
+    queryFn: async () => {
+      const d = unwrap((await api.get('/auth/admin/users/stats', REQ)).data);
+      return { total: Number(d?.total ?? 0), newThisMonth: Number(d?.newThisMonth ?? 0) };
+    },
+  });
+  const logins = useQuery({ queryKey: ['dashboard', 'logins'], ...opts, queryFn: () => adminLoginStatsService.getLoginCounts() });
+  const engagement = useQuery({ queryKey: ['dashboard', 'engagement'], ...opts, queryFn: () => adminLoginStatsService.getEngagementOverview(REQ) });
+  const operational = useQuery({ queryKey: ['dashboard', 'operational'], ...opts, queryFn: () => executiveService.getOperational() });
+  const revenue = useQuery({ queryKey: ['dashboard', 'revenue'], ...opts, queryFn: () => executiveService.getRevenue('30d') });
+  const businesses = useQuery({
+    queryKey: ['dashboard', 'businesses'], ...opts,
+    queryFn: async () => Number(unwrap((await api.get('/businesses', { params: { page: 0, size: 1 }, ...REQ })).data)?.totalElements ?? 0),
+  });
+  // Bu iki uç sunucuda kapalıysa kart hiç çizilmez.
+  const funnel = useQuery({ queryKey: ['dashboard', 'funnel'], ...opts, queryFn: () => dashboardStatsService.onboardingFunnel(30) });
+  const heritage = useQuery({ queryKey: ['dashboard', 'heritage'], ...opts, queryFn: () => dashboardStatsService.heritageStats() });
+
+  /** Yüklenirken `undefined`, alınamazsa `null`. */
+  const v = <T,>(q: { data?: T; isPending: boolean }, pick: (d: NonNullable<T>) => string | null) => (q.isPending ? undefined : q.data == null ? null : pick(q.data));
+
+  const items: NumberItem[] = [
+    { label: 'Kullanıcı', value: v(users, (d) => nn(d.total)), hint: users.data ? `Bu ay ${nn(users.data.newThisMonth)} yeni` : undefined, to: '/users' },
+    { label: 'Bugün Giriş Yapan', value: v(logins, (d) => nn(d.today)), hint: logins.data ? `Dün ${nn(logins.data.yesterday)}` : undefined, to: '/engagement/login-frequency' },
+    { label: 'Bu Hafta Giriş Yapan', value: v(logins, (d) => nn(d.thisWeek)), hint: 'Pazartesiden bugüne', to: '/engagement/login-frequency' },
+    { label: '72 Saat İçindeki Etkinlik', value: v(operational, (d) => nn(d.upcomingEvents72h)), to: '/events' },
+    { label: 'Gelir', value: v(revenue, (d) => (d.gmvMonth?.value == null ? null : `${nn(Math.round(d.gmvMonth.value))} ₺`)), hint: 'Son 30 gün', to: '/finance/overview' },
+    { label: 'İşletme', value: v(businesses, (d) => nn(d)), to: '/businesses' },
+  ];
+
+  return (
+    <>
+      <NumberStrip items={items} sx={{ mb: 3 }} />
+      <Box sx={{ display: 'grid', gap: 2.5, gridTemplateColumns: { xs: '1fr', md: 'repeat(auto-fit, minmax(320px, 1fr))' }, alignItems: 'start' }}>
+        <AudienceHealth engagement={engagement.data ?? null} totalUsers={users.data?.total ?? null} />
+        {funnel.data && <OnboardingFunnelCard data={funnel.data} />}
+        {heritage.data && <HeritageStatsCard data={heritage.data} />}
+      </Box>
+    </>
+  );
+}
+
+/** Yönetici olmayan kişinin ana sayfası. */
+function MyArea() {
+  const { canAccess, isOrganizer } = useRole();
+  const sections = useMemo(() => nartgoNavSections
+    .filter((s) => s.title !== 'Kontrol Paneli')
+    .map((s) => ({ ...s, items: s.items.filter((i) => canAccess(i.path)) }))
+    .filter((s) => s.items.length > 0), [canAccess]);
+
+  return (
+    <>
+      {isOrganizer && <UpcomingEvents />}
+      <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))' }}>
+        {sections.map((s) => (
+          <Paper key={s.title} variant="outlined" component="section" sx={{ p: 2.5 }}>
+            <Typography variant="h6" component="h2" sx={{ mb: 1 }}>{s.title}</Typography>
+            <Stack spacing={0.75} alignItems="flex-start">
+              {s.items.map((i) => (
+                <Box key={i.path} component={RouterLink} to={i.path}
+                  sx={{ color: 'primary.main', fontSize: 14, fontWeight: 600, textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}>
+                  {i.text}
+                </Box>
+              ))}
+            </Stack>
+          </Paper>
+        ))}
+      </Box>
+    </>
+  );
+}
+
+function UpcomingEvents() {
+  const { data, isPending, isError, refetch } = useMyEvents();
+  const upcoming = useMemo(() => (data ?? [])
+    .filter((e) => ['upcoming', 'ongoing'].includes(eventPhase(e)))
+    .sort((a, b) => (parseDate(a.eventTime)?.getTime() ?? 0) - (parseDate(b.eventTime)?.getTime() ?? 0))
+    .slice(0, 5), [data]);
+
+  return (
+    <Paper variant="outlined" component="section" sx={{ mb: 3, overflow: 'hidden' }}>
+      <Typography variant="h6" component="h2" sx={{ px: 2.5, py: 1.75 }}>Yaklaşan Etkinlikleriniz</Typography>
+      {isPending ? <Box sx={{ px: 2.5, pb: 2 }}><Skeleton height={44} /><Skeleton height={44} /></Box>
+        : isError ? (
+          <Alert severity="warning" action={<Button size="small" color="inherit" onClick={() => void refetch()}>Tekrar Dene</Button>}>Etkinlikler alınamadı.</Alert>
+        ) : upcoming.length === 0 ? (
+          <Typography color="text.secondary" sx={{ px: 2.5, pb: 2.5 }}>Yaklaşan etkinliğiniz yok.</Typography>
+        ) : upcoming.map((e) => (
+          <Box key={e.id} component={RouterLink} to={`/events/${e.id}`} sx={{
+            display: 'block', px: 2.5, py: 1.25, borderTop: 1, borderColor: 'divider', color: 'text.primary', textDecoration: 'none', '&:hover': { bgcolor: 'action.hover' },
+          }}>
+            <Typography variant="body2" fontWeight={600}>{e.name}</Typography>
+            <Typography variant="caption" color="text.secondary">
+              {[formatEventDateTime(e.eventTime, e.eventTimeZone, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }), eventPlace(e)].filter(Boolean).join(' · ')}
+            </Typography>
+          </Box>
+        ))}
     </Paper>
   );
 }

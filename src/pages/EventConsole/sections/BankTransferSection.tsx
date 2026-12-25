@@ -362,7 +362,7 @@ export default function BankTransferSection({ event }: { event: EventResponseDTO
                     </TableCell>
                     <TableCell>{o.ticketSummary || o.quantity}</TableCell>
                     <TableCell align="right">{money(o.amount, o.currency)}</TableCell>
-                    <TableCell sx={{ fontFamily: 'monospace', fontWeight: 600 }}>{o.transferCode}</TableCell>
+                    <TableCell sx={{ fontWeight: 600 }}>{o.transferCode}</TableCell>
                     <TableCell>
                       {o.expiresAt ? format(new Date(o.expiresAt), 'd MMM HH:mm', { locale: tr }) : '-'}
                     </TableCell>

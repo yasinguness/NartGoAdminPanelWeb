@@ -291,7 +291,7 @@ function Figure({ label, value }: { label: string; value: string }) {
   return (
     <Box sx={{ textAlign: 'right', minWidth: 76 }}>
       <Typography variant="caption" color="text.secondary" display="block"
-        sx={{ textTransform: 'uppercase', fontSize: 10, letterSpacing: 0.5 }}>
+        sx={{ fontSize: 12 }}>
         {label}
       </Typography>
       <Typography variant="body2" fontWeight={700}>{value}</Typography>

@@ -1,11 +1,11 @@
 import { FeedStatus } from '../../types/feed/feedModel';
 
 export const STATUS_CONFIG: Record<FeedStatus, { label: string; color: string; bg: string; border: string }> = {
-  [FeedStatus.UPLOADED_RAW]:        { label: 'Yüklendi (Raw)',       color: '#4b5563', bg: '#f3f4f6', border: '#e5e7eb' },
-  [FeedStatus.PROCESSING_METADATA]: { label: 'Metadata İşleniyor',    color: '#2563eb', bg: '#dbeafe', border: '#bfdbfe' },
+  [FeedStatus.UPLOADED_RAW]:        { label: 'Yüklendi',       color: '#4b5563', bg: '#f3f4f6', border: '#e5e7eb' },
+  [FeedStatus.PROCESSING_METADATA]: { label: 'Bilgileri Okunuyor',    color: '#2563eb', bg: '#dbeafe', border: '#bfdbfe' },
   [FeedStatus.READY_RAW]:           { label: 'MP4 Hazır',            color: '#059669', bg: '#d1fae5', border: '#a7f3d0' },
   [FeedStatus.PROCESSING_STREAM]:   { label: 'Yayın Hazırlanıyor',    color: '#7c3aed', bg: '#ede9fe', border: '#ddd6fe' },
-  [FeedStatus.READY_STREAM]:        { label: 'Yayın Hazır (HLS)',    color: '#0891b2', bg: '#cffafe', border: '#a5f3fc' },
+  [FeedStatus.READY_STREAM]:        { label: 'Yayın Hazır',    color: '#0891b2', bg: '#cffafe', border: '#a5f3fc' },
   [FeedStatus.PROCESSING]:          { label: 'İşleniyor',            color: '#d97706', bg: '#fef3c7', border: '#fde68a' },
   [FeedStatus.PENDING_APPROVAL]:    { label: 'Onay Bekliyor',        color: '#b45309', bg: '#fff7ed', border: '#ffedd5' },
   [FeedStatus.APPROVED]:            { label: 'Onaylandı',            color: '#15803d', bg: '#dcfce7', border: '#bbf7d0' },

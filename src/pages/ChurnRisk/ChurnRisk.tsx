@@ -1,13 +1,10 @@
+import AdminShell from '../../components/AdminShell';
 import { useState, useMemo } from 'react';
 import {
-  Box, Container, Typography, Stack, IconButton, Tooltip, Chip, Alert, Button, Grid, Paper, Skeleton,
+  Box, Typography, Stack, IconButton, Tooltip, Chip, Grid, Paper, Skeleton,
   Table, TableHead, TableRow, TableCell, TableBody, LinearProgress, ToggleButtonGroup, ToggleButton,
 } from '@mui/material';
 import {
-  Refresh as RefreshIcon,
-  FiberManualRecord as DotIcon,
-  Lock as LockIcon,
-  TrendingDown as ChurnIcon,
   OpenInNew as OpenIcon,
   NotificationsActive as NotifyIcon,
 } from '@mui/icons-material';
@@ -19,7 +16,7 @@ import { churnService, type ChurnOverviewResponse } from '../../services/churn/c
 const RISK_COLOR: Record<string, string> = {
   CRITICAL: '#ef4444',
   HIGH: '#f59e0b',
-  MEDIUM: '#C9A227',
+  MEDIUM: '#1A5C28',
   LOW: '#64748b',
 };
 
@@ -41,7 +38,7 @@ export default function ChurnRisk() {
   const navigate = useNavigate();
   const [filter, setFilter] = useState<string>('ALL');
 
-  const { data, isLoading, isFetching, refetch, dataUpdatedAt } = useQuery<ChurnOverviewResponse | null>({
+  const { data, isLoading, isFetching, refetch } = useQuery<ChurnOverviewResponse | null>({
     queryKey: ['churn', 'overview'],
     queryFn: () => churnService.overview(),
     staleTime: 300_000,
@@ -57,71 +54,18 @@ export default function ChurnRisk() {
     return users.filter(u => u.riskLevel === filter);
   }, [users, filter]);
 
-  const lastUpdated = useMemo(() => {
-    if (!dataUpdatedAt) return '—';
-    const diff = Date.now() - dataUpdatedAt;
-    if (diff < 60_000) return `${Math.round(diff / 1000)}sn önce`;
-    if (diff < 3_600_000) return `${Math.round(diff / 60_000)}dk önce`;
-    return new Date(dataUpdatedAt).toLocaleTimeString('tr-TR');
-  }, [dataUpdatedAt]);
-
   const churnRate = summary?.estimatedMonthlyChurnRate ?? 0;
-  const churnColor = churnRate > 30 ? '#ef4444' : churnRate > 15 ? '#f59e0b' : churnRate > 5 ? '#C9A227' : '#22c55e';
+  const churnColor = churnRate > 30 ? '#ef4444' : churnRate > 15 ? '#f59e0b' : churnRate > 5 ? '#1A5C28' : '#22c55e';
 
   return (
-    <Box sx={{ minHeight: 'calc(100vh - 64px)', bgcolor: '#FAFAFA', color: '#1E293B', mx: { xs: -2, sm: -3 }, my: -3, py: 4 }}>
-      <Container maxWidth="xl">
-        {/* Header */}
-        <Box sx={{ mb: 3 }}>
-          <Stack direction={{ xs: 'column', md: 'row' }} justifyContent="space-between" alignItems={{ xs: 'flex-start', md: 'center' }} spacing={2}>
-            <Box>
-              <Stack direction="row" alignItems="center" spacing={1.5} sx={{ mb: 0.5 }}>
-                <LockIcon sx={{ fontSize: 16, color: '#C9A227' }} />
-                <Typography sx={{ fontSize: 10, letterSpacing: 2, fontWeight: 800, color: '#C9A227', textTransform: 'uppercase' }}>
-                  Churn Risk • Predictive • Yalnızca Admin
-                </Typography>
-              </Stack>
-              <Stack direction="row" spacing={2} alignItems="center">
-                <Box sx={{ width: 48, height: 48, borderRadius: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', bgcolor: 'rgba(239,68,68,0.12)', color: '#ef4444' }}>
-                  <ChurnIcon sx={{ fontSize: 28 }} />
-                </Box>
-                <Box>
-                  <Typography sx={{ fontFamily: 'inherit', fontStyle: 'normal', fontSize: { xs: 28, md: 38 }, fontWeight: 700, lineHeight: 1, color: '#1E293B' }}>
-                    Churn Risk Skoru
-                  </Typography>
-                  <Typography sx={{ mt: 0.5, fontSize: 13, color: 'rgba(30,41,59,0.70)' }}>
-                    Recency-tabanlı risk skorlaması · retention kampanyası önerisi
-                  </Typography>
-                </Box>
-              </Stack>
-            </Box>
-
-            <Stack direction="row" spacing={1.5} alignItems="center">
-              <Chip
-                icon={<DotIcon sx={{ fontSize: '10px !important', color: `${isFetching ? '#f59e0b' : '#22c55e'} !important` }} />}
-                label={isFetching ? 'güncelleniyor' : `son: ${lastUpdated}`}
-                size="small"
-                sx={{ bgcolor: 'rgba(0,0,0,0.03)', color: 'rgba(30,41,59,0.80)', fontSize: 11, fontWeight: 600, height: 26, border: '1px solid rgba(0,0,0,0.06)' }}
-              />
-              <Tooltip title="Yenile" arrow>
-                <IconButton onClick={() => refetch()} size="small" sx={{ color: '#C9A227', border: '1px solid rgba(201,162,39,0.2)' }}>
-                  <RefreshIcon sx={{ fontSize: 18 }} />
-                </IconButton>
-              </Tooltip>
-            </Stack>
-          </Stack>
-        </Box>
-
-        {!isLoading && !data && (
-          <Alert severity="info" icon={false} sx={{ mb: 3, bgcolor: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.25)', color: 'rgba(30,41,59,0.85)' }}
-            action={<Button size="small" onClick={() => refetch()} sx={{ color: '#C9A227', fontSize: 11, fontWeight: 700 }}>Tekrar Dene</Button>}>
-            <Typography sx={{ fontSize: 12 }}>
-              <code style={{ fontFamily: 'monospace', fontSize: 11 }}>/auth/admin/churn/overview</code> endpoint'ine ulaşılamadı.
-            </Typography>
-          </Alert>
-        )}
-
-        {/* Churn rate hero + summary */}
+    <AdminShell
+      title="Kayıp Riski Taşıyanlar"
+      subtitle="Kullanımı azalan ve uygulamayı bırakma ihtimali yüksek üyeler."
+      isFetching={isFetching}
+      onRefresh={() => refetch()}
+      showEmptyDataAlert={!isLoading && !data}
+      onEmptyDataRetry={() => refetch()}
+    >
         <Grid container spacing={2} sx={{ mb: 3 }}>
           <Grid item xs={12} md={4}>
             <Paper variant="outlined" sx={{
@@ -130,8 +74,8 @@ export default function ChurnRisk() {
               border: `1px solid ${churnColor}33`,
               height: '100%',
             }}>
-              <Typography sx={{ fontSize: 10, letterSpacing: 1.5, fontWeight: 800, color: 'rgba(30,41,59,0.60)', textTransform: 'uppercase' }}>
-                Tahmini Aylık Churn Oranı
+              <Typography sx={{ fontSize: 12, fontWeight: 700, color: 'rgba(30,41,59,0.60)' }}>
+                Tahmini Aylık Kayıp Oranı
               </Typography>
               {isLoading ? (
                 <Skeleton variant="text" width="60%" height={56} sx={{ bgcolor: 'rgba(0,0,0,0.06)' }} />
@@ -143,11 +87,11 @@ export default function ChurnRisk() {
                   %{churnRate.toFixed(1)}
                 </Typography>
               )}
-              <Typography sx={{ mt: 1, fontSize: 11, color: 'rgba(30,41,59,0.55)', fontStyle: 'normal' }}>
-                (CRITICAL + HIGH) / toplam risk havuzu — heuristik tahmin
+              <Typography sx={{ mt: 1, fontSize: 12, color: 'rgba(30,41,59,0.55)', fontStyle: 'normal' }}>
+                Çok yüksek ve yüksek riskli üyelerin, riskli bulunan bütün üyelere oranı. Kaba bir tahmindir.
               </Typography>
               {summary?.avgDaysSinceLogin !== undefined && (
-                <Typography sx={{ mt: 2, fontSize: 11, color: 'rgba(30,41,59,0.60)' }}>
+                <Typography sx={{ mt: 2, fontSize: 12, color: 'rgba(30,41,59,0.60)' }}>
                   Ortalama son giriş: {summary.avgDaysSinceLogin.toFixed(0)} gün önce
                 </Typography>
               )}
@@ -159,24 +103,24 @@ export default function ChurnRisk() {
               {[
                 { label: 'Kritik', value: summary?.criticalRiskCount ?? 0, color: '#ef4444', hint: '180g+ pasif' },
                 { label: 'Yüksek', value: summary?.highRiskCount ?? 0, color: '#f59e0b', hint: '90-180g pasif' },
-                { label: 'Orta', value: summary?.mediumRiskCount ?? 0, color: '#C9A227', hint: '60-90g pasif' },
+                { label: 'Orta', value: summary?.mediumRiskCount ?? 0, color: '#1A5C28', hint: '60-90g pasif' },
                 { label: 'Düşük', value: summary?.lowRiskCount ?? 0, color: '#64748b', hint: '30-60g pasif' },
-                { label: 'Toplam Risk', value: summary?.totalEligibleUsers ?? 0, color: '#8b5cf6', hint: 'tüm seviyeler' },
+                { label: 'Riskli Üye', value: summary?.totalEligibleUsers ?? 0, color: '#8b5cf6', hint: 'tüm seviyeler' },
                 { label: 'Ort. Sessiz', value: summary?.avgDaysSinceLogin !== undefined ? `${summary.avgDaysSinceLogin}g` : '—', color: '#3b82f6', hint: 'gün' },
               ].map(c => (
                 <Grid item xs={6} md={4} key={c.label}>
-                  <Paper variant="outlined" sx={{ p: 2, borderRadius: 2, bgcolor: '#F8FAFC', borderColor: 'rgba(201,162,39,0.18)', height: '100%' }}>
-                    <Typography sx={{ fontSize: 10, letterSpacing: 1.2, fontWeight: 700, color: 'rgba(30,41,59,0.60)', textTransform: 'uppercase' }}>
+                  <Paper variant="outlined" sx={{ p: 2, borderRadius: 2, bgcolor: '#F8FAFC', borderColor: 'rgba(26,92,40,0.18)', height: '100%' }}>
+                    <Typography sx={{ fontSize: 12, fontWeight: 700, color: 'rgba(30,41,59,0.60)' }}>
                       {c.label}
                     </Typography>
                     {isLoading ? (
                       <Skeleton variant="text" width="60%" height={28} sx={{ bgcolor: 'rgba(0,0,0,0.06)' }} />
                     ) : (
-                      <Typography sx={{ fontFamily: 'inherit', fontStyle: 'normal', fontSize: 22, fontWeight: 700, color: c.color, lineHeight: 1.1, mt: 0.5 }}>
+                      <Typography sx={{ fontFamily: 'inherit', fontStyle: 'normal', fontSize: 22, fontWeight: 700, color: 'text.primary', lineHeight: 1.1, mt: 0.5 }}>
                         {typeof c.value === 'number' ? c.value.toLocaleString('tr-TR') : c.value}
                       </Typography>
                     )}
-                    <Typography sx={{ mt: 0.5, fontSize: 9, color: 'rgba(30,41,59,0.45)', fontStyle: 'normal' }}>
+                    <Typography sx={{ mt: 0.5, fontSize: 12, color: 'rgba(30,41,59,0.45)', fontStyle: 'normal' }}>
                       {c.hint}
                     </Typography>
                   </Paper>
@@ -186,15 +130,14 @@ export default function ChurnRisk() {
           </Grid>
         </Grid>
 
-        {/* Filter bar */}
         <Stack direction="row" spacing={2} sx={{ mb: 2, alignItems: 'center' }}>
           <ToggleButtonGroup
             size="small" value={filter} exclusive onChange={(_, v) => v && setFilter(v)}
             sx={{
               bgcolor: 'rgba(0,0,0,0.02)', border: '1px solid rgba(0,0,0,0.06)',
               '& .MuiToggleButton-root': {
-                color: 'rgba(30,41,59,0.60)', fontSize: 11, fontWeight: 700, px: 1.5, py: 0.5, border: 'none', textTransform: 'none',
-                '&.Mui-selected': { bgcolor: 'rgba(201,162,39,0.18)', color: '#C9A227' },
+                color: 'rgba(30,41,59,0.60)', fontSize: 12, fontWeight: 700, px: 1.5, py: 0.5, border: 'none', textTransform: 'none',
+                '&.Mui-selected': { bgcolor: 'rgba(26,92,40,0.18)', color: '#1A5C28' },
               },
             }}
           >
@@ -205,13 +148,12 @@ export default function ChurnRisk() {
             <ToggleButton value="LOW">Düşük</ToggleButton>
           </ToggleButtonGroup>
           <Box sx={{ flex: 1 }} />
-          <Typography sx={{ fontSize: 10, color: 'rgba(30,41,59,0.55)', fontStyle: 'normal' }}>
-            Top 50 en yüksek riskli kullanıcı gösteriliyor
+          <Typography sx={{ fontSize: 12, color: 'rgba(30,41,59,0.55)', fontStyle: 'normal' }}>
+            En yüksek riskli 50 kişi gösteriliyor
           </Typography>
         </Stack>
 
-        {/* Table */}
-        <Paper variant="outlined" sx={{ borderRadius: 2, bgcolor: '#FFFFFF', borderColor: 'rgba(201,162,39,0.12)', overflow: 'hidden' }}>
+        <Paper variant="outlined" sx={{ borderRadius: 2, bgcolor: '#FFFFFF', borderColor: 'rgba(26,92,40,0.12)', overflow: 'hidden' }}>
           {isLoading ? (
             <Box sx={{ p: 2 }}>
               {[1, 2, 3, 4, 5].map(i => <Skeleton key={i} variant="rectangular" height={44} sx={{ bgcolor: 'rgba(0,0,0,0.03)', mb: 1, borderRadius: 0.5 }} />)}
@@ -219,7 +161,7 @@ export default function ChurnRisk() {
           ) : filtered.length === 0 ? (
             <Box sx={{ py: 6, textAlign: 'center' }}>
               <Typography sx={{ fontSize: 14, color: '#22c55e', fontWeight: 700 }}>
-                ✓ {filter === 'ALL' ? 'Churn riski olan kullanıcı yok' : 'Bu seviyede kullanıcı yok'}
+                {filter === 'ALL' ? 'Kayıp riski taşıyan üye yok' : 'Bu seviyede kullanıcı yok'}
               </Typography>
             </Box>
           ) : (
@@ -228,7 +170,7 @@ export default function ChurnRisk() {
                 <TableRow>
                   <HeaderCell align="center">Risk</HeaderCell>
                   <HeaderCell align="center">Skor</HeaderCell>
-                  <HeaderCell>Email</HeaderCell>
+                  <HeaderCell>E-posta</HeaderCell>
                   <HeaderCell>Sebep</HeaderCell>
                   <HeaderCell align="center">Son Giriş</HeaderCell>
                   <HeaderCell align="center">Tenure</HeaderCell>
@@ -239,13 +181,13 @@ export default function ChurnRisk() {
                 {filtered.map(u => {
                   const color = RISK_COLOR[u.riskLevel] || '#64748b';
                   return (
-                    <TableRow key={u.userId} hover sx={{ '&:hover': { bgcolor: 'rgba(201,162,39,0.05) !important' } }}>
+                    <TableRow key={u.userId} hover sx={{ '&:hover': { bgcolor: 'rgba(26,92,40,0.05) !important' } }}>
                       <TableCell align="center">
-                        <Chip label={RISK_LABEL[u.riskLevel] || u.riskLevel} size="small" sx={{ bgcolor: `${color}22`, color, fontSize: 9, fontWeight: 800, letterSpacing: 0.5, height: 20 }} />
+                        <Chip label={RISK_LABEL[u.riskLevel] || u.riskLevel} size="small" sx={{ bgcolor: `${color}22`, color, fontSize: 12, fontWeight: 700, height: 20 }} />
                       </TableCell>
                       <TableCell align="center" sx={{ minWidth: 90 }}>
                         <Stack spacing={0.5}>
-                          <Typography sx={{ fontSize: 12, fontFamily: 'monospace', fontWeight: 800, color }}>
+                          <Typography sx={{ fontSize: 12, fontWeight: 700, color }}>
                             {u.riskScore}
                           </Typography>
                           <LinearProgress
@@ -254,40 +196,40 @@ export default function ChurnRisk() {
                           />
                         </Stack>
                       </TableCell>
-                      <TableCell sx={{ fontSize: 11, fontFamily: 'monospace', fontWeight: 700, color: '#C9A227' }}>
+                      <TableCell sx={{ fontSize: 12, fontWeight: 700, color: '#1A5C28' }}>
                         {u.email || u.userId.slice(0, 12)}
                       </TableCell>
-                      <TableCell sx={{ fontSize: 11, color: 'rgba(30,41,59,0.75)', maxWidth: 360 }}>
-                        <Typography sx={{ fontSize: 11, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <TableCell sx={{ fontSize: 12, color: 'rgba(30,41,59,0.75)', maxWidth: 360 }}>
+                        <Typography sx={{ fontSize: 12, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                           {u.primaryRisk}
                         </Typography>
                       </TableCell>
-                      <TableCell align="center" sx={{ fontSize: 10, fontFamily: 'monospace', color: 'rgba(30,41,59,0.60)' }}>
+                      <TableCell align="center" sx={{ fontSize: 12, color: 'rgba(30,41,59,0.60)' }}>
                         {u.lastLoginAt ? (
                           <>
-                            <Typography sx={{ fontSize: 11, color: '#1E293B', fontWeight: 700 }}>
+                            <Typography sx={{ fontSize: 12, color: '#1E293B', fontWeight: 700 }}>
                               {u.daysSinceLogin}g önce
                             </Typography>
-                            <Typography sx={{ fontSize: 9, color: 'rgba(30,41,59,0.50)' }}>
+                            <Typography sx={{ fontSize: 12, color: 'rgba(30,41,59,0.50)' }}>
                               {safeDate(u.lastLoginAt)}
                             </Typography>
                           </>
                         ) : (
-                          <Typography sx={{ fontSize: 11, color: '#ef4444', fontWeight: 700 }}>Hiç giriş yok</Typography>
+                          <Typography sx={{ fontSize: 12, color: '#ef4444', fontWeight: 700 }}>Hiç giriş yok</Typography>
                         )}
                       </TableCell>
-                      <TableCell align="center" sx={{ fontSize: 10, fontFamily: 'monospace', color: 'rgba(30,41,59,0.60)' }}>
+                      <TableCell align="center" sx={{ fontSize: 12, color: 'rgba(30,41,59,0.60)' }}>
                         {u.tenureDays}g
                       </TableCell>
                       <TableCell align="center">
                         <Stack direction="row" justifyContent="center" spacing={0.5}>
-                          <Tooltip title="User 360" arrow>
-                            <IconButton size="small" onClick={() => navigate(`/users/${u.userId}/360`)} sx={{ color: 'rgba(201,162,39,0.7)' }}>
+                          <Tooltip title="Kişiyi Aç" arrow>
+                            <IconButton size="small" onClick={() => navigate(`/users/${u.userId}/360`)} sx={{ color: 'rgba(26,92,40,0.7)' }}>
                               <OpenIcon sx={{ fontSize: 14 }} />
                             </IconButton>
                           </Tooltip>
-                          <Tooltip title="Retention kampanyası" arrow>
-                            <IconButton size="small" onClick={() => navigate(`/notifications?segment=churn&user=${u.userId}`)} sx={{ color: '#C9A227' }}>
+                          <Tooltip title="Bildirim Gönder" arrow>
+                            <IconButton size="small" onClick={() => navigate(`/notifications?segment=churn&user=${u.userId}`)} sx={{ color: '#1A5C28' }}>
                               <NotifyIcon sx={{ fontSize: 14 }} />
                             </IconButton>
                           </Tooltip>
@@ -300,23 +242,13 @@ export default function ChurnRisk() {
             </Table>
           )}
         </Paper>
-
-        <Box sx={{ mt: 5, pt: 3, borderTop: '1px solid rgba(0,0,0,0.05)', textAlign: 'center' }}>
-          <Typography sx={{ fontSize: 10, letterSpacing: 2, fontWeight: 700, color: 'rgba(30,41,59,0.35)' }}>
-            NARTGO CHURN • {users.length} risk havuzu · %{churnRate.toFixed(1)} tahmini aylık churn
-          </Typography>
-          <Typography sx={{ mt: 1, fontSize: 9, color: 'rgba(30,41,59,0.35)', fontStyle: 'normal' }}>
-            Heuristik skor: recency-tabanlı (son login + kayıt süresi). ML modeli sonraki fazda eklenecek.
-          </Typography>
-        </Box>
-      </Container>
-    </Box>
+    </AdminShell>
   );
 }
 
 function HeaderCell({ children, align }: { children: React.ReactNode; align?: 'right' | 'center' }) {
   return (
-    <TableCell align={align} sx={{ fontSize: 10, fontWeight: 800, letterSpacing: 1, color: 'rgba(30,41,59,0.55) !important', textTransform: 'uppercase' }}>
+    <TableCell align={align} sx={{ fontSize: 12, fontWeight: 700, color: 'rgba(30,41,59,0.55) !important' }}>
       {children}
     </TableCell>
   );

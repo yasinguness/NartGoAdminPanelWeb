@@ -49,6 +49,7 @@ import { editLines, type LyricEdit } from './lyricDiff';
 import UntimedPanel from './UntimedPanel';
 import TimingPreview, { createClock, useClock, type PreviewLine } from './TimingPreview';
 import { downloadTextFile, exportTimingJson, exportTimingLrc, exportTimingSrt } from './subtitleExport';
+import { askConfirm } from '../../../components/Feedback/confirm';
 
 /**
  * NartMusic › Subtitle & Karaoke Stüdyosu.
@@ -474,8 +475,8 @@ export default function NartMusicTiming() {
     setConflict(null);
   };
 
-  const closeLyrics = () => {
-    if (!lyricsDirty || window.confirm('Kaydedilmemiş söz değişiklikleri kapatılsın mı?')) setEditLyrics(null);
+  const closeLyrics = async () => {
+    if (!lyricsDirty || await askConfirm({ message: 'Kaydedilmemiş söz değişiklikleri kapatılsın mı?', confirmText: 'Devam Et' })) setEditLyrics(null);
   };
   const reloadLyrics = async (silent = false) => {
     setRefreshFailed(false);
@@ -773,12 +774,6 @@ export default function NartMusicTiming() {
       <PageHeader
         title={title ? `${title}: Kayıt & Söz Zamanlama` : 'Kayıt & Söz Zamanlama'}
         loading={recordingLoading || (hasLyrics && !timing)}
-        breadcrumbs={[
-          { label: 'NartMusic', href: '/music' },
-          { label: 'Şarkılar', href: '/music/works' },
-          { label: title || 'Şarkı', href: recording ? `/music/works/${recording.workId}?sekme=kayitlar` : undefined },
-          { label: 'Kayıt Stüdyosu' },
-        ]}
         actions={!timing ? publishControls : undefined}
       />
       {timing && (

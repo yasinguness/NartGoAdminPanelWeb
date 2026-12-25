@@ -4,8 +4,8 @@ import { ThemeProvider, CssBaseline } from '@mui/material';
 import { SnackbarProvider } from 'notistack';
 import { theme } from './theme/index';
 import Layout from './components/Layout';
+import { ConfirmHost } from './components/Feedback/confirm';
 const Dashboard = lazy(() => import('./pages/Dashboard'));
-const Devices = lazy(() => import('./pages/Devices'));
 const Users = lazy(() => import('./pages/Users'));
 const UserDetails = lazy(() => import('./pages/Users/UserDetails'));
 const UserActivity = lazy(() => import('./pages/Users/UserActivity'));
@@ -48,8 +48,8 @@ import { normalizeRole } from './config/roles';
 import { getLandingPath, NARTBUSINESS_ENABLED } from './config/workspaces';
 const WorkspaceSelect = lazy(() => import('./pages/WorkspaceSelect'));
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import InstagramCandidates from './pages/Events/InstagramCandidates';
-import EditorMasasi from './pages/EditorMasasi/EditorMasasi';
+const InstagramCandidates = lazy(() => import('./pages/Events/InstagramCandidates'));
+const EditorMasasi = lazy(() => import('./pages/EditorMasasi/EditorMasasi'));
 import { useParams as useParams360 } from 'react-router-dom';
 // import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 const Businesses = lazy(() => import('./pages/Businesses/Businesses'));
@@ -88,12 +88,6 @@ const SubMerchants = lazy(() => import('./pages/SubMerchants/SubMerchants'));
 const SubMerchantForm = lazy(() => import('./pages/SubMerchants/SubMerchantForm'));
 const SubMerchantDetails = lazy(() => import('./pages/SubMerchants/SubMerchantDetails'));
 const SalesCommandCenter = lazy(() => import('./pages/SalesCommandCenter/SalesCommandCenter'));
-const VenueInventoryManager = lazy(() => import('./pages/VenueInventoryManager/VenueInventoryManager'));
-const BoxOffice = lazy(() => import('./pages/BoxOffice/BoxOffice'));
-const SettlementFinance = lazy(() => import('./pages/SettlementFinance/SettlementFinance'));
-const GateOpsLiveBoard = lazy(() => import('./pages/GateOpsLiveBoard/GateOpsLiveBoard'));
-const CustomerSupportConsole = lazy(() => import('./pages/CustomerSupport/CustomerSupportConsole'));
-const CampaignPromoEngine = lazy(() => import('./pages/CampaignPromoEngine/CampaignPromoEngine'));
 const SeatMapLive = lazy(() => import('./pages/SeatMap/SeatMapLive'));
 const NotificationCalendar = lazy(() => import('./pages/NotificationCalendar/NotificationCalendar'));
 const OwnedEvent = lazy(() => import('./pages/EventConsole/OwnedEvent'));
@@ -103,7 +97,6 @@ const SeatTemplateWizard = lazy(() => import('./pages/SeatTemplates/SeatTemplate
 const Settings = lazy(() => import('./pages/Settings'));
 const AuditLog = lazy(() => import('./pages/AuditLog/AuditLog'));
 const TicketManagement = lazy(() => import('./pages/Tickets/TicketManagement'));
-const AnalyticsDashboard = lazy(() => import('./pages/Analytics/AnalyticsDashboard'));
 const ExecutiveDashboard = lazy(() => import('./pages/Executive/ExecutiveDashboard'));
 const FinanceOverview = lazy(() => import('./pages/FinanceOverview/FinanceOverview'));
 const Reconciliation = lazy(() => import('./pages/Reconciliation/Reconciliation'));
@@ -183,6 +176,7 @@ function App() {
       <ThemeProvider theme={theme}>
         <SnackbarProvider maxSnack={3}>
           <CssBaseline />
+          <ConfirmHost />
           <BrowserRouter basename={routerBasename}>
             <Suspense fallback={<div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh' }}>Yükleniyor...</div>}>
               <Routes>
@@ -220,7 +214,7 @@ function App() {
                 <Route path="engagement/login-frequency" element={<LoginFrequency />} />
                 <Route path="engagement/product-analytics" element={<ProductAnalytics />} />
 
-                <Route path="devices" element={<Devices />} />
+                <Route path="devices" element={<Navigate to="/users" replace />} />
                 <Route path="notifications" element={<NotificationsRefactored />} />
                 <Route path="manual-email" element={<ManualEmailSender />} />
                 <Route path="email-templates" element={<EmailTemplateEditor />} />
@@ -291,13 +285,14 @@ function App() {
                 <Route path="events/:eventId" element={<EventConsole />} />
                 {/* Eski adresler: e-posta, Telegram ve yer imi bağlantıları */}
                 <Route path="event-console/:eventId" element={<EventRedirect />} />
+                {/* Kaldırılan sayfalar (docs/plan/admin-panel-yenileme.md): eski yer imleri yaşayan karşılığına gider. */}
                 <Route path="sales-command" element={<SalesCommandCenter />} />
-                <Route path="venue-inventory" element={<VenueInventoryManager />} />
-                <Route path="box-office" element={<BoxOffice />} />
-                <Route path="settlement-finance" element={<SettlementFinance />} />
-                <Route path="gate-ops" element={<GateOpsLiveBoard />} />
-                <Route path="customer-support" element={<CustomerSupportConsole />} />
-                <Route path="campaign-engine" element={<CampaignPromoEngine />} />
+                <Route path="venue-inventory" element={<Navigate to="/seat-templates" replace />} />
+                <Route path="box-office" element={<Navigate to="/events" replace />} />
+                <Route path="settlement-finance" element={<Navigate to="/finance/payouts" replace />} />
+                <Route path="gate-ops" element={<GateOpsRedirect />} />
+                <Route path="customer-support" element={<Navigate to="/tickets" replace />} />
+                <Route path="campaign-engine" element={<Navigate to="/growth/coupons" replace />} />
                 <Route path="associations" element={<Associations />} />
                 <Route path="associations/new" element={<AssociationCreatePage />} />
                 <Route path="event-operations" element={<Navigate to="/events" replace />} />
@@ -327,7 +322,7 @@ function App() {
                 <Route path="sub-merchants/:id" element={<SubMerchantDetails />} />
                 <Route path="settings" element={<Settings />} />
                 <Route path="audit-log" element={<AuditLog />} />
-                <Route path="analytics" element={<AnalyticsDashboard />} />
+                <Route path="analytics" element={<Navigate to="/dashboard" replace />} />
                 {/* NartBusiness — geçici olarak kapalıyken tüm adresler NartGo/NartMusic inişine yönlenir */}
                 {!NARTBUSINESS_ENABLED ? (
                   <Route path="nartbusiness/*" element={<RoleLanding />} />
@@ -399,6 +394,13 @@ function EventRedirect() {
   const { eventId } = useParams<{ eventId: string }>();
   const { search } = useLocation();
   return <Navigate to={`/events/${eventId}${search}`} replace />;
+}
+
+/** Kapı ekranı etkinlik sayfasının Kapı bölümünde. */
+function GateOpsRedirect() {
+  const [params] = useSearchParams();
+  const id = params.get('eventId');
+  return <Navigate to={id ? `/events/${id}?section=check-in` : '/events'} replace />;
 }
 
 /** Sihirbaz yalnız ücretsiz etkinliği biletliye çevirirken kayıtlı etkinlikle açılır; düzenleme etkinlik sayfasındadır. */

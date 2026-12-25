@@ -1,13 +1,10 @@
+import AdminShell from '../../components/AdminShell';
 import { useState, useMemo } from 'react';
 import {
-  Box, Container, Typography, Stack, IconButton, Tooltip, Chip, Alert, Button, Grid, Paper, Skeleton,
+  Box, Typography, Stack, Chip, Grid, Paper, Skeleton,
   ToggleButtonGroup, ToggleButton, Accordion, AccordionSummary, AccordionDetails, TextField, InputAdornment,
 } from '@mui/material';
 import {
-  Refresh as RefreshIcon,
-  FiberManualRecord as DotIcon,
-  Lock as LockIcon,
-  Shield as ShieldIcon,
   ExpandMore as ExpandIcon,
   Warning as WarnIcon,
   Error as ErrorIcon,
@@ -27,7 +24,7 @@ const WINDOWS = [
   { key: 6, label: '6sa' },
   { key: 24, label: '24sa' },
   { key: 72, label: '3G' },
-  { key: 168, label: '7G' },
+  { key: 168, label: '7 gün' },
 ];
 
 const SEVERITY_COLOR: Record<string, string> = {
@@ -61,7 +58,7 @@ export default function AnomalyDetector() {
   const [severityFilter, setSeverityFilter] = useState<string>('ALL');
   const [search, setSearch] = useState('');
 
-  const { data, isLoading, isFetching, refetch, dataUpdatedAt } = useQuery<AnomalyScanResponse | null>({
+  const { data, isLoading, isFetching, refetch } = useQuery<AnomalyScanResponse | null>({
     queryKey: ['anomaly-scan', hours],
     queryFn: () => anomalyService.scan(hours),
     staleTime: 60_000,
@@ -80,44 +77,16 @@ export default function AnomalyDetector() {
     });
   }, [anomalies, severityFilter, search]);
 
-  const lastUpdated = useMemo(() => {
-    if (!dataUpdatedAt) return '—';
-    const diff = Date.now() - dataUpdatedAt;
-    if (diff < 60_000) return `${Math.round(diff / 1000)}sn önce`;
-    if (diff < 3_600_000) return `${Math.round(diff / 60_000)}dk önce`;
-    return new Date(dataUpdatedAt).toLocaleTimeString('tr-TR');
-  }, [dataUpdatedAt]);
-
   return (
-    <Box sx={{ minHeight: 'calc(100vh - 64px)', bgcolor: '#FAFAFA', color: '#1E293B', mx: { xs: -2, sm: -3 }, my: -3, py: 4 }}>
-      <Container maxWidth="xl">
-        {/* Header */}
-        <Box sx={{ mb: 3 }}>
-          <Stack direction={{ xs: 'column', md: 'row' }} justifyContent="space-between" alignItems={{ xs: 'flex-start', md: 'center' }} spacing={2}>
-            <Box>
-              <Stack direction="row" alignItems="center" spacing={1.5} sx={{ mb: 0.5 }}>
-                <LockIcon sx={{ fontSize: 16, color: '#C9A227' }} />
-                <Typography sx={{ fontSize: 10, letterSpacing: 2, fontWeight: 800, color: '#C9A227', textTransform: 'uppercase' }}>
-                  Anomaly Detector • Security • Yalnızca Admin
-                </Typography>
-              </Stack>
-              <Stack direction="row" spacing={2} alignItems="center">
-                <Box sx={{ width: 48, height: 48, borderRadius: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', bgcolor: 'rgba(239,68,68,0.12)', color: '#ef4444' }}>
-                  <ShieldIcon sx={{ fontSize: 28 }} />
-                </Box>
-                <Box>
-                  <Typography sx={{ fontFamily: 'inherit', fontStyle: 'normal', fontSize: { xs: 28, md: 38 }, fontWeight: 700, lineHeight: 1, color: '#1E293B' }}>
-                    Anomali Tarayıcı
-                  </Typography>
-                  <Typography sx={{ mt: 0.5, fontSize: 13, color: 'rgba(30,41,59,0.70)' }}>
-                    Admin audit log'undaki olağan dışı pattern'ler · insider threat koruması
-                  </Typography>
-                </Box>
-              </Stack>
-            </Box>
-
-            <Stack direction="row" spacing={1.5} alignItems="center">
-              <ToggleButtonGroup
+    <AdminShell
+      title="Şüpheli Hareketler"
+      subtitle="Alışılmışın dışındaki giriş ve hesap hareketleri."
+      isFetching={isFetching}
+      onRefresh={() => refetch()}
+      showEmptyDataAlert={!isLoading && !data}
+      onEmptyDataRetry={() => refetch()}
+      actions={<>
+            <ToggleButtonGroup
                 size="small"
                 value={hours}
                 exclusive
@@ -125,38 +94,15 @@ export default function AnomalyDetector() {
                 sx={{
                   bgcolor: 'rgba(0,0,0,0.02)', border: '1px solid rgba(0,0,0,0.06)',
                   '& .MuiToggleButton-root': {
-                    color: 'rgba(30,41,59,0.60)', fontSize: 11, fontWeight: 700, px: 1.5, py: 0.5, border: 'none', textTransform: 'none',
-                    '&.Mui-selected': { bgcolor: 'rgba(201,162,39,0.18)', color: '#C9A227' },
+                    color: 'rgba(30,41,59,0.60)', fontSize: 12, fontWeight: 700, px: 1.5, py: 0.5, border: 'none', textTransform: 'none',
+                    '&.Mui-selected': { bgcolor: 'rgba(26,92,40,0.18)', color: '#1A5C28' },
                   },
                 }}
               >
                 {WINDOWS.map(w => <ToggleButton key={w.key} value={w.key}>{w.label}</ToggleButton>)}
               </ToggleButtonGroup>
-              <Chip
-                icon={<DotIcon sx={{ fontSize: '10px !important', color: `${isFetching ? '#f59e0b' : '#22c55e'} !important` }} />}
-                label={isFetching ? 'taranıyor' : `son: ${lastUpdated}`}
-                size="small"
-                sx={{ bgcolor: 'rgba(0,0,0,0.03)', color: 'rgba(30,41,59,0.80)', fontSize: 11, fontWeight: 600, height: 26, border: '1px solid rgba(0,0,0,0.06)' }}
-              />
-              <Tooltip title="Yeniden tara" arrow>
-                <IconButton onClick={() => refetch()} size="small" sx={{ color: '#C9A227', border: '1px solid rgba(201,162,39,0.2)' }}>
-                  <RefreshIcon sx={{ fontSize: 18 }} />
-                </IconButton>
-              </Tooltip>
-            </Stack>
-          </Stack>
-        </Box>
-
-        {!isLoading && !data && (
-          <Alert severity="info" icon={false} sx={{ mb: 3, bgcolor: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.25)', color: 'rgba(30,41,59,0.85)' }}
-            action={<Button size="small" onClick={() => refetch()} sx={{ color: '#C9A227', fontSize: 11, fontWeight: 700 }}>Tekrar Dene</Button>}>
-            <Typography sx={{ fontSize: 12 }}>
-              <code style={{ fontFamily: 'monospace', fontSize: 11 }}>/auth/admin/anomalies/scan</code> endpoint'ine ulaşılamadı.
-            </Typography>
-          </Alert>
-        )}
-
-        {/* Summary */}
+      </>}
+    >
         <Grid container spacing={2} sx={{ mb: 3 }}>
           <Grid item xs={6} md={3}>
             <StatTile label="Toplam Anomali" value={data?.summary?.totalAnomalies ?? 0} color={(data?.summary?.totalAnomalies ?? 0) > 0 ? '#ef4444' : '#22c55e'} loading={isLoading} />
@@ -168,11 +114,10 @@ export default function AnomalyDetector() {
             <StatTile label="Orta / Düşük" value={(data?.summary?.mediumSeverity ?? 0) + (data?.summary?.lowSeverity ?? 0)} color="#f59e0b" loading={isLoading} icon={<WarnIcon />} />
           </Grid>
           <Grid item xs={6} md={3}>
-            <StatTile label="Taranan Event" value={data?.summary?.auditEventsScanned ?? 0} color="#3b82f6" loading={isLoading} icon={<InfoIcon />} />
+            <StatTile label="Taranan Kayıt" value={data?.summary?.auditEventsScanned ?? 0} color="#3b82f6" loading={isLoading} icon={<InfoIcon />} />
           </Grid>
         </Grid>
 
-        {/* Filter bar */}
         <Stack direction="row" spacing={2} sx={{ mb: 2, alignItems: 'center' }}>
           <ToggleButtonGroup
             size="small"
@@ -182,8 +127,8 @@ export default function AnomalyDetector() {
             sx={{
               bgcolor: 'rgba(0,0,0,0.02)', border: '1px solid rgba(0,0,0,0.06)',
               '& .MuiToggleButton-root': {
-                color: 'rgba(30,41,59,0.60)', fontSize: 11, fontWeight: 700, px: 1.5, py: 0.5, border: 'none', textTransform: 'none',
-                '&.Mui-selected': { bgcolor: 'rgba(201,162,39,0.18)', color: '#C9A227' },
+                color: 'rgba(30,41,59,0.60)', fontSize: 12, fontWeight: 700, px: 1.5, py: 0.5, border: 'none', textTransform: 'none',
+                '&.Mui-selected': { bgcolor: 'rgba(26,92,40,0.18)', color: '#1A5C28' },
               },
             }}
           >
@@ -195,7 +140,7 @@ export default function AnomalyDetector() {
           <Box sx={{ flex: 1 }} />
           <TextField
             size="small"
-            placeholder="Admin email / mesaj ara..."
+            placeholder="Yönetici e-postası ya da açıklama ara"
             value={search}
             onChange={e => setSearch(e.target.value)}
             InputProps={{ startAdornment: <InputAdornment position="start"><SearchIcon sx={{ fontSize: 16, color: 'rgba(30,41,59,0.45)' }} /></InputAdornment> }}
@@ -203,22 +148,21 @@ export default function AnomalyDetector() {
           />
         </Stack>
 
-        {/* Anomalies */}
         {isLoading ? (
           <Stack spacing={1.5}>
             {[1, 2, 3].map(i => <Skeleton key={i} variant="rectangular" height={72} sx={{ bgcolor: 'rgba(0,0,0,0.03)', borderRadius: 2 }} />)}
           </Stack>
         ) : anomalies.length === 0 ? (
           <Paper variant="outlined" sx={{ py: 8, textAlign: 'center', bgcolor: '#FFFFFF', borderColor: 'rgba(34,197,94,0.25)' }}>
-            <Typography sx={{ fontSize: 16, color: '#22c55e', fontWeight: 800 }}>
-              ✓ Anomali tespit edilmedi
+            <Typography sx={{ fontSize: 16, color: '#22c55e', fontWeight: 700 }}>
+              Anomali tespit edilmedi
             </Typography>
             <Typography sx={{ fontSize: 12, color: 'rgba(30,41,59,0.55)', mt: 1 }}>
               Son {hours} saatte admin aktivitesi normal seyirde
             </Typography>
           </Paper>
         ) : filtered.length === 0 ? (
-          <Paper variant="outlined" sx={{ py: 4, textAlign: 'center', bgcolor: '#FFFFFF', borderColor: 'rgba(201,162,39,0.12)' }}>
+          <Paper variant="outlined" sx={{ py: 4, textAlign: 'center', bgcolor: '#FFFFFF', borderColor: 'rgba(26,92,40,0.12)' }}>
             <Typography sx={{ fontSize: 12, color: 'rgba(30,41,59,0.45)', fontStyle: 'normal' }}>
               Filtreyle eşleşen anomali yok
             </Typography>
@@ -228,19 +172,12 @@ export default function AnomalyDetector() {
             {filtered.map((a, idx) => <AnomalyCard key={idx} anomaly={a} />)}
           </Stack>
         )}
-
-        <Box sx={{ mt: 5, pt: 3, borderTop: '1px solid rgba(0,0,0,0.05)', textAlign: 'center' }}>
-          <Typography sx={{ fontSize: 10, letterSpacing: 2, fontWeight: 700, color: 'rgba(30,41,59,0.35)' }}>
-            NARTGO ANOMALY • {anomalies.length} tespit · {data?.summary?.auditEventsScanned ?? 0} event taranan
-          </Typography>
-        </Box>
-      </Container>
-    </Box>
+    </AdminShell>
   );
 }
 
 function AnomalyCard({ anomaly }: { anomaly: Anomaly }) {
-  const meta = TYPE_META[anomaly.type] || { label: anomaly.type, icon: <WarnIcon sx={{ fontSize: 16 }} />, color: '#C9A227' };
+  const meta = TYPE_META[anomaly.type] || { label: anomaly.type, icon: <WarnIcon sx={{ fontSize: 16 }} />, color: '#1A5C28' };
   const severityColor = SEVERITY_COLOR[anomaly.severity] || '#64748b';
 
   return (
@@ -251,7 +188,7 @@ function AnomalyCard({ anomaly }: { anomaly: Anomaly }) {
         borderLeft: `4px solid ${severityColor}`,
         borderRadius: '8px !important',
         '&:before': { display: 'none' },
-        '& .MuiAccordionSummary-root:hover': { bgcolor: 'rgba(201,162,39,0.04)' },
+        '& .MuiAccordionSummary-root:hover': { bgcolor: 'rgba(26,92,40,0.04)' },
       }}
     >
       <AccordionSummary expandIcon={<ExpandIcon sx={{ color: 'rgba(30,41,59,0.55)' }} />}>
@@ -271,15 +208,15 @@ function AnomalyCard({ anomaly }: { anomaly: Anomaly }) {
               <Chip
                 label={SEVERITY_LABEL[anomaly.severity] || anomaly.severity}
                 size="small"
-                sx={{ bgcolor: `${severityColor}22`, color: severityColor, fontSize: 9, fontWeight: 800, letterSpacing: 0.5, height: 18 }}
+                sx={{ bgcolor: `${severityColor}22`, color: severityColor, fontSize: 12, fontWeight: 700, height: 18 }}
               />
               {anomaly.actorEmail && (
-                <Typography sx={{ fontSize: 11, fontFamily: 'monospace', color: '#C9A227', fontWeight: 700 }}>
+                <Typography sx={{ fontSize: 12, color: '#1A5C28', fontWeight: 700 }}>
                   {anomaly.actorEmail}
                 </Typography>
               )}
             </Stack>
-            <Typography sx={{ fontSize: 11, color: 'rgba(30,41,59,0.75)' }}>
+            <Typography sx={{ fontSize: 12, color: 'rgba(30,41,59,0.75)' }}>
               {anomaly.message}
             </Typography>
           </Box>
@@ -289,7 +226,7 @@ function AnomalyCard({ anomaly }: { anomaly: Anomaly }) {
                 {anomaly.eventCount}
               </Typography>
             )}
-            <Typography sx={{ fontSize: 9, color: 'rgba(30,41,59,0.45)' }}>event</Typography>
+            <Typography sx={{ fontSize: 12, color: 'rgba(30,41,59,0.45)' }}>kayıt</Typography>
           </Stack>
         </Stack>
       </AccordionSummary>
@@ -298,16 +235,16 @@ function AnomalyCard({ anomaly }: { anomaly: Anomaly }) {
           <Stack direction="row" spacing={3}>
             <InfoRow label="İlk Görülen" value={safeDate(anomaly.firstSeen)} />
             <InfoRow label="Son Görülen" value={safeDate(anomaly.lastSeen)} />
-            {anomaly.eventCount !== undefined && <InfoRow label="Event Sayısı" value={String(anomaly.eventCount)} />}
+            {anomaly.eventCount !== undefined && <InfoRow label="Kayıt Sayısı" value={String(anomaly.eventCount)} />}
           </Stack>
           {anomaly.sampleDetails && anomaly.sampleDetails.length > 0 && (
             <Box>
-              <Typography sx={{ fontSize: 10, letterSpacing: 1, fontWeight: 700, color: 'rgba(30,41,59,0.55)', textTransform: 'uppercase', mb: 1 }}>
+              <Typography sx={{ fontSize: 12, fontWeight: 700, color: 'rgba(30,41,59,0.55)', mb: 1 }}>
                 Örnekler
               </Typography>
               <Stack spacing={0.5}>
                 {anomaly.sampleDetails.map((s, i) => (
-                  <Typography key={i} sx={{ fontSize: 11, fontFamily: 'monospace', color: 'rgba(30,41,59,0.70)' }}>
+                  <Typography key={i} sx={{ fontSize: 12, color: 'rgba(30,41,59,0.70)' }}>
                     · {s}
                   </Typography>
                 ))}
@@ -323,25 +260,25 @@ function AnomalyCard({ anomaly }: { anomaly: Anomaly }) {
 function InfoRow({ label, value }: { label: string; value: string }) {
   return (
     <Box>
-      <Typography sx={{ fontSize: 9, letterSpacing: 1, fontWeight: 700, color: 'rgba(30,41,59,0.45)', textTransform: 'uppercase' }}>{label}</Typography>
-      <Typography sx={{ fontSize: 11, fontFamily: 'monospace', color: '#1E293B' }}>{value}</Typography>
+      <Typography sx={{ fontSize: 12, fontWeight: 700, color: 'rgba(30,41,59,0.45)' }}>{label}</Typography>
+      <Typography sx={{ fontSize: 12, color: '#1E293B' }}>{value}</Typography>
     </Box>
   );
 }
 
 function StatTile({ label, value, color, loading, icon }: { label: string; value: number; color: string; loading?: boolean; icon?: React.ReactNode }) {
   return (
-    <Paper variant="outlined" sx={{ p: 2, borderRadius: 2, bgcolor: '#F8FAFC', borderColor: 'rgba(201,162,39,0.18)' }}>
+    <Paper variant="outlined" sx={{ p: 2, borderRadius: 2, bgcolor: '#F8FAFC', borderColor: 'rgba(26,92,40,0.18)' }}>
       <Stack direction="row" spacing={1} alignItems="center">
         {icon && <Box sx={{ color }}>{icon}</Box>}
-        <Typography sx={{ fontSize: 10, letterSpacing: 1.2, fontWeight: 700, color: 'rgba(30,41,59,0.60)', textTransform: 'uppercase' }}>
+        <Typography sx={{ fontSize: 12, fontWeight: 700, color: 'rgba(30,41,59,0.60)' }}>
           {label}
         </Typography>
       </Stack>
       {loading ? (
         <Skeleton variant="text" width="60%" height={32} sx={{ bgcolor: 'rgba(0,0,0,0.06)' }} />
       ) : (
-        <Typography sx={{ fontFamily: 'inherit', fontStyle: 'normal', fontSize: 26, fontWeight: 700, color, lineHeight: 1.1, mt: 0.5 }}>
+        <Typography sx={{ fontFamily: 'inherit', fontStyle: 'normal', fontSize: 26, fontWeight: 700, color: 'text.primary', lineHeight: 1.1, mt: 0.5 }}>
           {value.toLocaleString('tr-TR')}
         </Typography>
       )}

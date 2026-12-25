@@ -17,10 +17,10 @@ interface Props {
   accentColor?: string;
 }
 
-export default function BreakdownTable({ title, rows, loading, emptyText = 'Veri yok', accentColor = '#C9A227' }: Props) {
+export default function BreakdownTable({ title, rows, loading, emptyText = 'Veri yok', accentColor = '#1A5C28' }: Props) {
   return (
-    <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 2, bgcolor: '#FFFFFF', borderColor: 'rgba(201,162,39,0.12)', height: '100%' }}>
-      <Typography sx={{ fontSize: 11, letterSpacing: 1.5, fontWeight: 700, color: 'rgba(30,41,59,0.60)', textTransform: 'uppercase', mb: 2 }}>
+    <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 2, bgcolor: '#FFFFFF', borderColor: 'rgba(26,92,40,0.12)', height: '100%' }}>
+      <Typography sx={{ fontSize: 12, fontWeight: 700, color: 'rgba(30,41,59,0.60)', mb: 2 }}>
         {title}
       </Typography>
 
@@ -46,17 +46,17 @@ export default function BreakdownTable({ title, rows, loading, emptyText = 'Veri
                     {row.label}
                   </Typography>
                   {row.meta && (
-                    <Typography sx={{ fontSize: 10, color: 'rgba(30,41,59,0.45)' }}>
+                    <Typography sx={{ fontSize: 12, color: 'rgba(30,41,59,0.45)' }}>
                       {row.meta}
                     </Typography>
                   )}
                 </Box>
                 <Stack direction="row" spacing={1.5} alignItems="baseline">
-                  <Typography sx={{ fontSize: 12, fontFamily: 'monospace', fontWeight: 700, color: '#1E293B' }}>
+                  <Typography sx={{ fontSize: 12, fontWeight: 700, color: '#1E293B' }}>
                     {row.value}
                   </Typography>
                   {row.sharePct !== undefined && (
-                    <Typography sx={{ fontSize: 10, fontWeight: 700, color: accentColor, minWidth: 44, textAlign: 'right' }}>
+                    <Typography sx={{ fontSize: 12, fontWeight: 700, color: accentColor, minWidth: 44, textAlign: 'right' }}>
                       %{row.sharePct.toFixed(1)}
                     </Typography>
                   )}

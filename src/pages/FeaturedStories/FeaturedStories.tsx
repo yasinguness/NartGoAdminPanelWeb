@@ -385,7 +385,7 @@ const FeaturedStories = () => {
   return (
     <PageContainer>
       <PageHeader
-        title="Öne Çıkan İçerikler"
+        title="Öne Çıkan Hikâyeler"
         subtitle="Mobil hikaye akışında gösterilecek işletme, etkinlik, reels veya topluluk bülteni kartlarını yönet"
         actions={
           <Button variant="contained" startIcon={<AddIcon />} onClick={openCreate}>
@@ -594,7 +594,7 @@ const FeaturedStories = () => {
 
             {/* Görsel/başlık otomatik dolar. Kullanıcı isterse override edebilir (opsiyonel). */}
             <TextField
-              label="Başlık (override)"
+              label="Başlık (değiştirmek için)"
               value={formData.title}
               onChange={(e) => setFormData((p) => ({ ...p, title: e.target.value }))}
               helperText="Boş bırakırsan seçilen içeriğin ismi kullanılır"
@@ -607,7 +607,7 @@ const FeaturedStories = () => {
               fullWidth
             />
             <TextField
-              label="Görsel URL (override)"
+              label="Görsel Adresi (değiştirmek için)"
               value={formData.imageUrl}
               onChange={(e) => setFormData((p) => ({ ...p, imageUrl: e.target.value }))}
               helperText="Önerilen: kare 320×320 px (veya 2×/3× retina: 640/960). Boş bırakırsan seçilen içeriğin görseli kullanılır. Büyük dosyalar mobile'da geç yüklenir."
@@ -638,8 +638,7 @@ const FeaturedStories = () => {
                       height: 72,
                       borderRadius: '50%',
                       p: '2px',
-                      background:
-                        'linear-gradient(135deg, #C9971A 0%, #DAA520 100%)',
+                      bgcolor: 'primary.main',
                       position: 'relative',
                     }}
                   >
@@ -658,12 +657,10 @@ const FeaturedStories = () => {
                         px: 0.75,
                         py: 0.25,
                         borderRadius: 0.75,
-                        background:
-                          'linear-gradient(135deg, #C9971A 0%, #DAA520 100%)',
+                        bgcolor: 'primary.main',
                         color: 'white',
-                        fontSize: 9,
-                        fontWeight: 800,
-                        letterSpacing: 0.2,
+                        fontSize: 12,
+                        fontWeight: 700,
                         whiteSpace: 'nowrap',
                       }}
                     >
@@ -671,7 +668,7 @@ const FeaturedStories = () => {
                     </Box>
                   </Box>
                   <Typography
-                    fontSize={11}
+                    fontSize={12}
                     fontWeight={500}
                     mt={0.5}
                     sx={{
@@ -694,12 +691,12 @@ const FeaturedStories = () => {
                       {formData.subtitle}
                     </Typography>
                   )}
-                  <Typography fontSize={11} color="text.secondary" mt={0.5}>
+                  <Typography fontSize={12} color="text.secondary" mt={0.5}>
                     Tıklayınca: {targetTypeLabel[formData.targetType]} detay sayfası
                   </Typography>
                   {formData.imageUrl && !/^https?:\/\//.test(formData.imageUrl) && (
-                    <Typography fontSize={11} color="warning.main" mt={0.5}>
-                      ⚠️ Görsel URL `http(s)://` ile başlamalı, aksi halde mobile'da yüklenmez.
+                    <Typography fontSize={12} color="warning.main" mt={0.5}>
+                      Görsel URL `http(s)://` ile başlamalı, aksi halde mobile'da yüklenmez.
                     </Typography>
                   )}
                 </Box>

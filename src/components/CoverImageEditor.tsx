@@ -206,7 +206,7 @@ export default function CoverImageEditor({
             px: 1.25, py: 0.5, borderRadius: 2,
           }}>
             <FocalIcon sx={{ fontSize: 13, color: 'rgba(255,255,255,0.9)' }} />
-            <Typography sx={{ fontSize: 11, color: 'white', fontWeight: 600, lineHeight: 1 }}>
+            <Typography sx={{ fontSize: 12, color: 'white', fontWeight: 600, lineHeight: 1 }}>
               Odak noktası
             </Typography>
             <Tooltip title="Görselin en önemli alanını işaretle. Her kullanım alanı (kart, mobil, web) bu noktayı merkez alarak otomatik kırpılır." arrow placement="bottom">
@@ -308,7 +308,7 @@ export default function CoverImageEditor({
             bgcolor: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)',
             px: 1, py: 0.25, borderRadius: 1,
           }}>
-            <Typography sx={{ fontSize: 10, color: 'rgba(255,255,255,0.75)', fontFamily: 'monospace' }}>
+            <Typography sx={{ fontSize: 12, color: 'rgba(255,255,255,0.75)' }}>
               {Math.round(fx * 100)}% · {Math.round(fy * 100)}%
             </Typography>
           </Box>
@@ -317,11 +317,11 @@ export default function CoverImageEditor({
         {/* ── Live crop previews ── */}
         <Box sx={{ bgcolor: '#F8FAFC', borderTop: '1px solid', borderColor: 'divider', p: 2 }}>
           <Stack direction="row" alignItems="center" justifyContent="space-between" mb={1.5}>
-            <Typography variant="caption" fontWeight={700} color="text.secondary" sx={{ textTransform: 'uppercase', letterSpacing: 0.5 }}>
+            <Typography variant="caption" fontWeight={700} color="text.secondary" sx={{ }}>
               Kullanım önizlemeleri
             </Typography>
             <Chip label="Odak noktasına göre güncellenir" size="small"
-              sx={{ height: 18, fontSize: 9, fontWeight: 600, bgcolor: alpha('#1a5c28', 0.08), color: '#1a5c28' }} />
+              sx={{ height: 18, fontSize: 12, fontWeight: 600, bgcolor: alpha('#1a5c28', 0.08), color: '#1a5c28' }} />
           </Stack>
 
           <Stack direction="row" spacing={1.5} sx={{ overflowX: 'auto', pb: 0.5 }}>
@@ -353,10 +353,10 @@ export default function CoverImageEditor({
                     }}
                   />
                 </Box>
-                <Typography sx={{ fontSize: 10, fontWeight: 700, color: 'text.primary', mt: 0.5, display: 'block' }}>
+                <Typography sx={{ fontSize: 12, fontWeight: 700, color: 'text.primary', mt: 0.5, display: 'block' }}>
                   {label}
                 </Typography>
-                <Typography sx={{ fontSize: 9, color: 'text.disabled', display: 'block' }}>
+                <Typography sx={{ fontSize: 12, color: 'text.disabled', display: 'block' }}>
                   {w}:{h} · {desc}
                 </Typography>
               </Box>

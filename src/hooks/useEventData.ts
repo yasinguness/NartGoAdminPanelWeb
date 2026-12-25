@@ -22,7 +22,7 @@ export const eventKeys = {
 };
 
 /** Sunucunun yönetici listesi için üst sınırı (EventService.getAllEventsForAdmin). */
-export const EVENT_LIST_LIMIT = 200;
+export const EVENT_LIST_LIMIT = 1000;
 
 export function useOwnedEvents(enabled: boolean) {
   const account = useAuthStore(s => s.user?.id);
@@ -137,4 +137,25 @@ export function useEventCache(id: string) {
   }, [queryClient, id]);
 
   return { apply, remove };
+}
+
+/** Etkinlik listesindeki satış sütunları (ticket-service EventSalesSummaryResponse). */
+export interface EventSales {
+  eventId: string;
+  sold: number;
+  capacity: number;
+  revenue: number;
+  currency?: string | null;
+  awaitingTransfers: number;
+}
+
+/** Yalnız ekrandaki etkinlikler için sorulur. */
+export function useEventSales(ids: string[]) {
+  return useQuery({
+    queryKey: ['event-sales', ids],
+    queryFn: async () => new Map((await ticketService.getEventSales(ids)).map(s => [s.eventId, s])),
+    enabled: ids.length > 0,
+    staleTime: 60_000,
+    retry: 1,
+  });
 }

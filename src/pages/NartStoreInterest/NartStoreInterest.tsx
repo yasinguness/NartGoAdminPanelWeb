@@ -1,7 +1,8 @@
+import { PageContainer, PageHeader } from '../../components/Page';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Box, Container, Typography, Stack, Paper, Table, TableHead, TableRow, TableCell, TableBody,
+  Box, Typography, Stack, Paper, Table, TableHead, TableRow, TableCell, TableBody,
   TableContainer, CircularProgress, Alert, IconButton, Tooltip, Tabs, Tab, Chip, Button,
   TextField, MenuItem, Dialog, DialogTitle, DialogContent, DialogActions, Badge, Link,
 } from '@mui/material';
@@ -32,11 +33,9 @@ export default function NartStoreInterest() {
   });
 
   return (
-    <Container maxWidth="lg" sx={{ py: 3 }}>
-      <Typography variant="h5" fontWeight={700}>NartStore · Satıcı Başvuruları</Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, mb: 2 }}>
-        Satıcı başvuruları ve açılış bildirimini bekleyenler.
-      </Typography>
+    <PageContainer>
+      <PageHeader title="Satıcı Başvuruları" mb={2}
+        subtitle="Satıcı başvuruları ve açılış bildirimini bekleyenler." />
       <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 3 }}>
         <Tab
           value="applications"
@@ -49,7 +48,7 @@ export default function NartStoreInterest() {
         <Tab value="interest" label="Haber ver listesi" />
       </Tabs>
       {tab === 'applications' ? <Applications /> : <InterestList />}
-    </Container>
+    </PageContainer>
   );
 }
 

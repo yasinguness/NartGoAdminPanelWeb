@@ -184,7 +184,7 @@ export default function GooglePlacesInput({
                 )}
               </Box>
               <Chip size="small" label="Değiştir" variant="outlined"
-                onClick={handleClear} sx={{ fontWeight: 600, fontSize: 11 }} />
+                onClick={handleClear} sx={{ fontWeight: 600, fontSize: 12 }} />
             </Stack>
           </Paper>
         </Collapse>

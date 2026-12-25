@@ -1,3 +1,4 @@
+import { roleLabel } from '../utils/adminLabels';
 import { Box, Typography, Button, Stack, Paper, Chip, alpha, useTheme } from '@mui/material';
 import { Lock as LockIcon, Home as HomeIcon, ArrowBack as BackIcon } from '@mui/icons-material';
 import { useNavigate, useLocation } from 'react-router-dom';
@@ -42,30 +43,30 @@ export default function ForbiddenPage() {
 
         {/* Path bilgisi */}
         <Paper variant="outlined" sx={{ p: 2, mb: 3, bgcolor: alpha(theme.palette.background.default, 0.5) }}>
-          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5, letterSpacing: 1, fontSize: 10 }}>
-            İSTENEN SAYFA
+          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5, fontSize: 12 }}>
+            İstenen Sayfa
           </Typography>
-          <Typography variant="body2" sx={{ fontFamily: 'monospace', mb: 1.5 }}>
+          <Typography variant="body2" sx={{ mb: 1.5 }}>
             {location.pathname}
           </Typography>
 
           {requiredRoles.length > 0 && (
             <>
-              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5, letterSpacing: 1, fontSize: 10 }}>
-                GEREKLİ ROL
+              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5, fontSize: 12 }}>
+                Gerekli Rol
               </Typography>
               <Stack direction="row" spacing={0.5} flexWrap="wrap" justifyContent="center" useFlexGap>
                 {requiredRoles.map(r => (
-                  <Chip key={r} label={r} size="small" variant="outlined" sx={{ fontSize: 10 }} />
+                  <Chip key={r} label={roleLabel(r)} size="small" variant="outlined" sx={{ fontSize: 12 }} />
                 ))}
               </Stack>
 
-              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5, mb: 0.5, letterSpacing: 1, fontSize: 10 }}>
-                MEVCUT ROLÜNÜZ
+              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5, mb: 0.5, fontSize: 12 }}>
+                Sizin Rolünüz
               </Typography>
               <Stack direction="row" spacing={0.5} flexWrap="wrap" justifyContent="center" useFlexGap>
                 {roles.length > 0 ? roles.map(r => (
-                  <Chip key={r} label={r} size="small" color="primary" variant="outlined" sx={{ fontSize: 10 }} />
+                  <Chip key={r} label={roleLabel(r)} size="small" color="primary" variant="outlined" sx={{ fontSize: 12 }} />
                 )) : (
                   <Typography variant="caption" color="text.disabled">—</Typography>
                 )}

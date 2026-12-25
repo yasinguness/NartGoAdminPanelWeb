@@ -1,7 +1,11 @@
+import { Link as RouterLink, useNavigate } from 'react-router-dom';
+import { TYPE_LABEL } from './userFilters';
+import { NARTBUSINESS_ENABLED } from '../../config/workspaces';
+import { PageContainer, PageHeader } from '../../components/Page';
 import { useCallback, useEffect, useState } from 'react';
 import {
+  Link,
   Alert,
-  Box,
   Chip,
   CircularProgress,
   MenuItem,
@@ -18,7 +22,6 @@ import {
   ToggleButton,
   ToggleButtonGroup,
   Tooltip,
-  Typography,
 } from '@mui/material';
 import {
   userActivityService,
@@ -43,6 +46,7 @@ function fmt(ts?: string | null): { abs: string; rel: string } {
 }
 
 export default function UserActivity() {
+  const navigate = useNavigate();
   const [app, setApp] = useState<App>('NARTGO');
   const [mode, setMode] = useState<Mode>('all');
   const [days, setDays] = useState(30);
@@ -94,17 +98,13 @@ export default function UserActivity() {
   const primaryCol = app === 'NARTBUSINESS' ? 'nb' : 'nartgo';
 
   return (
-    <Box sx={{ p: 2 }}>
-      <Typography variant="h5" fontWeight={700} gutterBottom>
-        Kullanıcı Aktivitesi
-      </Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        Kullanıcıların NartGo ve NartBusiness'ta en son aktif olduğu an. Seçili uygulamaya göre
-        sıralanır (en son aktif önce).
-      </Typography>
+    <PageContainer>
+      <PageHeader title="Kullanıcı Hareketleri" mb={2}
+        subtitle="Kim, uygulamayı en son ne zaman açtı. En son girenler üstte; kişinin sayfası için satıra tıklayın." />
 
       <Paper variant="outlined" sx={{ p: 2, mb: 2 }}>
         <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap alignItems="center">
+          {NARTBUSINESS_ENABLED && (
           <ToggleButtonGroup
             size="small"
             exclusive
@@ -114,6 +114,7 @@ export default function UserActivity() {
             <ToggleButton value="NARTGO">NartGo</ToggleButton>
             <ToggleButton value="NARTBUSINESS">NartBusiness</ToggleButton>
           </ToggleButtonGroup>
+          )}
 
           <TextField
             select
@@ -144,7 +145,7 @@ export default function UserActivity() {
 
           <TextField
             size="small"
-            label="Ara (e-posta / isim)"
+            label="Ad ya da e-posta ara"
             value={q}
             onChange={(e) => setQ(e.target.value)}
             sx={{ minWidth: 240, flex: 1 }}
@@ -163,11 +164,11 @@ export default function UserActivity() {
                 <TableCell>E-posta</TableCell>
                 <TableCell>Tür</TableCell>
                 <TableCell sx={{ fontWeight: primaryCol === 'nartgo' ? 700 : 400 }}>
-                  NartGo son aktif
+                  Son Giriş
                 </TableCell>
-                <TableCell sx={{ fontWeight: primaryCol === 'nb' ? 700 : 400 }}>
-                  NartBusiness son aktif
-                </TableCell>
+                {NARTBUSINESS_ENABLED && (                <TableCell sx={{ fontWeight: primaryCol === 'nb' ? 700 : 400 }}>
+                  NartBusiness Son Giriş
+                </TableCell>)}
               </TableRow>
             </TableHead>
             <TableBody>
@@ -188,20 +189,24 @@ export default function UserActivity() {
                   const nartgo = fmt(r.nartgoLastActiveAt);
                   const nb = fmt(r.nbLastActiveAt);
                   return (
-                    <TableRow key={r.id} hover>
+                    <TableRow key={r.id} hover sx={{ cursor: 'pointer' }} onClick={() => navigate(`/users/${r.id}`)}>
                       <TableCell>
-                        {r.displayName || [r.firstName, r.lastName].filter(Boolean).join(' ') || '—'}
+                        <Link component={RouterLink} to={`/users/${r.id}`} color="inherit" underline="hover" fontWeight={600} onClick={(e) => e.stopPropagation()}>
+                          {r.displayName || [r.firstName, r.lastName].filter(Boolean).join(' ') || 'Adı Yok'}
+                        </Link>
                       </TableCell>
                       <TableCell>{r.email}</TableCell>
                       <TableCell>
-                        {r.accountType && <Chip size="small" label={r.accountType} />}
+                        {r.accountType && <Chip size="small" label={TYPE_LABEL[r.accountType] ?? r.accountType} />}
                       </TableCell>
                       <TableCell>
                         <Tooltip title={nartgo.abs}><span>{nartgo.rel}</span></Tooltip>
                       </TableCell>
-                      <TableCell>
-                        <Tooltip title={nb.abs}><span>{nb.rel}</span></Tooltip>
-                      </TableCell>
+                      {NARTBUSINESS_ENABLED && (
+                        <TableCell>
+                          <Tooltip title={nb.abs}><span>{nb.rel}</span></Tooltip>
+                        </TableCell>
+                      )}
                     </TableRow>
                   );
                 })
@@ -220,6 +225,6 @@ export default function UserActivity() {
           labelRowsPerPage="Sayfa başına"
         />
       </Paper>
-    </Box>
+    </PageContainer>
   );
 }

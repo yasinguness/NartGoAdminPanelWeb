@@ -175,10 +175,6 @@ export default function ContentList() {
       <PageHeader
         title="İçerik & Makaleler"
         subtitle={`Makaleler, haberler ve galeri içerikleri · Toplam ${totalElements} içerik`}
-        breadcrumbs={[
-          { label: 'Kontrol Paneli', href: '/dashboard' },
-          { label: 'İçerik & Makaleler' },
-        ]}
         actions={
           <Stack direction="row" spacing={1}>
             <Button
@@ -209,7 +205,7 @@ export default function ContentList() {
               sx={{
                 p: 2.5,
                 borderRadius: 3,
-                background: `linear-gradient(135deg, ${alpha(s.color, 0.06)} 0%, ${alpha(s.color, 0.02)} 100%)`,
+                bgcolor: 'background.paper',
                 border: `1px solid ${alpha(s.color, 0.12)}`,
                 transition: 'all 0.2s ease',
                 '&:hover': {
@@ -223,7 +219,7 @@ export default function ContentList() {
                   <Typography
                     variant="caption"
                     color="text.secondary"
-                    sx={{ fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.5, fontSize: 11 }}
+                    sx={{ fontWeight: 600, fontSize: 12 }}
                   >
                     {s.label}
                   </Typography>
@@ -236,7 +232,7 @@ export default function ContentList() {
                 </Avatar>
               </Stack>
               {s.detail && (
-                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5, fontSize: 11 }}>
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5, fontSize: 12 }}>
                   {s.detail}
                 </Typography>
               )}
@@ -332,7 +328,7 @@ export default function ContentList() {
       {selectedIds.length > 0 && (
         <Box
           sx={{
-            background: `linear-gradient(135deg, ${theme.palette.primary.dark} 0%, ${theme.palette.primary.main} 100%)`,
+            bgcolor: 'primary.main',
             color: 'white',
             p: 1.5,
             borderRadius: 3,
@@ -415,7 +411,7 @@ export default function ContentList() {
                 <TableCell
                   key={h}
                   align={h === 'Aksiyon' ? 'right' : h === 'Görüntülenme' ? 'center' : 'left'}
-                  sx={{ fontWeight: 700, fontSize: 12, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.5 }}
+                  sx={{ fontWeight: 700, fontSize: 12, color: 'text.secondary' }}
                 >
                   {h}
                 </TableCell>
@@ -476,7 +472,7 @@ export default function ContentList() {
                   <Chip
                     label={CATEGORY_LABELS[article.category]}
                     size="small"
-                    sx={{ fontWeight: 600, borderRadius: 1.5, bgcolor: alpha(theme.palette.primary.main, 0.06), color: 'text.primary', fontSize: 11 }}
+                    sx={{ fontWeight: 600, borderRadius: 1.5, bgcolor: alpha(theme.palette.primary.main, 0.06), color: 'text.primary', fontSize: 12 }}
                   />
                 </TableCell>
                 <TableCell>
@@ -491,7 +487,7 @@ export default function ContentList() {
                     sx={{
                       fontWeight: 700,
                       borderRadius: 1.5,
-                      fontSize: 11,
+                      fontSize: 12,
                       bgcolor: statusBgColors[article.status],
                       color: statusColors[article.status],
                     }}
@@ -569,7 +565,7 @@ export default function ContentList() {
         onClose={() => setDeleteDialog(null)}
         PaperProps={{ sx: { borderRadius: 3 } }}
       >
-        <DialogTitle sx={{ fontWeight: 800 }}>İçeriği Sil</DialogTitle>
+        <DialogTitle sx={{ fontWeight: 700 }}>İçeriği Sil</DialogTitle>
         <DialogContent>
           <Typography color="text.secondary">
             Bu içeriği silmek istediğinize emin misiniz? Bu işlem geri alınamaz.

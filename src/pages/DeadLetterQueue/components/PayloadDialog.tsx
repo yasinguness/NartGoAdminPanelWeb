@@ -33,12 +33,12 @@ export default function PayloadDialog({ open, entry, onClose, onRetry, onDismiss
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth
-      PaperProps={{ sx: { bgcolor: '#FFFFFF', color: '#1E293B', border: '1px solid rgba(201,162,39,0.2)' } }}>
+      PaperProps={{ sx: { bgcolor: '#FFFFFF', color: '#1E293B', border: '1px solid rgba(26,92,40,0.2)' } }}>
       <DialogTitle sx={{ borderBottom: '1px solid rgba(0,0,0,0.05)' }}>
         <Stack direction="row" spacing={1.5} alignItems="center" justifyContent="space-between">
           <Stack direction="row" spacing={1.5} alignItems="center">
             <Typography sx={{ fontFamily: 'inherit', fontStyle: 'normal', fontSize: 20, fontWeight: 700 }}>
-              Dead Letter Detayı
+              İşlenemeyen Mesaj
             </Typography>
             <Chip
               label={entry.status}
@@ -46,11 +46,11 @@ export default function PayloadDialog({ open, entry, onClose, onRetry, onDismiss
               sx={{
                 bgcolor: `${STATUS_COLOR[entry.status] || '#64748b'}22`,
                 color: STATUS_COLOR[entry.status] || '#64748b',
-                fontSize: 10, fontWeight: 800, letterSpacing: 0.5, height: 20,
+                fontSize: 12, fontWeight: 700, height: 20,
               }}
             />
             {entry.retryCount > 0 && (
-              <Chip label={`retry: ${entry.retryCount}`} size="small" sx={{ bgcolor: 'rgba(0,0,0,0.05)', color: 'rgba(30,41,59,0.70)', fontSize: 10, fontWeight: 700, height: 20 }} />
+              <Chip label={`${entry.retryCount} deneme`} size="small" sx={{ bgcolor: 'rgba(0,0,0,0.05)', color: 'rgba(30,41,59,0.70)', fontSize: 12, fontWeight: 700, height: 20 }} />
             )}
           </Stack>
         </Stack>
@@ -58,19 +58,19 @@ export default function PayloadDialog({ open, entry, onClose, onRetry, onDismiss
 
       <DialogContent sx={{ py: 3 }}>
         <Stack spacing={2}>
-          <Field label="Topic" value={entry.topic} mono />
+          <Field label="Konu" value={entry.topic} mono />
           {entry.messageKey && <Field label="Message Key" value={entry.messageKey} mono />}
-          <Field label="Failed At" value={entry.failedAt || '—'} mono />
-          {entry.retriedAt && <Field label="Retried At" value={entry.retriedAt} mono />}
-          {entry.errorMessage && <Field label="Error" value={entry.errorMessage} errorBox />}
+          <Field label="Hata Zamanı" value={entry.failedAt || '—'} mono />
+          {entry.retriedAt && <Field label="Son Deneme" value={entry.retriedAt} mono />}
+          {entry.errorMessage && <Field label="Hata" value={entry.errorMessage} errorBox />}
 
           <Box>
             <Stack direction="row" justifyContent="space-between" alignItems="baseline" sx={{ mb: 0.5 }}>
-              <Typography sx={{ fontSize: 10, letterSpacing: 1, fontWeight: 700, color: 'rgba(30,41,59,0.55)', textTransform: 'uppercase' }}>
-                Payload
+              <Typography sx={{ fontSize: 12, fontWeight: 700, color: 'rgba(30,41,59,0.55)' }}>
+                İçerik
               </Typography>
-              <Tooltip title="Payload kopyala" arrow>
-                <IconButton size="small" onClick={() => handleCopy(entry.payload)} sx={{ color: 'rgba(30,41,59,0.55)', '&:hover': { color: '#C9A227' } }}>
+              <Tooltip title="İçeriği kopyala" arrow>
+                <IconButton size="small" onClick={() => handleCopy(entry.payload)} sx={{ color: 'rgba(30,41,59,0.55)', '&:hover': { color: '#1A5C28' } }}>
                   <CopyIcon sx={{ fontSize: 14 }} />
                 </IconButton>
               </Tooltip>
@@ -83,8 +83,8 @@ export default function PayloadDialog({ open, entry, onClose, onRetry, onDismiss
                 maxHeight: 400, overflow: 'auto',
               }}
             >
-              <pre style={{ margin: 0, fontSize: 11, fontFamily: 'monospace', color: '#1E293B', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
-                {prettyPayload || '(payload yok)'}
+              <pre style={{ margin: 0, fontSize: 12, fontFamily: 'monospace', color: '#1E293B', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
+                {prettyPayload || '(içerik yok)'}
               </pre>
             </Box>
           </Box>
@@ -102,9 +102,9 @@ export default function PayloadDialog({ open, entry, onClose, onRetry, onDismiss
               startIcon={<DismissIcon sx={{ fontSize: 14 }} />}
               onClick={() => onDismiss(entry.id)}
               disabled={loading}
-              sx={{ borderColor: 'rgba(239,68,68,0.5)', color: '#ef4444', fontSize: 11, fontWeight: 700 }}
+              sx={{ borderColor: 'rgba(239,68,68,0.5)', color: '#ef4444', fontSize: 12, fontWeight: 700 }}
             >
-              Kapat (Dismiss)
+              Mesajı Kapat
             </Button>
             <Button
               variant="contained"
@@ -112,7 +112,7 @@ export default function PayloadDialog({ open, entry, onClose, onRetry, onDismiss
               onClick={() => onRetry(entry.id)}
               disabled={loading}
               sx={{
-                bgcolor: '#C9A227', color: '#FFFFFF', fontWeight: 800,
+                bgcolor: '#1A5C28', color: '#FFFFFF', fontWeight: 700,
                 '&:hover': { bgcolor: '#b58f1f' },
               }}
             >
@@ -128,7 +128,7 @@ export default function PayloadDialog({ open, entry, onClose, onRetry, onDismiss
 function Field({ label, value, mono, errorBox }: { label: string; value: string; mono?: boolean; errorBox?: boolean }) {
   return (
     <Box>
-      <Typography sx={{ fontSize: 10, letterSpacing: 1, fontWeight: 700, color: 'rgba(30,41,59,0.55)', textTransform: 'uppercase', mb: 0.5 }}>
+      <Typography sx={{ fontSize: 12, fontWeight: 700, color: 'rgba(30,41,59,0.55)', mb: 0.5 }}>
         {label}
       </Typography>
       <Box sx={{

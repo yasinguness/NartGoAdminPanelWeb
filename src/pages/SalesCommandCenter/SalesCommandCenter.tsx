@@ -1,3 +1,5 @@
+import LoadError from '../../components/Feedback/LoadError';
+import { PageHeader } from '../../components/Page';
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { salesCommandService } from '../../services/sales/salesCommand.service';
@@ -54,7 +56,7 @@ function StatusChip({ status }: { status: string }) {
       label={s.label} size="small"
       sx={{
         bgcolor: alpha(s.color, 0.1), color: s.color, fontWeight: 700,
-        borderRadius: 1.5, fontSize: 11, height: 24,
+        borderRadius: 1.5, fontSize: 12, height: 24,
         '& .MuiChip-icon': { color: s.color, ml: 0.5 },
       }}
     />
@@ -81,6 +83,7 @@ export default function SalesCommandCenter() {
   const [lifecycle, setLifecycle] = useState<any[]>([]);
 
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [search, setSearch] = useState('');
   const [selectedOrder, setSelectedOrder] = useState<any>(null);
@@ -98,8 +101,10 @@ export default function SalesCommandCenter() {
         salesCommandService.getSalesDashboard(eventId),
         salesCommandService.getOrderFeed(eventId, statusFilter === 'ALL' ? undefined : statusFilter, 200),
       ]);
-      if (d.status === 'fulfilled') setDashboard(d.value);
-      if (o.status === 'fulfilled') setOrders(o.value ?? []);
+      // Okunamayan bölüm önceki etkinliğin sayısını göstermesin.
+      setDashboard(d.status === 'fulfilled' ? d.value : null);
+      setOrders(o.status === 'fulfilled' ? o.value ?? [] : []);
+      setFailed(d.status === 'rejected' || o.status === 'rejected');
     } catch { /* */ }
     finally { setLoading(false); }
   }, [eventId, statusFilter]);
@@ -158,16 +163,12 @@ export default function SalesCommandCenter() {
   };
 
   return (
-    <PageContainer title="Satış Özeti">
+    <PageContainer>
       {loading && <LinearProgress sx={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 9999 }} />}
 
-      {/* Başlık */}
-      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ sm: 'center' }} justifyContent="space-between" sx={{ mb: 3 }}>
-        <Box>
-          <Typography variant="h5" fontWeight={800}>Satış Özeti</Typography>
-          <Typography variant="body2" color="text.secondary">Etkinlik bazlı gelir, sipariş ve bilet takibi</Typography>
-        </Box>
-        <Stack direction="row" spacing={1.5} alignItems="center">
+      <PageHeader title="Satış Özeti" subtitle="Seçtiğiniz etkinliğin geliri, siparişleri ve biletleri."
+        actions={(
+          <>
           {/* Tek aktif etkinlik varsa chip olarak göster, çoklu ise dropdown */}
           {!mustSelect && selectedEvent ? (
             <Chip
@@ -198,12 +199,14 @@ export default function SalesCommandCenter() {
             </TextField>
           )}
           <Tooltip title="Yenile">
-            <IconButton size="small" onClick={fetchData} disabled={loading}>
+            <IconButton size="small" aria-label="Yenile" onClick={fetchData} disabled={loading}>
               {loading ? <CircularProgress size={18} /> : <RefreshIcon />}
             </IconButton>
           </Tooltip>
-        </Stack>
-      </Stack>
+          </>
+        )} />
+
+      {failed && <LoadError sx={{ mb: 2 }} message="Satış bilgisi alınamadı. Aşağıdaki sayılar eksik." onRetry={fetchData} />}
 
       {/* KPI Kartları */}
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, 1fr)', md: 'repeat(5, 1fr)' }, gap: 2, mb: 3 }}>
@@ -217,13 +220,13 @@ export default function SalesCommandCenter() {
           <Paper key={i} sx={{ ...cardSx, p: 2.5 }}>
             <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
               <Box>
-                <Typography variant="caption" color="text.secondary" fontWeight={600} sx={{ textTransform: 'uppercase', letterSpacing: 0.5, fontSize: 10 }}>
+                <Typography variant="caption" color="text.secondary" fontWeight={600} sx={{ fontSize: 12 }}>
                   {kpi.label}
                 </Typography>
                 <Typography variant="h5" fontWeight={800} sx={{ mt: 0.5, mb: 0.5, lineHeight: 1.2 }}>
-                  {loading ? '—' : kpi.value}
+                  {loading || !dashboard ? '-' : kpi.value}
                 </Typography>
-                <Typography variant="caption" color="text.secondary" fontSize={11}>{loading ? '' : kpi.sub}</Typography>
+                <Typography variant="caption" color="text.secondary" fontSize={12}>{loading ? '' : kpi.sub}</Typography>
               </Box>
               <Box sx={{ width: 38, height: 38, borderRadius: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', bgcolor: alpha(kpi.color, 0.08), color: kpi.color }}>
                 {kpi.icon}
@@ -236,7 +239,7 @@ export default function SalesCommandCenter() {
       {/* Durum Dağılımı — mini bar */}
       {dashboard?.statusBreakdown && !loading && (
         <Paper sx={{ ...cardSx, p: 2, mb: 3 }}>
-          <Typography variant="caption" color="text.secondary" fontWeight={600} sx={{ mb: 1.5, display: 'block', textTransform: 'uppercase', letterSpacing: 0.5, fontSize: 10 }}>
+          <Typography variant="caption" color="text.secondary" fontWeight={600} sx={{ mb: 1.5, display: 'block', fontSize: 12 }}>
             Sipariş Durumu Dağılımı
           </Typography>
           <Box sx={{ display: 'flex', height: 8, borderRadius: 1, overflow: 'hidden', bgcolor: 'grey.100' }}>
@@ -301,7 +304,7 @@ export default function SalesCommandCenter() {
             <TableHead>
               <TableRow>
                 {['Sipariş No', 'Tarih', 'Müşteri', 'Adet', 'Tutar', 'Durum', ''].map(h => (
-                  <TableCell key={h} sx={{ bgcolor: 'grey.50', fontWeight: 700, fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.5, color: 'text.secondary' }}>
+                  <TableCell key={h} sx={{ bgcolor: 'grey.50', fontWeight: 700, fontSize: 12, color: 'text.secondary' }}>
                     {h}
                   </TableCell>
                 ))}
@@ -313,7 +316,6 @@ export default function SalesCommandCenter() {
                   <TableCell colSpan={7} sx={{ textAlign: 'center', py: 8 }}>
                     {loading ? <CircularProgress size={24} /> : (
                       <Box>
-                        <Typography sx={{ fontSize: 36, mb: 1 }}>📦</Typography>
                         <Typography variant="subtitle2" color="text.secondary">
                           {orders.length === 0 ? 'Bu etkinlikte henüz sipariş yok' : 'Arama sonucu bulunamadı'}
                         </Typography>
@@ -344,10 +346,10 @@ export default function SalesCommandCenter() {
                     </TableCell>
                     <TableCell>
                       <Typography variant="body2" fontSize={13}>{order.userEmail?.split('@')[0] || '—'}</Typography>
-                      <Typography variant="caption" color="text.secondary" fontSize={10}>{order.userEmail}</Typography>
+                      <Typography variant="caption" color="text.secondary" fontSize={12}>{order.userEmail}</Typography>
                     </TableCell>
                     <TableCell align="center">
-                      <Chip label={order.quantity ?? 1} size="small" sx={{ height: 20, fontWeight: 600, bgcolor: 'grey.100', fontSize: 11 }} />
+                      <Chip label={order.quantity ?? 1} size="small" sx={{ height: 20, fontWeight: 600, bgcolor: 'grey.100', fontSize: 12 }} />
                     </TableCell>
                     <TableCell>
                       <Typography variant="body2" fontWeight={700} fontSize={13}>{fmt(order.totalAmount)}</Typography>
@@ -374,7 +376,7 @@ export default function SalesCommandCenter() {
             {/* Başlık */}
             <Stack direction="row" justifyContent="space-between" alignItems="flex-start" sx={{ mb: 2 }}>
               <Box>
-                <Typography variant="caption" color="text.secondary" fontWeight={600}>SİPARİŞ DETAYI</Typography>
+                <Typography variant="caption" color="text.secondary" fontWeight={600}>Sipariş Detayı</Typography>
                 <Typography variant="h6" fontWeight={800} fontFamily="monospace">
                   {selectedOrder.orderReference || selectedOrder.orderId?.substring(0, 13)}
                 </Typography>
@@ -397,7 +399,7 @@ export default function SalesCommandCenter() {
                 ...(selectedOrder.refunded ? [{ label: 'İade Tarihi', value: selectedOrder.refundedAt ? formatDateTime(selectedOrder.refundedAt) : '—' }] : []),
               ].map((item: any, i: number) => (
                 <Box key={i}>
-                  <Typography variant="caption" color="text.secondary" fontWeight={600} sx={{ textTransform: 'uppercase', letterSpacing: 0.5, fontSize: 10, display: 'block' }}>
+                  <Typography variant="caption" color="text.secondary" fontWeight={600} sx={{ fontSize: 12, display: 'block' }}>
                     {item.label}
                   </Typography>
                   <Typography variant="body2" fontWeight={item.bold ? 800 : 500} sx={{ mt: 0.25, color: item.bold ? '#10b981' : 'text.primary', fontSize: 13 }}>

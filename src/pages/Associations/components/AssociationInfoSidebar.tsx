@@ -7,13 +7,11 @@ import {
   Phone as PhoneIcon,
   Language as WebsiteIcon // Assuming Association type has a website field
 } from '@mui/icons-material';
-import { AssociationTimeline } from '../../../services/association/types';
 import { AssociationDto } from '../../../types/association/associationDto';
 import AssociationPremiumCard from './AssociationPremiumCard';
 
 interface AssociationInfoSidebarProps {
   association: AssociationDto;
-  timeline: AssociationTimeline[];
 }
 
 const AssociationInfoSidebar: React.FC<AssociationInfoSidebarProps> = ({ association }) => {
@@ -34,7 +32,7 @@ const AssociationInfoSidebar: React.FC<AssociationInfoSidebarProps> = ({ associa
             <Box sx={{ display: 'flex', alignItems: 'flex-start', mb: 1.5, gap: 1.5 }}>
               <LocationIcon color="action" sx={{ mt: 0.5 }} />
               <Typography variant="body2" color="text.secondary">
-                {association.address.district} ,{association.address.city} ,{association.address.country}
+                {[association.address.district, association.address.city, association.address.country].filter(Boolean).join(', ')}
               </Typography>
             </Box>
           )}
@@ -66,7 +64,7 @@ const AssociationInfoSidebar: React.FC<AssociationInfoSidebarProps> = ({ associa
       </Card>
 
       {/* Location Map Card */}
-      {(association.address) ? ( // Show card if we have coordinates or at least an address
+      {(association.address?.latitude && association.address?.longitude) ? ( // Show card if we have coordinates or at least an address
         <Card sx={{ borderRadius: 2, boxShadow: 1, overflow: 'hidden' }}>
           <CardHeader 
             title="Konum"

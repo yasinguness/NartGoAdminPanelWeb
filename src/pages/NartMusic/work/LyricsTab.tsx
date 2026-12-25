@@ -38,6 +38,7 @@ import LyricAuditPanel from './LyricAuditPanel';
 import { auditLyrics, fixMixedWords, moveCyrillic, type AuditFinding } from './lyricAudit';
 import { convertLine } from './lyricScript';
 import { draftable, draftLabel, draftMessage, useLyricDraft } from './useLyricDraft';
+import { askConfirm } from '../../../components/Feedback/confirm';
 
 /**
  * Sözler: ses referans oynatıcısı, katmanlı düzenleme (Latin, Kiril, Türkçe okunuş, TR/EN çeviri), satır
@@ -1150,8 +1151,8 @@ function FirstLyrics({ work, version, importing, layeredText, onDirty, onImport,
                 <Button variant="contained" disabled={!!checkPaste(texts).error || busy} onClick={() => save.mutate()}>
                   {save.isPending ? 'Kaydediliyor…' : 'Sözü Kaydet'}
                 </Button>
-                <Button color="inherit" disabled={busy} onClick={() => {
-                  if (!window.confirm('Kutulardaki söz temizlensin mi?')) return;
+                <Button color="inherit" disabled={busy} onClick={async () => {
+                  if (!await askConfirm({ message: 'Kutulardaki söz temizlensin mi?', confirmText: 'Devam Et', danger: true })) return;
                   change(EMPTY_PASTE);
                 }}>Temizle</Button>
               </>

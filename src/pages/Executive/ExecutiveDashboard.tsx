@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Box, Stack } from '@mui/material';
 import { Navigate } from 'react-router-dom';
-import { TrendingUp as TrendingUpIcon } from '@mui/icons-material';
 import { useRole } from '../../hooks/useRole';
 import { useExecutiveData } from './useExecutiveData';
 import PeriodSelector from './components/PeriodSelector';
@@ -14,7 +13,7 @@ import AdminShell from '../../components/AdminShell';
 import type { TimeRange } from '../../services/executive/executiveTypes';
 
 export default function ExecutiveDashboard() {
-  const { isAdmin, userName } = useRole();
+  const { isAdmin } = useRole();
   const [range, setRange] = useState<TimeRange>('7d');
   const { data, isLoading, isFetching, refetch, dataUpdatedAt } = useExecutiveData(range);
 
@@ -28,17 +27,14 @@ export default function ExecutiveDashboard() {
   return (
     <AdminShell
       title="Yönetici Özeti"
-      subtitle={`Merhaba ${userName} — platformun nabzı 30 saniyede.`}
-      icon={<TrendingUpIcon sx={{ fontSize: 26 }} />}
-      label="Stratejik Panel • Yalnızca Admin"
+      subtitle="Gelir, büyüme ve işleyişin tek sayfalık özeti."
       actions={<PeriodSelector value={range} onChange={setRange} />}
       isFetching={isFetching}
       lastUpdatedAt={dataUpdatedAt}
       onRefresh={() => refetch()}
       showEmptyDataAlert={allPartial && !isLoading}
-      emptyDataMessage="Stratejik panel endpoint'leri (/admin/executive/*) henüz yayında değil. Mevcut servislerden türetilen yaklaşık değerler gösteriliyor."
+      emptyDataMessage="Özet bilgileri şu an alınamadı. Gördüğünüz sayılar yaklaşık değerlerdir."
       onEmptyDataRetry={() => refetch()}
-      footerText={`NARTGO STRATEJİK PANEL • ${new Date().toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })}`}
     >
       <Stack spacing={3}>
         <RevenueSection data={data?.revenue ?? null} loading={isLoading} partial={!!partial.revenue} />

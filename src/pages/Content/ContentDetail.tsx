@@ -228,11 +228,6 @@ export default function ContentDetail() {
       <PageHeader
         title={article.title}
         subtitle={`${CATEGORY_LABELS[article.category]} · ${TYPE_LABELS[article.contentType]}`}
-        breadcrumbs={[
-          { label: 'Kontrol Paneli', href: '/dashboard' },
-          { label: 'İçerik & Makaleler', href: '/content' },
-          { label: article.title },
-        ]}
         actions={
           canEdit ? (
             <Stack direction="row" spacing={1}>
@@ -399,7 +394,7 @@ export default function ContentDetail() {
                   label={STATUS_LABELS[article.status]}
                   size="small"
                   sx={{
-                    fontWeight: 700, borderRadius: 1.5, fontSize: 11,
+                    fontWeight: 700, borderRadius: 1.5, fontSize: 12,
                     bgcolor: statusBgColors[article.status],
                     color: statusColors[article.status],
                   }}
@@ -592,7 +587,7 @@ export default function ContentDetail() {
         onClose={() => setDeleteDialog(false)}
         PaperProps={{ sx: { borderRadius: 3 } }}
       >
-        <DialogTitle sx={{ fontWeight: 800 }}>İçeriği Sil</DialogTitle>
+        <DialogTitle sx={{ fontWeight: 700 }}>İçeriği Sil</DialogTitle>
         <DialogContent>
           <Typography color="text.secondary">
             "<strong>{article.title}</strong>" başlıklı içeriği silmek istediğinize emin misiniz? Bu işlem geri alınamaz.

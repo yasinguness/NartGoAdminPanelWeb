@@ -11,7 +11,7 @@ import { SearchInput } from '../../components/Filter';
 import { ErrorState } from '../../components/Feedback';
 import EventCover from '../../components/event/EventCover';
 import EventStatusChip from '../../components/event/EventStatusChip';
-import { EVENT_LIST_LIMIT, useMyEvents, useOwnedEvents } from '../../hooks/useEventData';
+import { type EventSales, EVENT_LIST_LIMIT, useEventSales, useMyEvents, useOwnedEvents } from '../../hooks/useEventData';
 import { useRole } from '../../hooks/useRole';
 import { EventResponseDTO } from '../../types/events/eventModel';
 import { apiErrorMessage } from '../../utils/apiError';
@@ -57,6 +57,31 @@ const dateText = (event: EventResponseDTO) => formatEventDateTime(event.eventTim
 
 const attendanceText = (event: EventResponseDTO) =>
   `${event.currentParticipants ?? 0}${event.maxParticipants > 0 ? ` / ${event.maxParticipants}` : ''}`;
+
+const money = (amount: number, currency?: string | null) =>
+  amount.toLocaleString('tr-TR', { style: 'currency', currency: currency || 'TRY', maximumFractionDigits: 0 });
+
+/** Satılan / kapasite, tahsil edilen tutar ve onay bekleyen havale. */
+function SalesCell({ event, sales, failed }: { event: EventResponseDTO; sales?: EventSales; failed: boolean }) {
+  const kind = eventSaleKind(event);
+  if (kind !== 'nartgo') return <Typography variant="body2" color="text.secondary">{EVENT_SALE_LABEL[kind]}</Typography>;
+  if (!sales) return <Typography variant="body2" color="text.secondary">{failed ? 'Satış bilgisi alınamadı' : EVENT_SALE_LABEL[kind]}</Typography>;
+  const ratio = sales.capacity > 0 ? Math.round((sales.sold / sales.capacity) * 100) : null;
+  return (
+    <Box>
+      <Typography variant="body2" sx={{ fontVariantNumeric: 'tabular-nums' }}>
+        <b>{sales.sold.toLocaleString('tr-TR')}</b>{sales.capacity > 0 && ` / ${sales.capacity.toLocaleString('tr-TR')} (%${ratio})`}
+      </Typography>
+      <Typography variant="caption" color="text.secondary" component="p">{money(sales.revenue, sales.currency)}</Typography>
+      {sales.awaitingTransfers > 0 && (
+        <Link component={RouterLink} to={`/events/${event.id}?section=bank-transfer`} onClick={e => e.stopPropagation()}
+          variant="caption" sx={{ color: '#92580A', fontWeight: 600 }}>
+          {sales.awaitingTransfers} havale onay bekliyor
+        </Link>
+      )}
+    </Box>
+  );
+}
 
 export default function Events({ ownerOnly = false }: { ownerOnly?: boolean }) {
   const theme = useTheme();
@@ -116,7 +141,9 @@ export default function Events({ ownerOnly = false }: { ownerOnly?: boolean }) {
 
   const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const page = Math.min(requestedPage, pageCount);
-  const visible = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const visible = useMemo(() => rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), [rows, page]);
+  const saleIds = useMemo(() => (ownerOnly ? [] : visible.filter(e => eventSaleKind(e) === 'nartgo').map(e => e.id)), [ownerOnly, visible]);
+  const sales = useEventSales(saleIds);
   const goToPage = (next: number) => {
     update({ page: next > 1 ? String(next) : null });
     window.scrollTo({ top: 0 });
@@ -144,8 +171,8 @@ export default function Events({ ownerOnly = false }: { ownerOnly?: boolean }) {
       ),
     },
     { id: 'date', label: 'Tarih', width: 170, render: event => dateText(event) },
-    { id: 'attendance', label: 'Katılım', width: 110, align: 'right', render: event => attendanceText(event) },
-    { id: 'sale', label: 'Bilet', width: 170, render: event => EVENT_SALE_LABEL[eventSaleKind(event)] },
+    { id: 'attendance', label: 'Katılım', width: 100, align: 'right', render: event => attendanceText(event) },
+    { id: 'sale', label: 'Bilet Satışı', width: 200, render: event => <SalesCell event={event} sales={sales.data?.get(event.id)} failed={sales.isError} /> },
     { id: 'status', label: 'Durum', width: 140, render: event => <EventStatusChip event={event} /> },
   ];
 
@@ -204,7 +231,8 @@ export default function Events({ ownerOnly = false }: { ownerOnly?: boolean }) {
         columns={columns}
         data={visible}
         loading={isLoading}
-        minWidth={760}
+        minWidth={820}
+        getRowHref={pathOf}
         onRowClick={event => navigate(pathOf(event), { state: linkState })}
       />
     );
@@ -212,7 +240,7 @@ export default function Events({ ownerOnly = false }: { ownerOnly?: boolean }) {
 
   return (
     <PageContainer sx={{ p: 0 }}>
-      <PageHeader title={ownerOnly ? "Etkinliklerim" : "Etkinlikler"} mb={3} actions={createButton} />
+      <PageHeader title={ownerOnly ? "Etkinliklerim" : "Tüm Etkinlikler"} mb={3} actions={createButton} />
 
       {error && data && (
         <Alert severity="warning" sx={{ mb: 2 }}

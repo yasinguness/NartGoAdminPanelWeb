@@ -21,7 +21,6 @@ export default function NartMusicListening() {
       <PageHeader
         title="Dinleme"
         subtitle="NartMusic'te ne, ne kadar ve kimler tarafından dinleniyor."
-        breadcrumbs={[{ label: 'NartMusic', href: '/music' }, { label: 'Dinleme' }]}
         actions={tab === 'ozetler' ? undefined : <PeriodPicker />}
       />
       <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 2.5 }}>

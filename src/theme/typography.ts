@@ -39,25 +39,22 @@ export const muiTypography = {
   
   // Page title - largest heading
   h1: {
-    fontSize: '2.5rem',      // 40px
+    fontSize: '1.75rem',     // 28px
     fontWeight: fontWeight.bold,
-    letterSpacing: '0.5px',
     lineHeight: 1.2,
   },
   
   // Section title - major sections
   h2: {
-    fontSize: '2rem',        // 32px
+    fontSize: '1.5rem',      // 24px
     fontWeight: fontWeight.semibold,
-    letterSpacing: '0.5px',
     lineHeight: 1.3,
   },
   
   // Subsection title
   h3: {
-    fontSize: '1.75rem',     // 28px
+    fontSize: '1.375rem',    // 22px
     fontWeight: fontWeight.semibold,
-    letterSpacing: '0.5px',
     lineHeight: 1.3,
   },
   
@@ -81,7 +78,6 @@ export const muiTypography = {
   h6: {
     fontSize: '1rem',        // 16px
     fontWeight: fontWeight.semibold,
-    letterSpacing: '0.5px',
     lineHeight: 1.5,
   },
   
@@ -99,7 +95,7 @@ export const muiTypography = {
   
   // Body text
   body1: {
-    fontSize: '1rem',        // 16px
+    fontSize: '0.9375rem',   // 15px
     fontWeight: fontWeight.regular,
     lineHeight: 1.5,
   },
@@ -120,16 +116,14 @@ export const muiTypography = {
   overline: {
     fontSize: '0.75rem',     // 12px
     fontWeight: fontWeight.medium,
-    letterSpacing: '1px',
-    lineHeight: 2.66,
-    textTransform: 'uppercase' as const,
+    lineHeight: 1.6,
+    textTransform: 'none' as const,
   },
   
   // Button text
   button: {
     fontSize: '0.875rem',    // 14px
     fontWeight: fontWeight.semibold,
-    letterSpacing: '0.5px',
     textTransform: 'none' as const,
   },
 } as const;

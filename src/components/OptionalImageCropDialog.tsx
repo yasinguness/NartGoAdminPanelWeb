@@ -249,7 +249,7 @@ export default function OptionalImageCropDialog({
                 }}
               >
                 {croppedPreviewUrl ? (
-                  <Box component="img" src={croppedPreviewUrl} alt="Crop preview" sx={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
+                  <Box component="img" src={croppedPreviewUrl} alt="Kırpma önizlemesi" sx={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
                 ) : (
                   <Typography variant="caption" color="text.disabled">Önizleme hazırlanıyor...</Typography>
                 )}

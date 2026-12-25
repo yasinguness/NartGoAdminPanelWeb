@@ -8,6 +8,7 @@ import { useAdminRequestTargets } from '../../hooks/useAdminRequestTargets';
 import type { AdminRequestTarget } from '../../services/heritageEditorService';
 import { errorText } from '../../services/heritageReviewService';
 import { heritageVillageService, type ContributionItem, type VillageContributions } from '../../services/heritageVillageService';
+import { askConfirm } from '../../components/Feedback/confirm';
 
 const TASK_OPTION: Record<string, string> = { circassian_name: 'Çerkesçe adı', old_name: 'Eski adı', unknown: 'Bilinmiyor' };
 const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
@@ -73,13 +74,13 @@ export default function ContributionsTab({ villageId, data, onChange }: { villag
                 </Box>
                 <Stack direction="row" spacing={1}>
                   <Button size="small" variant="contained" color={c.disputes.length ? 'warning' : 'primary'} disabled={busy === c.id}
-                    onClick={() => {
+                    onClick={async () => {
                       // İtiraz edilmiş kayıt: kabul itirazı kapatır, bu yüzden açıkça sorulur.
-                      if (c.disputes.length && !window.confirm(`"${c.label}" için ${c.disputes.length} itiraz var. İtiraza rağmen kabul edilsin mi? İtiraz kapanır ve kayıt teyitli olur.`)) return;
+                      if (c.disputes.length && !await askConfirm({ message: `"${c.label}" için ${c.disputes.length} itiraz var. İtiraza rağmen kabul edilsin mi? İtiraz kapanır ve kayıt teyitli olur.`, confirmText: 'Devam Et' })) return;
                       void act(c.id, () => heritageVillageService.resolveCommunity(villageId, c.type, c.id, 'keep'), 'Kabul edildi.');
                     }}>{c.disputes.length ? 'İtiraza rağmen kabul et' : 'Doğru, kabul et'}</Button>
                   <Button size="small" color="error" disabled={busy === c.id}
-                    onClick={() => { if (window.confirm(`"${c.label}" bu köyden kaldırılsın mı?`)) void act(c.id, () => heritageVillageService.resolveCommunity(villageId, c.type, c.id, 'remove'), 'Kaldırıldı.'); }}>Kaldır</Button>
+                    onClick={async () => { if (await askConfirm({ message: `"${c.label}" bu köyden kaldırılsın mı?`, confirmText: 'Kaldır', danger: true })) void act(c.id, () => heritageVillageService.resolveCommunity(villageId, c.type, c.id, 'remove'), 'Kaldırıldı.'); }}>Kaldır</Button>
                 </Stack>
               </Stack>
             </Paper>

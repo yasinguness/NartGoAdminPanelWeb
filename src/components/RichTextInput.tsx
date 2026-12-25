@@ -379,7 +379,6 @@ export default function RichTextInput({
             borderRadius: 8,
           },
           '& code': {
-            fontFamily: 'monospace',
             bgcolor: alpha(theme.palette.text.primary, 0.06),
             borderRadius: 0.5,
             px: 0.5,

@@ -45,7 +45,6 @@ export default function NartMusicPlaylists() {
       <PageHeader
         title="Dinleyici Listeleri"
         subtitle="Dinleyicilerin herkese açık çalma listeleri. Yayından kaldırdığınız listeyi yalnız sahibi görür. Gizli listeler burada yer almaz."
-        breadcrumbs={[{ label: 'NartMusic', href: '/music' }, { label: 'Dinleyici Listeleri' }]}
       />
       <ToggleButtonGroup
         size="small" exclusive value={reported ? 'reported' : 'all'} sx={{ mb: 2 }}

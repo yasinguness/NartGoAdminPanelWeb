@@ -16,10 +16,10 @@ interface Props {
 }
 
 const ACTIONS: { key: ResolveAction; label: string; description: string; color: string }[] = [
-  { key: 'FORCE_SUCCESS', label: 'SUCCESS olarak işaretle', description: 'Ödeme başarılı sayılacak, provider durumu bypass edilir', color: '#22c55e' },
-  { key: 'FORCE_FAILED', label: 'FAILED olarak işaretle', description: 'Ödeme başarısız sayılacak, müşteri bilgilendirilmeli', color: '#ef4444' },
+  { key: 'FORCE_SUCCESS', label: 'Başarılı Say', description: "iyzico'daki duruma bakılmadan ödeme başarılı sayılır", color: '#22c55e' },
+  { key: 'FORCE_FAILED', label: 'Başarısız Say', description: 'Ödeme başarısız sayılacak, müşteri bilgilendirilmeli', color: '#ef4444' },
   { key: 'MARK_REFUNDED', label: 'REFUNDED olarak işaretle', description: 'İade yapıldı olarak kaydet (gerçek iade ayrıca tetiklenmeli)', color: '#f59e0b' },
-  { key: 'IGNORE', label: 'Yok say (audit)', description: 'Status değişmeyecek, sadece audit log\'a kaydedilecek', color: '#64748b' },
+  { key: 'IGNORE', label: 'Yok Say', description: 'Ödemenin durumu değişmez, yalnız kararınız kaydedilir', color: '#64748b' },
 ];
 
 export default function ResolveDialog({ open, mismatch, onClose, onConfirm, loading }: Props) {
@@ -43,7 +43,7 @@ export default function ResolveDialog({ open, mismatch, onClose, onConfirm, load
       onClose={onClose}
       maxWidth="sm"
       fullWidth
-      PaperProps={{ sx: { bgcolor: '#FFFFFF', color: '#1E293B', border: '1px solid rgba(201,162,39,0.2)' } }}
+      PaperProps={{ sx: { bgcolor: '#FFFFFF', color: '#1E293B', border: '1px solid rgba(26,92,40,0.2)' } }}
     >
       <DialogTitle sx={{ borderBottom: '1px solid rgba(0,0,0,0.05)' }}>
         <Stack direction="row" spacing={1.5} alignItems="center">
@@ -56,9 +56,8 @@ export default function ResolveDialog({ open, mismatch, onClose, onConfirm, load
             sx={{
               bgcolor: `${SEVERITY_COLOR[mismatch.severity] || '#64748b'}22`,
               color: SEVERITY_COLOR[mismatch.severity] || '#64748b',
-              fontSize: 9,
-              fontWeight: 800,
-              letterSpacing: 0.5,
+              fontSize: 12,
+              fontWeight: 700,
               height: 20,
             }}
           />
@@ -85,13 +84,13 @@ export default function ResolveDialog({ open, mismatch, onClose, onConfirm, load
             icon={false}
             sx={{
               mb: 2,
-              bgcolor: 'rgba(201,162,39,0.08)',
-              border: '1px solid rgba(201,162,39,0.2)',
+              bgcolor: 'rgba(26,92,40,0.08)',
+              border: '1px solid rgba(26,92,40,0.2)',
               color: '#1E293B',
               '& .MuiAlert-message': { fontSize: 12 },
             }}
           >
-            <Typography sx={{ fontSize: 10, fontWeight: 800, letterSpacing: 1, color: '#C9A227', mb: 0.25 }}>
+            <Typography sx={{ fontSize: 12, fontWeight: 700, color: '#1A5C28', mb: 0.25 }}>
               ÖNERİ
             </Typography>
             {mismatch.suggestedAction}
@@ -99,7 +98,7 @@ export default function ResolveDialog({ open, mismatch, onClose, onConfirm, load
         )}
 
         {/* Action */}
-        <Typography sx={{ fontSize: 11, letterSpacing: 1.2, fontWeight: 700, color: 'rgba(30,41,59,0.60)', textTransform: 'uppercase', mb: 1 }}>
+        <Typography sx={{ fontSize: 12, fontWeight: 700, color: 'rgba(30,41,59,0.60)', mb: 1 }}>
           Aksiyon
         </Typography>
         <RadioGroup value={action} onChange={e => setAction(e.target.value as ResolveAction)}>
@@ -113,7 +112,7 @@ export default function ResolveDialog({ open, mismatch, onClose, onConfirm, load
                   <Typography sx={{ fontSize: 12, fontWeight: 700, color: action === a.key ? a.color : '#1E293B' }}>
                     {a.label}
                   </Typography>
-                  <Typography sx={{ fontSize: 10, color: 'rgba(30,41,59,0.60)' }}>
+                  <Typography sx={{ fontSize: 12, color: 'rgba(30,41,59,0.60)' }}>
                     {a.description}
                   </Typography>
                 </Box>
@@ -126,7 +125,7 @@ export default function ResolveDialog({ open, mismatch, onClose, onConfirm, load
         <TextField
           size="small"
           label="Neden / Not"
-          placeholder="Bu aksiyonu neden aldığını yaz (audit log için zorunlu)"
+          placeholder="Bu kararı neden verdiğinizi yazın (zorunlu)"
           value={reason}
           onChange={e => setReason(e.target.value)}
           fullWidth
@@ -136,14 +135,14 @@ export default function ResolveDialog({ open, mismatch, onClose, onConfirm, load
           sx={{
             mt: 2,
             '& .MuiInputLabel-root': { color: 'rgba(30,41,59,0.60)', fontSize: 12 },
-            '& .MuiInputLabel-root.Mui-focused': { color: '#C9A227' },
+            '& .MuiInputLabel-root.Mui-focused': { color: '#1A5C28' },
             '& .MuiOutlinedInput-root': {
               bgcolor: 'rgba(0,0,0,0.02)',
               fontSize: 12,
               color: '#1E293B',
               '& fieldset': { borderColor: 'rgba(0,0,0,0.06)' },
-              '&:hover fieldset': { borderColor: 'rgba(201,162,39,0.3)' },
-              '&.Mui-focused fieldset': { borderColor: '#C9A227' },
+              '&:hover fieldset': { borderColor: 'rgba(26,92,40,0.3)' },
+              '&.Mui-focused fieldset': { borderColor: '#1A5C28' },
             },
           }}
         />
@@ -158,9 +157,9 @@ export default function ResolveDialog({ open, mismatch, onClose, onConfirm, load
           onClick={() => onConfirm(action, reason.trim())}
           disabled={!canConfirm || loading}
           sx={{
-            bgcolor: '#C9A227',
+            bgcolor: '#1A5C28',
             color: '#FFFFFF',
-            fontWeight: 800,
+            fontWeight: 700,
             '&:hover': { bgcolor: '#b58f1f' },
             '&.Mui-disabled': { bgcolor: 'rgba(0,0,0,0.05)', color: 'rgba(255,255,255,0.3)' },
           }}
@@ -175,7 +174,7 @@ export default function ResolveDialog({ open, mismatch, onClose, onConfirm, load
 function Row({ k, v, mono }: { k: string; v: string; mono?: boolean }) {
   return (
     <Stack direction="row" spacing={1.5}>
-      <Typography sx={{ fontSize: 10, letterSpacing: 1, fontWeight: 700, color: 'rgba(30,41,59,0.55)', textTransform: 'uppercase', minWidth: 110 }}>
+      <Typography sx={{ fontSize: 12, fontWeight: 700, color: 'rgba(30,41,59,0.55)', minWidth: 110 }}>
         {k}
       </Typography>
       <Typography sx={{

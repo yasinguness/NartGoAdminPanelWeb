@@ -16,10 +16,10 @@ interface Props {
 }
 
 const ACTIONS: { key: RefundAction; label: string; description: string; color: string; availableFor: string[] }[] = [
-  { key: 'APPROVE', label: 'Onayla (Iyzico retry)', description: 'PROCESSING durumuna çek, iade tekrar denenecek', color: '#3b82f6', availableFor: ['PENDING'] },
-  { key: 'RETRY', label: 'Yeniden Dene', description: 'FAILED iadeyi tekrar işleme al', color: '#f59e0b', availableFor: ['FAILED'] },
+  { key: 'APPROVE', label: 'Onayla ve İade Et', description: 'PROCESSING durumuna çek, iade tekrar denenecek', color: '#3b82f6', availableFor: ['PENDING'] },
+  { key: 'RETRY', label: 'Yeniden Dene', description: 'Başarısız iadeyi yeniden dene', color: '#f59e0b', availableFor: ['FAILED'] },
   { key: 'MARK_COMPLETED', label: 'Manuel COMPLETED işaretle', description: 'Iyzico dışında manuel iade yapıldı (wire/cash)', color: '#22c55e', availableFor: ['PENDING', 'PROCESSING', 'FAILED'] },
-  { key: 'REJECT', label: 'Reddet', description: 'İade talebini kabul etme, FAILED olarak kapat', color: '#ef4444', availableFor: ['PENDING'] },
+  { key: 'REJECT', label: 'Reddet', description: 'İade isteği kabul edilmez ve kapatılır', color: '#ef4444', availableFor: ['PENDING'] },
 ];
 
 export default function RefundActionDialog({ open, item, onClose, onConfirm, loading }: Props) {
@@ -43,7 +43,7 @@ export default function RefundActionDialog({ open, item, onClose, onConfirm, loa
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth
-      PaperProps={{ sx: { bgcolor: '#FFFFFF', color: '#1E293B', border: '1px solid rgba(201,162,39,0.2)' } }}>
+      PaperProps={{ sx: { bgcolor: '#FFFFFF', color: '#1E293B', border: '1px solid rgba(26,92,40,0.2)' } }}>
       <DialogTitle sx={{ borderBottom: '1px solid rgba(0,0,0,0.05)' }}>
         <Typography sx={{ fontFamily: 'inherit', fontStyle: 'normal', fontSize: 20, fontWeight: 700 }}>
           İade Aksiyonu
@@ -68,7 +68,7 @@ export default function RefundActionDialog({ open, item, onClose, onConfirm, loa
           </Typography>
         ) : (
           <>
-            <Typography sx={{ fontSize: 11, letterSpacing: 1.2, fontWeight: 700, color: 'rgba(30,41,59,0.60)', textTransform: 'uppercase', mb: 1 }}>
+            <Typography sx={{ fontSize: 12, fontWeight: 700, color: 'rgba(30,41,59,0.60)', mb: 1 }}>
               Aksiyon
             </Typography>
             <RadioGroup value={action} onChange={e => setAction(e.target.value as RefundAction)}>
@@ -82,7 +82,7 @@ export default function RefundActionDialog({ open, item, onClose, onConfirm, loa
                       <Typography sx={{ fontSize: 12, fontWeight: 700, color: action === a.key ? a.color : '#1E293B' }}>
                         {a.label}
                       </Typography>
-                      <Typography sx={{ fontSize: 10, color: 'rgba(30,41,59,0.60)' }}>
+                      <Typography sx={{ fontSize: 12, color: 'rgba(30,41,59,0.60)' }}>
                         {a.description}
                       </Typography>
                     </Box>
@@ -97,7 +97,7 @@ export default function RefundActionDialog({ open, item, onClose, onConfirm, loa
         <TextField
           size="small"
           label="Not"
-          placeholder="Audit log için açıklama (zorunlu)"
+          placeholder="Açıklama (zorunlu)"
           value={note}
           onChange={e => setNote(e.target.value)}
           fullWidth
@@ -107,12 +107,12 @@ export default function RefundActionDialog({ open, item, onClose, onConfirm, loa
           sx={{
             mt: 2,
             '& .MuiInputLabel-root': { color: 'rgba(30,41,59,0.60)', fontSize: 12 },
-            '& .MuiInputLabel-root.Mui-focused': { color: '#C9A227' },
+            '& .MuiInputLabel-root.Mui-focused': { color: '#1A5C28' },
             '& .MuiOutlinedInput-root': {
               bgcolor: 'rgba(0,0,0,0.02)', fontSize: 12, color: '#1E293B',
               '& fieldset': { borderColor: 'rgba(0,0,0,0.06)' },
-              '&:hover fieldset': { borderColor: 'rgba(201,162,39,0.3)' },
-              '&.Mui-focused fieldset': { borderColor: '#C9A227' },
+              '&:hover fieldset': { borderColor: 'rgba(26,92,40,0.3)' },
+              '&.Mui-focused fieldset': { borderColor: '#1A5C28' },
             },
           }}
         />
@@ -127,7 +127,7 @@ export default function RefundActionDialog({ open, item, onClose, onConfirm, loa
           onClick={() => onConfirm(action, note.trim())}
           disabled={!canConfirm || loading || available.length === 0}
           sx={{
-            bgcolor: '#C9A227', color: '#FFFFFF', fontWeight: 800,
+            bgcolor: '#1A5C28', color: '#FFFFFF', fontWeight: 700,
             '&:hover': { bgcolor: '#b58f1f' },
             '&.Mui-disabled': { bgcolor: 'rgba(0,0,0,0.05)', color: 'rgba(255,255,255,0.3)' },
           }}
@@ -142,7 +142,7 @@ export default function RefundActionDialog({ open, item, onClose, onConfirm, loa
 function Row({ k, v, mono, color }: { k: string; v: string; mono?: boolean; color?: string }) {
   return (
     <Stack direction="row" spacing={1.5}>
-      <Typography sx={{ fontSize: 10, letterSpacing: 1, fontWeight: 700, color: 'rgba(30,41,59,0.55)', textTransform: 'uppercase', minWidth: 90 }}>
+      <Typography sx={{ fontSize: 12, fontWeight: 700, color: 'rgba(30,41,59,0.55)', minWidth: 90 }}>
         {k}
       </Typography>
       <Typography sx={{ fontSize: 12, fontFamily: mono ? 'monospace' : 'inherit', color: color || '#1E293B', wordBreak: 'break-all' }}>

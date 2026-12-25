@@ -87,7 +87,6 @@ export default function NartMusicWorkEdit() {
           dict?.dialects.find((d) => d.code === work.dialectCode)?.name_tr,
         ].filter(Boolean).join(' · ') : undefined}
         loading={isLoading}
-        breadcrumbs={[{ label: 'NartMusic', href: '/music' }, { label: 'Şarkılar', href: '/music/works' }, { label: work?.title ?? '' }]}
         titleStatus={work && (!canRights || work.status === 'archived') ? <WorkStatusChip status={work.status} /> : undefined}
         mb={2}
         actions={work ? (

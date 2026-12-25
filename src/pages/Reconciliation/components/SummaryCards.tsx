@@ -18,11 +18,11 @@ interface Props {
 export default function SummaryCards({ summary, totalMismatches, loading }: Props) {
   const cards = [
     { label: 'Toplam Uyumsuzluk', value: totalMismatches, icon: <WarnIcon sx={{ fontSize: 20 }} />, color: '#ef4444', subtitle: `${summary?.criticalCount ?? 0} kritik, ${summary?.warningCount ?? 0} orta` },
-    { label: 'Takılı Kalmış', value: summary?.stalePending ?? 0, icon: <ClockIcon sx={{ fontSize: 20 }} />, color: '#f59e0b', subtitle: '1saat+ PENDING' },
-    { label: 'Boşta Checkout', value: summary?.orphanedCheckout ?? 0, icon: <ClockIcon sx={{ fontSize: 20 }} />, color: '#64748b', subtitle: '2saat+ tamamlanmamış' },
-    { label: 'Provider Drift', value: summary?.providerDbStatusDrift ?? 0, icon: <DriftIcon sx={{ fontSize: 20 }} />, color: '#ef4444', subtitle: 'DB ↔ Iyzico çeliş.' },
-    { label: 'Mükerrer İşlem', value: summary?.duplicateTransactions ?? 0, icon: <DupIcon sx={{ fontSize: 20 }} />, color: '#ef4444', subtitle: 'Aynı order, çok payment' },
-    { label: 'Risk Altında', value: formatMoney(summary?.totalAtRiskAmount), icon: <AtmIcon sx={{ fontSize: 20 }} />, color: '#C9A227', subtitle: summary?.oldestMismatchAt ? `En eski: ${safeDate(summary.oldestMismatchAt)}` : '—' },
+    { label: 'Takılı Kalmış', value: summary?.stalePending ?? 0, icon: <ClockIcon sx={{ fontSize: 20 }} />, color: '#f59e0b', subtitle: '1 saatten uzun bekleyen' },
+    { label: 'Yarım Kalan Ödeme', value: summary?.orphanedCheckout ?? 0, icon: <ClockIcon sx={{ fontSize: 20 }} />, color: '#64748b', subtitle: '2 saatten uzun süredir' },
+    { label: 'Durumu Farklı', value: summary?.providerDbStatusDrift ?? 0, icon: <DriftIcon sx={{ fontSize: 20 }} />, color: '#ef4444', subtitle: 'iyzico ile aynı değil' },
+    { label: 'Mükerrer İşlem', value: summary?.duplicateTransactions ?? 0, icon: <DupIcon sx={{ fontSize: 20 }} />, color: '#ef4444', subtitle: 'Aynı siparişe birden çok ödeme' },
+    { label: 'Etkilenen Tutar', value: formatMoney(summary?.totalAtRiskAmount), icon: <AtmIcon sx={{ fontSize: 20 }} />, color: '#1A5C28', subtitle: summary?.oldestMismatchAt ? `En eski: ${safeDate(summary.oldestMismatchAt)}` : '—' },
   ];
 
   return (
@@ -35,7 +35,7 @@ export default function SummaryCards({ summary, totalMismatches, loading }: Prop
               p: 2,
               borderRadius: 2,
               bgcolor: '#F8FAFC',
-              borderColor: 'rgba(201,162,39,0.18)',
+              borderColor: 'rgba(26,92,40,0.18)',
               height: '100%',
             }}
           >
@@ -47,7 +47,7 @@ export default function SummaryCards({ summary, totalMismatches, loading }: Prop
               }}>
                 {c.icon}
               </Box>
-              <Typography sx={{ fontSize: 10, letterSpacing: 1.2, fontWeight: 700, color: 'rgba(30,41,59,0.60)', textTransform: 'uppercase' }}>
+              <Typography sx={{ fontSize: 12, fontWeight: 700, color: 'rgba(30,41,59,0.60)' }}>
                 {c.label}
               </Typography>
             </Stack>
@@ -66,7 +66,7 @@ export default function SummaryCards({ summary, totalMismatches, loading }: Prop
               </Typography>
             )}
             {c.subtitle && (
-              <Typography sx={{ mt: 0.5, fontSize: 10, color: 'rgba(30,41,59,0.50)', fontStyle: 'normal' }}>
+              <Typography sx={{ mt: 0.5, fontSize: 12, color: 'rgba(30,41,59,0.50)', fontStyle: 'normal' }}>
                 {c.subtitle}
               </Typography>
             )}

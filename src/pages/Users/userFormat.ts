@@ -55,3 +55,6 @@ export function fmtBirthDate(birthDate?: string | null): string | null {
   if (Number.isNaN(b.getTime())) return null;
   return b.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
 }
+
+/** Sunucu yalnız giriş hesabının bağlı olup olmadığını bilir; Google / Apple ayrımı gelmez. */
+export const loginAccountLabel = (p?: string | null) => (p === 'Keycloak' ? 'Var' : 'Yok');

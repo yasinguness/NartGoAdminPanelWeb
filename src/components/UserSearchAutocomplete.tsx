@@ -133,7 +133,7 @@ export default function UserSearchAutocomplete({
                   {getDisplayName(option)}
                 </Typography>
                 {option.accountType === 'BUSINESS' && (
-                  <Chip label="İşletme" size="small" sx={{ height: 18, fontSize: 10, fontWeight: 700 }} />
+                  <Chip label="İşletme" size="small" sx={{ height: 22, fontSize: 12, fontWeight: 700 }} />
                 )}
               </Stack>
               <Typography variant="caption" color="text.secondary" noWrap>

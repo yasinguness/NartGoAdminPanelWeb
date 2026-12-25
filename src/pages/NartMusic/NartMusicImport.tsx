@@ -198,7 +198,6 @@ export default function NartMusicImport() {
       <PageHeader
         title="Toplu Aktarma"
         subtitle="Kitaptan çıkarılmış şarkıları taslak olarak açın. Hiçbir şey yayınlanmaz; sözler onay bekler."
-        breadcrumbs={[{ label: 'NartMusic', href: '/music' }, { label: 'Şarkılar', href: '/music/works' }, { label: 'Toplu Aktarma' }]}
       />
 
       {!canEdit ? <Alert severity="info" sx={{ mb: 2 }}>Aktarma için müzik editörü yetkisi gerekir.</Alert> : null}

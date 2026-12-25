@@ -52,8 +52,8 @@ export function Pill({ label, selected, onClick, dashed }: { label: string; sele
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <Stack component="section" spacing={1.25}>
-      <Typography component="h2" sx={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.12em', color: au.muted }}>
-        {title.toLocaleUpperCase('tr-TR')}
+      <Typography component="h2" sx={{ fontSize: 14, fontWeight: 700, color: au.text }}>
+        {title}
       </Typography>
       {children}
     </Stack>
@@ -119,7 +119,7 @@ export default function UserFilterDrawer({
   return (
     <Drawer anchor="right" open={open} onClose={onClose} PaperProps={{ sx: { width: 520, maxWidth: '100%' } }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 3, py: 2, borderBottom: `1px solid ${au.borderSoft}` }}>
-        <Typography component="h1" sx={{ flex: 1, fontSize: 20, fontWeight: 800, color: au.text }}>
+        <Typography component="h2" sx={{ flex: 1, fontSize: 20, fontWeight: 700, color: au.text }}>
           Filtreler
         </Typography>
         <Button onClick={() => setF({ ...emptyFilters(), q: f.q, sort: f.sort })} sx={{ color: au.primary, fontWeight: 700 }}>
@@ -172,7 +172,7 @@ export default function UserFilterDrawer({
               onInputChange={(_, q) => searchVillages(q)}
               onChange={(_, v) => set({ villageId: v?.id, villageName: v?.label.split(' · ')[0] })}
               renderInput={(p) => <TextField {...p} size="small" label="Köy ara" sx={inputSx} />}
-              noOptionsText="En az 2 harf yaz"
+              noOptionsText="En az 2 harf yazın"
             />
             <Autocomplete
               options={familyOptions}
@@ -182,7 +182,7 @@ export default function UserFilterDrawer({
               onInputChange={(_, q) => searchFamilies(q)}
               onChange={(_, v) => set({ familyId: v ? String(v.id) : undefined, familyName: v?.label })}
               renderInput={(p) => <TextField {...p} size="small" label="Sülale ara" sx={inputSx} />}
-              noOptionsText="En az 2 harf yaz"
+              noOptionsText="En az 2 harf yazın"
             />
           </Box>
           <FormControlLabel
@@ -199,13 +199,8 @@ export default function UserFilterDrawer({
               <MenuItem key={c} value={c}>{c}</MenuItem>
             ))}
           </TextField>
-          <FormControlLabel
-            disabled
-            control={<Checkbox />}
-            label="Yalnız NartLive konumu açık olanlar (yakında)"
-          />
           <Typography sx={{ fontSize: 12.5, color: au.muted }}>
-            Konum yalnız il düzeyinde filtrelenir. Anlık koordinat bu ekranda görünmez.
+            Konum yalnız il düzeyinde filtrelenir.
           </Typography>
         </Section>
 
@@ -239,7 +234,6 @@ export default function UserFilterDrawer({
               sx={{ color: au.success }}
             />
           </Box>
-          <FormControlLabel disabled control={<Checkbox />} label="Telefonu doğrulı (yakında)" />
           <FormControlLabel control={<Checkbox checked={!!f.hasFamily} onChange={(e) => set({ hasFamily: e.target.checked || undefined })} />} label="Sülale eklemiş" />
           <FormControlLabel control={<Checkbox checked={!!f.hasVillage} onChange={(e) => set({ hasVillage: e.target.checked || undefined })} />} label="Köyünü seçmiş" />
         </Section>
@@ -261,7 +255,7 @@ export default function UserFilterDrawer({
 
       <Box sx={{ borderTop: `1px solid ${au.borderSoft}`, px: 3, pt: 1.75, pb: 2.5, display: 'flex', alignItems: 'center', gap: 1.5 }}>
         <Box sx={{ flex: 1 }} aria-live="polite">
-          <Typography sx={{ fontWeight: 800, fontSize: 17 }}>{matched === null ? '…' : matched.toLocaleString('tr-TR')}</Typography>
+          <Typography sx={{ fontWeight: 700, fontSize: 17 }}>{matched === null ? '…' : matched.toLocaleString('tr-TR')}</Typography>
           <Typography sx={{ fontSize: 12.5, color: au.muted }}>kullanıcı eşleşiyor</Typography>
         </Box>
         <Button variant="outlined" onClick={() => setF({ ...emptyFilters(), q: f.q, sort: f.sort })}

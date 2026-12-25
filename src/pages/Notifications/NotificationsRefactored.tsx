@@ -1,3 +1,5 @@
+import { PageHeader } from '../../components/Page';
+import { NumberStrip } from '../../components/Data';
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import {
   Box, Typography, Button, Stack, Chip, Grid, TextField, IconButton,
@@ -12,7 +14,7 @@ import { alpha } from '@mui/material/styles';
 import {
   Campaign as CampaignIcon, Add, Search, Send, Schedule, Cancel,
   ContentCopy, Delete, Notifications, TrendingUp,
-  Visibility, Close, ArrowBack, ArrowForward, CheckCircle,
+  Close, ArrowBack, ArrowForward, CheckCircle,
   Warning, PhoneAndroid, Mail, Sms, Inbox, Person as PersonIcon,
 } from '@mui/icons-material';
 import { userService } from '../../services/user/userService';
@@ -24,6 +26,8 @@ import {
 import { useSnackbar } from 'notistack';
 
 import { PageContainer } from '../../components/Page';
+import { ErrorState } from '../../components/Feedback';
+import { NoSearchResults } from '../../components/Data';
 import {
   useCampaigns, useNotificationAnalytics, useCreateCampaign, usePublishCampaign,
   useScheduleCampaign, useCancelCampaign, useDeleteCampaign, useDuplicateCampaign,
@@ -54,7 +58,7 @@ const CHANNEL_ICONS: Record<Channel, React.ReactNode> = {
   PUSH: <PhoneAndroid />, IN_APP: <Inbox />, EMAIL: <Mail />, SMS: <Sms />,
 };
 const CHANNEL_DESC: Record<Channel, string> = {
-  PUSH: 'Anlık push bildirimi', IN_APP: 'Uygulama içi mesaj', EMAIL: 'E-posta kampanyası', SMS: 'Kısa mesaj',
+  PUSH: 'Telefona anında bildirim', IN_APP: 'Uygulama içi mesaj', EMAIL: 'E-posta kampanyası', SMS: 'Kısa mesaj',
 };
 
 const COUNTRY_OPTIONS = ['Türkiye', 'Almanya', 'Fransa', 'ABD', 'Birleşik Krallık'];
@@ -67,27 +71,6 @@ function TabPanel({ children, value, index }: { children?: React.ReactNode; valu
 
 const fmt = (n?: number) => (n ?? 0).toLocaleString('tr-TR');
 const pct = (n?: number) => `%${(n ?? 0).toFixed(1)}`;
-
-// ─── Stat Card ───────────────────────────────────────────────────────────────
-function StatCard({ label, value, color, icon }: { label: string; value: string; color: string; icon: React.ReactNode }) {
-  return (
-    <Paper elevation={0} sx={{
-      p: 2.5, borderRadius: 3,
-      background: `linear-gradient(135deg, ${alpha(color, 0.06)} 0%, ${alpha(color, 0.02)} 100%)`,
-      border: `1px solid ${alpha(color, 0.12)}`,
-      transition: 'all .2s ease',
-      '&:hover': { transform: 'translateY(-2px)', borderColor: alpha(color, 0.25), boxShadow: `0 8px 24px ${alpha(color, 0.12)}` },
-    }}>
-      <Stack direction="row" alignItems="center" spacing={2}>
-        <Box sx={{ p: 1.2, borderRadius: 2.5, bgcolor: alpha(color, 0.12), color, display: 'flex' }}>{icon}</Box>
-        <Box>
-          <Typography variant="caption" color="text.secondary" fontWeight={600} sx={{ textTransform: 'uppercase', letterSpacing: .5, fontSize: 11 }}>{label}</Typography>
-          <Typography variant="h5" fontWeight={800} sx={{ color }}>{value}</Typography>
-        </Box>
-      </Stack>
-    </Paper>
-  );
-}
 
 // ─── Campaign Card ───────────────────────────────────────────────────────────
 function CampaignCard({ c, onPublish, onSchedule, onCancel, onDelete, onDuplicate }: {
@@ -118,12 +101,12 @@ function CampaignCard({ c, onPublish, onSchedule, onCancel, onDelete, onDuplicat
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" sx={{ mb: .5 }}>
             <Typography variant="subtitle1" fontWeight={800} noWrap>{c.name}</Typography>
-            <Chip label={STATUS_LABELS[c.status] || c.status} size="small" sx={{ bgcolor: sc.bg, color: sc.text, fontWeight: 700, fontSize: 11 }} />
-            <Chip label={PRIORITY_LABELS[c.priority]} size="small" sx={{ bgcolor: alpha(PRIORITY_COLORS[c.priority], .1), color: PRIORITY_COLORS[c.priority], fontWeight: 700, fontSize: 11 }} />
+            <Chip label={STATUS_LABELS[c.status] || c.status} size="small" sx={{ bgcolor: sc.bg, color: sc.text, fontWeight: 700, fontSize: 12 }} />
+            <Chip label={PRIORITY_LABELS[c.priority]} size="small" sx={{ bgcolor: alpha(PRIORITY_COLORS[c.priority], .1), color: PRIORITY_COLORS[c.priority], fontWeight: 700, fontSize: 12 }} />
           </Stack>
           <Stack direction="row" spacing={.5} sx={{ mb: 1 }}>
             {c.channels.map(ch => (
-              <Chip key={ch} label={CHANNEL_LABELS[ch]} size="small" variant="outlined" sx={{ fontSize: 10, height: 22 }} />
+              <Chip key={ch} label={CHANNEL_LABELS[ch]} size="small" variant="outlined" sx={{ fontSize: 12, height: 22 }} />
             ))}
           </Stack>
         </Box>
@@ -190,7 +173,8 @@ export default function NotificationsRefactored() {
   const [analyticsRange, setAnalyticsRange] = useState('30d');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [wizardStep, setWizardStep] = useState(0);
-  const [confirmDialog, setConfirmDialog] = useState<{ type: 'publish' | 'delete' | 'cancel'; campaign: Campaign } | null>(null);
+  const [confirmDialog, setConfirmDialog] = useState<{ type: 'publish' | 'schedule' | 'delete' | 'cancel'; campaign: Campaign } | null>(null);
+  const [draftDate, setDraftDate] = useState('');
 
   // Wizard form
   const [form, setForm] = useState<CreateCampaignRequest>({
@@ -198,7 +182,7 @@ export default function NotificationsRefactored() {
     priority: 'NORMAL', channels: ['PUSH'],
     targeting: { ...EMPTY_TARGETING },
   });
-  const [scheduleType, setScheduleType] = useState<'now' | 'date' | 'recurring'>('now');
+  const [scheduleType, setScheduleType] = useState<'now' | 'date'>('now');
   const [scheduledDate, setScheduledDate] = useState('');
 
   // User picker for INDIVIDUAL targeting
@@ -208,7 +192,7 @@ export default function NotificationsRefactored() {
   const [userPickerLoading, setUserPickerLoading] = useState(false);
 
   // Queries
-  const { data: campaignsData, isLoading } = useCampaigns({ status: statusFilter || undefined, page: page - 1, size: 10, search: searchTerm || undefined });
+  const { data: campaignsData, isLoading, isError, refetch } = useCampaigns({ status: statusFilter || undefined, page: page - 1, size: 10, search: searchTerm || undefined });
   const { data: analytics } = useNotificationAnalytics(analyticsRange);
 
   // Mutations
@@ -239,7 +223,7 @@ export default function NotificationsRefactored() {
       setUserPickerLoading(true);
       try {
         const res = await userService.getAllUsers({ keyword: userPickerSearch || undefined, page: 0, size: 30 });
-        setUserPickerResults(res?.content ?? []);
+        setUserPickerResults(res?.data?.content ?? []);
       } catch {
         setUserPickerResults([]);
       } finally {
@@ -288,10 +272,18 @@ export default function NotificationsRefactored() {
     if (!confirmDialog) return;
     const { type, campaign } = confirmDialog;
     if (type === 'publish') await publishMut.mutateAsync(campaign.id);
+    if (type === 'schedule') {
+      const at = new Date(draftDate);
+      if (Number.isNaN(at.getTime()) || at.getTime() <= Date.now()) {
+        enqueueSnackbar('İleri bir tarih ve saat seçin', { variant: 'warning' });
+        return;
+      }
+      await scheduleMut.mutateAsync({ id: campaign.id, scheduledAt: at.toISOString() });
+    }
     if (type === 'delete') await deleteMut.mutateAsync(campaign.id);
     if (type === 'cancel') await cancelMut.mutateAsync(campaign.id);
     setConfirmDialog(null);
-  }, [confirmDialog, publishMut, deleteMut, cancelMut]);
+  }, [confirmDialog, draftDate, publishMut, scheduleMut, deleteMut, cancelMut, enqueueSnackbar]);
 
   const toggleChannel = (ch: Channel) => {
     setForm(prev => ({
@@ -317,6 +309,7 @@ export default function NotificationsRefactored() {
   const confirmMessages: Record<string, { title: string; body: string }> = {
     publish: { title: 'Kampanyayı Yayınla', body: `Bu kampanyayı ~${fmt(confirmDialog?.campaign.estimatedReach)} kullanıcıya göndermek istediğinize emin misiniz?` },
     delete: { title: 'Kampanyayı Sil', body: 'Bu kampanyayı silmek istediğinize emin misiniz? Bu işlem geri alınamaz.' },
+    schedule: { title: 'Bildirimi Planla', body: `"${confirmDialog?.campaign.name ?? ''}" seçtiğiniz tarih ve saatte gönderilir. O zamana kadar iptal edebilirsiniz.` },
     cancel: { title: 'Kampanyayı İptal Et', body: 'Planlanmış kampanyayı iptal etmek istediğinize emin misiniz?' },
   };
 
@@ -324,38 +317,17 @@ export default function NotificationsRefactored() {
   return (
     <PageContainer>
       {/* Page Header */}
-      <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 4 }}>
-        <Box>
-          <Typography variant="h4" fontWeight={900} sx={{
-            background: `linear-gradient(135deg, ${theme.palette.primary.main}, ${theme.palette.secondary.main})`,
-            WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', letterSpacing: -1,
-          }}>
-            Bildirim Merkezi
-          </Typography>
-          <Typography variant="body2" color="text.secondary" fontWeight={500} sx={{ mt: .5 }}>
-            Kampanyalarınızı oluşturun, yönetin ve analiz edin.
-          </Typography>
-        </Box>
-        <Button variant="contained" startIcon={<Add />} onClick={openWizard} sx={{ borderRadius: 3, px: 3, py: 1.2, textTransform: 'none', fontWeight: 700, boxShadow: theme.shadows[4] }}>
-          Yeni Kampanya
-        </Button>
-      </Stack>
+      <PageHeader title="Telefon Bildirimleri" subtitle="Uygulama kullanıcılarına giden toplu bildirimler."
+        actions={<Button variant="contained" startIcon={<Add />} onClick={openWizard}>Yeni Bildirim</Button>} />
 
-      {/* Stat Cards */}
-      <Grid container spacing={3} sx={{ mb: 4 }}>
-        <Grid item xs={12} sm={6} md={3}>
-          <StatCard label="Toplam Gönderim" value={fmt(analytics?.totalSent)} color={theme.palette.primary.main} icon={<Send />} />
-        </Grid>
-        <Grid item xs={12} sm={6} md={3}>
-          <StatCard label="Teslim Oranı" value={pct(analytics?.avgDeliveryRate)} color="#10b981" icon={<CheckCircle />} />
-        </Grid>
-        <Grid item xs={12} sm={6} md={3}>
-          <StatCard label="Açılma Oranı" value={pct(analytics?.avgOpenRate)} color="#3b82f6" icon={<Visibility />} />
-        </Grid>
-        <Grid item xs={12} sm={6} md={3}>
-          <StatCard label="Planlanmış" value={String(campaigns.filter(c => c.status === 'SCHEDULED').length)} color="#8b5cf6" icon={<Schedule />} />
-        </Grid>
-      </Grid>
+      <Box sx={{ mb: 3 }}>
+        <NumberStrip items={[
+          { label: 'Toplam Gönderim', value: fmt(analytics?.totalSent) },
+          { label: 'Teslim Oranı', value: pct(analytics?.avgDeliveryRate) },
+          { label: 'Açılma Oranı', value: pct(analytics?.avgOpenRate) },
+          { label: 'Planlanmış', value: String(campaigns.filter(c => c.status === 'SCHEDULED').length) },
+        ]} />
+      </Box>
 
       {/* Tabs */}
       <Tabs value={mainTab} onChange={(_, v) => setMainTab(v)} sx={{
@@ -396,6 +368,10 @@ export default function NotificationsRefactored() {
               <Skeleton key={i} variant="rounded" height={140} sx={{ borderRadius: 3 }} />
             ))}
           </Stack>
+        ) : isError ? (
+          <ErrorState title="Bildirimler yüklenemedi" message="Bağlantınızı kontrol edip tekrar deneyin." onRetry={() => { void refetch(); }} />
+        ) : campaigns.length === 0 && (searchTerm || statusFilter) ? (
+          <NoSearchResults searchTerm={searchTerm || undefined} onClear={() => { setSearchTerm(''); setStatusFilter(''); setPage(1); }} />
         ) : campaigns.length === 0 ? (
           <Paper elevation={0} sx={{ p: 8, borderRadius: 3, textAlign: 'center', border: '1px solid', borderColor: 'divider' }}>
             <Notifications sx={{ fontSize: 56, color: 'text.disabled', mb: 2 }} />
@@ -410,7 +386,7 @@ export default function NotificationsRefactored() {
             {campaigns.map(c => (
               <CampaignCard key={c.id} c={c}
                 onPublish={camp => setConfirmDialog({ type: 'publish', campaign: camp })}
-                onSchedule={camp => setConfirmDialog({ type: 'publish', campaign: camp })}
+                onSchedule={camp => { setDraftDate(''); setConfirmDialog({ type: 'schedule', campaign: camp }); }}
                 onCancel={camp => setConfirmDialog({ type: 'cancel', campaign: camp })}
                 onDelete={camp => setConfirmDialog({ type: 'delete', campaign: camp })}
                 onDuplicate={id => duplicateMut.mutate(id)} />
@@ -457,7 +433,7 @@ export default function NotificationsRefactored() {
             <Stack direction="row" sx={{ py: 1, borderBottom: 1, borderColor: 'divider' }}>
               <Typography variant="caption" fontWeight={700} sx={{ flex: 1 }}>Kampanya</Typography>
               <Typography variant="caption" fontWeight={700} sx={{ width: 100, textAlign: 'right' }}>Gönderim</Typography>
-              <Typography variant="caption" fontWeight={700} sx={{ width: 80, textAlign: 'right' }}>CTR</Typography>
+              <Typography variant="caption" fontWeight={700} sx={{ width: 80, textAlign: 'right' }}>Açılma Oranı</Typography>
             </Stack>
             {(analytics?.topCampaigns ?? []).slice(0, 5).map((tc, i) => (
               <Stack key={tc.id} direction="row" alignItems="center" sx={{ py: 1.5, borderBottom: 1, borderColor: alpha(theme.palette.divider, .5) }}>
@@ -506,7 +482,7 @@ export default function NotificationsRefactored() {
               {/* Push notification fields */}
               <Box>
                 <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1.5 }}>
-                  Push Bildirim İçeriği
+                  Bildirim Metni
                 </Typography>
                 <Stack spacing={2}>
                   <Box>
@@ -523,7 +499,7 @@ export default function NotificationsRefactored() {
                     <TextField label="Kısa Açıklama" fullWidth multiline rows={2} value={form.body}
                       onChange={e => { if (e.target.value.length <= 200) setForm(p => ({ ...p, body: e.target.value })); }}
                       inputProps={{ maxLength: 200 }}
-                      placeholder="Push bildiriminde görünecek kısa metin..." />
+                      placeholder="Telefonda görünecek kısa metin" />
                     <Typography variant="caption" color={form.body.length > 180 ? 'warning.main' : 'text.disabled'}
                       sx={{ mt: .5, display: 'block', textAlign: 'right' }}>
                       {form.body.length}/200
@@ -609,7 +585,7 @@ export default function NotificationsRefactored() {
               <RadioGroup value={form.targeting.type} onChange={e => setForm(p => ({ ...p, targeting: { ...p.targeting, type: e.target.value as any } }))}>
                 <FormControlLabel value="ALL" control={<Radio />} label="Tüm Kullanıcılar" />
                 <FormControlLabel value="SEGMENT" control={<Radio />} label="Segmente Göre" />
-                <FormControlLabel value="INDIVIDUAL" control={<Radio />} label="Bireysel (Kullanıcı ID)" />
+                <FormControlLabel value="INDIVIDUAL" control={<Radio />} label="Tek Kişi" />
               </RadioGroup>
 
               {form.targeting.type === 'SEGMENT' && (
@@ -626,7 +602,7 @@ export default function NotificationsRefactored() {
                     </Stack>
                   </Box>
                   <Box>
-                    <Typography variant="caption" fontWeight={700} sx={{ mb: 1, display: 'block' }}>Segment</Typography>
+                    <Typography variant="caption" fontWeight={700} sx={{ mb: 1, display: 'block' }}>Kullanıcı Grubu</Typography>
                     <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
                       {SEGMENT_OPTIONS.map(s => (
                         <Chip key={s} label={s} size="small"
@@ -688,7 +664,6 @@ export default function NotificationsRefactored() {
               <RadioGroup value={scheduleType} onChange={e => setScheduleType(e.target.value as any)}>
                 <FormControlLabel value="now" control={<Radio />} label="Hemen Gönder" />
                 <FormControlLabel value="date" control={<Radio />} label="Tarih Seç" />
-                <FormControlLabel value="recurring" control={<Radio />} label="Tekrarlayan (yakında)" disabled />
               </RadioGroup>
               {scheduleType === 'date' && (
                 <TextField type="datetime-local" fullWidth label="Tarih ve Saat" value={scheduledDate}
@@ -712,9 +687,9 @@ export default function NotificationsRefactored() {
                   <Divider />
                   <Stack direction="row" spacing={1}>{form.channels.map(ch => <Chip key={ch} label={CHANNEL_LABELS[ch]} size="small" />)}</Stack>
                   <Typography variant="body2">Öncelik: <strong>{PRIORITY_LABELS[form.priority]}</strong></Typography>
-                  <Typography variant="body2">Hedef: <strong>{form.targeting.type === 'ALL' ? 'Tüm Kullanıcılar' : form.targeting.type === 'SEGMENT' ? 'Segment' : 'Bireysel'}</strong></Typography>
+                  <Typography variant="body2">Hedef: <strong>{form.targeting.type === 'ALL' ? 'Tüm Kullanıcılar' : form.targeting.type === 'SEGMENT' ? 'Kullanıcı Grubu' : 'Bireysel'}</strong></Typography>
                   <Typography variant="body2">Tahmini Erişim: <strong>{fmt(estimatedReach)}</strong></Typography>
-                  <Typography variant="body2">Zamanlama: <strong>{scheduleType === 'now' ? 'Hemen' : scheduleType === 'date' ? scheduledDate : 'Tekrarlayan'}</strong></Typography>
+                  <Typography variant="body2">Zamanlama: <strong>{scheduleType === 'now' ? 'Hemen' : scheduledDate}</strong></Typography>
                 </Stack>
               </Paper>
 
@@ -743,18 +718,18 @@ export default function NotificationsRefactored() {
                   <Box sx={{ px: 2, py: 1, bgcolor: alpha('#fff', .08) }}>
                     <Stack direction="row" spacing={1} alignItems="center">
                       <PhoneAndroid sx={{ fontSize: 14, color: '#888' }} />
-                      <Typography variant="caption" sx={{ color: '#888', fontSize: 10, fontWeight: 600 }}>PUSH BİLDİRİM</Typography>
+                      <Typography variant="caption" sx={{ color: '#888', fontSize: 12, fontWeight: 600 }}>Telefon Bildirimi</Typography>
                     </Stack>
                   </Box>
                   <Box sx={{ p: 2 }}>
                     <Stack direction="row" spacing={1.5} alignItems="flex-start">
                       <Box sx={{ width: 28, height: 28, borderRadius: 1, bgcolor: (theme) => alpha(theme.palette.primary.main, .3), display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, mt: .25 }}>
-                        <Typography sx={{ color: '#4ade80', fontSize: 12, fontWeight: 900 }}>N</Typography>
+                        <Typography sx={{ color: '#4ade80', fontSize: 12, fontWeight: 700 }}>N</Typography>
                       </Box>
                       <Box sx={{ flex: 1 }}>
                         <Typography sx={{ color: '#fff', fontWeight: 700, fontSize: 13, lineHeight: 1.3 }}>{form.title || 'Bildirim başlığı'}</Typography>
                         <Typography sx={{ color: '#999', fontSize: 12, mt: .3, lineHeight: 1.4, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{form.body || 'Bildirim içeriği burada görünecek...'}</Typography>
-                        <Typography sx={{ color: '#555', fontSize: 10, mt: .5 }}>şimdi · NartGo</Typography>
+                        <Typography sx={{ color: '#555', fontSize: 12, mt: .5 }}>şimdi · NartGo</Typography>
                       </Box>
                       {form.imageUrl && <Box component="img" src={form.imageUrl} sx={{ width: 44, height: 44, borderRadius: 1, objectFit: 'cover', flexShrink: 0 }} />}
                     </Stack>
@@ -765,7 +740,7 @@ export default function NotificationsRefactored() {
                 {(form.richContent?.length ?? 0) > 0 && (
                   <Box>
                     <Typography variant="caption" color="text.secondary" fontWeight={600} sx={{ mb: 1, display: 'block' }}>
-                      UYGULAMA İÇİ GÖRÜNÜM
+                      Uygulama İçinde
                     </Typography>
                     <Paper variant="outlined" sx={{ borderRadius: 3, p: 2, maxHeight: 300, overflow: 'auto' }}>
                       <RichContentRenderer blocks={form.richContent || []} mobile />
@@ -817,20 +792,25 @@ export default function NotificationsRefactored() {
         PaperProps={{ sx: { borderRadius: 3, p: 1 } }}>
         {confirmDialog && (
           <>
-            <DialogTitle sx={{ fontWeight: 800 }}>{confirmMessages[confirmDialog.type].title}</DialogTitle>
+            <DialogTitle sx={{ fontWeight: 700 }}>{confirmMessages[confirmDialog.type].title}</DialogTitle>
             <DialogContent>
               <Typography variant="body2" color="text.secondary">
                 {confirmMessages[confirmDialog.type].body}
               </Typography>
+              {confirmDialog.type === 'schedule' && (
+                <TextField type="datetime-local" fullWidth label="Gönderim Tarihi ve Saati" value={draftDate} sx={{ mt: 2 }}
+                  onChange={e => setDraftDate(e.target.value)} InputLabelProps={{ shrink: true }} />
+              )}
             </DialogContent>
             <DialogActions sx={{ px: 3, pb: 2 }}>
               <Button onClick={() => setConfirmDialog(null)} sx={{ textTransform: 'none', fontWeight: 600 }}>Vazgeç</Button>
               <Button variant="contained"
                 color={confirmDialog.type === 'delete' ? 'error' : confirmDialog.type === 'cancel' ? 'warning' : 'success'}
                 onClick={handleConfirm}
-                disabled={publishMut.isPending || deleteMut.isPending || cancelMut.isPending}
+                disabled={publishMut.isPending || scheduleMut.isPending || deleteMut.isPending || cancelMut.isPending
+                  || (confirmDialog.type === 'schedule' && !draftDate)}
                 sx={{ textTransform: 'none', fontWeight: 600, borderRadius: 2 }}>
-                {confirmDialog.type === 'publish' ? 'Yayınla' : confirmDialog.type === 'delete' ? 'Sil' : 'İptal Et'}
+                {confirmDialog.type === 'publish' ? 'Şimdi Gönder' : confirmDialog.type === 'schedule' ? 'Planla' : confirmDialog.type === 'delete' ? 'Sil' : 'İptal Et'}
               </Button>
             </DialogActions>
           </>
@@ -840,7 +820,7 @@ export default function NotificationsRefactored() {
       {/* ── User Picker Dialog ────────────────────────────────────── */}
       <Dialog open={userPickerOpen} onClose={() => setUserPickerOpen(false)} maxWidth="sm" fullWidth
         PaperProps={{ sx: { borderRadius: 3 } }}>
-        <DialogTitle sx={{ fontWeight: 800, pb: 1 }}>
+        <DialogTitle sx={{ fontWeight: 700, pb: 1 }}>
           Kullanıcı Seç
           <Typography variant="caption" color="text.secondary" sx={{ ml: 1 }}>
             {form.targeting.specificUserIds.length} kullanıcı seçildi

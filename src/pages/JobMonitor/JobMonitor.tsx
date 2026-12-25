@@ -1,15 +1,12 @@
+import AdminShell from '../../components/AdminShell';
 import { useState, useMemo } from 'react';
 import {
-  Box, Container, Typography, Stack, IconButton, Tooltip, Chip, Alert, Button, Grid, Paper, Skeleton,
+  Box, Typography, Stack, Tooltip, Chip, Alert, Grid, Paper, Skeleton,
   Table, TableHead, TableRow, TableCell, TableBody,
   ToggleButtonGroup, ToggleButton, TextField, InputAdornment,
   Accordion, AccordionSummary, AccordionDetails,
 } from '@mui/material';
 import {
-  Refresh as RefreshIcon,
-  FiberManualRecord as DotIcon,
-  Lock as LockIcon,
-  Schedule as JobIcon,
   ExpandMore as ExpandIcon,
   Search as SearchIcon,
   FiberManualRecord as HealthDot,
@@ -22,14 +19,14 @@ import type { ScheduledJob, ServiceJobs } from '../../services/jobMonitor/jobMon
 const TYPE_COLOR: Record<string, string> = {
   cron: '#3b82f6',
   fixedRate: '#22c55e',
-  fixedDelay: '#C9A227',
+  fixedDelay: '#1A5C28',
 };
 
 const TYPE_FILTERS = [
   { key: 'ALL', label: 'Tümü' },
-  { key: 'cron', label: 'Cron' },
-  { key: 'fixedRate', label: 'Fixed Rate' },
-  { key: 'fixedDelay', label: 'Fixed Delay' },
+  { key: 'cron', label: 'Saatli' },
+  { key: 'fixedRate', label: 'Sabit Aralıklı' },
+  { key: 'fixedDelay', label: 'Beklemeli' },
   { key: 'ERROR', label: 'Son çalışması hatalı' },
 ];
 
@@ -72,7 +69,7 @@ function shortName(runnable?: string): string {
 
 export default function JobMonitor() {
   const { isAdmin } = useRole();
-  const { data, isLoading, isFetching, refetch, dataUpdatedAt } = useJobMonitor();
+  const { data, isLoading, isFetching, refetch } = useJobMonitor();
   const [typeFilter, setTypeFilter] = useState('ALL');
   const [search, setSearch] = useState('');
 
@@ -100,94 +97,37 @@ export default function JobMonitor() {
     })).filter(svc => svc.visibleJobCount > 0 || svc.status !== 'up');
   }, [services, typeFilter, search]);
 
-  const lastUpdated = useMemo(() => {
-    if (!dataUpdatedAt) return '—';
-    const diff = Date.now() - dataUpdatedAt;
-    if (diff < 60_000) return `${Math.round(diff / 1000)}sn önce`;
-    if (diff < 3_600_000) return `${Math.round(diff / 60_000)}dk önce`;
-    return new Date(dataUpdatedAt).toLocaleTimeString('tr-TR');
-  }, [dataUpdatedAt]);
-
   if (!isAdmin) return <Navigate to="/dashboard" replace />;
 
   const downServices = services.filter(s => s.status !== 'up').length;
 
   return (
-    <Box sx={{ minHeight: 'calc(100vh - 64px)', bgcolor: '#FAFAFA', color: '#1E293B', mx: { xs: -2, sm: -3 }, my: -3, py: 4 }}>
-      <Container maxWidth="xl">
-        {/* Header */}
-        <Box sx={{ mb: 3 }}>
-          <Stack direction={{ xs: 'column', md: 'row' }} justifyContent="space-between" alignItems={{ xs: 'flex-start', md: 'center' }} spacing={2}>
-            <Box>
-              <Stack direction="row" alignItems="center" spacing={1.5} sx={{ mb: 0.5 }}>
-                <LockIcon sx={{ fontSize: 16, color: '#C9A227' }} />
-                <Typography sx={{ fontSize: 10, letterSpacing: 2, fontWeight: 800, color: '#C9A227', textTransform: 'uppercase' }}>
-                  Job Monitor • Yalnızca Admin
-                </Typography>
-              </Stack>
-              <Stack direction="row" spacing={2} alignItems="center">
-                <Box sx={{ width: 48, height: 48, borderRadius: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', bgcolor: 'rgba(59,130,246,0.12)', color: '#3b82f6' }}>
-                  <JobIcon sx={{ fontSize: 28 }} />
-                </Box>
-                <Box>
-                  <Typography sx={{ fontFamily: 'inherit', fontStyle: 'normal', fontSize: { xs: 28, md: 38 }, fontWeight: 700, lineHeight: 1, color: '#1E293B' }}>
-                    Scheduled Jobs
-                  </Typography>
-                  <Typography sx={{ mt: 0.5, fontSize: 13, color: 'rgba(30,41,59,0.70)' }}>
-                    Actuator/scheduledtasks aggregator · {data?.totalJobs ?? 0} job · {data?.activeServices ?? 0}/{services.length} servis up
-                  </Typography>
-                </Box>
-              </Stack>
-            </Box>
-
-            <Stack direction="row" spacing={1.5} alignItems="center">
-              <Chip
-                icon={<DotIcon sx={{ fontSize: '10px !important', color: `${isFetching ? '#f59e0b' : '#22c55e'} !important` }} />}
-                label={isFetching ? 'güncelleniyor' : `son: ${lastUpdated}`}
-                size="small"
-                sx={{ bgcolor: 'rgba(0,0,0,0.03)', color: 'rgba(30,41,59,0.80)', fontSize: 11, fontWeight: 600, height: 26, border: '1px solid rgba(0,0,0,0.06)' }}
-              />
-              <Tooltip title="Yenile" arrow>
-                <IconButton onClick={() => refetch()} size="small" sx={{ color: '#C9A227', border: '1px solid rgba(201,162,39,0.2)' }}>
-                  <RefreshIcon sx={{ fontSize: 18 }} />
-                </IconButton>
-              </Tooltip>
-            </Stack>
-          </Stack>
-        </Box>
-
-        {!isLoading && !data && (
-          <Alert severity="info" icon={false} sx={{ mb: 3, bgcolor: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.25)', color: 'rgba(30,41,59,0.85)' }}
-            action={<Button size="small" onClick={() => refetch()} sx={{ color: '#C9A227', fontSize: 11, fontWeight: 700 }}>Tekrar Dene</Button>}>
-            <Stack direction="row" alignItems="center" spacing={1}>
-              <Typography sx={{ fontSize: 11, fontWeight: 800, letterSpacing: 1, color: '#f59e0b' }}>BACKEND YANIT VERMEDİ</Typography>
-              <Typography sx={{ fontSize: 12 }}>
-                <code style={{ fontFamily: 'monospace', fontSize: 11 }}>/admin/ops/jobs</code> endpoint'ine ulaşılamadı. Mikroservislerde <code style={{ fontSize: 11 }}>management.endpoints.web.exposure.include: scheduledtasks</code> ayarını kontrol edin.
-              </Typography>
-            </Stack>
-          </Alert>
-        )}
-
+    <AdminShell
+      title="Zamanlanmış Görevler"
+      subtitle="Sunucuda belirli aralıklarla kendiliğinden çalışan işler ve sıradaki zamanları."
+      isFetching={isFetching}
+      onRefresh={() => refetch()}
+      showEmptyDataAlert={!isLoading && !data}
+      onEmptyDataRetry={() => refetch()}
+    >
         {downServices > 0 && (
           <Alert severity="error" icon={false} sx={{ mb: 3, bgcolor: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.25)', color: '#1E293B' }}>
-            <Typography sx={{ fontSize: 11, fontWeight: 800, letterSpacing: 1, color: '#ef4444', mb: 0.5 }}>
+            <Typography sx={{ fontSize: 12, fontWeight: 700, color: '#ef4444', mb: 0.5 }}>
               {downServices} SERVİS ULAŞILAMIYOR
             </Typography>
             <Typography sx={{ fontSize: 12 }}>
-              {services.filter(s => s.status !== 'up').map(s => s.serviceName).join(', ')} — scheduledtasks endpoint'i expose edilmemiş veya servis kapalı.
+              {services.filter(s => s.status !== 'up').map(s => s.serviceName).join(', ')} servisinden görev bilgisi alınamadı. Servis kapalı olabilir.
             </Typography>
           </Alert>
         )}
 
-        {/* Stats cards */}
         <Grid container spacing={2} sx={{ mb: 3 }}>
-          <StatCard label="Toplam Job" value={data?.totalJobs ?? 0} color="#C9A227" loading={isLoading} />
-          <StatCard label="Aktif Servis" value={`${data?.activeServices ?? 0} / ${services.length}`} color="#22c55e" loading={isLoading} />
-          <StatCard label="Son çalışması hatalı" value={data?.failingJobs ?? 0} color={(data?.failingJobs ?? 0) > 0 ? '#dc2626' : '#22c55e'} loading={isLoading} />
-          <StatCard label="Rate/Delay Jobs" value={services.reduce((s, v) => s + (v.fixedRate?.length || 0) + (v.fixedDelay?.length || 0), 0)} color="#8b5cf6" loading={isLoading} />
+          <StatCard label="Toplam Görev" value={data?.totalJobs ?? 0} loading={isLoading} />
+          <StatCard label="Çalışan Servis" value={`${data?.activeServices ?? 0} / ${services.length}`} loading={isLoading} />
+          <StatCard label="Son çalışması hatalı" value={data?.failingJobs ?? 0} loading={isLoading} />
+          <StatCard label="Aralıklı Görev" value={services.reduce((s, v) => s + (v.fixedRate?.length || 0) + (v.fixedDelay?.length || 0), 0)} loading={isLoading} />
         </Grid>
 
-        {/* Filters */}
         <Stack direction="row" spacing={2} sx={{ mb: 2, alignItems: 'center' }}>
           <ToggleButtonGroup
             size="small"
@@ -198,8 +138,8 @@ export default function JobMonitor() {
               bgcolor: 'rgba(0,0,0,0.02)',
               border: '1px solid rgba(0,0,0,0.06)',
               '& .MuiToggleButton-root': {
-                color: 'rgba(30,41,59,0.60)', fontSize: 11, fontWeight: 700, px: 1.5, py: 0.5, border: 'none', textTransform: 'none',
-                '&.Mui-selected': { bgcolor: 'rgba(201,162,39,0.18)', color: '#C9A227' },
+                color: 'rgba(30,41,59,0.60)', fontSize: 12, fontWeight: 700, px: 1.5, py: 0.5, border: 'none', textTransform: 'none',
+                '&.Mui-selected': { bgcolor: 'rgba(26,92,40,0.18)', color: '#1A5C28' },
               },
             }}
           >
@@ -209,7 +149,7 @@ export default function JobMonitor() {
           <Box sx={{ flex: 1 }} />
           <TextField
             size="small"
-            placeholder="Job adı ara..."
+            placeholder="Görev adı ara"
             value={search}
             onChange={e => setSearch(e.target.value)}
             InputProps={{ startAdornment: <InputAdornment position="start"><SearchIcon sx={{ fontSize: 16, color: 'rgba(30,41,59,0.45)' }} /></InputAdornment> }}
@@ -223,15 +163,14 @@ export default function JobMonitor() {
           />
         </Stack>
 
-        {/* Service accordions */}
         {isLoading ? (
           <Stack spacing={1.5}>
             {[1, 2, 3, 4].map(i => <Skeleton key={i} variant="rectangular" height={60} sx={{ bgcolor: 'rgba(0,0,0,0.03)', borderRadius: 1 }} />)}
           </Stack>
         ) : filteredServices.length === 0 ? (
-          <Paper variant="outlined" sx={{ py: 6, textAlign: 'center', bgcolor: '#FFFFFF', borderColor: 'rgba(201,162,39,0.12)' }}>
+          <Paper variant="outlined" sx={{ py: 6, textAlign: 'center', bgcolor: '#FFFFFF', borderColor: 'rgba(26,92,40,0.12)' }}>
             <Typography sx={{ fontSize: 12, color: 'rgba(30,41,59,0.45)', fontStyle: 'normal' }}>
-              Kriterlerle eşleşen job yok
+              Aramanıza uyan görev yok
             </Typography>
           </Paper>
         ) : (
@@ -241,28 +180,21 @@ export default function JobMonitor() {
             ))}
           </Stack>
         )}
-
-        <Box sx={{ mt: 5, pt: 3, borderTop: '1px solid rgba(0,0,0,0.05)', textAlign: 'center' }}>
-          <Typography sx={{ fontSize: 10, letterSpacing: 2, fontWeight: 700, color: 'rgba(30,41,59,0.35)' }}>
-            NARTGO OPS • Spring Actuator aggregator
-          </Typography>
-        </Box>
-      </Container>
-    </Box>
+    </AdminShell>
   );
 }
 
-function StatCard({ label, value, color, loading }: { label: string; value: number | string; color: string; loading?: boolean }) {
+function StatCard({ label, value, loading }: { label: string; value: number | string; loading?: boolean }) {
   return (
     <Grid item xs={6} md={3}>
-      <Paper variant="outlined" sx={{ p: 2, borderRadius: 2, bgcolor: '#F8FAFC', borderColor: 'rgba(201,162,39,0.18)' }}>
-        <Typography sx={{ fontSize: 10, letterSpacing: 1.2, fontWeight: 700, color: 'rgba(30,41,59,0.60)', textTransform: 'uppercase' }}>
+      <Paper variant="outlined" sx={{ p: 2, borderRadius: 2, bgcolor: '#F8FAFC', borderColor: 'rgba(26,92,40,0.18)' }}>
+        <Typography sx={{ fontSize: 12, fontWeight: 700, color: 'rgba(30,41,59,0.60)' }}>
           {label}
         </Typography>
         {loading ? (
           <Skeleton variant="text" width="60%" height={32} sx={{ bgcolor: 'rgba(0,0,0,0.06)' }} />
         ) : (
-          <Typography sx={{ fontFamily: 'inherit', fontStyle: 'normal', fontSize: 26, fontWeight: 700, color, lineHeight: 1.1, mt: 0.5 }}>
+          <Typography sx={{ fontFamily: 'inherit', fontStyle: 'normal', fontSize: 26, fontWeight: 700, color: 'text.primary', lineHeight: 1.1, mt: 0.5 }}>
             {typeof value === 'number' ? value.toLocaleString('tr-TR') : value}
           </Typography>
         )}
@@ -284,23 +216,23 @@ function ServiceAccordion({ service }: { service: ServiceJobs & { visibleJobCoun
       defaultExpanded={(service.failingJobs ?? 0) > 0}
       sx={{
         bgcolor: '#FFFFFF',
-        border: '1px solid rgba(201,162,39,0.12)',
+        border: '1px solid rgba(26,92,40,0.12)',
         borderRadius: '8px !important',
         '&:before': { display: 'none' },
-        '& .MuiAccordionSummary-root:hover': { bgcolor: 'rgba(201,162,39,0.04)' },
+        '& .MuiAccordionSummary-root:hover': { bgcolor: 'rgba(26,92,40,0.04)' },
       }}
     >
       <AccordionSummary expandIcon={<ExpandIcon sx={{ color: 'rgba(30,41,59,0.55)' }} />}>
         <Stack direction="row" spacing={2} alignItems="center" sx={{ flex: 1 }}>
-          <HealthDot sx={{ fontSize: 10, color: healthColor }} />
+          <HealthDot sx={{ fontSize: 12, color: healthColor }} />
           <Typography sx={{ fontFamily: 'inherit', fontStyle: 'normal', fontSize: 16, fontWeight: 700, color: '#1E293B' }}>
             {service.serviceName}
           </Typography>
           {service.status !== 'up' && (
-            <Chip label="DOWN" size="small" sx={{ bgcolor: 'rgba(239,68,68,0.15)', color: '#ef4444', fontSize: 9, fontWeight: 800, height: 18 }} />
+            <Chip label="Yanıt Yok" size="small" sx={{ bgcolor: 'rgba(239,68,68,0.15)', color: '#ef4444', fontSize: 12, fontWeight: 700, height: 22 }} />
           )}
           {(service.failingJobs ?? 0) > 0 && (
-            <Chip label={`${service.failingJobs} iş hatalı`} size="small" sx={{ bgcolor: 'rgba(220,38,38,0.12)', color: '#dc2626', fontSize: 10, fontWeight: 800, height: 20 }} />
+            <Chip label={`${service.failingJobs} iş hatalı`} size="small" sx={{ bgcolor: 'rgba(220,38,38,0.12)', color: '#dc2626', fontSize: 12, fontWeight: 700, height: 20 }} />
           )}
           <Box sx={{ flex: 1 }} />
           <Stack direction="row" spacing={1.5}>
@@ -308,7 +240,7 @@ function ServiceAccordion({ service }: { service: ServiceJobs & { visibleJobCoun
             {service.fixedRate.length > 0 && <TypeChip type="fixedRate" count={service.fixedRate.length} />}
             {service.fixedDelay.length > 0 && <TypeChip type="fixedDelay" count={service.fixedDelay.length} />}
             {allJobs.length === 0 && service.status === 'up' && (
-              <Typography sx={{ fontSize: 11, color: 'rgba(30,41,59,0.55)', fontStyle: 'normal' }}>job yok</Typography>
+              <Typography sx={{ fontSize: 12, color: 'rgba(30,41,59,0.55)', fontStyle: 'normal' }}>görev yok</Typography>
             )}
           </Stack>
         </Stack>
@@ -316,14 +248,14 @@ function ServiceAccordion({ service }: { service: ServiceJobs & { visibleJobCoun
       <AccordionDetails sx={{ p: 0, borderTop: '1px solid rgba(0,0,0,0.05)' }}>
         {service.error && (
           <Box sx={{ p: 2, bgcolor: 'rgba(239,68,68,0.08)' }}>
-            <Typography sx={{ fontSize: 11, fontFamily: 'monospace', color: '#ef4444' }}>
-              Error: {service.error}
+            <Typography sx={{ fontSize: 12, color: '#ef4444' }}>
+              Hata: {service.error}
             </Typography>
           </Box>
         )}
         {allJobs.length === 0 ? (
           <Box sx={{ py: 3, textAlign: 'center' }}>
-            <Typography sx={{ fontSize: 11, color: 'rgba(30,41,59,0.45)', fontStyle: 'normal' }}>
+            <Typography sx={{ fontSize: 12, color: 'rgba(30,41,59,0.45)', fontStyle: 'normal' }}>
               Kayıtlı scheduled task yok
             </Typography>
           </Box>
@@ -340,7 +272,7 @@ function ServiceAccordion({ service }: { service: ServiceJobs & { visibleJobCoun
             </TableHead>
             <TableBody>
               {allJobs.map((j, idx) => (
-                <TableRow key={idx} hover sx={{ '&:hover': { bgcolor: 'rgba(201,162,39,0.03) !important' } }}>
+                <TableRow key={idx} hover sx={{ '&:hover': { bgcolor: 'rgba(26,92,40,0.03) !important' } }}>
                   <TableCell>
                     <Chip
                       label={j._type}
@@ -348,22 +280,22 @@ function ServiceAccordion({ service }: { service: ServiceJobs & { visibleJobCoun
                       sx={{
                         bgcolor: `${TYPE_COLOR[j._type] || '#64748b'}22`,
                         color: TYPE_COLOR[j._type] || '#64748b',
-                        fontSize: 9, fontWeight: 700, letterSpacing: 0.5, height: 18,
+                        fontSize: 12, fontWeight: 700, height: 18,
                       }}
                     />
                   </TableCell>
-                  <TableCell sx={{ fontSize: 11, fontFamily: 'monospace' }}>
+                  <TableCell sx={{ fontSize: 12 }}>
                     <Tooltip title={j.runnable || ''} arrow>
                       <Box component="span">{shortName(j.runnable)}</Box>
                     </Tooltip>
                   </TableCell>
-                  <TableCell sx={{ fontSize: 11, fontFamily: 'monospace', color: '#C9A227' }}>
+                  <TableCell sx={{ fontSize: 12, color: '#1A5C28' }}>
                     {j.expression ? j.expression : formatInterval(j.intervalMs)}
                   </TableCell>
-                  <TableCell sx={{ fontSize: 11, maxWidth: 380 }}>
+                  <TableCell sx={{ fontSize: 12, maxWidth: 380 }}>
                     <LastRun job={j} />
                   </TableCell>
-                  <TableCell align="right" sx={{ fontSize: 10, fontFamily: 'monospace', color: 'rgba(30,41,59,0.55)' }}>
+                  <TableCell align="right" sx={{ fontSize: 12, color: 'rgba(30,41,59,0.55)' }}>
                     {formatInterval(j.initialDelayMs)}
                   </TableCell>
                 </TableRow>
@@ -378,26 +310,26 @@ function ServiceAccordion({ service }: { service: ServiceJobs & { visibleJobCoun
 
 function LastRun({ job }: { job: ScheduledJob }) {
   if (!job.lastStatus) {
-    return <Typography sx={{ fontSize: 11, color: 'rgba(30,41,59,0.45)' }}>Kayıt yok</Typography>;
+    return <Typography sx={{ fontSize: 12, color: 'rgba(30,41,59,0.45)' }}>Kayıt yok</Typography>;
   }
   const st = STATUS_STYLE[job.lastStatus] || { label: job.lastStatus, color: '#64748b' };
   return (
     <Stack spacing={0.25}>
       <Stack direction="row" spacing={1} alignItems="center">
-        <Chip label={st.label} size="small" sx={{ bgcolor: `${st.color}1f`, color: st.color, fontSize: 10, fontWeight: 700, height: 18 }} />
-        <Typography sx={{ fontSize: 11, color: 'rgba(30,41,59,0.70)' }}>
+        <Chip label={st.label} size="small" sx={{ bgcolor: `${st.color}1f`, color: st.color, fontSize: 12, fontWeight: 700, height: 22 }} />
+        <Typography sx={{ fontSize: 12, color: 'rgba(30,41,59,0.70)' }}>
           {formatWhen(job.lastFinishedAt)}
           {job.lastDurationMs != null ? ` · ${formatInterval(job.lastDurationMs)}` : ''}
           {job.failures ? ` · ${job.failures}/${job.runs} hata` : ''}
         </Typography>
       </Stack>
       {job.lastStatus === 'ERROR' && job.lastError && (
-        <Typography sx={{ fontSize: 11, fontFamily: 'monospace', color: '#dc2626', wordBreak: 'break-word' }}>
+        <Typography sx={{ fontSize: 12, color: '#dc2626', wordBreak: 'break-word' }}>
           {job.lastError}
         </Typography>
       )}
       {job.lastStatus === 'ERROR' && job.lastSuccessAt && (
-        <Typography sx={{ fontSize: 10, color: 'rgba(30,41,59,0.55)' }}>
+        <Typography sx={{ fontSize: 12, color: 'rgba(30,41,59,0.55)' }}>
           Son başarılı: {formatWhen(job.lastSuccessAt)}
         </Typography>
       )}
@@ -413,7 +345,7 @@ function TypeChip({ type, count }: { type: string; count: number }) {
       sx={{
         bgcolor: `${TYPE_COLOR[type] || '#64748b'}22`,
         color: TYPE_COLOR[type] || '#64748b',
-        fontSize: 10, fontWeight: 700, height: 20,
+        fontSize: 12, fontWeight: 700, height: 20,
       }}
     />
   );
@@ -421,7 +353,7 @@ function TypeChip({ type, count }: { type: string; count: number }) {
 
 function HeaderCell({ children, align }: { children: React.ReactNode; align?: 'right' | 'center' }) {
   return (
-    <TableCell align={align} sx={{ fontSize: 10, fontWeight: 800, letterSpacing: 1, color: 'rgba(30,41,59,0.55) !important', textTransform: 'uppercase' }}>
+    <TableCell align={align} sx={{ fontSize: 12, fontWeight: 700, color: 'rgba(30,41,59,0.55) !important' }}>
       {children}
     </TableCell>
   );

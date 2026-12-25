@@ -538,8 +538,8 @@ export default function ContentEditor() {
               <Stack direction="row" spacing={1} alignItems="center">
                 <Typography variant="subtitle1" fontWeight={800}>{isEdit ? 'İçeriği Düzenle' : 'Yeni İçerik'}</Typography>
                 {isDirty && (
-                  <Typography variant="caption" sx={{ color: '#D97706', fontWeight: 600, fontSize: 11, display: 'flex', alignItems: 'center', gap: 0.3 }}>
-                    <DotIcon sx={{ fontSize: 8 }} /> Sunucuya kaydedilmedi
+                  <Typography variant="caption" sx={{ color: '#D97706', fontWeight: 600, fontSize: 12, display: 'flex', alignItems: 'center', gap: 0.3 }}>
+                    <DotIcon sx={{ fontSize: 12 }} /> Sunucuya kaydedilmedi
                   </Typography>
                 )}
               </Stack>
@@ -604,7 +604,7 @@ export default function ContentEditor() {
                   onChange={(e) => updateField('title', e.target.value)}
                   placeholder="Başlığı buraya girin..."
                   variant="standard"
-                  InputProps={{ sx: { fontSize: 32, fontWeight: 800, '&:before': { borderBottom: 'none' } }, disableUnderline: true }}
+                  InputProps={{ sx: { fontSize: 32, fontWeight: 700, '&:before': { borderBottom: 'none' } }, disableUnderline: true }}
                 />
                 <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mt: 0.5 }}>
                   {/* Slug */}
@@ -624,13 +624,13 @@ export default function ContentEditor() {
                       <Stack direction="row" spacing={0.5} alignItems="center">
                         <Typography variant="caption" sx={{ color: '#1a5c28', fontWeight: 500 }}>{form.slug || '...'}</Typography>
                         <IconButton size="small" onClick={() => setEditingSlug(true)}><EditIcon sx={{ fontSize: 12 }} /></IconButton>
-                        {autoSlug && <Chip label="Otomatik" size="small" sx={{ height: 18, fontSize: 9, fontWeight: 700 }} />}
+                        {autoSlug && <Chip label="Otomatik" size="small" sx={{ height: 22, fontSize: 12, fontWeight: 700 }} />}
                       </Stack>
                     )}
                   </Box>
                   {/* Title char count */}
                   <Typography variant="caption" sx={{
-                    fontSize: 11,
+                    fontSize: 12,
                     color: titleLen > 60 ? '#DC2626' : titleLen > 50 ? '#D97706' : '#9CA3AF',
                   }}>
                     {titleLen} / 60 karakter
@@ -646,7 +646,7 @@ export default function ContentEditor() {
                     sx={{ mt: 1, '& .MuiOutlinedInput-notchedOutline': { border: 'none' }, bgcolor: '#F9FAFB', borderRadius: 2 }}
                   />
                   <Typography variant="caption" sx={{
-                    display: 'block', textAlign: 'right', mt: 0.5, fontSize: 11,
+                    display: 'block', textAlign: 'right', mt: 0.5, fontSize: 12,
                     color: summaryLen > 160 ? '#DC2626' : summaryLen > 130 ? '#D97706' : '#9CA3AF',
                   }}>
                     {summaryLen} / 160 karakter
@@ -662,7 +662,7 @@ export default function ContentEditor() {
                       Kapak Görseli
                     </Typography>
                     {form.coverMedia?.originalUrl && (
-                      <Typography variant="caption" color="text.disabled" sx={{ fontSize: 10 }}>
+                      <Typography variant="caption" color="text.disabled" sx={{ fontSize: 12 }}>
                         Görsele tıklayarak odak noktasını ayarla
                       </Typography>
                     )}
@@ -689,7 +689,7 @@ export default function ContentEditor() {
                           size="small"
                           onClick={() => switchEditorMode('blocks')}
                           sx={{
-                            borderRadius: 1.5, textTransform: 'none', fontWeight: 700, fontSize: 11, px: 1.5, py: 0.5,
+                            borderRadius: 1.5, textTransform: 'none', fontWeight: 700, fontSize: 12, px: 1.5, py: 0.5,
                             bgcolor: editorMode === 'blocks' ? 'white' : 'transparent',
                             color: editorMode === 'blocks' ? 'text.primary' : 'text.secondary',
                             boxShadow: editorMode === 'blocks' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
@@ -697,13 +697,13 @@ export default function ContentEditor() {
                             '&:hover': { bgcolor: editorMode === 'blocks' ? 'white' : alpha('#000', 0.04) },
                           }}
                         >
-                          Blok Editör
+                          Blok Düzenleyici
                         </Button>
                         <Button
                           size="small"
                           onClick={() => switchEditorMode('html')}
                           sx={{
-                            borderRadius: 1.5, textTransform: 'none', fontWeight: 700, fontSize: 11, px: 1.5, py: 0.5,
+                            borderRadius: 1.5, textTransform: 'none', fontWeight: 700, fontSize: 12, px: 1.5, py: 0.5,
                             bgcolor: editorMode === 'html' ? 'white' : 'transparent',
                             color: editorMode === 'html' ? 'text.primary' : 'text.secondary',
                             boxShadow: editorMode === 'html' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
@@ -723,7 +723,7 @@ export default function ContentEditor() {
                         <RichContentEditor blocks={richBlocks} onChange={setRichBlocks} onImageUpload={handleBlockImageUpload} />
                       </Box>
                       <Box sx={{ px: 2.5, py: 1, borderTop: '0.5px solid #E5E7EB', bgcolor: '#F9FAFB' }}>
-                        <Typography variant="caption" sx={{ fontSize: 11, color: '#9CA3AF' }}>
+                        <Typography variant="caption" sx={{ fontSize: 12, color: '#9CA3AF' }}>
                           {wordCount} kelime · ~{readTime} dk okuma
                         </Typography>
                       </Box>
@@ -734,7 +734,7 @@ export default function ContentEditor() {
                     <Paper elevation={0} sx={{ borderRadius: 3, overflow: 'hidden', border: '1px solid', borderColor: 'divider' }}>
                       {/* Info bar */}
                       <Box sx={{ px: 2.5, py: 1.25, bgcolor: alpha('#1a5c28', 0.04), borderBottom: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 1 }}>
-                        <Typography variant="caption" fontWeight={600} color="#1a5c28" sx={{ fontSize: 11 }}>
+                        <Typography variant="caption" fontWeight={600} color="#1a5c28" sx={{ fontSize: 12 }}>
                           Metni biçimlendirin, bağlantı ekleyin veya başka sayfadan HTML yapıştırın — otomatik temizlenir.
                         </Typography>
                       </Box>
@@ -749,10 +749,10 @@ export default function ContentEditor() {
                         sx={{ borderRadius: 0, border: 'none' }}
                       />
                       <Box sx={{ px: 2.5, py: 1, borderTop: '0.5px solid #E5E7EB', bgcolor: '#F9FAFB', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <Typography variant="caption" sx={{ fontSize: 11, color: '#9CA3AF' }}>
+                        <Typography variant="caption" sx={{ fontSize: 12, color: '#9CA3AF' }}>
                           {wordCount} kelime · ~{readTime} dk okuma
                         </Typography>
-                        <Typography variant="caption" sx={{ fontSize: 11, color: '#9CA3AF' }}>
+                        <Typography variant="caption" sx={{ fontSize: 12, color: '#9CA3AF' }}>
                           {(form.body || '').replace(/<[^>]*>/g, '').length} karakter
                         </Typography>
                       </Box>
@@ -871,7 +871,7 @@ export default function ContentEditor() {
                     />
                     <FormControlLabel
                       control={<Switch checked={form.breakingNews} onChange={(e) => updateField('breakingNews', e.target.checked)} color="error" />}
-                      label={<Box><Typography variant="body2" fontWeight={700}>Son Dakika</Typography><Typography variant="caption" color="text.secondary">Kırmızı badge + banner</Typography></Box>}
+                      label={<Box><Typography variant="body2" fontWeight={700}>Son Dakika</Typography><Typography variant="caption" color="text.secondary">Kırmızı etiket ve şerit</Typography></Box>}
                     />
                   </Stack>
                 </Paper>
@@ -892,11 +892,11 @@ export default function ContentEditor() {
                   </Typography>
                 </Box>
                 <Stack spacing={0.5} sx={{ mt: 1.5 }}>
-                  <Typography variant="caption" sx={{ fontSize: 10, color: seoTitleOk ? '#059669' : titleLen > 60 ? '#DC2626' : '#D97706' }}>
-                    Başlık: {titleLen}/60 {titleLen > 60 ? '⚠ Çok uzun' : titleLen < 30 ? '⚠ Çok kısa' : '✓'}
+                  <Typography variant="caption" sx={{ fontSize: 12, color: seoTitleOk ? '#059669' : titleLen > 60 ? '#DC2626' : '#D97706' }}>
+                    Başlık: {titleLen}/60 {titleLen > 60 ? 'Çok uzun' : titleLen < 30 ? 'Çok kısa' : 'Uygun'}
                   </Typography>
-                  <Typography variant="caption" sx={{ fontSize: 10, color: seoDescOk ? '#059669' : summaryLen > 160 ? '#DC2626' : '#D97706' }}>
-                    Açıklama: {summaryLen}/160 {summaryLen > 160 ? '⚠ Çok uzun' : ''}
+                  <Typography variant="caption" sx={{ fontSize: 12, color: seoDescOk ? '#059669' : summaryLen > 160 ? '#DC2626' : '#D97706' }}>
+                    Açıklama: {summaryLen}/160 {summaryLen > 160 ? 'Çok uzun' : ''}
                   </Typography>
                 </Stack>
               </Paper>
@@ -932,13 +932,13 @@ export default function ContentEditor() {
             <Chip
               label={article?.status === ArticleStatus.PUBLISHED ? 'Yayında' : 'Taslak'}
               size="small"
-              sx={{ bgcolor: 'rgba(0,0,0,0.10)', color: 'white', fontWeight: 700, fontSize: 11, height: 22 }}
+              sx={{ bgcolor: 'rgba(0,0,0,0.10)', color: 'white', fontWeight: 700, fontSize: 12, height: 22 }}
             />
             {isDirty && (
               <Chip
                 label="Kaydedilmemiş değişiklikler var"
                 size="small"
-                sx={{ bgcolor: 'rgba(217,119,6,0.3)', color: '#FDE68A', fontWeight: 600, fontSize: 11, height: 22 }}
+                sx={{ bgcolor: 'rgba(217,119,6,0.3)', color: '#FDE68A', fontWeight: 600, fontSize: 12, height: 22 }}
               />
             )}
           </Stack>
@@ -1059,13 +1059,13 @@ export default function ContentEditor() {
                     <Chip
                       label={CATEGORY_LABELS[form.category] || form.category}
                       size="small"
-                      sx={{ fontWeight: 700, fontSize: 11, bgcolor: alpha('#1a5c28', 0.08), color: '#1a5c28' }}
+                      sx={{ fontWeight: 700, fontSize: 12, bgcolor: alpha('#1a5c28', 0.08), color: '#1a5c28' }}
                     />
                     {form.breakingNews && (
-                      <Chip label="Son Dakika" size="small" color="error" sx={{ fontWeight: 700, fontSize: 11 }} />
+                      <Chip label="Son Dakika" size="small" color="error" sx={{ fontWeight: 700, fontSize: 12 }} />
                     )}
                     {form.featured && (
-                      <Chip label="Öne Çıkan" size="small" color="primary" sx={{ fontWeight: 700, fontSize: 11 }} />
+                      <Chip label="Öne Çıkan" size="small" color="primary" sx={{ fontWeight: 700, fontSize: 12 }} />
                     )}
                   </Stack>
 
@@ -1129,7 +1129,7 @@ export default function ContentEditor() {
                         '& a': { color: '#1a5c28', fontWeight: 600 },
                         '& strong,& b': { fontWeight: 700 },
                         '& em,& i': { fontStyle: 'normal' },
-                        '& pre,& code': { fontFamily: 'monospace', bgcolor: '#F3F4F6', borderRadius: 1, p: 0.5, fontSize: 14 },
+                        '& pre,& code': { bgcolor: '#F3F4F6', borderRadius: 1, p: 0.5, fontSize: 14 },
                         '& hr': { border: 'none', borderTop: '1px solid', borderColor: 'divider', my: 4 },
                         '& table': { width: '100%', borderCollapse: 'collapse', mb: 2 },
                         '& th,& td': { border: '1px solid', borderColor: 'divider', p: 1 },
@@ -1144,7 +1144,7 @@ export default function ContentEditor() {
                   {(form.tags?.length ?? 0) > 0 && (
                     <Stack direction="row" spacing={1} flexWrap="wrap" gap={1} sx={{ mt: 5, pt: 3, borderTop: '1px solid', borderColor: 'divider' }}>
                       {form.tags?.map(tag => (
-                        <Chip key={tag} label={`#${tag}`} size="small" variant="outlined" sx={{ fontWeight: 700, fontSize: 11, borderColor: '#1a5c28', color: '#1a5c28' }} />
+                        <Chip key={tag} label={`#${tag}`} size="small" variant="outlined" sx={{ fontWeight: 700, fontSize: 12, borderColor: '#1a5c28', color: '#1a5c28' }} />
                       ))}
                     </Stack>
                   )}

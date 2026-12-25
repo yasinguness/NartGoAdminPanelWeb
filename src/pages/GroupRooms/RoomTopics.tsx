@@ -10,6 +10,7 @@ import {
   groupRoomService, type AdminComment, type AdminRoom, type AdminTopic, type ResolveAction, type RoomMedia,
   type TopicAction, type TopicReportItem, type TopicRequest,
 } from '../../services/groupRoomService';
+import { askConfirm } from '../../components/Feedback/confirm';
 
 /**
  * Odalarda konu ve yorum (docs/plan/nartgo-sohbet-odalari.md v0.5). Konuyu yönetici buradan açar; varsayılan
@@ -74,7 +75,7 @@ export function TopicsPanel({ rooms, roomId, onRoomChange, onShowComments }: {
   useEffect(() => { setTopics(null); void load(); }, [load]);
 
   const act = async (t: AdminTopic, action: TopicAction, done: string) => {
-    if (action === 'DELETE' && !window.confirm(`"${t.title}" konusu ve yorumları uygulamadan kalkacak. Silinsin mi?`)) return;
+    if (action === 'DELETE' && !await askConfirm({ message: `"${t.title}" konusu ve yorumları uygulamadan kalkacak. Silinsin mi?`, confirmText: 'Sil', danger: true })) return;
     setBusy(`${t.id}-${action}`);
     try { await groupRoomService.topicAction(t.id, action); enqueueSnackbar(done, { variant: 'success' }); await load(); }
     catch (e) { enqueueSnackbar(errorText(e), { variant: 'error' }); }

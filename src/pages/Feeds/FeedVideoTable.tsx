@@ -41,12 +41,12 @@ export default function FeedVideoTable({
             <TableCell padding="checkbox" sx={{ pl: 2 }}>
               <Checkbox size="small" checked={allSelected} indeterminate={someSelected} onChange={onSelectAll} />
             </TableCell>
-            <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', color: 'text.secondary' }}>VIDEO</TableCell>
-            <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', color: 'text.secondary' }}>STATUS</TableCell>
-            <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', color: 'text.secondary' }}>STATS</TableCell>
+            <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', color: 'text.secondary' }}>Video</TableCell>
+            <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', color: 'text.secondary' }}>Durum</TableCell>
+            <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', color: 'text.secondary' }}>Etkileşim</TableCell>
             <TableCell sx={{ fontWeight: 600, fontSize: '0.75rem', color: 'text.secondary' }}>
               <TableSortLabel active={sortField === 'createdAt'} direction={sortField === 'createdAt' ? sortDir : 'asc'} onClick={() => onSort('createdAt')}>
-                UPLOAD DATE
+                Yüklenme
               </TableSortLabel>
             </TableCell>
           </TableRow>
@@ -91,7 +91,7 @@ export default function FeedVideoTable({
                     </Tooltip>
                     <Box>
                       <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.8rem', lineHeight: 1.2 }}>{video.title}</Typography>
-                      <Typography variant="caption" color="text.secondary">@{video.creatorUsername || 'anonymous'}</Typography>
+                      <Typography variant="caption" color="text.secondary">@{video.creatorUsername || 'bilinmiyor'}</Typography>
                     </Box>
                   </Stack>
                 </TableCell>
@@ -100,7 +100,7 @@ export default function FeedVideoTable({
                     label={cfg.label}
                     size="small"
                     onClick={(e) => { e.stopPropagation(); setStatusAnchor({ el: e.currentTarget, videoId: video.id }); }}
-                    sx={{ height: 24, fontSize: '0.65rem', fontWeight: 600, color: cfg.color, bgcolor: cfg.bg, border: `1px solid ${cfg.border}`, cursor: 'pointer' }}
+                    sx={{ height: 24, fontSize: '0.75rem', fontWeight: 600, color: cfg.color, bgcolor: cfg.bg, border: `1px solid ${cfg.border}`, cursor: 'pointer' }}
                   />
                 </TableCell>
                 <TableCell>

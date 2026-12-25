@@ -1,3 +1,4 @@
+import type { EventSales } from '../../hooks/useEventData';
 import { api } from '../api';
 import type { SeatPlan, SeatPlanApplyResult } from '../../types/tickets/seatPlan';
 import type { BankTransferAdminSummary, CardFeeType, EventPaymentMethod, EventPaymentMethodView, EventPaymentSettings, MarketplaceSettings, MarketplaceSummary, TransferOrder } from '../../types/tickets/bankTransfer';
@@ -132,6 +133,12 @@ export const ticketService = {
   getBankTransferAdminSummary: async (config?: Record<string, unknown>) => {
     const response = await api.get<ApiResponse<BankTransferAdminSummary>>('/tickets/bank-transfer/admin/summary', config);
     return response.data?.data ?? null;
+  },
+
+  /** Etkinlik listesinin görünen satırları için satış özeti; en çok 50 etkinlik. */
+  getEventSales: async (ids: string[]) => {
+    const response = await api.get<ApiResponse<EventSales[]>>('/tickets/admin/event-sales', { params: { ids: ids.join(',') }, skipAuthRedirect: true } as Record<string, unknown>);
+    return response.data?.data ?? [];
   },
 
   getBankTransferSettings: async (eventId: string) => {

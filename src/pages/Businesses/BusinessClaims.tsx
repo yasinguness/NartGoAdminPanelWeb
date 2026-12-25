@@ -251,7 +251,7 @@ export default function BusinessClaims() {
   return (
     <PageContainer>
       <PageHeader
-        title="İşletme Talepleri"
+        title="Sahiplenme Talepleri"
         subtitle="İşletme sahiplik taleplerini görüntüleyin, detaylarını inceleyin ve onaylayın/reddedin."
         actions={
           <Button

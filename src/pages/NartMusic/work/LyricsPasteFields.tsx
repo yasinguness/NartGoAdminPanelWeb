@@ -228,7 +228,7 @@ export default function LyricsPasteFields({ value, onChange, existing = 0, disab
             '& thead th': { position: 'sticky', top: 0, bgcolor: 'background.default', fontSize: 12, fontWeight: 700, color: 'text.secondary', zIndex: 1 },
             '& tbody tr:nth-of-type(even)': { bgcolor: 'background.default' },
             '& tbody tr:hover': { bgcolor: 'action.hover' },
-            '& tbody th': { width: 38, fontFamily: 'monospace', color: 'text.secondary', fontWeight: 600 },
+            '& tbody th': { width: 38, color: 'text.secondary', fontWeight: 600 },
           }}>
             <table aria-label="Satır eşleşmeleri">
               <thead><tr><th>#</th>{times && <th>Zaman</th>}{preview.map(({ field }) => <th key={field}>{labels[field]}</th>)}</tr></thead>

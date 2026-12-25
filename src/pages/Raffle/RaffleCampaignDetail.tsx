@@ -168,7 +168,7 @@ export default function RaffleCampaignDetail({
         { variant: 'success' },
       );
       if (storyFailed) {
-        enqueueSnackbar("Bazı story'ler kaldırılamadı. Öne Çıkan Hikayeler'den elle kaldır.", { variant: 'warning' });
+        enqueueSnackbar('Bazı hikâyeler kaldırılamadı. Öne Çıkan Hikâyeler sayfasından elle kaldırın.', { variant: 'warning' });
       }
       setRemoval(null);
       if (removal === 'delete') await onDeleted();
@@ -227,7 +227,7 @@ export default function RaffleCampaignDetail({
               <Box sx={{ flex: 1, minWidth: 0 }}>
                 <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
                   <Chip size="small" label={phase.label} color={phase.color} />
-                  <Chip size="small" variant="outlined" label={join ? 'Çekilişe katıl' : 'XP ile hak'} />
+                  <Chip size="small" variant="outlined" label={join ? 'Çekilişe katıl' : 'Puanla Hak'} />
                 </Stack>
                 <Typography variant="h6" fontWeight={700} sx={{ mt: 0.75 }} noWrap>{c.name}</Typography>
                 <Typography variant="body2" color="text.secondary">
@@ -267,7 +267,7 @@ export default function RaffleCampaignDetail({
               {join && (
                 <>
                   <Button startIcon={<AutoStoriesIcon />} onClick={() => navigate(`/featured-stories?raffle=${c.id}`)}>
-                    Story&apos;de tanıt
+                    Hikâyede Tanıt
                   </Button>
                   <Button startIcon={<DownloadIcon />} onClick={downloadCsv} disabled={participantCount === 0}>
                     Katılımcılar (CSV)
@@ -371,7 +371,7 @@ export default function RaffleCampaignDetail({
                       <TableCell>Üye</TableCell>
                       {join ? <TableCell>Katılım</TableCell> : (
                         <>
-                          <TableCell align="right">XP</TableCell>
+                          <TableCell align="right">puan</TableCell>
                           <TableCell align="right">Hak</TableCell>
                         </>
                       )}
@@ -417,11 +417,11 @@ export default function RaffleCampaignDetail({
                   </Alert>
                 )}
                 {storyIds === null ? (
-                  <Typography variant="caption" color="text.secondary">Story&apos;ler kontrol ediliyor…</Typography>
+                  <Typography variant="caption" color="text.secondary">Hikâyeler kontrol ediliyor…</Typography>
                 ) : storyIds.length > 0 ? (
                   <FormControlLabel
                     control={<Checkbox checked={dropStories} onChange={(e) => setDropStories(e.target.checked)} />}
-                    label={<Typography variant="body2">Bu çekilişi tanıtan {storyIds.length} story&apos;yi de kaldır</Typography>}
+                    label={<Typography variant="body2">Bu çekilişi tanıtan {storyIds.length} hikâyeyi de kaldır</Typography>}
                   />
                 ) : null}
               </Stack>

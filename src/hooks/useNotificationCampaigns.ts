@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import { notificationCampaignService } from '../services/notification/notificationCampaignService';
+import { apiErrorMessage } from '../utils/apiError';
 import type { CreateCampaignRequest, TargetingConfig } from '../types/notification.types';
 
 const KEYS = {
@@ -67,6 +68,7 @@ export const useUpdateCampaign = () => {
       qc.invalidateQueries({ queryKey: KEYS.campaigns });
       enqueueSnackbar('Kampanya güncellendi', { variant: 'success' });
     },
+    onError: (e) => enqueueSnackbar(apiErrorMessage(e, 'Kampanya güncellenemedi'), { variant: 'error' }),
   });
 };
 
@@ -79,6 +81,7 @@ export const usePublishCampaign = () => {
       qc.invalidateQueries({ queryKey: KEYS.campaigns });
       enqueueSnackbar(`Kampanya gönderilmeye başlandı`, { variant: 'success' });
     },
+    onError: (e) => enqueueSnackbar(apiErrorMessage(e, 'Bildirim gönderilemedi'), { variant: 'error' }),
   });
 };
 
@@ -92,6 +95,7 @@ export const useScheduleCampaign = () => {
       qc.invalidateQueries({ queryKey: KEYS.campaigns });
       enqueueSnackbar('Kampanya planlandı', { variant: 'info' });
     },
+    onError: (e) => enqueueSnackbar(apiErrorMessage(e, 'Bildirim planlanamadı'), { variant: 'error' }),
   });
 };
 
@@ -104,6 +108,7 @@ export const useCancelCampaign = () => {
       qc.invalidateQueries({ queryKey: KEYS.campaigns });
       enqueueSnackbar('Kampanya iptal edildi', { variant: 'warning' });
     },
+    onError: (e) => enqueueSnackbar(apiErrorMessage(e, 'Kampanya iptal edilemedi'), { variant: 'error' }),
   });
 };
 
@@ -116,6 +121,7 @@ export const useDeleteCampaign = () => {
       qc.invalidateQueries({ queryKey: KEYS.campaigns });
       enqueueSnackbar('Kampanya silindi', { variant: 'info' });
     },
+    onError: (e) => enqueueSnackbar(apiErrorMessage(e, 'Kampanya silinemedi'), { variant: 'error' }),
   });
 };
 
@@ -128,5 +134,6 @@ export const useDuplicateCampaign = () => {
       qc.invalidateQueries({ queryKey: KEYS.campaigns });
       enqueueSnackbar('Kampanya kopyalandı', { variant: 'success' });
     },
+    onError: (e) => enqueueSnackbar(apiErrorMessage(e, 'Kampanya kopyalanamadı'), { variant: 'error' }),
   });
 };

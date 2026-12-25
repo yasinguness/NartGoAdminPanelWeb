@@ -1,326 +1,156 @@
-import React, { useState } from 'react';
-import { 
-    Paper, 
-    Tabs, 
-    Tab, 
-    Box, 
-    Button, 
-    List, 
-    ListItem, 
-    ListItemAvatar, 
-    Avatar, 
-    ListItemText, 
-    Chip, 
-    IconButton,
-    Typography,
-    Tooltip,
-    useTheme,
-    useMediaQuery
-} from '@mui/material';
-import { 
-    Add as AddIcon, 
-    Event as EventIcon, 
-    People as PeopleIcon, 
-    AttachMoney as MoneyIcon,
-    Business as BusinessIcon,
-    ChevronRight as ChevronRightIcon, 
-    Edit as EditIcon, 
-    Delete as DeleteIcon
-} from '@mui/icons-material';
-import { AssociationBenefit } from '../../../services/association/types';
-import { AssociationEventSummary } from '../../../types/association/associationEventSummary';
-import { AssociationMemberDto } from '../../../types/associationMember/associationMemberDto';
-import MemberDetailsDialog from './MemberDetailsDialog';
+import { useState } from 'react';
+import { Link as RouterLink, useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { Avatar, Box, Button, Chip, Link, Paper, Stack, Tab, Tabs, Typography } from '@mui/material';
+import { Add as AddIcon } from '@mui/icons-material';
+import { DataTable, DataTableColumn } from '../../../components/Data';
+import { ErrorState } from '../../../components/Feedback';
+import { useAssociationEvents } from '../../../hooks/associations/useAssociations';
+import { useRole } from '../../../hooks/useRole';
+import { associationMemberService } from '../../../services/associationMember/associationMemberService';
+import { associationService } from '../../../services/association/associationService';
+import type { AssociationMemberDto } from '../../../types/associationMember/associationMemberDto';
+import type { UpcomingEvent } from '../../../types/association/associationEventSummary';
+import type { MemberBenefitDto } from '../../../types/memberBenefit/memberBenefitDto';
+import AssociationAddMemberDialog from './AssociationAddMemberDialog';
 import AssociationTransactions from './AssociationTransactions';
+import MemberDetailsDialog from './MemberDetailsDialog';
+import { BENEFIT_TYPE, MEMBER_STATUS } from './memberLabels';
 
-interface TabPanelProps {
-  children?: React.ReactNode;
-  index: number;
-  value: number;
-}
+const TABS = [
+  { key: 'members', label: 'Üyeler' },
+  { key: 'events', label: 'Etkinlikler' },
+  { key: 'benefits', label: 'Avantajlar' },
+  { key: 'payments', label: 'Ödemeler' },
+] as const;
 
-function TabPanel(props: TabPanelProps) {
-  const { children, value, index, ...other } = props;
-  return (
-    <div
-      role="tabpanel"
-      hidden={value !== index}
-      id={`association-detail-tabpanel-${index}`}
-      aria-labelledby={`association-detail-tab-${index}`}
-      {...other}
-    >
-      {value === index && <Box sx={{ p: { xs: 2, sm: 3 } }}>{children}</Box>}
-    </div>
-  );
-}
+const PAGE_SIZE = 20;
 
-interface AssociationTabsProps {
-  tabValue: number;
-  onTabChange: (event: React.SyntheticEvent, newValue: number) => void;
-  members: AssociationMemberDto[] | undefined;
-  eventSummary: AssociationEventSummary | undefined;
-  benefitsList: AssociationBenefit[] | undefined;
-  onAddMember: () => void;
-  onAddEvent: () => void;
-  onAddBenefit: () => void;
-  onEditBenefit: (benefit: AssociationBenefit) => void;
-  onDeleteBenefit: (benefit: AssociationBenefit) => void;
-  handleRowClick: (item: any) => void;
-  isLoadingMembers?: boolean;
-  isLoadingEvents?: boolean;
-  isLoadingBenefits?: boolean;
-  associationId: string;
-}
+const day = (d?: Date | string | null) => (d ? new Date(d).toLocaleDateString('tr-TR') : '');
+const memberName = (m: AssociationMemberDto) => `${m.userFirstName ?? ''} ${m.userLastName ?? ''}`.trim() || m.userEmail;
 
-const AssociationTabs: React.FC<AssociationTabsProps> = ({
-  tabValue,
-  onTabChange,
-  members,
-  eventSummary,
-  benefitsList,
-  onAddMember,
-  onAddEvent,
-  onAddBenefit,
-  onEditBenefit,
-  onDeleteBenefit,
-  handleRowClick,
-  isLoadingMembers,
-  isLoadingEvents,
-  isLoadingBenefits,
-  associationId,
-}) => {
-  const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
-  const [selectedMember, setSelectedMember] = useState<AssociationMemberDto | null>(null);
-
-  const getStatusColor = (status: string | undefined, type: 'member' | 'event' | 'benefit') => {
-    if (!status) return 'default';
-    status = status.toLowerCase();
-    if (type === 'member') {
-      if (status === 'active') return 'success';
-      if (status === 'pending') return 'warning';
-      if (status === 'suspended' || status === 'inactive') return 'error';
-    }
-    if (type === 'event') {
-      if (status === 'upcoming') return 'info';
-      if (status === 'ongoing') return 'success';
-      if (status === 'past' || status === 'cancelled') return 'default';
-    }
-    if (type === 'benefit') {
-      if (status === 'active') return 'success';
-      if (status === 'pending') return 'warning';
-      if (status === 'expired') return 'error';
-    }
-    return 'default';
-  };
-  
-  const renderEmptyState = (message: string, icon: React.ReactNode) => (
-    <Box sx={{ textAlign: 'center', py: 4, color: 'text.secondary' }}>
-      {icon}
-      <Typography variant="subtitle1" sx={{ mt: 1 }}>{message}</Typography>
-    </Box>
-  );
-
-  const handleMemberClick = (member: AssociationMemberDto) => {
-    setSelectedMember(member);
-  };
+/** Dernek sayfasının sekmeleri; açık sekme adreste durur (`?tab=`). */
+export default function AssociationTabs({ associationId, ownerId }: { associationId: string; ownerId?: string }) {
+  const [params, setParams] = useSearchParams();
+  const tab = TABS.find((t) => t.key === params.get('tab'))?.key ?? 'members';
 
   return (
-    <Paper sx={{ width: '100%', borderRadius: 2, boxShadow: 1, overflow: 'hidden' }}>
-      <Tabs
-        value={tabValue}
-        onChange={onTabChange}
-        sx={{ borderBottom: 1, borderColor: 'divider' }}
-        variant="scrollable"
-        scrollButtons="auto"
-        indicatorColor="primary"
-        textColor="primary"
-      >
-        <Tab icon={<PeopleIcon />} iconPosition="start" label="Üyeler" sx={{textTransform: 'none', px: isMobile ? 1.5: 2.5}} />
-        <Tab icon={<EventIcon />} iconPosition="start" label="Etkinlikler" sx={{textTransform: 'none', px: isMobile ? 1.5: 2.5}}/>
-        <Tab icon={<BusinessIcon />} iconPosition="start" label="Avantajlar" sx={{textTransform: 'none', px: isMobile ? 1.5: 2.5}}/>
-        <Tab icon={<MoneyIcon />} iconPosition="start" label="İşlemler" sx={{textTransform: 'none', px: isMobile ? 1.5: 2.5}} />
+    <Paper variant="outlined" sx={{ overflow: 'hidden' }}>
+      <Tabs value={tab} variant="scrollable" scrollButtons="auto" aria-label="Dernek bölümleri" sx={{ px: 1 }}
+        onChange={(_, v: string) => setParams((prev) => {
+          const next = new URLSearchParams(prev);
+          if (v === 'members') next.delete('tab'); else next.set('tab', v);
+          return next;
+        }, { replace: true })}>
+        {TABS.map((t) => <Tab key={t.key} value={t.key} label={t.label} />)}
       </Tabs>
-
-      <TabPanel value={tabValue} index={0}>
-        <Box sx={{ mb: 2, display: 'flex', justifyContent: 'flex-end' }}>
-          <Button variant="contained" startIcon={<AddIcon />} onClick={onAddMember} sx={{textTransform: 'none'}}>
-            Üye Ekle
-          </Button>
-        </Box>
-        {isLoadingMembers ? <Typography sx={{textAlign:'center', p:3}}>Üyeler yükleniyor...</Typography> : (
-          <List dense={isMobile}>
-            {members && members.length > 0 ? members.map((member) => (
-              <ListItem
-                button
-                key={member.id}
-                onClick={() => handleMemberClick(member)}
-                secondaryAction={
-                  <IconButton edge="end" onClick={() => handleMemberClick(member)}>
-                    <ChevronRightIcon />
-                  </IconButton>
-                }
-                sx={{py: 1.5, '&:hover': { backgroundColor: 'action.hover'}}}
-              >
-                <ListItemAvatar>
-                  <Avatar sx={{ bgcolor: 'secondary.light' }}>{member.userFirstName[0]}</Avatar>
-                </ListItemAvatar>
-                <ListItemText
-                  primary={`${member.userFirstName} ${member.userLastName}`}
-                  secondary={`Katılım: ${new Date(member.membershipStartDate).toLocaleDateString()} | Tür: ${member.membershipNumber || 'Belirtilmemiş'}`}
-                  primaryTypographyProps={{fontWeight:'medium'}}
-                />
-                <Chip 
-                  label={member.status} 
-                  color={getStatusColor(member.status, 'member')}
-                  size="small" 
-                  sx={{ ml: 1, textTransform: 'capitalize' }} 
-                />
-              </ListItem>
-            )) : renderEmptyState("Bu dernek için üye bulunamadı.", <PeopleIcon sx={{fontSize: 40}}/>)}
-          </List>
-        )}
-      </TabPanel>
-
-      <TabPanel value={tabValue} index={1}>
-        <Box sx={{ mb: 2, display: 'flex', justifyContent: 'flex-end' }}>
-          <Button variant="contained" startIcon={<AddIcon />} onClick={onAddEvent} sx={{textTransform: 'none'}}>
-            Etkinlik Ekle
-          </Button>
-        </Box>
-         {isLoadingEvents ? <Typography sx={{textAlign:'center', p:3}}>Etkinlikler yükleniyor...</Typography> : (
-          <>
-            <Typography variant="h6" gutterBottom>Yaklaşan Etkinlikler</Typography>
-            <List dense={isMobile}>
-              {eventSummary?.upcomingEvents && eventSummary.upcomingEvents.length > 0 ? eventSummary.upcomingEvents.map((event) => (
-                <ListItem
-                  button
-                  key={event.id}
-                  onClick={() => handleRowClick(event)}
-                  secondaryAction={
-                    <IconButton edge="end" onClick={() => handleRowClick(event)}>
-                      <ChevronRightIcon />
-                    </IconButton>
-                  }
-                  sx={{py: 1.5, '&:hover': { backgroundColor: 'action.hover'}}}
-                >
-                  <ListItemAvatar>
-                    <Avatar sx={{ bgcolor: 'info.light' }}><EventIcon /></Avatar>
-                  </ListItemAvatar>
-                  <ListItemText
-                    primary={event.title}
-                    secondary={`${new Date(event.eventTime).toLocaleDateString()} - ${new Date(event.eventTime).toLocaleDateString()} | ${event.address?.city || 'Konum belirlenecek'}`}
-                    primaryTypographyProps={{fontWeight:'medium'}}
-                  />
-                  <Chip
-                      label="Yaklaşan"
-                      color={getStatusColor('upcoming', 'event')}
-                      size="small" 
-                      sx={{ ml: 1, textTransform: 'capitalize' }} 
-                  />
-                </ListItem>
-              )) : renderEmptyState("Planlanmış yaklaşan etkinlik yok.", <EventIcon sx={{fontSize: 40}}/>)}
-            </List>
-
-            <Typography variant="h6" gutterBottom sx={{ mt: 4 }}>Tamamlanan Etkinlikler</Typography>
-            <List dense={isMobile}>
-              {eventSummary?.completedEvents && eventSummary.completedEvents.length > 0 ? eventSummary.completedEvents.map((event) => (
-                <ListItem
-                  button
-                  key={event.id}
-                  onClick={() => handleRowClick(event)}
-                  secondaryAction={
-                    <IconButton edge="end" onClick={() => handleRowClick(event)}>
-                      <ChevronRightIcon />
-                    </IconButton>
-                  }
-                  sx={{py: 1.5, '&:hover': { backgroundColor: 'action.hover'}}}
-                >
-                  <ListItemAvatar>
-                    <Avatar><EventIcon /></Avatar>
-                  </ListItemAvatar>
-                  <ListItemText
-                    primary={event.title}
-                    secondary={`${new Date(event.eventTime).toLocaleDateString()} - ${new Date(event.eventTime).toLocaleDateString()} | ${event.address?.city || 'Konum belirlenecek'}`}
-                    primaryTypographyProps={{fontWeight:'medium'}}
-                  />
-                  <Chip
-                      label="Geçmiş"
-                      color={getStatusColor('past', 'event')}
-                      size="small" 
-                      sx={{ ml: 1, textTransform: 'capitalize' }} 
-                  />
-                </ListItem>
-              )) : renderEmptyState("Tamamlanmış etkinlik bulunamadı.", <EventIcon sx={{fontSize: 40}}/>)}
-            </List>
-          </>
-         )}
-      </TabPanel>
-
-      <TabPanel value={tabValue} index={2}>
-        <Box sx={{ mb: 2, display: 'flex', justifyContent: 'flex-end' }}>
-          <Button variant="contained" startIcon={<AddIcon />} onClick={onAddBenefit} sx={{textTransform: 'none'}}>
-            Avantaj Ekle
-          </Button>
-        </Box>
-        {isLoadingBenefits ? <Typography sx={{textAlign:'center', p:3}}>Avantajlar yükleniyor...</Typography> : (
-          <List dense={isMobile}>
-            {benefitsList && benefitsList.length > 0 ? benefitsList.map((benefit) => (
-              <ListItem
-                button
-                key={benefit.id}
-                onClick={() => handleRowClick(benefit)}
-                secondaryAction={
-                  <Box>
-                    <Tooltip title="Avantajı Düzenle">
-                      <IconButton edge="end" aria-label="edit" onClick={e => { e.stopPropagation(); onEditBenefit(benefit); }} sx={{mr: 0.5}}>
-                        <EditIcon fontSize="small"/>
-                      </IconButton>
-                    </Tooltip>
-                     <Tooltip title="Avantajı Sil">
-                      <IconButton edge="end" aria-label="delete" onClick={e => { e.stopPropagation(); onDeleteBenefit(benefit); }}>
-                        <DeleteIcon fontSize="small" color="error" />
-                      </IconButton>
-                    </Tooltip>
-                  </Box>
-                }
-                sx={{py: 1.5, '&:hover': { backgroundColor: 'action.hover'}}}
-              >
-                <ListItemAvatar>
-                  <Avatar sx={{bgcolor: 'warning.light'}}>
-                    <BusinessIcon />
-                  </Avatar>
-                </ListItemAvatar>
-                <ListItemText
-                  primary={benefit.name || benefit.businessName || 'İsimsiz Avantaj'}
-                  secondary={benefit.description || 'Açıklama mevcut değil.'}
-                  primaryTypographyProps={{fontWeight:'medium'}}
-                />
-                <Chip 
-                    label={benefit.discount ? `%${benefit.discount} indirim` : 'Detaylar'}
-                    color="primary" 
-                    variant="outlined" 
-                    size="small" 
-                    sx={{ ml: 1 }} 
-                />
-              </ListItem>
-            )) : renderEmptyState("Bu dernek için avantaj bulunmamaktadır.", <BusinessIcon sx={{fontSize: 40}}/>)}
-          </List>
-        )}
-      </TabPanel>
-
-      <TabPanel value={tabValue} index={3}>
-        <AssociationTransactions associationId={associationId} />
-      </TabPanel>
-
-      {/* Member Details Dialog */}
-      <MemberDetailsDialog
-        open={!!selectedMember}
-        onClose={() => setSelectedMember(null)}
-        member={selectedMember}
-      />
+      {tab === 'members' && <Members associationId={associationId} />}
+      {tab === 'events' && <Events ownerId={ownerId} />}
+      {tab === 'benefits' && <Benefits associationId={associationId} />}
+      {tab === 'payments' && <Box sx={{ p: 2 }}><AssociationTransactions associationId={associationId} /></Box>}
     </Paper>
   );
-};
+}
 
-export default AssociationTabs; 
+function Members({ associationId }: { associationId: string }) {
+  const [page, setPage] = useState(1);
+  const [selected, setSelected] = useState<AssociationMemberDto | null>(null);
+  const [adding, setAdding] = useState(false);
+  const { data, isLoading, error, refetch } = useQuery({
+    queryKey: ['association-members', associationId, page],
+    queryFn: () => associationMemberService.getAssociationMembers(associationId, page - 1, PAGE_SIZE),
+  });
+  const total = data?.data?.totalElements ?? 0;
+
+  const columns: DataTableColumn<AssociationMemberDto>[] = [
+    {
+      id: 'name', label: 'Üye', render: (m) => (
+        <Stack direction="row" spacing={1.5} alignItems="center">
+          <Avatar sx={{ width: 32, height: 32, fontSize: 14 }}>{memberName(m).charAt(0)}</Avatar>
+          <Box sx={{ minWidth: 0 }}>
+            <Typography variant="body2" fontWeight={600}>{memberName(m)}</Typography>
+            <Typography variant="body2" color="text.secondary">{m.userEmail}</Typography>
+          </Box>
+        </Stack>
+      ),
+    },
+    { id: 'no', label: 'Üye No', width: 140, render: (m) => m.membershipNumber || 'Yok' },
+    { id: 'start', label: 'Katılım', width: 120, render: (m) => day(m.membershipStartDate) },
+    {
+      id: 'status', label: 'Durum', width: 130, render: (m) => (
+        <Chip size="small" label={MEMBER_STATUS[m.status]?.label ?? 'Bilinmiyor'} color={MEMBER_STATUS[m.status]?.color ?? 'default'} />
+      ),
+    },
+  ];
+
+  return (
+    <>
+      <Stack direction="row" alignItems="center" sx={{ p: 2 }}>
+        <Typography variant="body2" color="text.secondary" sx={{ flex: 1 }}>
+          {data ? `${total.toLocaleString('tr-TR')} üye` : ''}
+        </Typography>
+        <Button size="small" variant="contained" startIcon={<AddIcon />} onClick={() => setAdding(true)}>Üye Ekle</Button>
+      </Stack>
+      {error ? <ErrorState compact title="Üyeler yüklenemedi" onRetry={() => { void refetch(); }} /> : (
+        <DataTable columns={columns} data={data?.data?.content ?? []} loading={isLoading} onRowClick={setSelected}
+          emptyState={{ title: 'Bu derneğin üyesi yok' }}
+          pagination={total > PAGE_SIZE ? { page, pageSize: PAGE_SIZE, total, onPageChange: setPage } : undefined} />
+      )}
+      <MemberDetailsDialog open={!!selected} member={selected} onClose={() => setSelected(null)} />
+      <AssociationAddMemberDialog associationId={associationId} open={adding} onClose={() => setAdding(false)}
+        onAdded={() => { void refetch(); }} />
+    </>
+  );
+}
+
+function Events({ ownerId }: { ownerId?: string }) {
+  const { isAdmin, isOrganizer } = useRole();
+  const { data, isLoading, error, refetch } = useAssociationEvents(ownerId);
+  // Etkinlik sayfası yalnız yönetici ve organizatöre açık; dernek hesabına ölü bağlantı gösterilmez.
+  const canOpen = isAdmin || isOrganizer;
+  const upcomingIds = new Set((data?.upcomingEvents ?? []).map((e) => e.id));
+  const rows = [...(data?.upcomingEvents ?? []), ...(data?.completedEvents ?? [])];
+
+  const columns: DataTableColumn<UpcomingEvent>[] = [
+    {
+      id: 'title', label: 'Etkinlik', render: (e) => (canOpen
+        ? <Link component={RouterLink} to={`/events/${e.id}`} underline="hover" color="text.primary" fontWeight={600}>{e.title}</Link>
+        : <Typography variant="body2" fontWeight={600}>{e.title}</Typography>),
+    },
+    { id: 'city', label: 'Şehir', width: 160, render: (e) => e.address?.city || 'Belirtilmemiş' },
+    { id: 'date', label: 'Tarih', width: 120, render: (e) => day(e.eventTime) },
+    {
+      id: 'state', label: 'Durum', width: 120, render: (e) => (
+        <Chip size="small" label={upcomingIds.has(e.id) ? 'Yaklaşan' : 'Geçmiş'} color={upcomingIds.has(e.id) ? 'success' : 'default'} />
+      ),
+    },
+  ];
+
+  if (error) return <ErrorState compact title="Etkinlikler yüklenemedi" onRetry={() => { void refetch(); }} />;
+  return <DataTable columns={columns} data={rows} loading={isLoading} emptyState={{ title: 'Bu derneğin etkinliği yok' }} />;
+}
+
+function Benefits({ associationId }: { associationId: string }) {
+  const [page, setPage] = useState(1);
+  const { data, isLoading, error, refetch } = useQuery({
+    queryKey: ['association-benefits', associationId, page],
+    queryFn: () => associationService.getAssociationsMemberBenefits(associationId, page - 1, PAGE_SIZE),
+  });
+  const total = data?.data?.totalElements ?? 0;
+
+  const columns: DataTableColumn<MemberBenefitDto>[] = [
+    { id: 'business', label: 'İşletme', render: (b) => <Typography variant="body2" fontWeight={600}>{b.businessName || 'Belirtilmemiş'}</Typography> },
+    {
+      id: 'type', label: 'Avantaj', render: (b) =>
+        [BENEFIT_TYPE[b.benefitType] ?? 'Diğer', b.discountPercentage ? `%${b.discountPercentage}` : null].filter(Boolean).join(' '),
+    },
+    { id: 'end', label: 'Bitiş', width: 130, render: (b) => day(b.benefitEndDate) || 'Süresiz' },
+  ];
+
+  if (error) return <ErrorState compact title="Avantajlar yüklenemedi" onRetry={() => { void refetch(); }} />;
+  return (
+    <DataTable columns={columns} data={data?.data?.content ?? []} loading={isLoading}
+      emptyState={{ title: 'Bu derneğin avantajı yok', description: 'Avantajlar, derneğin işletmelerle yaptığı anlaşmalardan gelir.' }}
+      pagination={total > PAGE_SIZE ? { page, pageSize: PAGE_SIZE, total, onPageChange: setPage } : undefined} />
+  );
+}

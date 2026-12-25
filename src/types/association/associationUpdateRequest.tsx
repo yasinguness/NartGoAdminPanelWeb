@@ -5,9 +5,15 @@ export interface AssociationUpdateRequest {
   description?: string;
   federationId?: string;
   taxNumber?: string;
-  membershipFee?: number;
-  membershipDurationMonths?: number;
+  shortDescription?: string;
+  /** Gönderilmezse sunucu görseli siler. */
   logoUrl?: string;
+  coverImageUrl?: string;
+  galleryImages?: string[];
+  whatsappNumber?: string;
+  /** Gönderilmezse sunucu kapatır. */
+  hasOnlinePayment: boolean;
+  hasSubscriptionSystem: boolean;
   website?: string;
   email?: string;
   phoneNumber?: string;

@@ -57,8 +57,6 @@ const SECTION_COMPONENT: Record<SectionKey, ComponentType<SectionProps>> = {
   history: HistorySection,
 };
 
-const LIST_PATH = '/events';
-
 /** Etkinliğin tek sayfası: takip, düzenleme, satış ve kapı işleri aynı başlığın altında. */
 export default function EventConsole() {
   const { eventId } = useParams<{ eventId: string }>();
@@ -69,9 +67,6 @@ export default function EventConsole() {
   const { canView } = useEventOwnership(event);
   const checkIn = useCheckInToggle(event);
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
-
-  // Listeden gelindiyse filtreli adrese, doğrudan açıldıysa listenin kendisine döner.
-  const listPath = (location.state as { from?: string } | null)?.from ?? LIST_PATH;
 
   const groups = SECTION_GROUPS
     .map(group => ({ ...group, items: group.items.filter(item => !item.adminOnly || isAdmin) }));
@@ -90,8 +85,7 @@ export default function EventConsole() {
     const notFound = (error as { response?: { status?: number } } | null)?.response?.status === 404;
     return (
       <PageContainer sx={{ p: 0 }}>
-        <PageHeader title={isLoading ? '' : 'Etkinlik'} loading={isLoading}
-          breadcrumbs={[{ label: 'Etkinlikler', href: listPath }, { label: 'Etkinlik' }]} />
+        <PageHeader title={isLoading ? '' : 'Etkinlik'} loading={isLoading} />
         {isLoading
           ? <Stack spacing={2}><Skeleton variant="rounded" height={48} /><Skeleton variant="rounded" height={280} /></Stack>
           : notFound
@@ -125,7 +119,6 @@ export default function EventConsole() {
           </Stack>
         )}
         subtitle={[`${when}${zone}`, eventPlace(event)].filter(Boolean).join(' · ')}
-        breadcrumbs={[{ label: 'Etkinlikler', href: listPath }, { label: event.name }]}
         actions={(
           <>
             <Button variant="contained" startIcon={<EditIcon />} onClick={() => openSection('edit')} disabled={active.key === 'edit'}>

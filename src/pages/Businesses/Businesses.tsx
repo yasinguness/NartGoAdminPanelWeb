@@ -44,10 +44,10 @@ const glassCardSx = {
 };
 
 const statCardSx = (color: string) => ({
-  p: 2.5, borderRadius: 3, bgcolor: 'background.paper',
+  p: 2.5, borderRadius: 3,
   border: '1px solid',
   position: 'relative' as const, overflow: 'hidden',
-  background: `linear-gradient(135deg, ${alpha(color, 0.06)} 0%, ${alpha(color, 0.02)} 100%)`,
+  bgcolor: 'background.paper',
   borderColor: alpha(color, 0.12),
   transition: 'all 0.2s ease',
   '&:hover': {
@@ -200,7 +200,7 @@ export default function Businesses() {
     <Box sx={{ minHeight: '100vh', bgcolor: '#f8fafc', pb: 8 }}>
       <PageContainer>
         <PageHeader
-          title="İşletme Yönetimi"
+          title="Tüm İşletmeler"
           subtitle="İş ortaklarınızı, aboneliklerinizi ve öne çıkan listelemeleri yönetin."
           actions={
             <Stack direction="row" spacing={1}>
@@ -217,10 +217,6 @@ export default function Businesses() {
               </Button>
             </Stack>
           }
-          breadcrumbs={[
-            { label: 'Kontrol Paneli', href: '/' },
-            { label: 'İşletmeler', active: true },
-          ]}
         />
 
         {/* ═══ STAT CARDS ═══ */}
@@ -246,7 +242,7 @@ export default function Businesses() {
                     <Typography variant="caption" color="text.secondary" fontWeight={600} textTransform="uppercase" letterSpacing={1}>
                       {stat.label}
                     </Typography>
-                    <Typography variant="h4" fontWeight={800} sx={{ mt: 0.75, color: stat.color }}>
+                    <Typography variant="h4" fontWeight={800} sx={{ mt: 0.75, color: 'text.primary' }}>
                       {stat.value}
                     </Typography>
                   </Box>
@@ -295,14 +291,14 @@ export default function Businesses() {
               onClick={() => { setSelectedCategory(''); setPage(1); }}
               color={!selectedCategory ? 'primary' : 'default'}
               variant={!selectedCategory ? 'filled' : 'outlined'}
-              sx={{ fontWeight: 600, fontSize: 11 }}
+              sx={{ fontWeight: 600, fontSize: 12 }}
             />
             {categories.slice(0, 8).map((cat) => (
               <Chip key={cat.id} label={cat.name} size="small"
                 onClick={() => { setSelectedCategory(cat.id); setPage(1); }}
                 color={selectedCategory === cat.id ? 'primary' : 'default'}
                 variant={selectedCategory === cat.id ? 'filled' : 'outlined'}
-                sx={{ fontWeight: 500, fontSize: 11 }}
+                sx={{ fontWeight: 500, fontSize: 12 }}
               />
             ))}
           </Stack>
@@ -347,7 +343,7 @@ export default function Businesses() {
                       src={biz.profileImageUrl}
                       variant="rounded"
                       sx={{ width: 64, height: 64, borderRadius: 3, border: '1px solid', borderColor: 'divider',
-                        bgcolor: alpha('#1e6b3c', 0.08), color: '#1e6b3c', fontWeight: 800, fontSize: 20,
+                        bgcolor: alpha('#1e6b3c', 0.08), color: '#1e6b3c', fontWeight: 700, fontSize: 20,
                       }}
                     >
                       {biz.name?.[0]?.toUpperCase() || <BusinessIcon />}
@@ -380,7 +376,7 @@ export default function Businesses() {
                           <LocationIcon sx={{ fontSize: 14 }} /> {biz.address?.city || 'Konum belirtilmemiş'}
                         </Typography>
                         <Chip label={biz.categoryName || 'Kategori yok'} size="small"
-                          sx={{ height: 20, fontSize: 10, fontWeight: 700 }} />
+                          sx={{ height: 20, fontSize: 12, fontWeight: 700 }} />
                       </Stack>
                       {biz.ownerName && (
                         <Typography variant="caption" color="text.disabled" sx={{ mt: 0.3, display: 'block' }}>
@@ -394,7 +390,7 @@ export default function Businesses() {
                       <Stack spacing={0.5}>
                         <Stack direction="row" alignItems="center" spacing={1}>
                           <ViewIcon sx={{ fontSize: 14, color: 'text.disabled' }} />
-                          <Typography variant="caption" fontWeight={600} sx={{ fontFamily: 'monospace', minWidth: 40 }}>
+                          <Typography variant="caption" fontWeight={600} sx={{ minWidth: 40 }}>
                             {(biz.viewCount || 0).toLocaleString()}
                           </Typography>
                           <Box sx={{ flex: 1, maxWidth: 60, height: 3, bgcolor: alpha('#1e6b3c', 0.1), borderRadius: 2, overflow: 'hidden' }}>
@@ -424,18 +420,18 @@ export default function Businesses() {
                         size="small"
                         color={biz.status === BusinessStatus.ACTIVE ? 'success' : biz.status === BusinessStatus.PENDING ? 'warning' : 'default'}
                         variant="outlined"
-                        sx={{ fontWeight: 700, fontSize: 10, height: 22 }}
+                        sx={{ fontWeight: 700, fontSize: 12, height: 22 }}
                       />
                       {featuredById.has(biz.id) && (
                         <Tooltip title={`${formatDate(featuredById.get(biz.id)!.featuredEndDate)} tarihine kadar`}>
                           <Chip icon={<StarIcon sx={{ fontSize: 14, color: '#b45309 !important' }} />} label={`Öne çıkan · ${remainingText(featuredById.get(biz.id)!)}`} size="small"
-                            sx={{ fontWeight: 700, fontSize: 10, height: 22, bgcolor: alpha('#f59e0b', 0.1), color: '#b45309', borderColor: alpha('#f59e0b', 0.3), border: '1px solid' }}
+                            sx={{ fontWeight: 700, fontSize: 12, height: 22, bgcolor: alpha('#f59e0b', 0.1), color: '#b45309', borderColor: alpha('#f59e0b', 0.3), border: '1px solid' }}
                           />
                         </Tooltip>
                       )}
                       {hasIncompleteProfile && (
                         <Chip label="Eksik Profil" size="small"
-                          sx={{ fontWeight: 700, fontSize: 10, height: 22, bgcolor: alpha('#f97316', 0.1), color: '#c2410c', borderColor: alpha('#f97316', 0.3), border: '1px solid' }}
+                          sx={{ fontWeight: 700, fontSize: 12, height: 22, bgcolor: alpha('#f97316', 0.1), color: '#c2410c', borderColor: alpha('#f97316', 0.3), border: '1px solid' }}
                         />
                       )}
                     </Stack>

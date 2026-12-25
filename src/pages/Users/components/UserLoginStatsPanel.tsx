@@ -1,3 +1,4 @@
+import { orUnknown } from '../../../utils/adminLabels';
 import { useEffect, useState } from 'react';
 import {
   Box,
@@ -55,12 +56,12 @@ export default function UserLoginStatsPanel({ userId }: UserLoginStatsPanelProps
 
   const fetchUserStats = async (options?: { sourceLimit?: number }) => {
     if (!startDate || !endDate) {
-      enqueueSnackbar('Please provide start and end date.', { variant: 'warning' });
+      enqueueSnackbar('Başlangıç ve bitiş tarihini seçin.', { variant: 'warning' });
       return;
     }
 
     if (startDate > endDate) {
-      enqueueSnackbar('Start date cannot be greater than end date.', { variant: 'warning' });
+      enqueueSnackbar('Başlangıç, bitişten sonra olamaz.', { variant: 'warning' });
       return;
     }
 
@@ -99,7 +100,7 @@ export default function UserLoginStatsPanel({ userId }: UserLoginStatsPanelProps
           .map((r) => ({ ...r, count: num(r.count), ratio: num(r.ratio) })),
       } : null);
     } catch (fetchError: any) {
-      const message = fetchError.response?.data?.message || fetchError.message || 'Failed to fetch user login stats.';
+      const message = fetchError.response?.data?.message || fetchError.message || 'Giriş bilgileri alınamadı.';
       setError(message);
     } finally {
       setLoading(false);
@@ -112,12 +113,12 @@ export default function UserLoginStatsPanel({ userId }: UserLoginStatsPanelProps
 
   return (
     <PageSection
-      title="Login Statistics"
-      subtitle="User-level login behavior, source breakdown and failures"
+      title="Giriş Bilgileri"
+      subtitle="Bu üyenin girişleri, cihazları ve başarısız denemeleri"
       headerActions={
         <Stack direction={{ xs: 'column', md: 'row' }} spacing={1} alignItems={{ xs: 'stretch', md: 'center' }}>
           <TextField
-            label="Start"
+            label="Başlangıç"
             type="date"
             size="small"
             value={startDate}
@@ -125,7 +126,7 @@ export default function UserLoginStatsPanel({ userId }: UserLoginStatsPanelProps
             InputLabelProps={{ shrink: true }}
           />
           <TextField
-            label="End"
+            label="Bitiş"
             type="date"
             size="small"
             value={endDate}
@@ -133,11 +134,11 @@ export default function UserLoginStatsPanel({ userId }: UserLoginStatsPanelProps
             InputLabelProps={{ shrink: true }}
           />
           <FormControl size="small" sx={{ minWidth: 120 }}>
-            <InputLabel id="source-limit-label">Source Limit</InputLabel>
+            <InputLabel id="source-limit-label">Kaynak Sayısı</InputLabel>
             <Select
               labelId="source-limit-label"
               value={sourceLimit}
-              label="Kaynak Limiti"
+              label="Kaynak Sayısı"
               onChange={(event) => {
                 const value = Number(event.target.value);
                 setSourceLimit(value);
@@ -150,7 +151,7 @@ export default function UserLoginStatsPanel({ userId }: UserLoginStatsPanelProps
             </Select>
           </FormControl>
           <Button variant="outlined" onClick={() => fetchUserStats()} disabled={loading}>
-            Apply
+            Uygula
           </Button>
           <Button
             variant="outlined"
@@ -158,7 +159,7 @@ export default function UserLoginStatsPanel({ userId }: UserLoginStatsPanelProps
             onClick={() => fetchUserStats()}
             disabled={loading}
           >
-            Refresh
+            Yenile
           </Button>
         </Stack>
       }
@@ -168,28 +169,28 @@ export default function UserLoginStatsPanel({ userId }: UserLoginStatsPanelProps
       ) : error ? (
         <Typography color="error" variant="body2">{error}</Typography>
       ) : !stats ? (
-        <Typography color="text.secondary" variant="body2">No login data found.</Typography>
+        <Typography color="text.secondary" variant="body2">Giriş kaydı yok.</Typography>
       ) : (
         <Stack spacing={3}>
           <Grid container spacing={2}>
             <Grid item xs={12} md={3}>
-              <StatCard title="Total Attempts" value={stats.totalAttempts} subtitle="Selected range" />
+              <StatCard title="Toplam Deneme" value={stats.totalAttempts} subtitle="Seçilen dönem" />
             </Grid>
             <Grid item xs={12} md={3}>
-              <StatCard title="Success" value={stats.successfulLogins} color="success" subtitle={`${stats.successRate.toFixed(2)}%`} />
+              <StatCard title="Başarılı" value={stats.successfulLogins} color="success" subtitle={`%${stats.successRate.toFixed(0)}`} />
             </Grid>
             <Grid item xs={12} md={3}>
-              <StatCard title="Failed" value={stats.failedLogins} color="error" />
+              <StatCard title="Başarısız" value={stats.failedLogins} color="error" />
             </Grid>
             <Grid item xs={12} md={3}>
-              <StatCard title="Last Login IP" value={stats.lastLoginIp || '-'} color="info" />
+              <StatCard title="Son Giriş IP Adresi" value={orUnknown(stats.lastLoginIp)} color="info" />
             </Grid>
           </Grid>
 
           <Box>
-            <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1.5 }}>Daily Trend</Typography>
+            <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1.5 }}>Günlere Göre</Typography>
             {stats.dailyTrend.length === 0 ? (
-              <Typography variant="body2" color="text.secondary">No daily trend in this range.</Typography>
+              <Typography variant="body2" color="text.secondary">Bu dönemde giriş yok.</Typography>
             ) : (
               <Box sx={{ width: '100%', height: 260 }}>
                 <ResponsiveContainer>
@@ -199,9 +200,9 @@ export default function UserLoginStatsPanel({ userId }: UserLoginStatsPanelProps
                     <YAxis tick={{ fontSize: 12 }} />
                     <Tooltip />
                     <Legend />
-                    <Line type="monotone" dataKey="successfulLogins" name="Success" stroke="#10b981" strokeWidth={2} dot={false} />
-                    <Line type="monotone" dataKey="failedLogins" name="Failed" stroke="#ef4444" strokeWidth={2} dot={false} />
-                    <Line type="monotone" dataKey="totalAttempts" name="Total" stroke="#2563eb" strokeWidth={2} dot={false} />
+                    <Line type="monotone" dataKey="successfulLogins" name="Başarılı" stroke="#10b981" strokeWidth={2} dot={false} />
+                    <Line type="monotone" dataKey="failedLogins" name="Başarısız" stroke="#ef4444" strokeWidth={2} dot={false} />
+                    <Line type="monotone" dataKey="totalAttempts" name="Toplam" stroke="#2563eb" strokeWidth={2} dot={false} />
                   </LineChart>
                 </ResponsiveContainer>
               </Box>
@@ -210,21 +211,21 @@ export default function UserLoginStatsPanel({ userId }: UserLoginStatsPanelProps
 
           <Grid container spacing={2}>
             <Grid item xs={12} md={6}>
-              <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1.5 }}>IP Breakdown</Typography>
+              <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1.5 }}>IP Adresleri</Typography>
               <Stack spacing={1.25}>
                 {stats.ipBreakdown.length === 0 ? (
-                  <Typography variant="body2" color="text.secondary">No IP data.</Typography>
+                  <Typography variant="body2" color="text.secondary">IP kaydı yok.</Typography>
                 ) : (
                   stats.ipBreakdown.map((item) => (
                     <Box key={`ip-${item.source}`} sx={{ p: 1.5, borderRadius: 2, border: '1px solid', borderColor: 'divider' }}>
                       <Stack direction="row" justifyContent="space-between" spacing={2}>
-                        <Typography variant="body2" sx={{ fontWeight: 600, wordBreak: 'break-all' }}>{item.source}</Typography>
+                        <Typography variant="body2" sx={{ fontWeight: 600, wordBreak: 'break-all' }}>{orUnknown(item.source)}</Typography>
                         <Typography variant="caption" color="text.secondary">
-                          {item.failedAttempts}/{item.totalAttempts} failed
+                          {item.failedAttempts}/{item.totalAttempts} başarısız
                         </Typography>
                       </Stack>
                       <Typography variant="caption" color="text.secondary">
-                        Last seen: {new Date(item.lastSeenAt).toLocaleString()}
+                        Son görülme: {new Date(item.lastSeenAt).toLocaleString('tr-TR')}
                       </Typography>
                     </Box>
                   ))
@@ -233,21 +234,21 @@ export default function UserLoginStatsPanel({ userId }: UserLoginStatsPanelProps
             </Grid>
 
             <Grid item xs={12} md={6}>
-              <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1.5 }}>Device Breakdown</Typography>
+              <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1.5 }}>Cihazlar</Typography>
               <Stack spacing={1.25}>
                 {stats.deviceBreakdown.length === 0 ? (
-                  <Typography variant="body2" color="text.secondary">No device data.</Typography>
+                  <Typography variant="body2" color="text.secondary">Cihaz kaydı yok.</Typography>
                 ) : (
                   stats.deviceBreakdown.map((item) => (
                     <Box key={`device-${item.source}`} sx={{ p: 1.5, borderRadius: 2, border: '1px solid', borderColor: 'divider' }}>
                       <Stack direction="row" justifyContent="space-between" spacing={2}>
-                        <Typography variant="body2" sx={{ fontWeight: 600, wordBreak: 'break-word' }}>{item.source}</Typography>
+                        <Typography variant="body2" sx={{ fontWeight: 600, wordBreak: 'break-word' }}>{orUnknown(item.source)}</Typography>
                         <Typography variant="caption" color="text.secondary">
-                          {item.failedAttempts}/{item.totalAttempts} failed
+                          {item.failedAttempts}/{item.totalAttempts} başarısız
                         </Typography>
                       </Stack>
                       <Typography variant="caption" color="text.secondary">
-                        Last seen: {new Date(item.lastSeenAt).toLocaleString()}
+                        Son görülme: {new Date(item.lastSeenAt).toLocaleString('tr-TR')}
                       </Typography>
                     </Box>
                   ))
@@ -257,17 +258,17 @@ export default function UserLoginStatsPanel({ userId }: UserLoginStatsPanelProps
           </Grid>
 
           <Box>
-            <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1.5 }}>Failure Reasons</Typography>
+            <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1.5 }}>Başarısızlık Nedenleri</Typography>
             <Stack spacing={1.2}>
               {stats.failureReasons.length === 0 ? (
-                <Typography variant="body2" color="text.secondary">No failure reasons in selected range.</Typography>
+                <Typography variant="body2" color="text.secondary">Bu dönemde başarısız deneme yok.</Typography>
               ) : (
                 stats.failureReasons.map((reason) => (
                   <Box key={reason.reason}>
                     <Stack direction="row" justifyContent="space-between" sx={{ mb: 0.5 }}>
-                      <Typography variant="body2" sx={{ fontWeight: 600 }}>{reason.reason}</Typography>
+                      <Typography variant="body2" sx={{ fontWeight: 600 }}>{orUnknown(reason.reason)}</Typography>
                       <Typography variant="caption" color="text.secondary">
-                        {reason.count} ({reason.ratio.toFixed(2)}%)
+                        {reason.count} (%{reason.ratio.toFixed(1)})
                       </Typography>
                     </Stack>
                     <LinearProgress

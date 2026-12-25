@@ -13,13 +13,13 @@ interface Props {
 
 export default function FunnelSection({ data, loading, partial }: Props) {
   return (
-    <SectionCard partial={partial} partialMessage="Funnel verileri için /admin/executive/funnel endpoint'i gerekli. Kafka event topic'leri üzerinden agregasyon yapılmalı.">
+    <SectionCard partial={partial}>
       <SectionHeader
         title="Dönüşüm Hunisi"
         subtitle="Görüntüleme → Sepet → Ödeme → Teslim"
         icon={<FunnelIcon sx={{ fontSize: 20 }} />}
-        refreshLabel="5dk"
-        accent="#C9A227"
+        refreshLabel="5 dakikada bir yenilenir"
+        accent="#1A5C28"
       />
 
       {loading ? (
@@ -33,12 +33,12 @@ export default function FunnelSection({ data, loading, partial }: Props) {
         </Stack>
       ) : data ? (
         <>
-          <Box sx={{ mb: 3, p: 2, borderRadius: 2, bgcolor: 'rgba(201,162,39,0.08)', border: '1px solid rgba(201,162,39,0.18)' }}>
+          <Box sx={{ mb: 3, p: 2, borderRadius: 2, bgcolor: 'rgba(26,92,40,0.08)', border: '1px solid rgba(26,92,40,0.18)' }}>
             <Stack direction="row" justifyContent="space-between" alignItems="center">
-              <Typography sx={{ fontSize: 11, letterSpacing: 1.2, fontWeight: 700, color: 'rgba(30,41,59,0.75)' }}>
-                TOPLAM DÖNÜŞÜM
+              <Typography sx={{ fontSize: 12, fontWeight: 700, color: 'rgba(30,41,59,0.75)' }}>
+                Toplam Dönüşüm
               </Typography>
-              <Typography sx={{ fontFamily: 'inherit', fontStyle: 'normal', fontSize: 28, fontWeight: 700, color: '#C9A227', lineHeight: 1 }}>
+              <Typography sx={{ fontFamily: 'inherit', fontStyle: 'normal', fontSize: 28, fontWeight: 700, color: 'text.primary', lineHeight: 1 }}>
                 {data.conversionOverall != null ? `%${data.conversionOverall.toFixed(2)}` : '—'}
               </Typography>
             </Stack>
@@ -48,7 +48,7 @@ export default function FunnelSection({ data, loading, partial }: Props) {
       ) : (
         <Box sx={{ py: 6, textAlign: 'center' }}>
           <Typography sx={{ fontSize: 13, color: 'rgba(30,41,59,0.45)', fontStyle: 'normal' }}>
-            Funnel verisi yok. Kafka event agregasyonu aktif değil.
+            Bu dönem için veri yok.
           </Typography>
         </Box>
       )}

@@ -22,7 +22,7 @@ export default function AnomalyChip({ zScore, severity }: Props) {
         icon={<Icon sx={{ fontSize: 12 }} />}
         label={label}
         color={color}
-        sx={{ height: 18, fontSize: 9, fontWeight: 800, letterSpacing: 0.5 }}
+        sx={{ height: 18, fontSize: 12, fontWeight: 700 }}
       />
     </Tooltip>
   );

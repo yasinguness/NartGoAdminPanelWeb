@@ -80,7 +80,7 @@ const KNOWN_STORY_FLAGS: KnownStoryFlag[] = [
     flagKey: 'story.staff.enabled',
     label: 'Görev (Staff)',
     description:
-      'Etkinlik check-in görevlisi olarak atanmış kullanıcılar için görev kartı.',
+      'Etkinlikte kapı görevlisi olarak atanan üyeler için görev kartı.',
     Icon: StaffIcon,
   },
   {
@@ -145,7 +145,7 @@ const StoryVisibilityPanel = ({ flags, onChange, onError }: Props) => {
     <Box mb={4}>
       <Stack direction="row" alignItems="baseline" spacing={1.5} mb={1.5}>
         <Typography variant="h6" fontWeight={700}>
-          Hikaye Şeridi Widget'ları
+          Hikâye Şeridi Kartları
         </Typography>
         <Typography variant="body2" color="text.secondary">
           Ana sayfa üst şeridindeki kartları aç/kapat
@@ -235,15 +235,15 @@ const StoryVisibilityPanel = ({ flags, onChange, onError }: Props) => {
                         size="small"
                         label={isVisible ? 'Görünür' : 'Gizli'}
                         color={isVisible ? 'success' : 'default'}
-                        sx={{ height: 18, fontSize: 10 }}
+                        sx={{ height: 18, fontSize: 12 }}
                       />
                       {!flag && (
                         <Typography
-                          fontSize={10}
+                          fontSize={12}
                           color="text.secondary"
                           fontStyle="italic"
                         >
-                          (henüz kaydedilmemiş — varsayılan açık)
+                          (ayarlanmadı, açık sayılır)
                         </Typography>
                       )}
                     </Stack>

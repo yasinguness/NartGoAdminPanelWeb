@@ -154,7 +154,7 @@ export default function CheckInStaffPanel({ eventId }: Props) {
                 <Typography variant="body2" fontWeight={600} noWrap>{s.displayName || s.email.split('@')[0]}</Typography>
                 <Typography variant="caption" color="text.secondary" noWrap>{s.email}</Typography>
               </Box>
-              <Chip label="Aktif" size="small" color="success" variant="outlined" sx={{ height: 20, fontSize: 10 }} />
+              <Chip label="Aktif" size="small" color="success" variant="outlined" sx={{ height: 20, fontSize: 12 }} />
               <Tooltip title="Kaldır">
                 <IconButton size="small" aria-label={`${s.displayName || s.email} görevini kaldır`} onClick={() => setRemoving(s)} sx={{ color: 'error.main' }}>
                   <DeleteIcon sx={{ fontSize: 16 }} />
@@ -206,7 +206,7 @@ export default function CheckInStaffPanel({ eventId }: Props) {
             )}
             renderOption={(props, option) => (
               <Box component="li" {...props} key={option.id} sx={{ display: 'flex', gap: 1.5, py: 1 }}>
-                <Avatar src={option.imageUrl} sx={{ width: 28, height: 28, fontSize: 11 }}>
+                <Avatar src={option.imageUrl} sx={{ width: 28, height: 28, fontSize: 12 }}>
                   {option.displayName[0]?.toUpperCase()}
                 </Avatar>
                 <Box sx={{ minWidth: 0 }}>

@@ -168,7 +168,7 @@ export default function NartMusicOverview() {
   return (
     <PageContainer>
       <PageHeader
-        title="NartMusic"
+        title="NartMusic Genel Bakış"
         subtitle="Bekleyen işler, dinlenme ve son eklenen şarkılar."
         actions={canEdit ? (
           <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>

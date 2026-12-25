@@ -11,7 +11,6 @@ import {
   TableRow, TableCell, ToggleButtonGroup, ToggleButton, Skeleton, LinearProgress,
   MenuItem, Select, FormControl, InputLabel,
 } from '@mui/material';
-import { TrendingUp as TrendingUpIcon } from '@mui/icons-material';
 import AdminShell from '../../components/AdminShell';
 import { useRole } from '../../hooks/useRole';
 import { darkAdmin } from '../../theme/darkAdmin';
@@ -31,8 +30,8 @@ function safeDate(iso?: string | null): string {
 function HeaderCell({ children, align }: { children: React.ReactNode; align?: 'right' | 'center' | 'left' }) {
   return (
     <TableCell align={align} sx={{
-      fontSize: 10, fontWeight: 800, letterSpacing: 1,
-      color: 'rgba(30,41,59,0.55) !important', textTransform: 'uppercase',
+      fontSize: 12, fontWeight: 700, 
+      color: 'rgba(30,41,59,0.55) !important', 
     }}>
       {children}
     </TableCell>
@@ -72,21 +71,18 @@ export default function LoginFrequency() {
   return (
     <AdminShell
       title="Giriş Sıklığı"
-      subtitle="En aktif kullanıcılar · son X gün içinde kaç kez giriş yapmış"
-      icon={<TrendingUpIcon sx={{ fontSize: 26 }} />}
-      label="Kullanım Analitiği • Yalnızca Admin"
+      subtitle="Seçtiğiniz sürede uygulamaya en çok giren üyeler."
       isFetching={isFetching}
       lastUpdatedAt={dataUpdatedAt}
       onRefresh={() => refetch()}
       showEmptyDataAlert={showEmptyAlert}
-      emptyDataMessage="/auth/admin/analytics/login-frequency endpoint'ine ulaşılamadı."
       onEmptyDataRetry={() => refetch()}
     >
       {/* Filter bar */}
       <Paper variant="outlined" sx={{ p: 2, mb: 3, borderRadius: 2, bgcolor: darkAdmin.bg.card, borderColor: darkAdmin.border.default }}>
         <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems={{ xs: 'stretch', md: 'center' }}>
           <Box>
-            <Typography sx={{ fontSize: 10, letterSpacing: 1.2, fontWeight: 700, color: 'rgba(30,41,59,0.55)', textTransform: 'uppercase', mb: 0.5 }}>
+            <Typography sx={{ fontSize: 12, fontWeight: 700, color: 'rgba(30,41,59,0.55)', mb: 0.5 }}>
               Süre
             </Typography>
             <ToggleButtonGroup
@@ -96,10 +92,10 @@ export default function LoginFrequency() {
                 bgcolor: darkAdmin.bg.surface,
                 border: `1px solid ${darkAdmin.border.default}`,
                 '& .MuiToggleButton-root': {
-                  color: 'rgba(30,41,59,0.65)', fontSize: 11, fontWeight: 700,
+                  color: 'rgba(30,41,59,0.65)', fontSize: 12, fontWeight: 700,
                   px: 1.5, py: 0.5, border: 'none', textTransform: 'none',
                   '&.Mui-selected': {
-                    bgcolor: 'rgba(201,162,39,0.18)', color: darkAdmin.status.primary,
+                    bgcolor: 'rgba(26,92,40,0.18)', color: darkAdmin.status.primary,
                   },
                 },
               }}
@@ -113,7 +109,7 @@ export default function LoginFrequency() {
           <FormControl size="small" sx={{ minWidth: 140 }}>
             <InputLabel sx={{ fontSize: 12 }}>Platform</InputLabel>
             <Select label="Platform" value={platform} onChange={(e) => setPlatform(String(e.target.value))}>
-              <MenuItem value="MOBILE">Mobile</MenuItem>
+              <MenuItem value="MOBILE">Mobil</MenuItem>
               <MenuItem value="ANDROID">Android</MenuItem>
               <MenuItem value="IOS">iOS</MenuItem>
               <MenuItem value="WEB">Web</MenuItem>
@@ -124,13 +120,13 @@ export default function LoginFrequency() {
           <FormControl size="small" sx={{ minWidth: 140 }}>
             <InputLabel sx={{ fontSize: 12 }}>Sıralama</InputLabel>
             <Select label="Sıralama" value={sort} onChange={(e) => setSort(e.target.value as 'asc' | 'desc')}>
-              <MenuItem value="desc">En çok login</MenuItem>
-              <MenuItem value="asc">En az login</MenuItem>
+              <MenuItem value="desc">En Çok Giren</MenuItem>
+              <MenuItem value="asc">En Az Giren</MenuItem>
             </Select>
           </FormControl>
 
           <Box sx={{ flex: 1 }} />
-          <Typography sx={{ fontSize: 11, color: darkAdmin.text.secondary }}>
+          <Typography sx={{ fontSize: 12, color: darkAdmin.text.secondary }}>
             İlk 100 kullanıcı
           </Typography>
         </Stack>
@@ -139,9 +135,9 @@ export default function LoginFrequency() {
       {/* KPI cards */}
       <Grid container spacing={2} sx={{ mb: 3 }}>
         {[
-          { label: 'Toplam Login (top 100)', value: kpis.total, color: darkAdmin.status.primary },
-          { label: 'Ortalama Login/Kullanıcı', value: kpis.avg.toFixed(1), color: darkAdmin.status.info },
-          { label: 'En Yüksek Login Sayısı', value: kpis.max, color: darkAdmin.status.success },
+          { label: 'Toplam Giriş (ilk 100 kişi)', value: kpis.total, color: darkAdmin.status.primary },
+          { label: 'Kişi Başına Ortalama Giriş', value: kpis.avg.toFixed(1), color: darkAdmin.status.info },
+          { label: 'En Yüksek Giriş Sayısı', value: kpis.max, color: darkAdmin.status.success },
         ].map((c) => (
           <Grid item xs={12} md={4} key={c.label}>
             <Paper variant="outlined" sx={{ p: 2, ...darkAdmin.sx.statTile, height: '100%' }}>
@@ -178,8 +174,8 @@ export default function LoginFrequency() {
               <TableRow>
                 <HeaderCell align="center">#</HeaderCell>
                 <HeaderCell>Kullanıcı</HeaderCell>
-                <HeaderCell>Email</HeaderCell>
-                <HeaderCell align="center">Login</HeaderCell>
+                <HeaderCell>E-posta</HeaderCell>
+                <HeaderCell align="center">Giriş</HeaderCell>
                 <HeaderCell align="center">Ort. / Gün</HeaderCell>
                 <HeaderCell align="center">Son Giriş</HeaderCell>
               </TableRow>
@@ -188,19 +184,19 @@ export default function LoginFrequency() {
               {rows.map((u, idx) => {
                 const pct = Math.min(100, ((u.loginCount || 0) / maxCount) * 100);
                 return (
-                  <TableRow key={u.userId} hover sx={{ '&:hover': { bgcolor: 'rgba(201,162,39,0.05) !important' } }}>
-                    <TableCell align="center" sx={{ fontSize: 11, fontWeight: 700, color: darkAdmin.text.secondary, width: 44 }}>
+                  <TableRow key={u.userId} hover sx={{ '&:hover': { bgcolor: 'rgba(26,92,40,0.05) !important' } }}>
+                    <TableCell align="center" sx={{ fontSize: 12, fontWeight: 700, color: darkAdmin.text.secondary, width: 44 }}>
                       {idx + 1}
                     </TableCell>
                     <TableCell sx={{ fontSize: 12, fontWeight: 700 }}>
                       {u.userName || <span style={{ opacity: 0.5 }}>—</span>}
                     </TableCell>
-                    <TableCell sx={{ fontSize: 11, fontFamily: 'monospace', color: darkAdmin.status.primary }}>
+                    <TableCell sx={{ fontSize: 12, color: darkAdmin.status.primary }}>
                       {u.userEmail || u.userId.slice(0, 12)}
                     </TableCell>
                     <TableCell align="center" sx={{ minWidth: 150 }}>
                       <Stack spacing={0.5}>
-                        <Typography sx={{ fontSize: 12, fontWeight: 800, color: darkAdmin.text.primary }}>
+                        <Typography sx={{ fontSize: 12, fontWeight: 700, color: darkAdmin.text.primary }}>
                           {(u.loginCount || 0).toLocaleString('tr-TR')}
                         </Typography>
                         <LinearProgress
@@ -214,10 +210,10 @@ export default function LoginFrequency() {
                         />
                       </Stack>
                     </TableCell>
-                    <TableCell align="center" sx={{ fontSize: 11, fontFamily: 'monospace', color: darkAdmin.text.secondary }}>
+                    <TableCell align="center" sx={{ fontSize: 12, color: darkAdmin.text.secondary }}>
                       {(u.avgLoginsPerDay ?? 0).toFixed(2)}
                     </TableCell>
-                    <TableCell align="center" sx={{ fontSize: 11, color: darkAdmin.text.secondary }}>
+                    <TableCell align="center" sx={{ fontSize: 12, color: darkAdmin.text.secondary }}>
                       {safeDate(u.lastLoginAt)}
                     </TableCell>
                   </TableRow>

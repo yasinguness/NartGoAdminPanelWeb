@@ -49,7 +49,7 @@ export default function ActiveFilters({
     <Box sx={{ mb, ...sx }}>
       <Stack direction="row" alignItems="center" flexWrap="wrap" gap={1}>
         <Typography variant="body2" color="text.secondary" sx={{ mr: 1 }}>
-          Active filters:
+          Seçili filtreler:
         </Typography>
         
         {filters.map((filter) => (
@@ -71,7 +71,7 @@ export default function ActiveFilters({
             startIcon={<ClearIcon />}
             sx={{ ml: 1, textTransform: 'none' }}
           >
-            Clear all
+            Tümünü Temizle
           </Button>
         )}
       </Stack>

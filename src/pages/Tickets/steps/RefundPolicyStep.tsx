@@ -149,7 +149,7 @@ function TimelineBar({ tiers }: { tiers: RefundPolicyTier[] }) {
               flex: 1, bgcolor: alpha(color, 0.15), display: 'flex', alignItems: 'center', justifyContent: 'center',
               borderRight: i < sorted.length - 1 ? `2px solid ${theme.palette.background.paper}` : 'none',
             }}>
-              <Typography variant="caption" fontWeight={700} sx={{ color, fontSize: 10 }}>
+              <Typography variant="caption" fontWeight={700} sx={{ color, fontSize: 12 }}>
                 {tierLabel(tier)} %{tier.refundPercentage}
               </Typography>
             </Box>
@@ -263,7 +263,6 @@ export default function RefundPolicyStep({ policy, onChange }: RefundPolicyStepP
       {/* İade kapalıysa kısa mesaj */}
       {!policy.isRefundable && (
         <Paper variant="outlined" sx={{ p: 3, borderRadius: 3, textAlign: 'center', bgcolor: alpha(theme.palette.error.main, 0.03) }}>
-          <Typography sx={{ fontSize: 32, mb: 1, opacity: 0.3 }}>🚫</Typography>
           <Typography variant="body2" color="text.secondary">Bu etkinlik için bilet iadesi yapılamaz.</Typography>
         </Paper>
       )}
@@ -322,14 +321,14 @@ export default function RefundPolicyStep({ policy, onChange }: RefundPolicyStepP
                         label={tierLabel(tier)}
                         size="small"
                         sx={{
-                          fontWeight: 700, fontSize: 11,
+                          fontWeight: 700, fontSize: 12,
                           bgcolor: alpha(color, 0.1),
                           color: color,
                           border: `1px solid ${alpha(color, 0.3)}`,
                         }}
                       />
                       {tier.requiresManualApproval && (
-                        <Chip label="Manuel onay aktif" size="small" color="warning" variant="outlined" sx={{ height: 22, fontSize: 10, fontWeight: 600 }} />
+                        <Chip label="Manuel onay aktif" size="small" color="warning" variant="outlined" sx={{ height: 22, fontSize: 12, fontWeight: 600 }} />
                       )}
                       <Box sx={{ flex: 1 }} />
                       <Typography variant="subtitle1" fontWeight={800} sx={{ color, mr: 1 }}>%{tier.refundPercentage}</Typography>
@@ -366,7 +365,7 @@ export default function RefundPolicyStep({ policy, onChange }: RefundPolicyStepP
                         </Typography>
                         <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mb: 2 }}>
                           <TextField
-                            label="Min"
+                            label="En Az"
                             type="number"
                             size="small"
                             value={tier.minDaysBefore}
@@ -376,7 +375,7 @@ export default function RefundPolicyStep({ policy, onChange }: RefundPolicyStepP
                           />
                           <Typography variant="body2" color="text.disabled">—</Typography>
                           <TextField
-                            label="Max"
+                            label="En Çok"
                             type="number"
                             size="small"
                             value={tier.maxDaysBefore ?? ''}

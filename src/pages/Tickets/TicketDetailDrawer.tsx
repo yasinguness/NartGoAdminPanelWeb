@@ -11,11 +11,12 @@ import {
 import {
   Close as CloseIcon, ContentCopy as CopyIcon,
   Cancel as CancelIcon, Replay as RefundIcon,
-  CheckCircle as CheckIcon, Warning as WarningIcon,
+  
   EventSeat as SeatIcon, Person as PersonIcon,
   ConfirmationNumber as TicketIcon, Receipt as OrderIcon,
   SwapHoriz as TransferIcon,
 } from '@mui/icons-material';
+import { ORDER_STATUS, TICKET_STATUS, money } from './ticketStatus';
 import { TicketStatus } from '../../types/tickets/ticketTypes';
 import { formatEventDateTime, eventZoneLabel } from '../../utils/dateUtils';
 import type { TicketListItem, TicketTransferRecord, TicketTransferConfig } from '../../types/tickets/ticketManagementTypes';
@@ -34,16 +35,6 @@ interface TicketDetailDrawerProps {
   refundLoading?: boolean;
 }
 
-const STATUS_CONFIG: Record<string, { color: string; label: string; icon: React.ReactNode }> = {
-  CREATED: { color: '#6b7280', label: 'Oluşturuldu', icon: <TicketIcon fontSize="small" /> },
-  RESERVED: { color: '#f59e0b', label: 'Rezerve', icon: <WarningIcon fontSize="small" /> },
-  ACTIVE: { color: '#22c55e', label: 'Aktif', icon: <CheckIcon fontSize="small" /> },
-  USED: { color: '#3b82f6', label: 'Kullanıldı', icon: <CheckIcon fontSize="small" /> },
-  CHECKED_IN: { color: '#8b5cf6', label: 'Giriş Yapıldı', icon: <CheckIcon fontSize="small" /> },
-  CANCELLED: { color: '#ef4444', label: 'İptal', icon: <CancelIcon fontSize="small" /> },
-  REFUNDED: { color: '#f97316', label: 'İade Edildi', icon: <RefundIcon fontSize="small" /> },
-};
-
 export default function TicketDetailDrawer({
   open, onClose, ticket, order, transferHistory, transferConfig, onCancel, onRefund, cancelLoading, refundLoading,
 }: TicketDetailDrawerProps) {
@@ -53,7 +44,7 @@ export default function TicketDetailDrawer({
 
   if (!ticket) return null;
 
-  const statusCfg = STATUS_CONFIG[ticket.status] || STATUS_CONFIG.CREATED;
+  const statusCfg = TICKET_STATUS[ticket.status] ?? TICKET_STATUS.CREATED;
   const canCancel = ticket.status === TicketStatus.ACTIVE || ticket.status === TicketStatus.RESERVED;
   const canRefund = ticket.canBeRefunded;
 
@@ -62,22 +53,17 @@ export default function TicketDetailDrawer({
   };
 
   return (
-    <Drawer anchor="right" open={open} onClose={onClose} PaperProps={{ sx: { width: 420, p: 0 } }}>
+    <Drawer anchor="right" open={open} onClose={onClose} PaperProps={{ sx: { width: { xs: '100%', sm: 420 }, p: 0 } }}>
       {/* Header */}
-      <Box sx={{ px: 3, py: 2.5, bgcolor: alpha(statusCfg.color, 0.06), borderBottom: '1px solid', borderColor: 'divider' }}>
+      <Box sx={{ px: 3, py: 2.5, borderBottom: '1px solid', borderColor: 'divider' }}>
         <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
           <Box>
             <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.5 }}>
-              <Typography variant="h6" fontWeight={800}>Bilet Detay</Typography>
+              <Typography variant="h6" fontWeight={800}>Bilet</Typography>
               <Chip
                 label={statusCfg.label}
                 size="small"
-                sx={{
-                  height: 24, fontWeight: 700, fontSize: 11,
-                  bgcolor: alpha(statusCfg.color, 0.12),
-                  color: statusCfg.color,
-                  border: `1px solid ${alpha(statusCfg.color, 0.3)}`,
-                }}
+                color={statusCfg.color}
               />
             </Stack>
             {ticket.serialNo && (
@@ -104,18 +90,18 @@ export default function TicketDetailDrawer({
             <Stack direction="row" spacing={2} alignItems="center">
               <Avatar src={ticket.eventImageUrl} variant="rounded"
                 sx={{ width: 48, height: 48, borderRadius: 2, bgcolor: 'grey.100' }}>
-                🎫
+                
               </Avatar>
               <Box sx={{ flex: 1 }}>
                 <Typography variant="body2" fontWeight={700}>{ticket.eventName}</Typography>
                 <Typography variant="caption" color="text.secondary">
                   {ticket.eventStartDate ? formatEventDateTime(ticket.eventStartDate, ticket.eventTimeZone, {
                     day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit',
-                  }) + (ticket.eventTimeZone ? ` (${eventZoneLabel(ticket.eventTimeZone)})` : '') : '—'}
+                  }) + (ticket.eventTimeZone ? ` (${eventZoneLabel(ticket.eventTimeZone)})` : '') : '-'}
                 </Typography>
                 {ticket.eventLocation && (
                   <Typography variant="caption" color="text.secondary" display="block">
-                    📍 {ticket.eventLocation}
+                    {ticket.eventLocation}
                   </Typography>
                 )}
               </Box>
@@ -135,7 +121,7 @@ export default function TicketDetailDrawer({
               />
             </Paper>
             <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 1 }}>
-              {ticket.isCheckedIn ? '✅ Check-in yapıldı' : '📱 Kapıda taratılacak QR kod'}
+              {ticket.isCheckedIn ? 'Giriş yapıldı' : 'Kapıda taratılacak QR kod'}
             </Typography>
           </Box>
         )}
@@ -149,16 +135,16 @@ export default function TicketDetailDrawer({
 
         <Stack spacing={1} sx={{ mb: 2.5 }}>
           {[
-            { label: 'Bilet Türü', value: ticket.ticketTypeName || '—' },
-            { label: 'Bilet ID', value: ticket.id?.slice(0, 12) || '—', mono: true },
-            { label: 'Sipariş ID', value: ticket.orderId?.slice(0, 12) || '—', mono: true },
+            { label: 'Bilet Türü', value: ticket.ticketTypeName || '-' },
+            { label: 'Bilet No', value: ticket.serialNo || ticket.id?.slice(0, 12) || '-', mono: true },
+            { label: 'Sipariş No', value: ticket.orderId?.slice(0, 12) || '-', mono: true },
             { label: 'Durum', value: statusCfg.label },
-            { label: 'Oluşturulma', value: ticket.issuedAt ? new Date(ticket.issuedAt).toLocaleString('tr-TR') : '—' },
-            { label: 'Fiyat', value: ticket.eventPrice ? `${ticket.eventCurrency || '₺'}${ticket.eventPrice}` : 'Ücretsiz' },
+            { label: 'Oluşturulma', value: ticket.issuedAt ? new Date(ticket.issuedAt).toLocaleString('tr-TR') : '-' },
+            { label: 'Fiyat', value: ticket.eventPrice ? money(ticket.eventPrice, ticket.eventCurrency) : 'Ücretsiz' },
           ].map((row, i) => (
             <Box key={i} sx={{ display: 'flex', justifyContent: 'space-between', py: 0.5 }}>
               <Typography variant="body2" color="text.secondary">{row.label}</Typography>
-              <Typography variant="body2" fontWeight={600} sx={row.mono ? { fontFamily: 'monospace', fontSize: 12 } : undefined}>
+              <Typography variant="body2" fontWeight={600} sx={row.mono ? { fontSize: 12 } : undefined}>
                 {row.value}
               </Typography>
             </Box>
@@ -174,9 +160,9 @@ export default function TicketDetailDrawer({
 
         <Stack spacing={1} sx={{ mb: 2.5 }}>
           {[
-            { label: 'E-posta', value: ticket.userEmail || '—' },
-            { label: 'Ad', value: ticket.userName || '—' },
-            { label: 'Telefon', value: ticket.userPhone || '—' },
+            { label: 'E-posta', value: ticket.userEmail || '-' },
+            { label: 'Ad', value: ticket.userName || '-' },
+            { label: 'Telefon', value: ticket.userPhone || '-' },
           ].map((row, i) => (
             <Box key={i} sx={{ display: 'flex', justifyContent: 'space-between', py: 0.5 }}>
               <Typography variant="body2" color="text.secondary">{row.label}</Typography>
@@ -217,10 +203,10 @@ export default function TicketDetailDrawer({
             </Typography>
             <Stack spacing={1} sx={{ mb: 2 }}>
               {[
-                { label: 'Tutar', value: `${order.currency || '₺'}${order.totalAmount?.toLocaleString('tr-TR') || '0'}` },
-                { label: 'Durum', value: order.status },
+                { label: 'Tutar', value: money(order.totalAmount, order.currency) },
+                { label: 'Durum', value: ORDER_STATUS[order.status]?.label ?? order.status },
                 { label: 'Ödeme', value: order.paidAt ? new Date(order.paidAt).toLocaleString('tr-TR') : 'Beklemede' },
-                { label: 'Bilet Sayısı', value: String(order.tickets?.length || order.items?.reduce((s, i) => s + i.quantity, 0) || '—') },
+                { label: 'Bilet Sayısı', value: String(order.tickets?.length || order.items?.reduce((s, i) => s + i.quantity, 0) || '-') },
               ].map((row, i) => (
                 <Box key={i} sx={{ display: 'flex', justifyContent: 'space-between', py: 0.5 }}>
                   <Typography variant="body2" color="text.secondary">{row.label}</Typography>
@@ -247,7 +233,7 @@ export default function TicketDetailDrawer({
                     <Typography variant="caption" color="text.secondary">Transfer izni</Typography>
                     <Chip label={transferConfig.isTransferable ? 'Açık' : 'Kapalı'} size="small"
                       color={transferConfig.isTransferable ? 'success' : 'default'}
-                      sx={{ height: 18, fontSize: '0.6rem', fontWeight: 700 }} />
+                      sx={{ height: 18, fontSize: '0.75rem', fontWeight: 700 }} />
                   </Box>
                   {transferConfig.isTransferable && (
                     <>
@@ -265,7 +251,7 @@ export default function TicketDetailDrawer({
                       </Box>
                       {transferConfig.requiresApproval && (
                         <Chip label="Admin onayı gerekli" size="small" color="warning" variant="outlined"
-                          sx={{ height: 18, fontSize: '0.6rem', fontWeight: 700, alignSelf: 'flex-start' }} />
+                          sx={{ height: 18, fontSize: '0.75rem', fontWeight: 700, alignSelf: 'flex-start' }} />
                       )}
                     </>
                   )}
@@ -287,9 +273,9 @@ export default function TicketDetailDrawer({
                       <Chip label={tr.status === 'COMPLETED' ? 'Tamamlandı' : tr.status === 'PENDING' ? 'Bekliyor' : 'Reddedildi'}
                         size="small"
                         color={tr.status === 'COMPLETED' ? 'success' : tr.status === 'PENDING' ? 'warning' : 'error'}
-                        sx={{ height: 16, fontSize: '0.55rem', fontWeight: 700, ml: 'auto' }} />
+                        sx={{ height: 16, fontSize: '0.75rem', fontWeight: 700, ml: 'auto' }} />
                     </Stack>
-                    <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.65rem' }}>
+                    <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.75rem' }}>
                       {new Date(tr.transferredAt).toLocaleString('tr-TR')}
                     </Typography>
                   </Paper>

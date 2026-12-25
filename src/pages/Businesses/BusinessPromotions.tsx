@@ -1,9 +1,9 @@
+import { PageContainer, PageHeader } from '../../components/Page';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Alert, Box, Button, IconButton, Paper, Skeleton, Stack, Tab, Tabs, Tooltip, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import RefreshIcon from '@mui/icons-material/Refresh';
-import { PageContainer } from '../../components/Page';
 import {
   promotionAdminService, type PromotionOverview, type PromotionPurchase,
 } from '../../services/business/promotionAdminService';
@@ -137,29 +137,19 @@ export default function BusinessPromotions() {
 
   return (
     <PageContainer>
-      <Stack direction={{ xs: 'column', sm: 'row' }} alignItems={{ sm: 'flex-end' }} spacing={2} sx={{ mb: 3 }}>
-        <Box sx={{ flex: 1 }}>
-          <Typography variant="caption" color="text.secondary"
-            sx={{ textTransform: 'uppercase', letterSpacing: 1, fontSize: 11, fontWeight: 700 }}>
-            İşletme Rehberi
-          </Typography>
-          <Typography sx={{ fontSize: 28, fontWeight: 700, lineHeight: 1.2 }}>Ücretli Öne Çıkarma</Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, maxWidth: 680 }}>
-            Sponsorlu kayıt ödeme alınır alınmaz başlar. Deneme, yöneticinin ücretsiz tanımladığı öne çıkarmadır;
-            süresi değiştirilebilir ya da kaldırılabilir.
-          </Typography>
-        </Box>
-        <Stack direction="row" spacing={1}>
-          <Tooltip title="Yenile">
-            <span><IconButton onClick={() => void load()} disabled={loading}><RefreshIcon /></IconButton></span>
-          </Tooltip>
-          <Button variant="contained" disableElevation startIcon={<AddIcon />}
-            onClick={(e) => { (e.currentTarget as HTMLElement).blur(); setDrawer(true); }}
-            sx={{ bgcolor: TONE.go, '&:hover': { bgcolor: '#173f27' } }}>
-            Deneme tanımla
-          </Button>
-        </Stack>
-      </Stack>
+      <PageHeader title="Ücretli Öne Çıkarma" mb={2}
+        subtitle="Sponsorlu kayıt ödeme alınır alınmaz başlar. Deneme, sizin ücretsiz tanımladığınız öne çıkarmadır; süresini değiştirebilir ya da kaldırabilirsiniz."
+        actions={(
+          <>
+            <Tooltip title="Yenile">
+              <span><IconButton aria-label="Yenile" onClick={() => void load()} disabled={loading}><RefreshIcon /></IconButton></span>
+            </Tooltip>
+            <Button variant="contained" startIcon={<AddIcon />}
+              onClick={(e) => { (e.currentTarget as HTMLElement).blur(); setDrawer(true); }}>
+              Deneme Tanımla
+            </Button>
+          </>
+        )} />
 
       {message && <Alert severity={message.type} sx={{ mb: 2 }} onClose={() => setMessage(null)}>{message.text}</Alert>}
 

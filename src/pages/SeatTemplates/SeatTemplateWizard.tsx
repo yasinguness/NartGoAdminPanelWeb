@@ -252,7 +252,7 @@ export default function SeatTemplateWizard() {
             <Box key={row.name} sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: rowGap }}>
               <Typography sx={{
                 width: labelW, textAlign: 'right', fontWeight: 700,
-                fontSize: labelFs, color: 'text.secondary', fontFamily: 'monospace',
+                fontSize: labelFs, color: 'text.secondary', 
               }}>
                 {row.name}
               </Typography>
@@ -280,7 +280,7 @@ export default function SeatTemplateWizard() {
                   </Tooltip>
                 ))}
               </Box>
-              <Typography sx={{ width: labelW, fontSize: countFs, color: 'text.disabled', fontFamily: 'monospace' }}>
+              <Typography sx={{ width: labelW, fontSize: countFs, color: 'text.disabled' }}>
                 {row.seatCount}
               </Typography>
             </Box>
@@ -320,7 +320,7 @@ export default function SeatTemplateWizard() {
           variant={stagePosition === 'bottom' ? 'filled' : 'outlined'}
           color={stagePosition === 'bottom' ? 'warning' : 'default'}
           onClick={() => setStagePosition('bottom')}
-          sx={{ cursor: 'pointer', fontWeight: stagePosition === 'bottom' ? 700 : 400, fontSize: 11 }}
+          sx={{ cursor: 'pointer', fontWeight: stagePosition === 'bottom' ? 700 : 400, fontSize: 12 }}
         />
         <Chip
           label={`${rows[rows.length - 1]?.name || 'Z'} sahneye yakın`}
@@ -328,7 +328,7 @@ export default function SeatTemplateWizard() {
           variant={stagePosition === 'top' ? 'filled' : 'outlined'}
           color={stagePosition === 'top' ? 'warning' : 'default'}
           onClick={() => setStagePosition('top')}
-          sx={{ cursor: 'pointer', fontWeight: stagePosition === 'top' ? 700 : 400, fontSize: 11 }}
+          sx={{ cursor: 'pointer', fontWeight: stagePosition === 'top' ? 700 : 400, fontSize: 12 }}
         />
       </Stack>
 
@@ -395,7 +395,7 @@ export default function SeatTemplateWizard() {
                   bgcolor: alpha(cat.color, 0.2),
                   borderColor: cat.color,
                   fontWeight: 600,
-                  fontSize: 11,
+                  fontSize: 12,
                 }}
                 variant="outlined"
                 icon={<Box sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: cat.color, ml: 1 }} />}
@@ -537,7 +537,7 @@ export default function SeatTemplateWizard() {
                 );
               })() : (
                 <>
-                  <Typography sx={{ width: 40, fontWeight: 700, fontFamily: 'monospace' }}>
+                  <Typography sx={{ width: 40, fontWeight: 700 }}>
                     {row.name}
                   </Typography>
                   <Box sx={{ display: 'flex', gap: '2px', flex: 1 }}>
@@ -548,7 +548,7 @@ export default function SeatTemplateWizard() {
                       }} />
                     ))}
                     {row.seatCount > 30 && (
-                      <Typography variant="caption" sx={{ fontSize: 9, color: 'text.disabled', ml: 0.5 }}>
+                      <Typography variant="caption" sx={{ fontSize: 12, color: 'text.disabled', ml: 0.5 }}>
                         +{row.seatCount - 30}
                       </Typography>
                     )}
@@ -595,7 +595,7 @@ export default function SeatTemplateWizard() {
                 variant={numberingMode === m.value ? 'filled' : 'outlined'}
                 color={numberingMode === m.value ? 'primary' : 'default'}
                 onClick={() => setNumberingMode(m.value)}
-                sx={{ cursor: 'pointer', fontWeight: numberingMode === m.value ? 700 : 400, fontSize: 11 }}
+                sx={{ cursor: 'pointer', fontWeight: numberingMode === m.value ? 700 : 400, fontSize: 12 }}
               />
             ))}
           </Stack>
@@ -722,7 +722,7 @@ export default function SeatTemplateWizard() {
                       bgcolor: alpha(cat.color, 0.25),
                       borderColor: cat.color,
                       fontWeight: 700,
-                      fontSize: 11,
+                      fontSize: 12,
                     }}
                     variant="filled"
                   />

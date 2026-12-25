@@ -1,13 +1,10 @@
-import { useState, useMemo } from 'react';
+import AdminShell from '../../components/AdminShell';
+import { useState } from 'react';
 import {
-  Box, Container, Typography, Stack, IconButton, Tooltip, Chip, Alert, Button, Grid, Paper, Skeleton,
+  Box, Typography, Stack, IconButton, Tooltip, Chip, Button, Grid, Paper, Skeleton,
   Table, TableHead, TableRow, TableCell, TableBody, LinearProgress, Switch,
 } from '@mui/material';
 import {
-  Refresh as RefreshIcon,
-  FiberManualRecord as DotIcon,
-  Lock as LockIcon,
-  LocalActivity as CouponIcon,
   Add as AddIcon,
   Edit as EditIcon,
   Delete as DeleteIcon,
@@ -19,6 +16,7 @@ import { useRole } from '../../hooks/useRole';
 import { useCoupons } from './useCoupons';
 import CouponForm from './components/CouponForm';
 import type { Coupon, CouponRequest } from '../../services/coupons/couponTypes';
+import { askConfirm } from '../../components/Feedback/confirm';
 
 const STATUS_COLOR: Record<string, string> = {
   ACTIVE: '#22c55e',
@@ -57,14 +55,6 @@ export default function Coupons() {
   const data = list.data;
   const coupons = data?.coupons || [];
 
-  const lastUpdated = useMemo(() => {
-    if (!list.dataUpdatedAt) return '—';
-    const diff = Date.now() - list.dataUpdatedAt;
-    if (diff < 60_000) return `${Math.round(diff / 1000)}sn önce`;
-    if (diff < 3_600_000) return `${Math.round(diff / 60_000)}dk önce`;
-    return new Date(list.dataUpdatedAt).toLocaleTimeString('tr-TR');
-  }, [list.dataUpdatedAt]);
-
   const handleCreate = () => { setEditing(null); setFormOpen(true); };
   const handleEdit = (c: Coupon) => { setEditing(c); setFormOpen(true); };
 
@@ -84,7 +74,7 @@ export default function Coupons() {
   };
 
   const handleDelete = async (c: Coupon) => {
-    if (!window.confirm(`"${c.code}" kuponu silinsin mi?`)) return;
+    if (!await askConfirm({ message: `"${c.code}" kuponu silinsin mi?`, confirmText: 'Sil', danger: true })) return;
     try {
       await removeMutation.mutateAsync(c.id);
       enqueueSnackbar('Kupon silindi', { variant: 'success' });
@@ -97,89 +87,46 @@ export default function Coupons() {
     try {
       await toggleMutation.mutateAsync(c.id);
     } catch (err: any) {
-      enqueueSnackbar(err?.response?.data?.message || 'Toggle başarısız', { variant: 'error' });
+      enqueueSnackbar(err?.response?.data?.message || 'Kuponun durumu değiştirilemedi.', { variant: 'error' });
     }
   };
 
   const busy = createMutation.isPending || updateMutation.isPending;
 
   return (
-    <Box sx={{ minHeight: 'calc(100vh - 64px)', bgcolor: '#FAFAFA', color: '#1E293B', mx: { xs: -2, sm: -3 }, my: -3, py: 4 }}>
-      <Container maxWidth="xl">
-        {/* Header */}
-        <Box sx={{ mb: 3 }}>
-          <Stack direction={{ xs: 'column', md: 'row' }} justifyContent="space-between" alignItems={{ xs: 'flex-start', md: 'center' }} spacing={2}>
-            <Box>
-              <Stack direction="row" alignItems="center" spacing={1.5} sx={{ mb: 0.5 }}>
-                <LockIcon sx={{ fontSize: 16, color: '#C9A227' }} />
-                <Typography sx={{ fontSize: 10, letterSpacing: 2, fontWeight: 800, color: '#C9A227', textTransform: 'uppercase' }}>
-                  Coupons • Growth • Yalnızca Admin
-                </Typography>
-              </Stack>
-              <Stack direction="row" spacing={2} alignItems="center">
-                <Box sx={{ width: 48, height: 48, borderRadius: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', bgcolor: 'rgba(245,158,11,0.12)', color: '#f59e0b' }}>
-                  <CouponIcon sx={{ fontSize: 28 }} />
-                </Box>
-                <Box>
-                  <Typography sx={{ fontFamily: 'inherit', fontStyle: 'normal', fontSize: { xs: 28, md: 38 }, fontWeight: 700, lineHeight: 1, color: '#1E293B' }}>
-                    Kuponlar
-                  </Typography>
-                  <Typography sx={{ mt: 0.5, fontSize: 13, color: 'rgba(30,41,59,0.70)' }}>
-                    İndirim kodları · kullanım takibi · aktif/pasif yönetimi
-                  </Typography>
-                </Box>
-              </Stack>
-            </Box>
-
-            <Stack direction="row" spacing={1.5} alignItems="center">
-              <Chip
-                icon={<DotIcon sx={{ fontSize: '10px !important', color: `${list.isFetching ? '#f59e0b' : '#22c55e'} !important` }} />}
-                label={list.isFetching ? 'güncelleniyor' : `son: ${lastUpdated}`}
-                size="small"
-                sx={{ bgcolor: 'rgba(0,0,0,0.03)', color: 'rgba(30,41,59,0.80)', fontSize: 11, fontWeight: 600, height: 26, border: '1px solid rgba(0,0,0,0.06)' }}
-              />
-              <Tooltip title="Yenile" arrow>
-                <IconButton onClick={() => list.refetch()} size="small" sx={{ color: '#C9A227', border: '1px solid rgba(201,162,39,0.2)' }}>
-                  <RefreshIcon sx={{ fontSize: 18 }} />
-                </IconButton>
-              </Tooltip>
-              <Button
+    <AdminShell
+      title="Kuponlar"
+      subtitle="Etkinlik biletlerinde kullanılan indirim kodları."
+      isFetching={list.isFetching}
+      onRefresh={() => list.refetch()}
+      showEmptyDataAlert={!list.isLoading && !data}
+      onEmptyDataRetry={() => list.refetch()}
+      actions={<>
+            <Button
                 variant="contained" size="small" startIcon={<AddIcon />}
                 onClick={handleCreate}
-                sx={{ bgcolor: '#C9A227', color: '#FFFFFF', fontWeight: 800, '&:hover': { bgcolor: '#b58f1f' } }}
+                sx={{ bgcolor: '#1A5C28', color: '#FFFFFF', fontWeight: 700, '&:hover': { bgcolor: '#b58f1f' } }}
               >
                 Yeni Kupon
               </Button>
-            </Stack>
-          </Stack>
-        </Box>
-
-        {!list.isLoading && !data && (
-          <Alert severity="info" icon={false} sx={{ mb: 3, bgcolor: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.25)', color: 'rgba(30,41,59,0.85)' }}
-            action={<Button size="small" onClick={() => list.refetch()} sx={{ color: '#C9A227', fontSize: 11, fontWeight: 700 }}>Tekrar Dene</Button>}>
-            <Typography sx={{ fontSize: 12 }}>
-              <code style={{ fontFamily: 'monospace', fontSize: 11 }}>/tickets/admin/coupons</code> endpoint'ine ulaşılamadı.
-            </Typography>
-          </Alert>
-        )}
-
-        {/* Summary */}
+      </>}
+    >
         <Grid container spacing={2} sx={{ mb: 3 }}>
           {[
             { label: 'Aktif', value: data?.summary?.activeCount ?? 0, color: '#22c55e' },
             { label: 'Süresi Dolmuş', value: data?.summary?.expiredCount ?? 0, color: '#ef4444' },
             { label: 'Tükenmiş', value: data?.summary?.exhaustedCount ?? 0, color: '#f59e0b' },
-            { label: 'Toplam Kullanım', value: data?.summary?.totalUsage ?? 0, color: '#C9A227' },
+            { label: 'Toplam Kullanım', value: data?.summary?.totalUsage ?? 0, color: '#1A5C28' },
           ].map(c => (
             <Grid item xs={6} md={3} key={c.label}>
-              <Paper variant="outlined" sx={{ p: 2, borderRadius: 2, bgcolor: '#F8FAFC', borderColor: 'rgba(201,162,39,0.18)' }}>
-                <Typography sx={{ fontSize: 10, letterSpacing: 1.2, fontWeight: 700, color: 'rgba(30,41,59,0.60)', textTransform: 'uppercase' }}>
+              <Paper variant="outlined" sx={{ p: 2, borderRadius: 2, bgcolor: '#F8FAFC', borderColor: 'rgba(26,92,40,0.18)' }}>
+                <Typography sx={{ fontSize: 12, fontWeight: 700, color: 'rgba(30,41,59,0.60)' }}>
                   {c.label}
                 </Typography>
                 {list.isLoading ? (
                   <Skeleton variant="text" width="60%" height={32} sx={{ bgcolor: 'rgba(0,0,0,0.06)' }} />
                 ) : (
-                  <Typography sx={{ fontFamily: 'inherit', fontStyle: 'normal', fontSize: 26, fontWeight: 700, color: c.color, lineHeight: 1.1, mt: 0.5 }}>
+                  <Typography sx={{ fontFamily: 'inherit', fontStyle: 'normal', fontSize: 26, fontWeight: 700, color: 'text.primary', lineHeight: 1.1, mt: 0.5 }}>
                     {c.value.toLocaleString('tr-TR')}
                   </Typography>
                 )}
@@ -188,8 +135,7 @@ export default function Coupons() {
           ))}
         </Grid>
 
-        {/* Table */}
-        <Paper variant="outlined" sx={{ borderRadius: 2, bgcolor: '#FFFFFF', borderColor: 'rgba(201,162,39,0.12)', overflow: 'hidden' }}>
+        <Paper variant="outlined" sx={{ borderRadius: 2, bgcolor: '#FFFFFF', borderColor: 'rgba(26,92,40,0.12)', overflow: 'hidden' }}>
           {list.isLoading ? (
             <Box sx={{ p: 2 }}>
               {[1, 2, 3, 4, 5].map(i => <Skeleton key={i} variant="rectangular" height={44} sx={{ bgcolor: 'rgba(0,0,0,0.03)', mb: 1, borderRadius: 0.5 }} />)}
@@ -199,7 +145,7 @@ export default function Coupons() {
               <Typography sx={{ fontSize: 13, color: 'rgba(30,41,59,0.55)' }}>
                 Henüz kupon yok
               </Typography>
-              <Button startIcon={<AddIcon />} onClick={handleCreate} sx={{ mt: 2, color: '#C9A227', fontWeight: 700 }}>
+              <Button startIcon={<AddIcon />} onClick={handleCreate} sx={{ mt: 2, color: '#1A5C28', fontWeight: 700 }}>
                 İlk Kuponu Oluştur
               </Button>
             </Box>
@@ -221,10 +167,10 @@ export default function Coupons() {
                   const usage = c.usedCount ?? 0;
                   const usagePct = c.maxUsage > 0 ? Math.min(100, (usage / c.maxUsage) * 100) : 0;
                   return (
-                    <TableRow key={c.id} hover sx={{ '&:hover': { bgcolor: 'rgba(201,162,39,0.05) !important' } }}>
+                    <TableRow key={c.id} hover sx={{ '&:hover': { bgcolor: 'rgba(26,92,40,0.05) !important' } }}>
                       <TableCell>
                         <Stack direction="row" spacing={0.5} alignItems="center">
-                          <Typography sx={{ fontFamily: 'monospace', fontWeight: 800, color: '#C9A227', fontSize: 13 }}>
+                          <Typography sx={{ fontWeight: 700, color: '#1A5C28', fontSize: 13 }}>
                             {c.code}
                           </Typography>
                           <Tooltip title="Kopyala" arrow>
@@ -241,16 +187,16 @@ export default function Coupons() {
                           sx={{
                             bgcolor: `${STATUS_COLOR[c.status] || '#64748b'}22`,
                             color: STATUS_COLOR[c.status] || '#64748b',
-                            fontSize: 9, fontWeight: 800, letterSpacing: 0.5, height: 20,
+                            fontSize: 12, fontWeight: 700, height: 20,
                           }}
                         />
                       </TableCell>
-                      <TableCell align="right" sx={{ fontFamily: 'monospace', fontWeight: 700, fontSize: 12 }}>
+                      <TableCell align="right" sx={{ fontWeight: 700, fontSize: 12 }}>
                         {c.discountType === 'RATE' ? `%${Number(c.discountValue)}` : `${Number(c.discountValue).toLocaleString('tr-TR')} ₺`}
                       </TableCell>
                       <TableCell align="center" sx={{ minWidth: 140 }}>
                         <Stack spacing={0.5}>
-                          <Typography sx={{ fontSize: 11, fontFamily: 'monospace', fontWeight: 700 }}>
+                          <Typography sx={{ fontSize: 12, fontWeight: 700 }}>
                             {usage}/{c.maxUsage}
                           </Typography>
                           <LinearProgress
@@ -263,7 +209,7 @@ export default function Coupons() {
                           />
                         </Stack>
                       </TableCell>
-                      <TableCell sx={{ fontSize: 10, fontFamily: 'monospace', color: 'rgba(30,41,59,0.60)' }}>
+                      <TableCell sx={{ fontSize: 12, color: 'rgba(30,41,59,0.60)' }}>
                         {safeDate(c.validFrom)} → {safeDate(c.validTo)}
                       </TableCell>
                       <TableCell align="center">
@@ -276,7 +222,7 @@ export default function Coupons() {
                       <TableCell align="center">
                         <Stack direction="row" justifyContent="center" spacing={0.5}>
                           <Tooltip title="Düzenle" arrow>
-                            <IconButton size="small" onClick={() => handleEdit(c)} sx={{ color: '#C9A227' }}>
+                            <IconButton size="small" onClick={() => handleEdit(c)} sx={{ color: '#1A5C28' }}>
                               <EditIcon sx={{ fontSize: 14 }} />
                             </IconButton>
                           </Tooltip>
@@ -295,12 +241,6 @@ export default function Coupons() {
           )}
         </Paper>
 
-        <Box sx={{ mt: 5, pt: 3, borderTop: '1px solid rgba(0,0,0,0.05)', textAlign: 'center' }}>
-          <Typography sx={{ fontSize: 10, letterSpacing: 2, fontWeight: 700, color: 'rgba(30,41,59,0.35)' }}>
-            NARTGO COUPONS • {coupons.length} kupon · {data?.summary?.totalUsage ?? 0} toplam kullanım
-          </Typography>
-        </Box>
-
         <CouponForm
           open={formOpen}
           editing={editing}
@@ -308,14 +248,13 @@ export default function Coupons() {
           onSubmit={handleSubmit}
           loading={busy}
         />
-      </Container>
-    </Box>
+    </AdminShell>
   );
 }
 
 function HeaderCell({ children, align }: { children: React.ReactNode; align?: 'right' | 'center' }) {
   return (
-    <TableCell align={align} sx={{ fontSize: 10, fontWeight: 800, letterSpacing: 1, color: 'rgba(30,41,59,0.55) !important', textTransform: 'uppercase' }}>
+    <TableCell align={align} sx={{ fontSize: 12, fontWeight: 700, color: 'rgba(30,41,59,0.55) !important' }}>
       {children}
     </TableCell>
   );

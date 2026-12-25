@@ -1,4 +1,10 @@
 export type AdminAuditAction =
+    | 'USER_PASSWORD_CHANGED'
+    | 'USER_SENSITIVE_FILTER'
+    | 'USER_PHONE_REVEALED'
+    | 'USER_EXPORTED'
+    | 'USER_BULK_ACTION'
+    | 'USER_TAGGED'
     | 'USER_BLOCKED'
     | 'USER_UNBLOCKED'
     | 'USER_DELETED'

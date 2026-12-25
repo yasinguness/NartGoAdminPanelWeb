@@ -265,7 +265,7 @@ export default function AssociationCreatePage() {
                 : 'Bilgileri gozden gecirin ve dernegi olusturun'}
             </Typography>
           </Box>
-          <Chip label={`${step} / ${TOTAL}`} size="small" variant="outlined" sx={{ fontWeight: 700, fontFamily: 'monospace' }} />
+          <Chip label={`${step} / ${TOTAL}`} size="small" variant="outlined" sx={{ fontWeight: 700 }} />
         </Stack>
         <Stack direction="row" alignItems="center" sx={{ maxWidth: 500 }}>
           {[1, 2, 3].map((s, i) => (
@@ -368,7 +368,7 @@ export default function AssociationCreatePage() {
                     </Stack>
                     <Paper variant="outlined" sx={{ p: 2, borderRadius: 2.5, bgcolor: alpha(theme.palette.info.main, 0.04), borderColor: alpha(theme.palette.info.main, 0.2) }}>
                       <Typography variant="body2" color="info.dark" sx={{ fontSize: 13 }}>
-                        💡 Bu hesap <strong>BUSINESS</strong> tipinde olusturulacak. Keycloak'ta da kullanici ve role_business rolu tanimlanir.
+                        Bu hesap <strong>BUSINESS</strong> tipinde olusturulacak. Keycloak'ta da kullanici ve role_business rolu tanimlanir.
                       </Typography>
                     </Paper>
                   </Stack>
@@ -412,7 +412,7 @@ export default function AssociationCreatePage() {
                             <Typography variant="body2" fontWeight={600}>{user.displayName || `${user.firstName || ''} ${user.lastName || ''}`}</Typography>
                             <Typography variant="caption" color="text.secondary">{user.email}</Typography>
                           </Box>
-                          <Chip label={user.accountType || 'INDIVIDUAL'} size="small" variant="outlined" sx={{ fontSize: 10, height: 20 }} />
+                          <Chip label={user.accountType || 'INDIVIDUAL'} size="small" variant="outlined" sx={{ fontSize: 12, height: 20 }} />
                           {sel && <CheckIcon sx={{ fontSize: 20, color: 'primary.main' }} />}
                         </Stack>
                       );
@@ -658,10 +658,10 @@ export default function AssociationCreatePage() {
                 </Box>
                 <Box sx={{ px: 3, py: 2.5 }}>
                   {[
-                    assocCity && `📍 ${assocCity}${assocDistrict ? ', ' + assocDistrict : ''}`,
-                    assocEmail && `✉️ ${assocEmail}`,
-                    assocPhone && `📞 ${assocPhone}`,
-                    assocWebsite && `🌐 ${assocWebsite}`,
+                    assocCity && `${assocCity}${assocDistrict ? ', ' + assocDistrict : ''}`,
+                    assocEmail && `${assocEmail}`,
+                    assocPhone && `${assocPhone}`,
+                    assocWebsite && `${assocWebsite}`,
                   ].filter(Boolean).map((line, i) => (
                     <Typography key={i} variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>{line}</Typography>
                   ))}

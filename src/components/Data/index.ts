@@ -18,3 +18,5 @@ export { default as EmptyState, NoSearchResults, NoDataYet } from './EmptyState'
 // Re-export existing components if they exist
 export { default as Pagination } from './Pagination';
 export { default as Table } from './Table';
+export { default as NumberStrip, type NumberItem } from './NumberStrip';
+export { default as ListDetail } from './ListDetail';

@@ -5,10 +5,9 @@ import { InfoOutlined } from '@mui/icons-material';
 interface Props {
   children: ReactNode;
   partial?: boolean;
-  partialMessage?: string;
 }
 
-export default function SectionCard({ children, partial, partialMessage }: Props) {
+export default function SectionCard({ children, partial }: Props) {
   return (
     <Paper
       elevation={0}
@@ -16,7 +15,7 @@ export default function SectionCard({ children, partial, partialMessage }: Props
         p: 3,
         borderRadius: 3,
         bgcolor: '#FFFFFF',
-        border: '1px solid rgba(201,162,39,0.12)',
+        border: '1px solid rgba(26,92,40,0.12)',
         position: 'relative',
         overflow: 'hidden',
       }}
@@ -36,11 +35,11 @@ export default function SectionCard({ children, partial, partialMessage }: Props
         >
           <InfoOutlined sx={{ fontSize: 16, color: '#f59e0b' }} />
           <Stack>
-            <Typography sx={{ fontSize: 11, fontWeight: 700, color: '#f59e0b', letterSpacing: 0.5 }}>
-              KISMİ VERİ
+            <Typography sx={{ fontSize: 12, fontWeight: 700, color: '#f59e0b' }}>
+              Eksik Veri
             </Typography>
-            <Typography sx={{ fontSize: 11, color: 'rgba(30,41,59,0.70)' }}>
-              {partialMessage || 'Bu bölüm için backend endpoint\'i henüz aktif değil. Yaklaşık değerler gösteriliyor.'}
+            <Typography sx={{ fontSize: 12, color: 'rgba(30,41,59,0.70)' }}>
+              Bu bölümün verisi alınamadı; gördüğünüz değerler yaklaşıktır.
             </Typography>
           </Stack>
         </Box>

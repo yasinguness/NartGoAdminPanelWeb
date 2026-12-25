@@ -190,7 +190,6 @@ export default function NartMusicCollections() {
       <PageHeader
         title="Listeler ve Albümler"
         subtitle="Yayına aldığınız ve yayında şarkısı olan her liste ve albüm uygulamada Keşfet'te görünür. Sırayı değiştirmek için satırı sürükleyin veya ok düğmelerini kullanın."
-        breadcrumbs={[{ label: 'NartMusic', href: '/music' }, { label: 'Listeler ve Albümler' }]}
         actions={canEdit ? (
           <Stack direction="row" spacing={1} alignItems="center">
             <Button variant="outlined" startIcon={<AlbumOutlinedIcon />} sx={{ whiteSpace: 'nowrap' }} onClick={() => navigate('/music/albums/yeni')}>
@@ -202,7 +201,7 @@ export default function NartMusicCollections() {
             <IconButton aria-label="Diğer işlemler" onClick={(e) => setMenu(e.currentTarget)}><MoreVertIcon /></IconButton>
             <Menu anchorEl={menu} open={!!menu} onClose={() => setMenu(null)}>
               <MenuItem onClick={() => { setMenu(null); setTarget({ kind: 'new', parentId: null }); }}>
-                <ListItemText primary="Halk Ekle" secondary="Uygulamada Keşfet süzgecinden açılan sayfa" />
+                <ListItemText primary="Halk Ekle" secondary="Uygulamada Keşfet filtresinden açılan sayfa" />
               </MenuItem>
               <MenuItem disabled={!addParent} onClick={() => { setMenu(null); setTarget({ kind: 'new', parentId: addParent }); }}>
                 <ListItemText primary="Halkın Altına Liste Ekle" secondary="Halk sayfasında da görünür" />
@@ -227,19 +226,19 @@ export default function NartMusicCollections() {
       }}>
         <Box sx={(t) => ({ borderRight: { md: `1px solid ${t.palette.divider}` }, borderBottom: { xs: `1px solid ${t.palette.divider}`, md: 'none' }, py: 1 })}>
           {lists.length ? (
-            <Typography variant="caption" fontWeight={700} color="text.secondary" sx={{ display: 'block', px: 2, py: 0.75, letterSpacing: 0.4 }}>
+            <Typography variant="caption" fontWeight={700} color="text.secondary" sx={{ display: 'block', px: 2, py: 0.75 }}>
               LİSTELER ({lists.length})
             </Typography>
           ) : null}
           {lists.map((c, i) => row(c, lists, i, 0))}
           {albums.length ? (
-            <Typography variant="caption" fontWeight={700} color="text.secondary" sx={{ display: 'block', px: 2, pt: lists.length ? 2 : 0.75, pb: 0.75, letterSpacing: 0.4 }}>
+            <Typography variant="caption" fontWeight={700} color="text.secondary" sx={{ display: 'block', px: 2, pt: lists.length ? 2 : 0.75, pb: 0.75 }}>
               ALBÜMLER ({albums.length})
             </Typography>
           ) : null}
           {albums.map((c, i) => row(c, albums, i, 0))}
           {tops.length ? (
-            <Typography variant="caption" fontWeight={700} color="text.secondary" sx={{ display: 'block', px: 2, pt: lists.length || albums.length ? 2 : 0.75, pb: 0.75, letterSpacing: 0.4 }}>
+            <Typography variant="caption" fontWeight={700} color="text.secondary" sx={{ display: 'block', px: 2, pt: lists.length || albums.length ? 2 : 0.75, pb: 0.75 }}>
               HALKLAR ({tops.length})
             </Typography>
           ) : null}
@@ -368,7 +367,7 @@ function CollectionEditor({ initial, parentId, isList, tops, childCount, canEdit
   });
 
   const heading = initial ? f.nameTr || initial.nameTr : isTop ? 'Yeni halk' : 'Yeni liste';
-  const where = isTop ? 'Keşfet süzgecinden açılan halk sayfası' : isAlbum ? 'Albüm' : isList ? "Keşfet'teki Listeler bölümünde" : `${parent?.nameTr ?? ''} altında`;
+  const where = isTop ? 'Keşfet filtresinden açılan halk sayfası' : isAlbum ? 'Albüm' : isList ? "Keşfet'teki Listeler bölümünde" : `${parent?.nameTr ?? ''} altında`;
   const ro = !canEdit;
   const busy = save.isPending || coverBusy;
 

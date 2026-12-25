@@ -174,10 +174,6 @@ const BusinessCategories = () => {
             Kategori Ekle
           </Button>
         }
-        breadcrumbs={[
-          { label: 'Kontrol Paneli', href: '/' },
-          { label: 'İşletme Kategorileri', active: true },
-        ]}
       />
 
       <PageSection>

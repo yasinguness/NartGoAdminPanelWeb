@@ -40,14 +40,14 @@ export default function OrdersList({ rows, currency = 'TRY', loading }: Props) {
   const navigate = useNavigate();
 
   return (
-    <Paper variant="outlined" sx={{ borderRadius: 2, bgcolor: '#FFFFFF', borderColor: 'rgba(201,162,39,0.12)', overflow: 'hidden' }}>
+    <Paper variant="outlined" sx={{ borderRadius: 2, bgcolor: '#FFFFFF', borderColor: 'rgba(26,92,40,0.12)', overflow: 'hidden' }}>
       <Box sx={{ px: 2.5, py: 2, borderBottom: '1px solid rgba(0,0,0,0.05)' }}>
         <Stack direction="row" justifyContent="space-between" alignItems="baseline">
-          <Typography sx={{ fontSize: 11, letterSpacing: 1.5, fontWeight: 700, color: 'rgba(30,41,59,0.60)', textTransform: 'uppercase' }}>
+          <Typography sx={{ fontSize: 12, fontWeight: 700, color: 'rgba(30,41,59,0.60)' }}>
             Son Siparişler
           </Typography>
           {rows && rows.length > 0 && (
-            <Typography sx={{ fontSize: 10, color: 'rgba(30,41,59,0.45)' }}>
+            <Typography sx={{ fontSize: 12, color: 'rgba(30,41,59,0.45)' }}>
               {rows.length} kayıt
             </Typography>
           )}
@@ -72,10 +72,10 @@ export default function OrdersList({ rows, currency = 'TRY', loading }: Props) {
         }}>
           <TableHead>
             <TableRow>
-              <TableCell sx={{ fontSize: 10, fontWeight: 800, letterSpacing: 1, color: 'rgba(30,41,59,0.55) !important', textTransform: 'uppercase' }}>Tarih</TableCell>
-              <TableCell sx={{ fontSize: 10, fontWeight: 800, letterSpacing: 1, color: 'rgba(30,41,59,0.55) !important', textTransform: 'uppercase' }}>Etkinlik</TableCell>
-              <TableCell align="center" sx={{ fontSize: 10, fontWeight: 800, letterSpacing: 1, color: 'rgba(30,41,59,0.55) !important', textTransform: 'uppercase' }}>Durum</TableCell>
-              <TableCell align="right" sx={{ fontSize: 10, fontWeight: 800, letterSpacing: 1, color: 'rgba(30,41,59,0.55) !important', textTransform: 'uppercase' }}>Tutar</TableCell>
+              <TableCell sx={{ fontSize: 12, fontWeight: 700, color: 'rgba(30,41,59,0.55) !important' }}>Tarih</TableCell>
+              <TableCell sx={{ fontSize: 12, fontWeight: 700, color: 'rgba(30,41,59,0.55) !important' }}>Etkinlik</TableCell>
+              <TableCell align="center" sx={{ fontSize: 12, fontWeight: 700, color: 'rgba(30,41,59,0.55) !important' }}>Durum</TableCell>
+              <TableCell align="right" sx={{ fontSize: 12, fontWeight: 700, color: 'rgba(30,41,59,0.55) !important' }}>Tutar</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -86,10 +86,10 @@ export default function OrdersList({ rows, currency = 'TRY', loading }: Props) {
                 onClick={() => o.eventId && navigate(`/events/${o.eventId}`)}
                 sx={{
                   cursor: o.eventId ? 'pointer' : 'default',
-                  '&:hover': { bgcolor: 'rgba(201,162,39,0.05) !important' },
+                  '&:hover': { bgcolor: 'rgba(26,92,40,0.05) !important' },
                 }}
               >
-                <TableCell sx={{ fontSize: 11, fontFamily: 'monospace', color: 'rgba(30,41,59,0.70)' }}>
+                <TableCell sx={{ fontSize: 12, color: 'rgba(30,41,59,0.70)' }}>
                   {safeDate(o.createdAt)}
                 </TableCell>
                 <TableCell sx={{ fontSize: 12, fontWeight: 600 }}>
@@ -100,10 +100,10 @@ export default function OrdersList({ rows, currency = 'TRY', loading }: Props) {
                     label={STATUS_LABEL[o.status] || o.status}
                     size="small"
                     color={STATUS_COLORS[o.status] || 'default'}
-                    sx={{ fontSize: 9, fontWeight: 700, height: 20 }}
+                    sx={{ fontSize: 12, fontWeight: 700, height: 20 }}
                   />
                 </TableCell>
-                <TableCell align="right" sx={{ fontSize: 12, fontFamily: 'monospace', fontWeight: 700 }}>
+                <TableCell align="right" sx={{ fontSize: 12, fontWeight: 700 }}>
                   {formatMoney(o.totalAmount, o.currency || currency)}
                 </TableCell>
               </TableRow>

@@ -44,7 +44,7 @@ export default function NartMusicLyricScan() {
 
   return (
     <PageContainer>
-      <PageHeader title="Bulunan Sözler" breadcrumbs={[{ label: 'NartMusic', href: '/music' }, { label: 'Bulunan Sözler' }]}
+      <PageHeader title="Bulunan Sözler"
         subtitle="Sözü olmayan şarkılar sırayla internette aranır. Bulunan söz siz kaydetmeden şarkıya girmez ve yayınlanmaz." />
 
       {state.error ? <Alert severity="error" sx={{ mb: 2 }}>{musicError(state.error, 'Tarama durumu alınamadı')}</Alert> : null}

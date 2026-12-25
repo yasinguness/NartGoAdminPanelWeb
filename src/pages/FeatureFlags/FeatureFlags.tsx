@@ -79,7 +79,7 @@ const FeatureFlags = () => {
       setError(null);
       setFlags(await service.list());
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Feature flag listesi alınamadı');
+      setError(e instanceof Error ? e.message : 'Özellik listesi alınamadı');
     } finally {
       setLoading(false);
     }
@@ -131,7 +131,7 @@ const FeatureFlags = () => {
       const updated = await service.toggle(flag.id, !flag.enabled);
       setFlags((prev) => prev.map((f) => (f.id === flag.id ? updated : f)));
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Toggle başarısız');
+      setError(e instanceof Error ? e.message : 'Özelliğin durumu değiştirilemedi.');
     }
   };
 
@@ -178,8 +178,8 @@ const FeatureFlags = () => {
   return (
     <PageContainer>
       <PageHeader
-        title="Özellik Görünürlüğü"
-        subtitle="Uygulamadaki widget ve özellikleri bölüme göre aç/kapat — değişiklik mobile uygulamada bir sonraki açılışta geçerli olur."
+        title="Özellik Açma / Kapama"
+        subtitle="Uygulamadaki bölümleri açıp kapatın. Değişiklik, üye uygulamayı bir sonraki açışında geçerli olur."
         actions={
           <Button variant="contained" startIcon={<AddIcon />} onClick={openCreate}>
             Yeni Özellik Ekle
@@ -244,7 +244,7 @@ const FeatureFlags = () => {
                           </Typography>
                           <Typography
                             fontFamily="monospace"
-                            fontSize={11}
+                            fontSize={12}
                             color="text.secondary"
                           >
                             {flag.flagKey}
@@ -326,8 +326,8 @@ const FeatureFlags = () => {
               placeholder="story.articles.enabled"
               helperText={
                 editing
-                  ? 'Düzenlemede değiştirilemez. Mobile kod bu anahtarı sorgular.'
-                  : 'Mobile geliştiriciler tarafından belirlenir. Nokta ile hiyerarşik: bölüm.özellik.enabled'
+                  ? 'Sonradan değiştirilemez; uygulama özelliği bu anahtarla tanır.'
+                  : 'Yazılım ekibi belirler. Biçimi: bölüm.özellik.enabled'
               }
               disabled={!!editing}
               fullWidth

@@ -1,3 +1,4 @@
+import { PageContainer, PageHeader } from '../../components/Page';
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -13,6 +14,7 @@ import { heritageVillageService, type GeoCandidate, type VillageRow } from '../.
 import {
   heritageMigrationService, type MigrationEditorView, type MigrationQueueRow, type MigrationStop,
 } from '../../services/heritageMigrationService';
+import { askConfirm } from '../../components/Feedback/confirm';
 
 /**
  * Göç yolu (yönetici ve Köy Editörü). Solda köyler, sağda seçilen köyün durakları. Üyelerin yazdığı tarihçe ve
@@ -47,7 +49,7 @@ export default function HeritageMigration() {
   }, [preset]);
 
   const open = async (villageId: string) => {
-    if (dirty && !window.confirm('Kaydedilmemiş değişiklikler var. Başka köye geçilsin mi?')) return;
+    if (dirty && !await askConfirm({ message: 'Kaydedilmemiş değişiklikler var. Başka köye geçilsin mi?', confirmText: 'Geç' })) return;
     try {
       const v = await heritageMigrationService.view(villageId);
       setView(v); setStops(v.stops); setDirty(false); setGeo(null);
@@ -88,7 +90,7 @@ export default function HeritageMigration() {
   const save = async (publish: boolean) => {
     if (!view) return;
     if (!publish && view.status === 'published'
-      && !window.confirm('Bu yol yayında. Taslak olarak kaydederseniz üyeler görmez. Devam edilsin mi?')) return;
+      && !await askConfirm({ message: 'Bu yol yayında. Taslak olarak kaydederseniz üyeler görmez.', confirmText: 'Devam Et' })) return;
     setBusy(true);
     try {
       await heritageMigrationService.save(view.village.id, stops, publish);
@@ -102,7 +104,7 @@ export default function HeritageMigration() {
   };
 
   const remove = async () => {
-    if (!view || !window.confirm(`${view.village.name} köyünün göç yolu tümüyle silinecek. Devam edilsin mi?`)) return;
+    if (!view || !await askConfirm({ message: `${view.village.name} köyünün göç yolu tümüyle silinecek.`, confirmText: 'Sil', danger: true })) return;
     setBusy(true);
     try {
       await heritageMigrationService.remove(view.village.id);
@@ -113,13 +115,9 @@ export default function HeritageMigration() {
   };
 
   return (
-    <Box>
-      <Typography variant="h5" fontWeight={700}>Göç Yolu</Typography>
-      <Typography color="text.secondary" sx={{ mb: 2, maxWidth: 860 }}>
-        Köyün Kafkasya'daki kökeninden bugünkü yerine uzanan durakları girin. İlk durak köken yeridir; son durak köyün
-        kendisidir ve otomatik eklenir. Her durakta kaynak zorunludur. Emin olmadığınız durağı yazmayın: yanlış yol,
-        eksik yoldan daha çok zarar verir. Yol siz yayınlayana kadar üyelere görünmez.
-      </Typography>
+    <PageContainer>
+      <PageHeader title="Göç Yolu" mb={2}
+        subtitle="Köyün Kafkasya'daki kökeninden bugünkü yerine uzanan durakları girin. İlk durak köken yeridir; son durak köyün kendisidir ve otomatik eklenir. Her durakta kaynak zorunludur. Emin olmadığınız durağı yazmayın: yanlış yol, eksik yoldan daha çok zarar verir. Yol siz yayınlayana kadar üyelere görünmez." />
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
       <Stack direction={{ xs: 'column', lg: 'row' }} spacing={2} alignItems="flex-start">
         <Paper variant="outlined" sx={{ borderRadius: 2, p: 2, width: { xs: '100%', lg: 380 }, flexShrink: 0 }}>
@@ -274,6 +272,6 @@ export default function HeritageMigration() {
           )}
         </Box>
       </Stack>
-    </Box>
+    </PageContainer>
   );
 }

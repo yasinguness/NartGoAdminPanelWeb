@@ -1,3 +1,4 @@
+import { PageContainer, PageHeader } from '../../components/Page';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, IconButton,
@@ -22,6 +23,7 @@ import {
   type OutreachContact, type OutreachImportResult, type OutreachImportRow, type OutreachSource, type OutreachStatus,
   type OutreachSummary, type OutreachTemplates,
 } from '../../services/nartstore/sellerOutreachService';
+import { askConfirm } from '../../components/Feedback/confirm';
 
 /**
  * NartStore › Satıcı Daveti. Kafnet rehberindeki firmalara ve NartGo'daki işletmelere WhatsApp'tan
@@ -95,10 +97,10 @@ export default function SellerOutreach() {
     if (!templates) return;
     if (c.doNotWrite) {
       const why = STATUS_META[c.status].label;
-      if (!window.confirm(`Bu kayıt "${why}" durumunda. Yine de yazmak istiyor musunuz?`)) return;
+      if (!await askConfirm({ message: `Bu kayıt "${why}" durumunda. Yine de yazmak istiyor musunuz?`, confirmText: 'Devam Et' })) return;
     }
     if (c.sentCount > 0 && c.status !== 'NEW' && !c.doNotWrite) {
-      if (!window.confirm(`${c.name} kaydına daha önce ${c.sentCount} kez yazıldı (son: ${c.lastSentAt ? fmtTime(c.lastSentAt) : '-'}). Yeniden açılsın mı?`)) return;
+      if (!await askConfirm({ message: `${c.name} kaydına daha önce ${c.sentCount} kez yazıldı (son: ${c.lastSentAt ? fmtTime(c.lastSentAt) : '-'}). Yeniden açılsın mı?`, confirmText: 'Devam Et' })) return;
     }
     const text = renderTemplate(templates[c.source], c);
     // Açılır pencere engellenmesin diye sekme tıklamada hemen açılır, kayıt ardından düşülür.
@@ -120,7 +122,7 @@ export default function SellerOutreach() {
   };
 
   const remove = async (c: OutreachContact) => {
-    if (!window.confirm(`${c.name} listeden silinsin mi? (Bir daha yazılmaması isteniyorsa silmek yerine "Bir Daha Yazma" seçin; silinen kayıt yeniden içe aktarılabilir.)`)) return;
+    if (!await askConfirm({ message: `${c.name} listeden silinsin mi? (Bir daha yazılmaması isteniyorsa silmek yerine "Bir Daha Yazma" seçin; silinen kayıt yeniden içe aktarılabilir.)`, confirmText: 'Sil', danger: true })) return;
     try {
       await sellerOutreachService.remove(c.id);
       void load();
@@ -189,21 +191,20 @@ export default function SellerOutreach() {
   const replied = (summary?.byStatus.REPLIED ?? 0) + (summary?.byStatus.INTERESTED ?? 0);
 
   return (
-    <Box>
-      <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 0.5 }} flexWrap="wrap" useFlexGap>
-        <Typography variant="h5" fontWeight={700} sx={{ flex: 1 }}>Satıcı daveti</Typography>
-        <Button startIcon={<EditNoteIcon />} onClick={() => setDialog('templates')} disabled={!templates}>Mesaj şablonları</Button>
+    <PageContainer>
+      <PageHeader title="Satıcı Daveti" mb={2}
+        subtitle={`Firmalara WhatsApp'tan NartStore daveti. "WhatsApp'ta aç" sohbeti hazır mesajla açar; gönder tuşuna siz basarsınız ve kayıt "Mesaj Gönderildi" olur. Yanıtları WhatsApp'ta okuyup durumu buradan güncelleyin. Aynı numara listeye iki kez girmez; zaten NartStore'da mağazası olanlar "Mağaza Açtı" olarak gelir.`}
+        actions={(
+          <>
+            <Button startIcon={<EditNoteIcon />} onClick={() => setDialog('templates')} disabled={!templates}>Mesaj şablonları</Button>
         <Button startIcon={<AddIcon />} onClick={() => setDialog('manual')}>Elle ekle</Button>
         <Button startIcon={<StorefrontIcon />} onClick={() => setDialog('nartgo')} disabled={busyImport}>NartGo işletmelerini ekle</Button>
         <Button variant="contained" startIcon={busyImport ? <CircularProgress size={16} color="inherit" /> : <UploadFileIcon />} disabled={busyImport} onClick={() => fileRef.current?.click()}>
           Kafnet CSV yükle
         </Button>
         <input ref={fileRef} type="file" accept=".csv,text/csv" hidden onChange={(e) => e.target.files?.[0] && onKafnetFile(e.target.files[0])} />
-      </Stack>
-      <Typography color="text.secondary" sx={{ mb: 2, maxWidth: 960 }}>
-        Firmalara WhatsApp'tan NartStore daveti. "WhatsApp'ta aç" sohbeti hazır mesajla açar; gönder tuşuna siz basarsınız ve kayıt "Mesaj Gönderildi" olur.
-        Yanıtları WhatsApp'ta okuyup durumu buradan güncelleyin. Aynı numara listeye iki kez girmez; zaten NartStore'da mağazası olanlar "Mağaza Açtı" olarak gelir.
-      </Typography>
+          </>
+        )} />
 
       <Stack direction="row" spacing={1.5} sx={{ mb: 2 }} flexWrap="wrap" useFlexGap>
         <Stat label="Yazılacak" value={todoCount} hint={summary?.landlineOnly ? `${summary.landlineOnly} kaydın yalnız sabit hattı var` : undefined} />
@@ -396,7 +397,7 @@ export default function SellerOutreach() {
           onError={notifyError}
         />
       )}
-    </Box>
+    </PageContainer>
   );
 }
 

@@ -24,9 +24,9 @@ export const useBusinessCategory = () => {
     async (category: Omit<BusinessCategory, 'id'>) => {
       try {
         await createCategory(category);
-        enqueueSnackbar('Category created successfully', { variant: 'success' });
+        enqueueSnackbar('Kategori eklendi.', { variant: 'success' });
       } catch (error) {
-        enqueueSnackbar('Failed to create category', { variant: 'error' });
+        enqueueSnackbar('Kategori eklenemedi.', { variant: 'error' });
         throw error;
       }
     },
@@ -37,9 +37,9 @@ export const useBusinessCategory = () => {
     async (id: string, category: Omit<BusinessCategory, 'id'>) => {
       try {
         await updateCategory(id, category);
-        enqueueSnackbar('Category updated successfully', { variant: 'success' });
+        enqueueSnackbar('Kategori güncellendi.', { variant: 'success' });
       } catch (error) {
-        enqueueSnackbar('Failed to update category', { variant: 'error' });
+        enqueueSnackbar('Kategori güncellenemedi.', { variant: 'error' });
         throw error;
       }
     },
@@ -50,9 +50,9 @@ export const useBusinessCategory = () => {
     async (id: string) => {
       try {
         await deleteCategory(id);
-        enqueueSnackbar('Category deleted successfully', { variant: 'success' });
+        enqueueSnackbar('Kategori silindi.', { variant: 'success' });
       } catch (error) {
-        enqueueSnackbar('Failed to delete category', { variant: 'error' });
+        enqueueSnackbar('Kategori silinemedi.', { variant: 'error' });
         throw error;
       }
     },
@@ -64,11 +64,11 @@ export const useBusinessCategory = () => {
       try {
         await updateActiveStatus(id, active);
         enqueueSnackbar(
-          `Category ${active ? 'activated' : 'deactivated'} successfully`,
+          active ? 'Kategori açıldı.' : 'Kategori kapatıldı.',
           { variant: 'success' }
         );
       } catch (error) {
-        enqueueSnackbar('Failed to update category status', { variant: 'error' });
+        enqueueSnackbar('Kategori durumu değiştirilemedi.', { variant: 'error' });
         throw error;
       }
     },

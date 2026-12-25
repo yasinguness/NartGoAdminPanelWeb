@@ -312,7 +312,6 @@ export default function NartMusicAlbumUpload() {
       title={target ? 'Albüme Parça Yükle' : 'Albüm Yükle'}
       subtitle={target ? `Parçalar “${target.nameTr}” albümüne eklenir. Albümde zaten olan ses ikinci kez açılmaz.`
         : 'SoundCloud listesinden veya ses dosyalarından albüm oluşturun. Parçaları seçip bilgilerini düzenleyin.'}
-      breadcrumbs={[{ label: 'NartMusic', href: '/music' }, { label: 'Listeler ve Albümler', href: '/music/collections' }, { label: 'Albüm Yükle' }]}
     />
   );
   if (!canEdit) return <PageContainer>{header}<Alert severity="info">Albüm yüklemek için müzik editörü yetkisi gerekir.</Alert></PageContainer>;

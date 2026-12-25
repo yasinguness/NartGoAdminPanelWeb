@@ -34,7 +34,7 @@ export const safeDate = (iso?: string | null): string => {
 export const TYPE_LABEL: Record<string, string> = {
   STALE_PENDING: 'Takılı Kalmış',
   ORPHANED_CHECKOUT: 'Boşta Checkout',
-  PROVIDER_DB_DRIFT: 'Provider ↔ DB Uyumsuz',
+  PROVIDER_DB_DRIFT: 'Durumu Farklı',
   DUPLICATE_TRANSACTION: 'Mükerrer İşlem',
 };
 

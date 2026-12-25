@@ -129,7 +129,7 @@ function ManualSteps({ recording, prompt, fileName, onFound }: {
           <Stack spacing={1}>
             <TextField multiline minRows={3} maxRows={6} fullWidth placeholder="ChatGPT'nin yanıtının tamamını buraya yapıştırın" value={answer}
               onChange={(e) => read(e.target.value)} error={!!error}
-              inputProps={{ 'aria-label': 'ChatGPT yanıtı', style: { fontFamily: 'monospace', fontSize: 12 } }} />
+              inputProps={{ 'aria-label': 'ChatGPT yanıtı', style: { fontSize: 12 } }} />
             {error ? <Alert severity="error">{error}</Alert> : null}
           </Stack>
         </Step>

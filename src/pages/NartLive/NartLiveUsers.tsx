@@ -1,3 +1,4 @@
+import { PageContainer, PageHeader } from '../../components/Page';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
@@ -151,7 +152,7 @@ export default function NartLiveUsers() {
       marker.bindPopup(
         `<b>${r.displayName ?? r.userEmail}</b><br/>` +
           `${r.userEmail}<br/>` +
-          `${r.live ? '🟢 Şu an yayında' : `⚪ Son paylaşım: ${relative(r.lastUpdatedAt)}`}<br/>` +
+          `${r.live ? 'Şu an yayında' : `Son paylaşım: ${relative(r.lastUpdatedAt)}`}<br/>` +
           `${r.isPublic ? 'Herkese açık' : 'Yakın çevre'} · İz: ${r.showTrace ? 'açık' : 'kapalı'}`,
       );
       marker.addTo(layer);
@@ -189,18 +190,9 @@ export default function NartLiveUsers() {
   };
 
   return (
-    <Box>
-      <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 2 }}>
-        <Box>
-          <Typography variant="h5" fontWeight={700}>
-            NartLive Kullanıcıları
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            Konum paylaşmış tüm kullanıcılar — kullanıcı başına en son konum. Bu operasyon
-            görünümüdür; üye-yüzü gizlilik filtreleri burada uygulanmaz.
-          </Typography>
-        </Box>
-      </Stack>
+    <PageContainer>
+      <PageHeader title="NartLive Haritası" mb={2}
+        subtitle="Konum paylaşan kullanıcıların en son konumu. Burada üyelerin gizlilik ayarları uygulanmaz; yalnız yöneticiler görür." />
 
       {error && (
         <Alert severity="error" sx={{ mb: 2 }}>
@@ -243,7 +235,7 @@ export default function NartLiveUsers() {
                 İstekleri son 30 günde 3 ve üzeri kez silinen hesaplar (günlük istek sınırı 2'ye indi):
               </Typography>
               {requestStats.frequentlyDeclined.map((s) => (
-                <Typography key={s.ref ?? s.email} variant="body2" sx={{ fontFamily: 'monospace' }}>
+                <Typography key={s.ref ?? s.email} variant="body2" sx={{ }}>
                   {s.email ?? '—'} · {s.ref} · {s.declines} silinme
                 </Typography>
               ))}
@@ -321,6 +313,6 @@ export default function NartLiveUsers() {
           </TableContainer>
         )}
       </Paper>
-    </Box>
+    </PageContainer>
   );
 }

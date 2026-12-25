@@ -1,3 +1,5 @@
+import LoadError from '../../components/Feedback/LoadError';
+import { PageContainer, PageHeader } from '../../components/Page';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   Box, Typography, Button, Paper, Chip, IconButton, Switch, Dialog,
@@ -30,7 +32,7 @@ const CATEGORIES: { value: string; label: string; icon: React.ReactNode; color: 
   { value: 'ISLETME', label: 'İşletme', icon: <StoreIcon sx={{ fontSize: 16 }} />, color: '#FF9800' },
   { value: 'KULTUR', label: 'Kültür', icon: <CelebrationIcon sx={{ fontSize: 16 }} />, color: '#E91E63' },
   { value: 'ORTAK_HAFIZA', label: 'Ortak Hafıza', icon: <MapIcon sx={{ fontSize: 16 }} />, color: '#795548' },
-  { value: 'SULALE', label: 'Sülale', icon: <AccountTreeIcon sx={{ fontSize: 16 }} />, color: '#C9A227' },
+  { value: 'SULALE', label: 'Sülale', icon: <AccountTreeIcon sx={{ fontSize: 16 }} />, color: '#1A5C28' },
 ];
 
 const getCategoryMeta = (cat: string) => CATEGORIES.find(c => c.value === cat) || CATEGORIES[0];
@@ -61,13 +63,15 @@ export default function NotificationCalendar() {
   const [editingPlan, setEditingPlan] = useState<Partial<NotificationPlan>>(emptyPlan);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   const fetchPlans = async () => {
     try {
       setLoading(true);
       const data = await notificationPlanService.list();
       setPlans(data || []);
-    } catch { enqueueSnackbar('Planlar yüklenemedi', { variant: 'error' }); }
+      setFailed(false);
+    } catch { setFailed(true); }
     finally { setLoading(false); }
   };
 
@@ -186,17 +190,13 @@ export default function NotificationCalendar() {
   }
 
   return (
-    <Box sx={{ p: 3 }}>
+    <PageContainer>
       {/* Header */}
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-        <Box>
-          <Typography variant="h5" fontWeight={700}>Bildirim Takvimi</Typography>
-          <Typography variant="body2" color="text.secondary">
-            Haftalık tekrarlayan ve kültürel gün bildirimlerini yönetin
-          </Typography>
-        </Box>
-        <Stack direction="row" spacing={1}>
-          {plans.length === 0 && (
+      <PageHeader title="Bildirim Takvimi" mb={2}
+        subtitle="Her hafta tekrarlayan ve özel günlere bağlı bildirimler."
+        actions={(
+          <>
+            {plans.length === 0 && !failed && (
             <Button variant="outlined" color="secondary" onClick={() => setSeedConfirmOpen(true)}
               startIcon={<ScheduleIcon />} sx={{ borderRadius: 2 }}>
               Varsayılan Planları Yükle
@@ -211,8 +211,9 @@ export default function NotificationCalendar() {
           <Button variant="contained" startIcon={<AddIcon />} onClick={openCreate} sx={{ borderRadius: 2 }}>
             Yeni Plan
           </Button>
-        </Stack>
-      </Box>
+          </>
+        )} />
+      {failed && <LoadError sx={{ mb: 2 }} message="Planlar alınamadı. Aşağıdaki liste eksik." onRetry={fetchPlans} />}
 
       {/* Seed onay dialog */}
       {/* Planı açmadan önce önizleme.
@@ -310,7 +311,7 @@ export default function NotificationCalendar() {
         ].map(s => (
           <Grid item xs={6} sm={3} key={s.label}>
             <Paper variant="outlined" sx={{ p: 2, textAlign: 'center', borderRadius: 2 }}>
-              <Typography variant="h4" fontWeight={800} color={`${s.color}.main`}>{s.value}</Typography>
+              <Typography variant="h4" fontWeight={700}>{s.value}</Typography>
               <Typography variant="caption" color="text.secondary">{s.label}</Typography>
             </Paper>
           </Grid>
@@ -336,7 +337,7 @@ export default function NotificationCalendar() {
               </Typography>
 
               {plansByDay[day].length === 0 ? (
-                <Typography variant="caption" color="text.disabled" sx={{ fontSize: 10 }}>
+                <Typography variant="caption" color="text.disabled" sx={{ fontSize: 12 }}>
                   Bildirim yok
                 </Typography>
               ) : (
@@ -357,10 +358,10 @@ export default function NotificationCalendar() {
                         >
                           <Stack direction="row" spacing={0.5} alignItems="center">
                             {cat.icon}
-                            <Typography variant="caption" fontWeight={600} noWrap sx={{ flex: 1, fontSize: 10 }}>
+                            <Typography variant="caption" fontWeight={600} noWrap sx={{ flex: 1, fontSize: 12 }}>
                               {plan.name}
                             </Typography>
-                            <Typography variant="caption" color="text.disabled" sx={{ fontSize: 9 }}>
+                            <Typography variant="caption" color="text.disabled" sx={{ fontSize: 12 }}>
                               {plan.sendTime}
                             </Typography>
                           </Stack>
@@ -418,17 +419,17 @@ export default function NotificationCalendar() {
                   <Stack direction="row" spacing={1} alignItems="center">
                     <Typography variant="subtitle2" fontWeight={700}>{plan.name}</Typography>
                     <Chip label={cat.label} size="small" icon={cat.icon as any}
-                      sx={{ height: 22, fontSize: 10, bgcolor: alpha(cat.color, 0.1), color: cat.color }} />
+                      sx={{ height: 22, fontSize: 12, bgcolor: alpha(cat.color, 0.1), color: cat.color }} />
                     <Chip label={plan.planType === 'RECURRING' ? `${DAY_LABELS[plan.dayOfWeek]} ${plan.sendTime}` : plan.fixedDate || '—'}
-                      size="small" variant="outlined" sx={{ height: 22, fontSize: 10 }} />
+                      size="small" variant="outlined" sx={{ height: 22, fontSize: 12 }} />
                     <Chip label={plan.targetTopic === 'all_users' ? 'Tüm Kullanıcılar' : 'Kayıtlı'}
-                      size="small" variant="outlined" sx={{ height: 20, fontSize: 9 }} />
+                      size="small" variant="outlined" sx={{ height: 20, fontSize: 12 }} />
                   </Stack>
                   <Typography variant="caption" color="text.secondary" sx={{ mt: 0.3, display: 'block' }}>
                     {plan.title} — {plan.body.substring(0, 80)}{plan.body.length > 80 ? '...' : ''}
                   </Typography>
                   {plan.lastSentAt && (
-                    <Typography variant="caption" color="text.disabled" sx={{ fontSize: 10 }}>
+                    <Typography variant="caption" color="text.disabled" sx={{ fontSize: 12 }}>
                       Son gönderim: {new Date(plan.lastSentAt).toLocaleString('tr-TR')} · Toplam: {plan.totalSentCount}
                     </Typography>
                   )}
@@ -553,6 +554,6 @@ export default function NotificationCalendar() {
           </Button>
         </DialogActions>
       </Dialog>
-    </Box>
+    </PageContainer>
   );
 }

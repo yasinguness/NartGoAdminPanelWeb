@@ -77,7 +77,6 @@ export default function EventCategories() {
         <PageContainer>
             <PageHeader
                 title="Etkinlik Kategorileri"
-                subtitle="Etkinlik ve yarışma kategorilerini yönetin"
                 actions={
                     <Button
                         variant="contained"
@@ -87,10 +86,6 @@ export default function EventCategories() {
                         Kategori Ekle
                     </Button>
                 }
-                breadcrumbs={[
-                    { label: 'Kontrol Paneli', href: '/' },
-                    { label: 'Etkinlik Kategorileri', active: true },
-                ]}
             />
 
             <PageSection>
@@ -105,7 +100,7 @@ export default function EventCategories() {
                                 </ListItemIcon>
                                 <ListItemText>Kategoriyi Düzenle</ListItemText>
                             </MenuItem>
-                            <MenuItem onClick={() => handleOpenDialog(row)} sx={{ color: 'error.main' }}>
+                            <MenuItem onClick={() => { void handleDelete(row); }} sx={{ color: 'error.main' }}>
                                 <ListItemIcon>
                                     <DeleteIcon fontSize="small" color="error" />
                                 </ListItemIcon>
@@ -142,14 +137,9 @@ export default function EventCategories() {
                     </Box>
                 </DialogContent>
                 <DialogActions sx={{ p: 2.5 }}>
-                    <Button onClick={handleCloseDialog} color="inherit">İptal</Button>
+                    <Button onClick={handleCloseDialog} color="inherit">Vazgeç</Button>
                     <Stack direction="row" spacing={1}>
-                        {editedCategory?.id && (
-                            <Button onClick={handleDelete} color="error" variant="outlined">
-                                Sil
-                            </Button>
-                        )}
-                        <Button onClick={handleSave} variant="contained">
+                        <Button onClick={handleSave} variant="contained" disabled={!editedCategory?.name?.trim()}>
                             {editedCategory?.id ? 'Değişiklikleri Kaydet' : 'Kategori Oluştur'}
                         </Button>
                     </Stack>

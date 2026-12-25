@@ -25,6 +25,18 @@ api.interceptors.request.use(
     (error) => Promise.reject(error)
 );
 
+/** Sunucudan metin gelmediğinde ekrana düşen açıklama; axios'un İngilizce metni ("Request failed ...") gösterilmez. */
+const plainMessage = (status?: number): string => {
+    if (!status) return 'Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edip yeniden deneyin.';
+    if (status === 401) return 'Oturumunuz sona ermiş. Yeniden giriş yapın.';
+    if (status === 403) return 'Bu işlem için yetkiniz yok.';
+    if (status === 404) return 'Kayıt bulunamadı.';
+    if (status === 413) return 'Dosya çok büyük.';
+    if (status === 429) return 'Kısa sürede çok fazla istek gönderildi. Biraz bekleyip yeniden deneyin.';
+    if (status === 502 || status === 503 || status === 504) return 'Bu bölümün sunucusu şu an yanıt vermiyor. Biraz sonra yeniden deneyin.';
+    return `İşlem tamamlanamadı (kod ${status}).`;
+};
+
 // Response interceptor — 401'i tek-merkezden ele al
 api.interceptors.response.use(
     (response) => response,
@@ -40,6 +52,7 @@ api.interceptors.response.use(
                 `[API ${status}] ${error.config?.method?.toUpperCase()} ${error.config?.url} — yetki reddedildi${skipAuthRedirect ? ' (skipAuthRedirect)' : ''}.`
             );
         }
+        if (error?.isAxiosError && error.code !== 'ERR_CANCELED') error.message = plainMessage(status);
         return Promise.reject(error);
     }
 );

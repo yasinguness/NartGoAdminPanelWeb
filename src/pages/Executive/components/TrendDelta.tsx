@@ -11,8 +11,8 @@ interface Props {
 export default function TrendDelta({ deltaPct, label = 'geçen döneme göre', invert = false, compact = false }: Props) {
   if (deltaPct === undefined || deltaPct === null || !isFinite(deltaPct)) {
     return (
-      <Typography variant="caption" color="text.disabled" sx={{ fontSize: 10, fontStyle: 'normal' }}>
-        trend yok
+      <Typography variant="caption" color="text.disabled" sx={{ fontSize: 12, fontStyle: 'normal' }}>
+        karşılaştırma yok
       </Typography>
     );
   }
@@ -35,7 +35,7 @@ export default function TrendDelta({ deltaPct, label = 'geçen döneme göre', i
         {display}
       </Typography>
       {!compact && (
-        <Typography component="span" variant="caption" color="text.secondary" sx={{ fontSize: 10 }}>
+        <Typography component="span" variant="caption" color="text.secondary" sx={{ fontSize: 12 }}>
           {label}
         </Typography>
       )}

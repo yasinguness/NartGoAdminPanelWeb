@@ -235,7 +235,7 @@ export default function RichContentEditor({ blocks, onChange, compact: _compact,
           <Stack spacing={0.5}>
             <Stack direction="row" spacing={1} alignItems="center">
               <HeadingIcon sx={{ color: 'text.disabled', fontSize: 18 }} />
-              <Chip label={`H${block.level}`} size="small" sx={{ height: 20, fontSize: 10 }}
+              <Chip label={`H${block.level}`} size="small" sx={{ height: 20, fontSize: 12 }}
                 onClick={() => updateBlock(index, { ...block, level: ((block.level % 3) + 1) as 1 | 2 | 3 })} />
               {blockActions(index)}
             </Stack>
@@ -273,11 +273,11 @@ export default function RichContentEditor({ blocks, onChange, compact: _compact,
             <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
               <Stack direction="row" spacing={1} alignItems="center">
                 {isBullet ? <BulletIcon sx={{ color: 'text.disabled', fontSize: 18 }} /> : <NumberIcon sx={{ color: 'text.disabled', fontSize: 18 }} />}
-                <Typography sx={{ fontSize: 11, color: 'text.disabled', fontWeight: 600 }}>
+                <Typography sx={{ fontSize: 12, color: 'text.disabled', fontWeight: 600 }}>
                   {isBullet ? 'Madde İşaretli Liste' : 'Numaralı Liste'}
                 </Typography>
                 {/* Toggle between bullet and ordered */}
-                <Chip size="small" sx={{ height: 20, fontSize: 10, cursor: 'pointer' }}
+                <Chip size="small" sx={{ height: 20, fontSize: 12, cursor: 'pointer' }}
                   label={isBullet ? '→ Numaralı' : '→ Madde'}
                   onClick={() => {
                     const newType = isBullet ? 'ordered_list' : 'bullet_list';
@@ -344,7 +344,7 @@ export default function RichContentEditor({ blocks, onChange, compact: _compact,
                 <Stack direction="row" spacing={0.5}>
                   {(['full', 'medium', 'small'] as const).map(w => (
                     <Chip key={w} label={w === 'full' ? 'Tam' : w === 'medium' ? 'Orta' : 'Küçük'}
-                      size="small" sx={{ height: 20, fontSize: 10 }}
+                      size="small" sx={{ height: 20, fontSize: 12 }}
                       color={block.width === w ? 'primary' : 'default'}
                       onClick={() => updateBlock(index, { ...block, width: w })} />
                   ))}
@@ -357,8 +357,8 @@ export default function RichContentEditor({ blocks, onChange, compact: _compact,
                 <Box component="img" src={block.url} alt={block.caption || ''} sx={{ width: '100%', height: 'auto', maxHeight: 400, objectFit: 'cover', display: 'block' }} />
                 <Box className="img-actions" sx={{ position: 'absolute', top: 8, right: 8, opacity: 0, transition: '0.2s', display: 'flex', gap: 0.5 }}>
                   <Button size="small" variant="contained" onClick={() => { setUploadTargetIndex(index); fileInputRef.current?.click(); }}
-                    sx={{ bgcolor: 'rgba(255,255,255,0.9)', color: 'text.primary', fontSize: 11, '&:hover': { bgcolor: 'white' } }}>Değiştir</Button>
-                  <Button size="small" variant="contained" color="error" onClick={() => updateBlock(index, { ...block, url: '' })} sx={{ fontSize: 11 }}>Kaldır</Button>
+                    sx={{ bgcolor: 'rgba(255,255,255,0.9)', color: 'text.primary', fontSize: 12, '&:hover': { bgcolor: 'white' } }}>Değiştir</Button>
+                  <Button size="small" variant="contained" color="error" onClick={() => updateBlock(index, { ...block, url: '' })} sx={{ fontSize: 12 }}>Kaldır</Button>
                 </Box>
               </Box>
             ) : (
@@ -399,7 +399,7 @@ export default function RichContentEditor({ blocks, onChange, compact: _compact,
             <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 0.5 }}>
               <Stack direction="row" spacing={0.5}>
                 {(['info', 'warning', 'success'] as const).map(v => (
-                  <Chip key={v} size="small" sx={{ height: 20, fontSize: 10 }}
+                  <Chip key={v} size="small" sx={{ height: 20, fontSize: 12 }}
                     label={v === 'info' ? 'Bilgi' : v === 'warning' ? 'Uyarı' : 'Başarı'}
                     color={block.variant === v ? (v as any) : 'default'}
                     onClick={() => updateBlock(index, { ...block, variant: v })} />
@@ -497,7 +497,7 @@ export default function RichContentEditor({ blocks, onChange, compact: _compact,
             <ListItemIcon>{opt.icon}</ListItemIcon>
             <ListItemText primary={opt.label} secondary={opt.desc}
               primaryTypographyProps={{ fontWeight: 600, fontSize: 13 }}
-              secondaryTypographyProps={{ fontSize: 11 }} />
+              secondaryTypographyProps={{ fontSize: 12 }} />
           </MenuItem>
         ))}
       </Menu>
@@ -514,7 +514,7 @@ function hasHtml(text: string): boolean {
 /** Shared sx for sanitized inline-HTML rendering */
 const inlineHtmlSx = {
   '& a': { color: 'primary.main', textDecoration: 'underline' },
-  '& code': { fontFamily: 'monospace', bgcolor: 'action.hover', borderRadius: 0.5, px: 0.5, fontSize: '0.9em' },
+  '& code': { bgcolor: 'action.hover', borderRadius: 0.5, px: 0.5, fontSize: '0.9em' },
   '& b, & strong': { fontWeight: 700 },
   '& i, & em': { fontStyle: 'normal' },
   '& u': { textDecoration: 'underline' },

@@ -90,7 +90,7 @@ export default function Login() {
                                 alt="NartGo"
                                 sx={{ width: 36, height: 36, filter: 'brightness(0) invert(1)' }}
                             />
-                            <Typography variant="h5" sx={{ color: '#fff', fontWeight: 800, letterSpacing: -0.5 }}>
+                            <Typography variant="h5" sx={{ color: '#fff', fontWeight: 700 }}>
                                 NartGo
                             </Typography>
                         </Stack>
@@ -98,7 +98,7 @@ export default function Login() {
                             variant="h4"
                             sx={{
                                 color: '#fff',
-                                fontWeight: 800,
+                                fontWeight: 700,
                                 lineHeight: 1.2,
                                 maxWidth: 400,
                                 mb: 1.5,
@@ -121,7 +121,7 @@ export default function Login() {
                             bottom: 20,
                             right: 24,
                             color: 'rgba(255,255,255,0.35)',
-                            fontSize: 11,
+                            fontSize: 12,
                             zIndex: 1,
                         }}
                     >
@@ -165,7 +165,7 @@ export default function Login() {
                             alt="NartGo"
                             sx={{ width: 48, height: 48, mb: 2 }}
                         />
-                        <Typography variant="h5" sx={{ fontWeight: 800, color: 'text.primary', letterSpacing: -0.5 }}>
+                        <Typography variant="h5" sx={{ fontWeight: 700, color: 'text.primary' }}>
                             Yonetim Paneli
                         </Typography>
                         <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
@@ -288,7 +288,7 @@ export default function Login() {
                     <Typography
                         variant="caption"
                         color="text.disabled"
-                        sx={{ display: 'block', textAlign: 'center', mt: 4, fontSize: 11 }}
+                        sx={{ display: 'block', textAlign: 'center', mt: 4, fontSize: 12 }}
                     >
                         NartGo &copy; {new Date().getFullYear()} &middot; NartGo
                     </Typography>

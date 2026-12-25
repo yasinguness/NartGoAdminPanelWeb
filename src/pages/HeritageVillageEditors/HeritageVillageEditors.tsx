@@ -1,6 +1,7 @@
+import { PageContainer, PageHeader } from '../../components/Page';
 import { useCallback, useEffect, useState } from 'react';
 import {
-  Alert, Box, Button, Chip, CircularProgress, Paper, Stack, Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, Typography,
+  Alert, Button, Chip, CircularProgress, Paper, Stack, Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, Typography,
 } from '@mui/material';
 import { useSnackbar } from 'notistack';
 import { AddEditorDialog, MoveEditorDialog, type VillageOption } from './EditorDialogs';
@@ -8,6 +9,7 @@ import { errorText } from '../../services/heritageReviewService';
 import {
   heritageVillageEditorService, type EditorCandidate, type EditorListStatus, type VillageEditorRow,
 } from '../../services/heritageVillageEditorService';
+import { askConfirm } from '../../components/Feedback/confirm';
 
 /**
  * Köy editörleri (yalnız yönetici): adaylar, başvurular, yanıt bekleyen davetler, editörler ve geçmiş.
@@ -64,17 +66,10 @@ export default function HeritageVillageEditors() {
   const loading = !error && (tab === 'candidates' ? candidates === null : rows === null);
 
   return (
-    <Box>
-      <Stack direction="row" justifyContent="space-between" alignItems="center" gap={2} flexWrap="wrap">
-        <Typography variant="h5" fontWeight={700}>Köy Editörleri</Typography>
-        <Button variant="contained" onClick={() => setAdding(null)}>Editör Ekle</Button>
-      </Stack>
-      <Typography color="text.secondary" sx={{ mb: 1, maxWidth: 860 }}>
-        Köy editörü yalnız kendi köyünde çalışır ve yalnız onay verir: incelemedeki fotoğrafı ve ses kaydını yayınlar,
-        şikâyetle gizlenen duyuruyu yeniden yayına alır. Reddetme, kaldırma ve göç yolu girişi genel editörde kalır.
-        Editörün adı köy sayfasında görünür. Adaylar, son 60 günde kendi köyü için onaylanmış katkısı olan üyelerdir;
-        listede olmayan birini "Editör Ekle" ile ekleyebilirsiniz.
-      </Typography>
+    <PageContainer>
+      <PageHeader title="Köy Editörleri" mb={2}
+        subtitle={`Köy editörü yalnız kendi köyünde çalışır ve yalnız onay verir: incelemedeki fotoğrafı ve ses kaydını yayınlar, şikâyetle gizlenen duyuruyu yeniden yayına alır. Reddetme, kaldırma ve göç yolu girişi genel editörde kalır. Editörün adı köy sayfasında görünür. Adaylar, son 60 günde kendi köyü için onaylanmış katkısı olan üyelerdir; listede olmayan birini "Editör Ekle" ile ekleyebilirsiniz.`}
+        actions={<Button variant="contained" onClick={() => setAdding(null)}>Editör Ekle</Button>} />
       <Tabs value={tab} onChange={(_, v: TabKey) => setTab(v)} sx={{ mb: 2 }}>
         <Tab value="candidates" label="Adaylar" />
         <Tab value="requested" label={`Başvurular · ${requested}`} />
@@ -192,8 +187,8 @@ export default function HeritageVillageEditors() {
                                   Yeniden Ekle
                                 </Button>
                                 <Button size="small" color="error" variant="outlined" disabled={busy === key}
-                                  onClick={() => {
-                                    if (window.confirm('Bu geçmiş kayıt kalıcı olarak silinecek. Devam edilsin mi?'))
+                                  onClick={async () => {
+                                    if (await askConfirm({ message: 'Bu geçmiş kayıt kalıcı olarak silinecek.', confirmText: 'Sil', danger: true }))
                                       void run(key, () => heritageVillageEditorService.remove(r.userId, r.villageId), 'Kayıt silindi.');
                                   }}>
                                   Kaydı Sil
@@ -202,8 +197,8 @@ export default function HeritageVillageEditors() {
                             )}
                             {(tab === 'active' || tab === 'invited') && (
                               <Button size="small" color="error" variant="outlined" disabled={busy === key}
-                                onClick={() => {
-                                  if (window.confirm(tab === 'active' ? 'Bu kişinin köy editörlüğü kaldırılacak. Devam edilsin mi?' : 'Davet geri alınacak. Devam edilsin mi?'))
+                                onClick={async () => {
+                                  if (await askConfirm({ message: tab === 'active' ? 'Bu kişinin köy editörlüğü kaldırılacak.' : 'Davet geri alınacak. Devam edilsin mi?', confirmText: 'Kaldır', danger: true }))
                                     void run(key, () => heritageVillageEditorService.decide(r.userId, r.villageId, 'revoke'), tab === 'active' ? 'Editörlük kaldırıldı.' : 'Davet geri alındı.');
                                 }}>
                                 {tab === 'active' ? 'Editörlüğü Kaldır' : 'Daveti Geri Al'}
@@ -237,6 +232,6 @@ export default function HeritageVillageEditors() {
           moving.status === 'active' ? 'Editörlük yeni köye taşındı.' : 'Davet yeni köy için gönderildi.',
         ) : Promise.resolve(false)}
       />
-    </Box>
+    </PageContainer>
   );
 }

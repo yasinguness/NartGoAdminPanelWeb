@@ -1,3 +1,4 @@
+import { STATUS_LABEL, TYPE_LABEL } from '../../Users/userFilters';
 import { useState, useEffect } from 'react';
 import {
     Avatar,
@@ -277,8 +278,8 @@ export default function UserSelectionDialog({ open, onClose, onSuccess, onSelect
                                             secondary={
                                                 <Stack direction="row" spacing={0.5} alignItems="center" flexWrap="wrap">
                                                     <Typography variant="caption" color="text.secondary">{user.email}</Typography>
-                                                    <Chip label={user.userStatus} size="small" color={user.userStatus === 'ACTIVE' ? 'success' : 'default'} sx={{ height: 16, fontSize: 9 }} />
-                                                    <Chip label={user.accountType} size="small" variant="outlined" sx={{ height: 16, fontSize: 9 }} />
+                                                    <Chip label={STATUS_LABEL[user.userStatus ?? ''] ?? user.userStatus} size="small" color={user.userStatus === 'ACTIVE' ? 'success' : 'default'} sx={{ height: 22, fontSize: 12 }} />
+                                                    <Chip label={TYPE_LABEL[user.accountType ?? ''] ?? user.accountType} size="small" variant="outlined" sx={{ height: 22, fontSize: 12 }} />
                                                 </Stack>
                                             }
                                         />
@@ -313,7 +314,7 @@ export default function UserSelectionDialog({ open, onClose, onSuccess, onSelect
                 </DialogContent>
 
                 <DialogActions sx={{ px: 3, pb: 2 }}>
-                    <Button onClick={onClose} sx={{ textTransform: 'none' }}>İptal</Button>
+                    <Button onClick={onClose} sx={{ textTransform: 'none' }}>Vazgeç</Button>
                     <Button
                         variant="contained"
                         startIcon={<SendIcon />}
@@ -370,7 +371,7 @@ export default function UserSelectionDialog({ open, onClose, onSuccess, onSelect
                                 <MenuItem value={NotificationType.ANNOUNCEMENT}>Duyuru</MenuItem>
                                 <MenuItem value={NotificationType.ALERT}>Uyarı</MenuItem>
                                 <MenuItem value={NotificationType.SYSTEM}>Sistem</MenuItem>
-                                <MenuItem value={NotificationType.PROMOTION}>Promosyon</MenuItem>
+                                <MenuItem value={NotificationType.PROMOTION}>Kampanya</MenuItem>
                             </TextField>
                             <TextField
                                 select
@@ -393,7 +394,7 @@ export default function UserSelectionDialog({ open, onClose, onSuccess, onSelect
                             </Typography>
                             <Stack direction="row" spacing={1} flexWrap="wrap">
                                 <Chip
-                                    label="Push"
+                                    label="Telefon Bildirimi"
                                     color={sendPush ? 'primary' : 'default'}
                                     variant={sendPush ? 'filled' : 'outlined'}
                                     onClick={() => setSendPush(p => !p)}
@@ -413,7 +414,7 @@ export default function UserSelectionDialog({ open, onClose, onSuccess, onSelect
                     </Stack>
                 </DialogContent>
                 <DialogActions sx={{ px: 3, pb: 2 }}>
-                    <Button onClick={() => setComposeOpen(false)} sx={{ textTransform: 'none' }}>İptal</Button>
+                    <Button onClick={() => setComposeOpen(false)} sx={{ textTransform: 'none' }}>Vazgeç</Button>
                     <Button
                         variant="contained"
                         startIcon={sending ? <CircularProgress size={16} color="inherit" /> : <SendIcon />}

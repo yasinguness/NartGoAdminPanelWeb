@@ -32,9 +32,9 @@ export default function OnboardingFunnelCard({ data }: { data: OnboardingFunnel 
   }
 
   return (
-    <Paper variant="outlined" sx={{ borderRadius: 3, p: 2.5 }}>
+    <Paper variant="outlined" sx={{ p: 2.5 }}>
       <Stack direction="row" alignItems="baseline" sx={{ mb: 2 }}>
-        <Typography fontWeight={700} sx={{ flex: 1 }}>Kayıt hunisi</Typography>
+        <Typography fontWeight={700} sx={{ flex: 1 }}>Kayıttan Sonra Nerede Kalıyorlar</Typography>
         <Typography variant="caption" color="text.secondary">
           Son {data.days} gün · {total.toLocaleString('tr-TR')} kişi
         </Typography>

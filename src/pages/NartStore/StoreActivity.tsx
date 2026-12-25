@@ -1,3 +1,4 @@
+import { PageContainer, PageHeader } from '../../components/Page';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert, Box, Button, Chip, CircularProgress, InputAdornment, MenuItem, Paper, Stack, Tab, Table, TableBody, TableCell, TableHead,
@@ -28,21 +29,20 @@ export default function StoreActivity() {
   const showUser = (id: string, label: string) => { setUserFilter({ id, label }); setTab(1); };
 
   return (
-    <Box>
-      <Stack direction="row" alignItems="center" spacing={2} sx={{ mb: 0.5 }}>
-        <Typography variant="h5" fontWeight={700} sx={{ flex: 1 }}>NartStore hareketleri</Typography>
-        <TextField select size="small" label="Dönem" value={days} onChange={(e) => setDays(Number(e.target.value))} sx={{ minWidth: 140 }}>
+    <PageContainer>
+      <PageHeader title="Mağaza Hareketleri" mb={2}
+        subtitle={`store.nartgo.net'te ve NartGo uygulamasındaki mağazada kim hangi ürüne baktı, neyi sepete ekledi ya da çıkardı, ne aradı ve nerede hata aldı. Sipariş ve ödeme sonucu siparişler kaydından gelir. Giriş yapmamış ziyaretçiler "Misafir" olarak görünür.`}
+        actions={(
+          <>
+            <TextField select size="small" label="Dönem" value={days} onChange={(e) => setDays(Number(e.target.value))} sx={{ minWidth: 140 }}>
           <MenuItem value={1}>Bugün</MenuItem>
           <MenuItem value={7}>Son 7 gün</MenuItem>
           <MenuItem value={30}>Son 30 gün</MenuItem>
           <MenuItem value={90}>Son 90 gün</MenuItem>
         </TextField>
         <Button startIcon={<RefreshIcon />} onClick={() => setRefreshKey((k) => k + 1)}>Yenile</Button>
-      </Stack>
-      <Typography color="text.secondary" sx={{ mb: 2, maxWidth: 900 }}>
-        store.nartgo.net'te ve NartGo uygulamasındaki mağazada kim hangi ürüne baktı, neyi sepete ekledi ya da çıkardı, ne aradı ve nerede hata aldı. Sipariş ve ödeme sonucu siparişler kaydından gelir.
-        Giriş yapmamış ziyaretçiler "Misafir" olarak görünür.
-      </Typography>
+          </>
+        )} />
       <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }} variant="scrollable">
         <Tab label="Özet" />
         <Tab label="Olay akışı" />
@@ -55,7 +55,7 @@ export default function StoreActivity() {
       {tab === 2 && <UsersTab days={days} refreshKey={refreshKey} onUser={showUser} />}
       {tab === 3 && <OrdersTab days={days} refreshKey={refreshKey} onUser={showUser} />}
       {tab === 4 && <EventsTab days={days} refreshKey={refreshKey} user={null} onClearUser={() => undefined} onUser={showUser} fixedGroup="errors" />}
-    </Box>
+    </PageContainer>
   );
 }
 
@@ -109,7 +109,7 @@ function OverviewTab({ days, refreshKey }: { days: number; refreshKey: number })
             const p = data.platforms.find((x) => x.platform === k);
             return (
               <Paper key={k} variant="outlined" sx={{ p: 2, borderRadius: 2, flex: 1, minWidth: 260 }}>
-                <Typography fontWeight={700}>{k === 'app' ? 'NartGo uygulaması' : 'store.nartgo.net (web)'}</Typography>
+                <Typography fontWeight={700}>{k === 'app' ? 'NartGo uygulaması' : 'Web sitesi'}</Typography>
                 <Typography variant="body2" color="text.secondary">
                   {p ? `${p.visitors} ziyaretçi · ${p.users} giriş yapmış · ${p.addToCart} sepete ekleme · ${p.orders} sipariş · ${p.errors} hata` : 'Bu dönemde hareket yok.'}
                 </Typography>
@@ -198,7 +198,7 @@ function OverviewTab({ days, refreshKey }: { days: number; refreshKey: number })
               <TableRow key={i}>
                 <TableCell><Chip size="small" color={kindColor(errorKind(e.eventType, e.status))} variant="outlined" label={eventLabel(e.eventType, e.status)} /></TableCell>
                 <TableCell sx={{ maxWidth: 420 }}>{e.message}</TableCell>
-                <TableCell><Typography variant="caption" sx={{ fontFamily: 'monospace' }}>{[e.endpoint, e.status && e.status !== '0' ? e.status : null].filter(Boolean).join(' · ') || '—'}</Typography></TableCell>
+                <TableCell><Typography variant="caption" sx={{ }}>{[e.endpoint, e.status && e.status !== '0' ? e.status : null].filter(Boolean).join(' · ') || '—'}</Typography></TableCell>
                 <TableCell align="right">{e.count}</TableCell><TableCell align="right">{e.people}</TableCell><TableCell>{fmtTime(e.lastAt)}</TableCell>
               </TableRow>
             ))}
@@ -269,7 +269,7 @@ function EventsTab({ days, refreshKey, user, onClearUser, onUser, fixedGroup }: 
           <TableHead><TableRow><TableCell>Zaman</TableCell><TableCell>Kim</TableCell><TableCell>Ne yaptı</TableCell><TableCell>Ürün</TableCell><TableCell>Ayrıntı</TableCell><TableCell>Nereden</TableCell></TableRow></TableHead>
           <TableBody>
             {loading && <TableRow><TableCell colSpan={6} align="center" sx={{ py: 4 }}><CircularProgress size={24} /></TableCell></TableRow>}
-            {!loading && data?.items.length === 0 && <TableRow><TableCell colSpan={6} sx={{ py: 4, color: 'text.secondary' }}>Bu süzgeçte kayıt yok. Yeni olaylar mağaza sitesi güncellendikten sonra birikmeye başlar.</TableCell></TableRow>}
+            {!loading && data?.items.length === 0 && <TableRow><TableCell colSpan={6} sx={{ py: 4, color: 'text.secondary' }}>Bu filtrede kayıt yok. Yeni olaylar mağaza sitesi güncellendikten sonra birikmeye başlar.</TableCell></TableRow>}
             {!loading && data?.items.map((e) => (
               <TableRow key={e.id} hover>
                 <TableCell sx={{ whiteSpace: 'nowrap' }}>{fmtTime(e.createdAt)}</TableCell>
@@ -281,7 +281,7 @@ function EventsTab({ days, refreshKey, user, onClearUser, onUser, fixedGroup }: 
                         <Typography variant="caption" color="text.secondary">{e.userEmail}</Typography>
                       </Box>
                     </Tooltip>
-                  ) : <Typography variant="body2" color="text.secondary">Misafir <Typography component="span" variant="caption" sx={{ fontFamily: 'monospace' }}>{e.visitorId?.slice(-6)}</Typography></Typography>}
+                  ) : <Typography variant="body2" color="text.secondary">Misafir <Typography component="span" variant="caption" sx={{ }}>{e.visitorId?.slice(-6)}</Typography></Typography>}
                 </TableCell>
                 <TableCell><Chip size="small" label={eventLabel(e.eventType, e.metadata?.status)} color={ERROR_TYPES.has(e.eventType) ? kindColor(errorKind(e.eventType, e.metadata?.status)) : e.eventType === 'order_submit' ? 'success' : 'default'} variant={ERROR_TYPES.has(e.eventType) ? 'outlined' : 'filled'} /></TableCell>
                 <TableCell><Typography variant="body2">{e.productTitle ?? '—'}</Typography>{e.storeName && <Typography variant="caption" color="text.secondary">{e.storeName}</Typography>}</TableCell>
@@ -349,7 +349,7 @@ function OrdersTab({ days, refreshKey, onUser }: { days: number; refreshKey: num
           <TableHead><TableRow><TableCell>Zaman</TableCell><TableCell>Kişi</TableCell><TableCell align="right">Tutar</TableCell><TableCell>Ödeme</TableCell><TableCell>Yöntem</TableCell><TableCell>Sipariş durumu</TableCell><TableCell>Son not</TableCell></TableRow></TableHead>
           <TableBody>
             {loading && <TableRow><TableCell colSpan={7} align="center" sx={{ py: 4 }}><CircularProgress size={24} /></TableCell></TableRow>}
-            {!loading && rows.length === 0 && <TableRow><TableCell colSpan={7} sx={{ py: 4, color: 'text.secondary' }}>Bu süzgeçte sipariş yok.</TableCell></TableRow>}
+            {!loading && rows.length === 0 && <TableRow><TableCell colSpan={7} sx={{ py: 4, color: 'text.secondary' }}>Bu filtrede sipariş yok.</TableCell></TableRow>}
             {!loading && rows.map((o) => (
               <TableRow key={o.id} hover>
                 <TableCell sx={{ whiteSpace: 'nowrap' }}>{fmtTime(o.createdAt)}</TableCell>

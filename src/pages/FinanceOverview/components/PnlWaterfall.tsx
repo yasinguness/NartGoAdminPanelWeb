@@ -20,9 +20,9 @@ interface Step {
 export default function PnlWaterfall({ data, currency = 'TRY', loading }: Props) {
   if (loading || !data) {
     return (
-      <Paper variant="outlined" sx={{ p: 3, borderRadius: 2, bgcolor: '#FFFFFF', borderColor: 'rgba(201,162,39,0.12)', minHeight: 320 }}>
-        <Typography sx={{ fontSize: 11, letterSpacing: 1.5, fontWeight: 700, color: 'rgba(30,41,59,0.60)', textTransform: 'uppercase', mb: 2 }}>
-          P&L Akışı
+      <Paper variant="outlined" sx={{ p: 3, borderRadius: 2, bgcolor: '#FFFFFF', borderColor: 'rgba(26,92,40,0.12)', minHeight: 320 }}>
+        <Typography sx={{ fontSize: 12, fontWeight: 700, color: 'rgba(30,41,59,0.60)', mb: 2 }}>
+          Satıştan Net Kâra
         </Typography>
         <Typography sx={{ color: 'rgba(30,41,59,0.45)', fontSize: 12, fontStyle: 'normal' }}>
           {loading ? 'Yükleniyor…' : 'Veri yok'}
@@ -40,11 +40,11 @@ export default function PnlWaterfall({ data, currency = 'TRY', loading }: Props)
   const net = toNumber(data.net);
 
   const steps: Step[] = [
-    { key: 'gross', label: 'Brüt Gelir (GMV)', value: gross, type: 'positive', color: '#22c55e', note: 'Başarılı ödemelerin toplamı' },
+    { key: 'gross', label: 'Toplam Satış', value: gross, type: 'positive', color: '#22c55e', note: 'Başarılı ödemelerin toplamı' },
     { key: 'refunds', label: 'İadeler', value: -refunds, type: 'negative', color: '#ef4444', note: 'Refunded ödemeler' },
     { key: 'iyzico', label: 'Iyzico Komisyonu', value: -iyzico, type: 'negative', color: '#f59e0b', note: '~%2.5 işlem komisyonu' },
     { key: 'payout', label: 'Organizatör Payoutu', value: -organizerPayout, type: 'negative', color: '#8b5cf6', note: 'Organizatöre aktarılan' },
-    { key: 'platformFee', label: 'Platform Ücreti', value: platformFee, type: 'positive', color: '#C9A227', note: '~%8 platform payı' },
+    { key: 'platformFee', label: 'Platform Ücreti', value: platformFee, type: 'positive', color: '#1A5C28', note: '~%8 platform payı' },
     { key: 'vat', label: 'KDV (%18)', value: -vat, type: 'negative', color: '#64748b', note: 'Platform ücreti üzerinden KDV' },
     { key: 'net', label: 'Net Kâr', value: net, type: 'total', color: '#22c55e', note: 'Platformda kalan' },
   ];
@@ -52,13 +52,13 @@ export default function PnlWaterfall({ data, currency = 'TRY', loading }: Props)
   const maxAbs = Math.max(...steps.map(s => Math.abs(s.value)), 1);
 
   return (
-    <Paper variant="outlined" sx={{ p: 3, borderRadius: 2, bgcolor: '#FFFFFF', borderColor: 'rgba(201,162,39,0.12)' }}>
+    <Paper variant="outlined" sx={{ p: 3, borderRadius: 2, bgcolor: '#FFFFFF', borderColor: 'rgba(26,92,40,0.12)' }}>
       <Stack direction="row" justifyContent="space-between" alignItems="baseline" sx={{ mb: 2 }}>
-        <Typography sx={{ fontSize: 11, letterSpacing: 1.5, fontWeight: 700, color: 'rgba(30,41,59,0.60)', textTransform: 'uppercase' }}>
-          P&L Akışı
+        <Typography sx={{ fontSize: 12, fontWeight: 700, color: 'rgba(30,41,59,0.60)' }}>
+          Satıştan Net Kâra
         </Typography>
-        <Typography sx={{ fontSize: 10, color: 'rgba(30,41,59,0.45)', fontStyle: 'normal' }}>
-          brüt gelirden net kâra
+        <Typography sx={{ fontSize: 12, color: 'rgba(30,41,59,0.45)', fontStyle: 'normal' }}>
+          toplam satıştan kesintiler düşüldükten sonra kalan
         </Typography>
       </Stack>
 
@@ -76,13 +76,12 @@ export default function PnlWaterfall({ data, currency = 'TRY', loading }: Props)
                     fontSize: isTotal ? 13 : 12,
                     fontWeight: isTotal ? 800 : 600,
                     color: isTotal ? '#1E293B' : 'rgba(30,41,59,0.80)',
-                    letterSpacing: 0.3,
                   }}>
                     {step.label}
                   </Typography>
                   {step.note && (
                     <Tooltip title={step.note} arrow>
-                      <Typography sx={{ fontSize: 9, color: 'rgba(30,41,59,0.40)', fontStyle: 'normal' }}>
+                      <Typography sx={{ fontSize: 12, color: 'rgba(30,41,59,0.40)', fontStyle: 'normal' }}>
                         ⓘ
                       </Typography>
                     </Tooltip>
@@ -90,7 +89,6 @@ export default function PnlWaterfall({ data, currency = 'TRY', loading }: Props)
                 </Stack>
                 <Typography sx={{
                   fontSize: isTotal ? 14 : 12,
-                  fontFamily: 'monospace',
                   fontWeight: isTotal ? 900 : 700,
                   color: isTotal ? step.color : (isNeg ? '#ef4444' : '#22c55e'),
                 }}>
@@ -103,7 +101,7 @@ export default function PnlWaterfall({ data, currency = 'TRY', loading }: Props)
                   width: `${widthPct}%`,
                   borderRadius: 0.75,
                   background: isTotal
-                    ? `linear-gradient(90deg, ${step.color} 0%, ${step.color}88 100%)`
+                    ? step.color
                     : step.color,
                   opacity: isTotal ? 1 : 0.85,
                   border: isTotal ? `1px solid ${step.color}` : 'none',

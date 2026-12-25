@@ -169,7 +169,6 @@ export default function NartMusicWorks() {
       <PageHeader
         title="Şarkılar"
         subtitle="Düzenlemek için şarkıya tıklayın; yanda açılır, listeden ayrılmazsınız."
-        breadcrumbs={[{ label: 'NartMusic', href: '/music' }, { label: 'Şarkılar' }]}
         actions={canEdit ? (
           <Stack direction="row" spacing={1} sx={{ '& .MuiButton-root': { whiteSpace: 'nowrap' } }}>
             <Button variant="outlined" startIcon={<PlaylistAddIcon />} onClick={() => navigate('/music/works/aktar')}>
@@ -185,10 +184,10 @@ export default function NartMusicWorks() {
         ) : undefined}
       />
 
-      <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} sx={{ mb: 1.5 }} alignItems={{ md: 'center' }} flexWrap="wrap" useFlexGap>
+      <Stack direction="row" spacing={1.5} sx={{ mb: 1.5 }} alignItems="center" flexWrap="wrap" useFlexGap>
         <TextField size="small" label="Ara" placeholder="Kiril ya da Latin harfle başlık" value={text} onChange={(e) => setText(e.target.value)}
           InputProps={{ startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> }}
-          sx={{ minWidth: 220, flex: { md: '2 1 220px' } }} />
+          sx={{ minWidth: 220, flex: '2 1 220px' }} />
         <Autocomplete sx={{ minWidth: 170, flex: '1 1 170px' }} size="small" options={(people.data?.items ?? []).map((p) => ({ id: p.id, displayName: p.displayName }))}
           value={artist} getOptionLabel={(p) => p.displayName} getOptionKey={(p) => p.id} filterOptions={(x) => x}
           isOptionEqualToValue={(a, b) => a.id === b.id}
@@ -210,7 +209,7 @@ export default function NartMusicWorks() {
               options={(dict?.genres ?? []).map((g) => [g.code, g.name_tr])} />
             <Pick label="Söz" value={lyrics} onChange={(v) => patch({ soz: v })} options={[['var', 'Sözlü'], ['yok', 'Sözsüz (Yalnız Müzik)']]} />
           </>
-        ) : <Button size="small" startIcon={<TuneIcon />} onClick={() => setMore(true)}>Diğer Süzgeçler</Button>}
+        ) : <Button size="small" startIcon={<TuneIcon />} onClick={() => setMore(true)}>Diğer Filtreler</Button>}
         {hasFilters ? <Button size="small" startIcon={<ClearIcon />} onClick={clearFilters}>Temizle</Button> : null}
       </Stack>
 
@@ -335,7 +334,7 @@ export default function NartMusicWorks() {
         pagination={data && data.total > PAGE_SIZE ? { page, pageSize: PAGE_SIZE, total: data.total, onPageChange: (n) => { setPage(n); window.scrollTo({ top: 0 }); } } : undefined}
         emptyState={{
           title: 'Şarkı yok',
-          description: hasFilters ? 'Bu süzgece uyan şarkı yok.' : 'İlk şarkıyı ekleyerek başlayın.',
+          description: hasFilters ? 'Bu filtreye uyan şarkı yok.' : 'İlk şarkıyı ekleyerek başlayın.',
         }}
       />
 

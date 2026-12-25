@@ -21,15 +21,15 @@ export default function RefundSummaryCards({ summary, loading }: Props) {
     { label: 'İşleniyor', value: summary?.processingCount ?? 0, icon: <SyncIcon sx={{ fontSize: 20 }} />, color: '#3b82f6', subtitle: formatMoney(summary?.processingAmount) },
     { label: 'Tamamlandı', value: summary?.completedCount ?? 0, icon: <CheckIcon sx={{ fontSize: 20 }} />, color: '#22c55e', subtitle: formatMoney(summary?.completedAmount) },
     { label: 'Başarısız', value: summary?.failedCount ?? 0, icon: <FailIcon sx={{ fontSize: 20 }} />, color: '#ef4444', subtitle: formatMoney(summary?.failedAmount) },
-    { label: 'SLA İhlali', value: summary?.slaBreachCount ?? 0, icon: <WarnIcon sx={{ fontSize: 20 }} />, color: '#ef4444', subtitle: '48sa üstü bekleyen' },
-    { label: 'En Eski Bekleyen', value: summary?.oldestPendingAt ? safeDate(summary.oldestPendingAt) : '—', icon: <AtmIcon sx={{ fontSize: 20 }} />, color: '#C9A227', subtitle: 'öncelik göstergesi', small: true },
+    { label: 'Geciken', value: summary?.slaBreachCount ?? 0, icon: <WarnIcon sx={{ fontSize: 20 }} />, color: '#ef4444', subtitle: '48 saatten uzun bekleyen' },
+    { label: 'En Eski Bekleyen', value: summary?.oldestPendingAt ? safeDate(summary.oldestPendingAt) : '—', icon: <AtmIcon sx={{ fontSize: 20 }} />, color: '#1A5C28', subtitle: 'en eski talebin tarihi', small: true },
   ];
 
   return (
     <Grid container spacing={2}>
       {cards.map(c => (
         <Grid item xs={6} sm={4} md={2} key={c.label}>
-          <Paper variant="outlined" sx={{ p: 2, borderRadius: 2, bgcolor: '#F8FAFC', borderColor: 'rgba(201,162,39,0.18)', height: '100%' }}>
+          <Paper variant="outlined" sx={{ p: 2, borderRadius: 2, bgcolor: '#F8FAFC', borderColor: 'rgba(26,92,40,0.18)', height: '100%' }}>
             <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mb: 1 }}>
               <Box sx={{
                 width: 32, height: 32, borderRadius: 1.25,
@@ -38,7 +38,7 @@ export default function RefundSummaryCards({ summary, loading }: Props) {
               }}>
                 {c.icon}
               </Box>
-              <Typography sx={{ fontSize: 10, letterSpacing: 1.2, fontWeight: 700, color: 'rgba(30,41,59,0.60)', textTransform: 'uppercase' }}>
+              <Typography sx={{ fontSize: 12, fontWeight: 700, color: 'rgba(30,41,59,0.60)' }}>
                 {c.label}
               </Typography>
             </Stack>
@@ -54,7 +54,7 @@ export default function RefundSummaryCards({ summary, loading }: Props) {
               </Typography>
             )}
             {c.subtitle && (
-              <Typography sx={{ mt: 0.5, fontSize: 10, color: 'rgba(30,41,59,0.50)', fontStyle: 'normal' }}>
+              <Typography sx={{ mt: 0.5, fontSize: 12, color: 'rgba(30,41,59,0.50)', fontStyle: 'normal' }}>
                 {c.subtitle}
               </Typography>
             )}

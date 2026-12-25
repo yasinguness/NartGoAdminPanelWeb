@@ -43,9 +43,8 @@ export default function NartMusicPersons() {
   return (
     <PageContainer>
       <PageHeader
-        title="Sanatçılar & Emeği Geçenler"
+        title="Sanatçılar"
         subtitle="Ozanlar, derleyenler, seslendirenler, çevirmenler ve dil danışmanları. Şarkı kartlarında ve paylaşımlarda görünür."
-        breadcrumbs={[{ label: 'NartMusic', href: '/music' }, { label: 'Sanatçılar' }]}
         actions={canEdit ? (
           <Button variant="contained" startIcon={<AddIcon />} onClick={() => setEditing('new')}>
             Yeni Kişi

@@ -205,7 +205,7 @@ export default function UserGamificationRewardsPanel({
                     variant="outlined"
                     sx={{
                         px: 3, py: 2, borderRadius: 3, flex: 1, minWidth: 160,
-                        background: `linear-gradient(135deg, ${alpha(theme.palette.warning.main, 0.08)}, ${alpha(theme.palette.warning.light, 0.04)})`,
+                        bgcolor: 'background.paper',
                         border: `1px solid ${alpha(theme.palette.warning.main, 0.2)}`,
                     }}
                 >
@@ -217,7 +217,7 @@ export default function UserGamificationRewardsPanel({
                             <Typography variant="h5" fontWeight={800} color="warning.main">
                                 {totalPoints.toLocaleString('tr-TR')}
                             </Typography>
-                            <Typography variant="caption" color="text.secondary">Toplam XP</Typography>
+                            <Typography variant="caption" color="text.secondary">Toplam Puan</Typography>
                         </Box>
                     </Stack>
                 </Paper>
@@ -227,7 +227,7 @@ export default function UserGamificationRewardsPanel({
                     variant="outlined"
                     sx={{
                         px: 3, py: 2, borderRadius: 3, flex: 1, minWidth: 140,
-                        background: `linear-gradient(135deg, ${alpha(theme.palette.success.main, 0.08)}, ${alpha(theme.palette.success.light, 0.04)})`,
+                        bgcolor: 'background.paper',
                         border: `1px solid ${alpha(theme.palette.success.main, 0.2)}`,
                     }}
                 >
@@ -253,12 +253,12 @@ export default function UserGamificationRewardsPanel({
                         <Typography variant="caption" color="text.secondary" display="block" mb={0.5}>Bu sayfada</Typography>
                         <Stack direction="row" spacing={2}>
                             <Box>
-                                <Typography variant="body2" fontWeight={700} color="success.main">+{totalEarned} XP</Typography>
+                                <Typography variant="body2" fontWeight={700} color="success.main">+{totalEarned} puan</Typography>
                                 <Typography variant="caption" color="text.disabled">kazanılan</Typography>
                             </Box>
                             {totalPenalty < 0 && (
                                 <Box>
-                                    <Typography variant="body2" fontWeight={700} color="error.main">{totalPenalty} XP</Typography>
+                                    <Typography variant="body2" fontWeight={700} color="error.main">{totalPenalty} puan</Typography>
                                     <Typography variant="caption" color="text.disabled">ceza</Typography>
                                 </Box>
                             )}
@@ -310,7 +310,7 @@ export default function UserGamificationRewardsPanel({
             {!loading && items.length === 0 && (
                 <Box textAlign="center" py={6}>
                     <StarIcon sx={{ fontSize: 56, color: 'text.disabled', mb: 1.5 }} />
-                    <Typography color="text.secondary">Henüz XP kaydı yok.</Typography>
+                    <Typography color="text.secondary">Henüz puan kaydı yok.</Typography>
                 </Box>
             )}
 
@@ -367,7 +367,7 @@ export default function UserGamificationRewardsPanel({
                                                     label={item.category}
                                                     size="small"
                                                     sx={{
-                                                        height: 18, fontSize: 10,
+                                                        height: 18, fontSize: 12,
                                                         bgcolor: item.category === 'PENALTY' ? alpha('#ef4444', 0.1) : alpha('#10b981', 0.1),
                                                         color: item.category === 'PENALTY' ? 'error.main' : 'success.main',
                                                     }}
@@ -388,7 +388,7 @@ export default function UserGamificationRewardsPanel({
                                                     size="small"
                                                     icon={<BusinessIcon sx={{ fontSize: '12px !important' }} />}
                                                     variant="outlined"
-                                                    sx={{ height: 20, fontSize: 11 }}
+                                                    sx={{ height: 20, fontSize: 12 }}
                                                 />
                                             )}
                                             {item.referenceName && (
@@ -402,16 +402,16 @@ export default function UserGamificationRewardsPanel({
                                     {/* Right side */}
                                     <Stack alignItems="flex-end" spacing={0.5} ml={1.5} flexShrink={0}>
                                         <Chip
-                                            label={`${item.points > 0 ? '+' : ''}${item.points} XP`}
+                                            label={`${item.points > 0 ? '+' : ''}${item.points} puan`}
                                             size="small"
                                             sx={{
-                                                fontWeight: 800,
+                                                fontWeight: 700,
                                                 fontSize: 12,
                                                 bgcolor: alpha(color, 0.12),
                                                 color,
                                             }}
                                         />
-                                        <Typography variant="caption" color="text.disabled" sx={{ fontSize: 11, whiteSpace: 'nowrap' }}>
+                                        <Typography variant="caption" color="text.disabled" sx={{ fontSize: 12, whiteSpace: 'nowrap' }}>
                                             {fmt(item.createdAt)}
                                         </Typography>
                                         <Tooltip title="Sil">
@@ -449,7 +449,7 @@ export default function UserGamificationRewardsPanel({
 
             {/* ── Detail Dialog ─────────────────────────────────────── */}
             <Dialog open={detailOpen} onClose={() => setDetailOpen(false)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 4 } }}>
-                <DialogTitle sx={{ fontWeight: 700 }}>XP Ödül Detayı</DialogTitle>
+                <DialogTitle sx={{ fontWeight: 700 }}>Puan Ayrıntısı</DialogTitle>
                 <DialogContent dividers>
                     {detailLoading ? (
                         <Box display="flex" justifyContent="center" py={4}><CircularProgress /></Box>
@@ -460,9 +460,9 @@ export default function UserGamificationRewardsPanel({
                             {/* Points badge */}
                             <Box textAlign="center" py={1}>
                                 <Chip
-                                    label={`${detail.points > 0 ? '+' : ''}${detail.points} XP`}
+                                    label={`${detail.points > 0 ? '+' : ''}${detail.points} puan`}
                                     sx={{
-                                        fontSize: 22, fontWeight: 800, height: 44, px: 2,
+                                        fontSize: 22, fontWeight: 700, height: 44, px: 2,
                                         bgcolor: alpha(reasonColor(detail.reason, detail.points), 0.12),
                                         color: reasonColor(detail.reason, detail.points),
                                     }}
@@ -521,7 +521,7 @@ export default function UserGamificationRewardsPanel({
                                         <Box
                                             component="pre"
                                             sx={{
-                                                p: 1.5, borderRadius: 1.5, fontSize: 11,
+                                                p: 1.5, borderRadius: 1.5, fontSize: 12,
                                                 bgcolor: '#1e1e1e', color: '#e0e0e0',
                                                 overflowX: 'auto', maxHeight: 160,
                                             }}
@@ -556,8 +556,8 @@ export default function UserGamificationRewardsPanel({
                 open={confirmOpen}
                 onClose={() => !deleting && (setConfirmOpen(false), setDeleteTarget(null))}
                 onConfirm={handleDelete}
-                title="XP Kaydını Sil"
-                message="Bu kayıt silinirse kullanıcının XP'si geri alınır. Devam etmek istiyor musunuz?"
+                title="Puan Kaydını Sil"
+                message="Bu kayıt silinirse kazandırdığı puan geri alınır."
                 confirmText="Sil ve Geri Al"
                 cancelText="Vazgeç"
                 severity="warning"

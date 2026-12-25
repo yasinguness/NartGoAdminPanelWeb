@@ -1,3 +1,4 @@
+import { PageContainer, PageHeader } from '../../components/Page';
 import { useCallback, useEffect, useState } from 'react';
 import {
   Alert, Box, Button, CircularProgress, Paper, Stack, Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, TextField, Typography,
@@ -7,6 +8,7 @@ import { errorText } from '../../services/heritageReviewService';
 import {
   heritagePhotoService, type ArchivePhoto, type PhotoDecision, type PhotoQueue,
 } from '../../services/heritagePhotoService';
+import { askConfirm } from '../../components/Feedback/confirm';
 
 /**
  * Eski fotoğraf arşivi inceleme (yönetici ve Köy Editörü). Fotoğraf onaylanmadan köy sayfasında görünmez.
@@ -44,7 +46,7 @@ export default function HeritagePhotos() {
 
   const decide = async (p: ArchivePhoto, decision: PhotoDecision) => {
     const warning = DESTRUCTIVE[decision];
-    if (warning && !window.confirm(warning)) return;
+    if (warning && !await askConfirm(warning)) return;
     setBusy(p.id);
     try {
       await heritagePhotoService.decide(p.id, decision, notes[p.id]?.trim() || undefined);
@@ -64,14 +66,9 @@ export default function HeritagePhotos() {
   };
 
   return (
-    <Box>
-      <Typography variant="h5" fontWeight={700}>Arşiv Fotoğrafları</Typography>
-      <Typography color="text.secondary" sx={{ mb: 1, maxWidth: 820 }}>
-        Üyelerin köy arşivine eklediği eski fotoğraflar ile düğün, şenlik ve bayram albümü fotoğrafları. Fotoğraf siz
-        onaylamadan yayınlanmaz; yalnız güvenilir katkıcının albüm fotoğrafı doğrudan yayınlanır ve "Yayındakiler" sekmesinde görünür. Köyle ilgili değilse,
-        yaşayan kişilerin izni şüpheliyse ya da uygunsuzsa reddedin. Fotoğraftaki kişi ya da yakını kaldırılmasını
-        isterse fotoğraf hemen gizlenir ve "Kaldırma Talebi" sekmesine düşer; kaldırın ya da yeniden yayına alın.
-      </Typography>
+    <PageContainer>
+      <PageHeader title="Arşiv Fotoğrafları" mb={2}
+        subtitle={`Üyelerin köy arşivine eklediği eski fotoğraflar ile düğün, şenlik ve bayram albümü fotoğrafları. Fotoğraf siz onaylamadan yayınlanmaz; yalnız güvenilir katkıcının albüm fotoğrafı doğrudan yayınlanır ve "Yayındakiler" sekmesinde görünür. Köyle ilgili değilse, yaşayan kişilerin izni şüpheliyse ya da uygunsuzsa reddedin. Fotoğraftaki kişi ya da yakını kaldırılmasını isterse fotoğraf hemen gizlenir ve "Kaldırma Talebi" sekmesine düşer; kaldırın ya da yeniden yayına alın.`} />
       <Tabs value={status} onChange={(_, v: PhotoQueue) => setStatus(v)} sx={{ mb: 2 }}>
         <Tab value="pending" label={data ? `İnceleme Bekleyen · ${data.pending}` : 'İnceleme Bekleyen'} />
         <Tab value="requested" label={data ? `Kaldırma Talebi · ${data.requested}` : 'Kaldırma Talebi'} />
@@ -167,6 +164,6 @@ export default function HeritagePhotos() {
           </Table>
         </Paper>
       )}
-    </Box>
+    </PageContainer>
   );
 }

@@ -47,6 +47,7 @@ export const muiComponents: Components<Omit<Theme, 'components'>> = {
       paper: {
         backgroundColor: neutral.surface,
         borderRight: 'none',
+        borderRadius: 0,
         boxShadow: shadows.drawer,
       },
     },
@@ -56,7 +57,7 @@ export const muiComponents: Components<Omit<Theme, 'components'>> = {
     styleOverrides: {
       root: {
         borderRadius: borderRadius.md,
-        padding: '10px 20px',
+        padding: '8px 16px',
         fontSize: '0.875rem',
         fontWeight: 600,
         textTransform: 'none',
@@ -66,7 +67,7 @@ export const muiComponents: Components<Omit<Theme, 'components'>> = {
         },
       },
       sizeSmall: {
-        padding: '6px 14px',
+        padding: '5px 12px',
         fontSize: '0.813rem',
       },
       sizeLarge: {
@@ -80,9 +81,9 @@ export const muiComponents: Components<Omit<Theme, 'components'>> = {
         },
       },
       outlined: {
-        borderWidth: 1.5,
+        borderWidth: 1,
         '&:hover': {
-          borderWidth: 1.5,
+          borderWidth: 1,
         },
       },
     },
@@ -96,7 +97,7 @@ export const muiComponents: Components<Omit<Theme, 'components'>> = {
       root: {
         borderRadius: borderRadius.lg,
         boxShadow: 'none',
-        border: `1px solid ${neutral.borderLight}`,
+        border: `1px solid ${neutral.border}`,
         backgroundColor: neutral.surface,
       },
     },
@@ -112,7 +113,10 @@ export const muiComponents: Components<Omit<Theme, 'components'>> = {
         backgroundColor: neutral.surface,
       },
       elevation0: {
-        border: `1px solid ${neutral.borderLight}`,
+        border: `1px solid ${neutral.border}`,
+      },
+      outlined: {
+        borderColor: neutral.border,
       },
       elevation1: {
         boxShadow: shadows.dropdown,
@@ -200,17 +204,15 @@ export const muiComponents: Components<Omit<Theme, 'components'>> = {
     styleOverrides: {
       root: {
         borderBottom: `1px solid ${neutral.borderLight}`,
-        padding: '16px 20px',
+        padding: '12px 16px',
         color: text.primary,
       },
       head: {
         fontWeight: 600,
-        backgroundColor: neutral.surface,
         color: text.secondary,
-        textTransform: 'uppercase',
-        fontSize: '0.75rem',
-        letterSpacing: '0.5px',
-        borderBottom: `1px solid ${neutral.borderDark}`,
+        fontSize: '0.8125rem',
+        backgroundColor: neutral.surfaceHover,
+        borderBottom: `1px solid ${neutral.border}`,
       },
     },
   },
@@ -403,7 +405,7 @@ export const muiComponents: Components<Omit<Theme, 'components'>> = {
   MuiBadge: {
     styleOverrides: {
       badge: {
-        fontSize: '0.625rem',
+        fontSize: '0.6875rem',
         fontWeight: 600,
         minWidth: 18,
         height: 18,
@@ -414,7 +416,7 @@ export const muiComponents: Components<Omit<Theme, 'components'>> = {
   MuiTabs: {
     styleOverrides: {
       root: {
-        borderBottom: `1px solid ${neutral.borderLight}`,
+        borderBottom: `1px solid ${neutral.border}`,
       },
       indicator: {
         height: 2,
@@ -428,8 +430,8 @@ export const muiComponents: Components<Omit<Theme, 'components'>> = {
       root: {
         textTransform: 'none',
         fontWeight: 600,
-        fontSize: '0.9rem',
-        minHeight: 48,
+        fontSize: '0.875rem',
+        minHeight: 44,
         color: text.secondary,
         '&.Mui-selected': {
           color: brand.primary,

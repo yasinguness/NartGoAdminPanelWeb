@@ -1,3 +1,4 @@
+import { PageContainer, PageHeader } from '../../components/Page';
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
@@ -6,7 +7,6 @@ import {
   Chip,
   CircularProgress,
   Paper,
-  Stack,
   Table,
   TableBody,
   TableCell,
@@ -97,26 +97,23 @@ export default function ContactInbox() {
   };
 
   return (
-    <Box>
-      <Stack direction="row" alignItems="center" justifyContent="space-between" flexWrap="wrap" gap={2} mb={2}>
-        <Box>
-          <Typography variant="h5" fontWeight={700}>İletişim Mesajları</Typography>
-          <Typography variant="body2" color="text.secondary">
-            {pending.length} mesaj yanıt bekliyor{pending.length ? `, en eskisi ${oldest} gündür` : ''}. Yanıtı e-postayla
-            verip burada işaretleyin.
-          </Typography>
-        </Box>
-        <ToggleButtonGroup size="small" exclusive value={filter} onChange={(_, v) => { if (v) { setFilter(v); setPage(0); } }}>
+    <PageContainer>
+      <PageHeader title="İletişim Mesajları" mb={2}
+        subtitle={error && rows.length === 0 ? undefined : `${pending.length} mesaj yanıt bekliyor${pending.length ? `, en eskisi ${oldest} gündür` : ''}. Yanıtı e-postayla verip burada işaretleyin.`}
+        actions={(
+          <>
+            <ToggleButtonGroup size="small" exclusive value={filter} onChange={(_, v) => { if (v) { setFilter(v); setPage(0); } }}>
           <ToggleButton value="PENDING">Bekleyenler ({pending.length})</ToggleButton>
           <ToggleButton value="ALL">Tümü ({rows.length})</ToggleButton>
         </ToggleButtonGroup>
-      </Stack>
+          </>
+        )} />
 
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
       {loading ? (
         <Box textAlign="center" py={6}><CircularProgress /></Box>
-      ) : shown.length === 0 ? (
+      ) : error && rows.length === 0 ? null : shown.length === 0 ? (
         <Alert severity="success">Bekleyen mesaj yok.</Alert>
       ) : (
         <TableContainer component={Paper} variant="outlined">
@@ -183,6 +180,6 @@ export default function ContactInbox() {
           />
         </TableContainer>
       )}
-    </Box>
+    </PageContainer>
   );
 }

@@ -38,38 +38,11 @@ import {
 } from '@mui/icons-material';
 import { adminAuditService } from '../../services/admin/adminAuditService';
 import type { AdminAuditAction, AdminAuditLogEntry } from '../../types/admin/adminAuditLog';
+import { AUDIT_ACTION_LABEL } from '../../utils/adminLabels';
 import { PageContainer, PageHeader } from '../../components/Page';
 
 // ── Constants ──────────────────────────────────────────────────────────────
 
-const ACTION_LABELS: Record<AdminAuditAction, string> = {
-    USER_BLOCKED: 'Kullanıcı Engellendi',
-    USER_UNBLOCKED: 'Engel Kaldırıldı',
-    USER_DELETED: 'Kullanıcı Silindi',
-    USER_ROLE_ADDED: 'Rol Eklendi',
-    USER_ROLE_REMOVED: 'Rol Kaldırıldı',
-    USER_NOTE_ADDED: 'Not Eklendi',
-    USER_NOTE_DELETED: 'Not Silindi',
-    USER_STATUS_CHANGED: 'Durum Değiştirildi',
-    CONTENT_ARTICLE_CREATED: 'Makale Oluşturuldu',
-    CONTENT_ARTICLE_PUBLISHED: 'Makale Yayınlandı',
-    CONTENT_ARTICLE_UNPUBLISHED: 'Makale Yayından Kaldırıldı',
-    CONTENT_ARTICLE_DELETED: 'Makale Silindi',
-    CONTENT_ARTICLE_UPDATED: 'Makale Güncellendi',
-    NOTIFICATION_BULK_SENT: 'Toplu Bildirim Gönderildi',
-    NOTIFICATION_CAMPAIGN_CREATED: 'Kampanya Oluşturuldu',
-    NOTIFICATION_CAMPAIGN_CANCELLED: 'Kampanya İptal Edildi',
-    SETTLEMENT_APPROVED: 'Ödeme Onaylandı',
-    SETTLEMENT_REJECTED: 'Ödeme Reddedildi',
-    REFUND_ISSUED: 'İade Yapıldı',
-    SUBMERCHANT_CREATED: 'Alt Bayi Oluşturuldu',
-    SUBMERCHANT_UPDATED: 'Alt Bayi Güncellendi',
-    SUBMERCHANT_STATUS_CHANGED: 'Alt Bayi Durumu Değişti',
-    GAMIFICATION_RULE_CREATED: 'Kural Oluşturuldu',
-    GAMIFICATION_RULE_UPDATED: 'Kural Güncellendi',
-    GAMIFICATION_RULE_DELETED: 'Kural Silindi',
-    SYSTEM_CONFIG_CHANGED: 'Sistem Ayarı Değişti',
-};
 
 const TARGET_TYPE_OPTIONS = [
     { value: '', label: 'Tümü' },
@@ -78,12 +51,12 @@ const TARGET_TYPE_OPTIONS = [
     { value: 'ARTICLE', label: 'Makale' },
     { value: 'NOTIFICATION', label: 'Bildirim' },
     { value: 'SETTLEMENT', label: 'Ödeme' },
-    { value: 'SUBMERCHANT', label: 'Alt Bayi' },
+    { value: 'SUBMERCHANT', label: 'Alt Üye İşyeri' },
 ];
 
 const ACTION_OPTIONS: { value: string; label: string }[] = [
     { value: '', label: 'Tümü' },
-    ...Object.entries(ACTION_LABELS).map(([value, label]) => ({ value, label })),
+    ...Object.entries(AUDIT_ACTION_LABEL).map(([value, label]) => ({ value, label })),
 ];
 
 // ── Color helpers ──────────────────────────────────────────────────────────
@@ -162,7 +135,6 @@ export default function AuditLog() {
             <PageHeader
                 title="Panel İşlem Geçmişi"
                 subtitle="Admin panel işlem geçmişi — kim, ne zaman, ne yaptı"
-                breadcrumbs={[{ label: 'Kontrol Paneli', href: '/dashboard' }, { label: 'Audit Log' }]}
             />
 
             {/* ── Filter bar ──────────────────────────────────────── */}
@@ -286,7 +258,7 @@ export default function AuditLog() {
 
             {isError && (
                 <Alert severity="error" sx={{ mb: 2 }}>
-                    Audit log yüklenemedi.
+                    İşlem geçmişi yüklenemedi.
                 </Alert>
             )}
 
@@ -379,11 +351,11 @@ function AuditRow({ entry }: { entry: AdminAuditLogEntry }) {
             <TableCell>
                 <Chip
                     icon={<ActionIcon action={entry.action} />}
-                    label={ACTION_LABELS[entry.action] ?? entry.action}
+                    label={AUDIT_ACTION_LABEL[entry.action] ?? entry.action}
                     color={color}
                     size="small"
                     variant="outlined"
-                    sx={{ fontWeight: 600, fontSize: 11 }}
+                    sx={{ fontWeight: 600, fontSize: 12 }}
                 />
             </TableCell>
 
@@ -391,10 +363,10 @@ function AuditRow({ entry }: { entry: AdminAuditLogEntry }) {
             <TableCell>
                 <Stack spacing={0.2}>
                     {entry.targetType && (
-                        <Chip label={entry.targetType} size="small" variant="outlined" sx={{ height: 18, fontSize: 10, width: 'fit-content' }} />
+                        <Chip label={entry.targetType} size="small" variant="outlined" sx={{ height: 22, fontSize: 12, width: 'fit-content' }} />
                     )}
                     {entry.targetId && (
-                        <Typography variant="caption" color="text.secondary" sx={{ fontFamily: 'monospace', fontSize: 11 }}>
+                        <Typography variant="caption" color="text.secondary" sx={{ fontFamily: 'monospace', fontSize: 12 }}>
                             {entry.targetId.length > 20 ? entry.targetId.slice(0, 18) + '…' : entry.targetId}
                         </Typography>
                     )}

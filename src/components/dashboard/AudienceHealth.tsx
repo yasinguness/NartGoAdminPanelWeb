@@ -25,9 +25,9 @@ export default function AudienceHealth({ engagement, totalUsers }: {
   })();
 
   return (
-    <Paper variant="outlined" sx={{ borderRadius: 3, p: 2.5 }}>
+    <Paper variant="outlined" sx={{ p: 2.5 }}>
       <Stack direction="row" alignItems="baseline" sx={{ mb: 2 }}>
-        <Typography fontWeight={700} sx={{ flex: 1 }}>Kitle sağlığı</Typography>
+        <Typography fontWeight={700} sx={{ flex: 1 }}>Kitle Sağlığı</Typography>
         <Typography variant="caption" color="text.secondary">
           {engagement?.asOfDate ? new Date(engagement.asOfDate).toLocaleDateString('tr-TR') : ''}
         </Typography>
@@ -36,7 +36,7 @@ export default function AudienceHealth({ engagement, totalUsers }: {
       <Typography variant="caption" color="text.secondary">Aylık aktif / toplam kullanıcı</Typography>
       <Stack direction="row" alignItems="baseline" spacing={1.5}>
         <Typography sx={{ fontSize: 34, fontWeight: 700, lineHeight: 1.1 }}>
-          {pct == null ? '—' : `%${pct}`}
+          {pct == null ? '-' : `%${pct}`}
         </Typography>
         <Typography variant="body2" color="text.secondary">
           {mau != null && totalUsers
@@ -79,7 +79,7 @@ function Mini({ label, value }: { label: string; value?: number | null }) {
     <Box sx={{ flex: 1, px: 1.5, py: 1.25, borderRadius: 2, bgcolor: 'action.hover' }}>
       <Typography variant="caption" color="text.secondary" display="block">{label}</Typography>
       <Typography sx={{ fontSize: 20, fontWeight: 700, lineHeight: 1.2 }}>
-        {value == null ? '—' : value.toLocaleString('tr-TR')}
+        {value == null ? '-' : value.toLocaleString('tr-TR')}
       </Typography>
     </Box>
   );

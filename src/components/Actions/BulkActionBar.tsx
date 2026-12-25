@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Box, Button, CircularProgress, Paper, Typography, alpha } from '@mui/material';
 import type { ReactNode } from 'react';
+import { askConfirm } from '../Feedback/confirm';
 
 export interface BulkAction {
   label: string;
@@ -58,8 +59,8 @@ export function BulkActionBar({
           color={a.color ?? 'primary'}
           startIcon={a.icon}
           disabled={busy}
-          onClick={() => {
-            if (a.confirm && !window.confirm(a.confirm)) return;
+          onClick={async () => {
+            if (a.confirm && !await askConfirm(a.confirm)) return;
             void a.onClick();
           }}
         >

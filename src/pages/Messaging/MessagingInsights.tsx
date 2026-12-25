@@ -1,3 +1,4 @@
+import { PageContainer, PageHeader } from '../../components/Page';
 import { useEffect, useState } from 'react';
 import {
   Alert,
@@ -5,7 +6,6 @@ import {
   CircularProgress,
   Grid,
   Paper,
-  Stack,
   Table,
   TableBody,
   TableCell,
@@ -71,20 +71,13 @@ export default function MessagingInsights() {
   }, [days]);
 
   return (
-    <Box>
-      <Stack direction="row" alignItems="center" justifyContent="space-between" flexWrap="wrap" gap={2} mb={2}>
-        <Box>
-          <Typography variant="h5" fontWeight={700}>Mesajlaşma Özeti</Typography>
-          <Typography variant="body2" color="text.secondary">
-            Yalnız sayılar gösterilir; mesaj içerikleri panelde okunamaz.
-          </Typography>
-        </Box>
-        <ToggleButtonGroup size="small" exclusive value={days} onChange={(_, v) => v && setDays(v)}>
+    <PageContainer>
+      <PageHeader title="Mesajlaşma" subtitle="Yalnız sayılar gösterilir; mesaj içerikleri panelde okunamaz."
+        actions={<ToggleButtonGroup size="small" exclusive value={days} onChange={(_, v) => v && setDays(v)}>
           <ToggleButton value={7}>7 gün</ToggleButton>
           <ToggleButton value={30}>30 gün</ToggleButton>
           <ToggleButton value={90}>90 gün</ToggleButton>
-        </ToggleButtonGroup>
-      </Stack>
+        </ToggleButtonGroup>} />
 
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
       {loading && <Box textAlign="center" py={6}><CircularProgress /></Box>}
@@ -112,7 +105,7 @@ export default function MessagingInsights() {
                 <XAxis dataKey="label" />
                 <YAxis allowDecimals={false} />
                 <Tooltip formatter={(v: number, name: string) => [v, name === 'messages' ? 'Mesaj' : 'Gönderen']} />
-                <Bar dataKey="messages" fill="#1976d2" />
+                <Bar dataKey="messages" fill="#1A5C28" />
               </BarChart>
             </ResponsiveContainer>
           </Paper>
@@ -160,6 +153,6 @@ export default function MessagingInsights() {
           </Grid>
         </>
       )}
-    </Box>
+    </PageContainer>
   );
 }

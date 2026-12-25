@@ -51,7 +51,6 @@ export default function StatCard({
 }: StatCardProps) {
   const theme = useTheme();
   const colorValue = theme.palette[color]?.main || theme.palette.primary.main;
-  const colorLight = theme.palette[color]?.light || theme.palette.primary.light;
 
   const trendValue = typeof trend === 'object' ? trend.value : trend;
   const trendLabel = typeof trend === 'object' ? trend.label : undefined;
@@ -88,7 +87,7 @@ export default function StatCard({
       sx={{
         height: '100%',
         cursor: onClick ? 'pointer' : 'default',
-        background: `linear-gradient(135deg, ${alpha(colorValue, 0.06)} 0%, ${alpha(colorLight, 0.02)} 100%)`,
+        bgcolor: 'background.paper',
         border: `1px solid ${alpha(colorValue, 0.12)}`,
         borderRadius: 3,
         transition: 'all 0.2s ease',
@@ -106,7 +105,7 @@ export default function StatCard({
             <Typography
               variant="caption"
               color="text.secondary"
-              sx={{ fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.5, fontSize: 11 }}
+              sx={{ fontWeight: 600, fontSize: 12 }}
             >
               {title}
             </Typography>
@@ -117,7 +116,7 @@ export default function StatCard({
             )}
             <Typography
               variant="h4"
-              sx={{ fontWeight: 800, color: colorValue, mt: 0.75, lineHeight: 1.2 }}
+              sx={{ fontWeight: 700, color: 'text.primary', mt: 0.75, lineHeight: 1.2 }}
             >
               {displayValue}
             </Typography>
@@ -161,12 +160,12 @@ export default function StatCard({
               ) : (
                 <TrendingDown sx={{ fontSize: 14 }} />
               )}
-              <Typography variant="caption" sx={{ fontWeight: 700, fontSize: 11 }}>
+              <Typography variant="caption" sx={{ fontWeight: 700, fontSize: 12 }}>
                 {Math.abs(trendValue)}%
               </Typography>
             </Box>
             {trendLabel && (
-              <Typography variant="caption" color="text.disabled" sx={{ fontSize: 11 }}>
+              <Typography variant="caption" color="text.disabled" sx={{ fontSize: 12 }}>
                 {trendLabel}
               </Typography>
             )}

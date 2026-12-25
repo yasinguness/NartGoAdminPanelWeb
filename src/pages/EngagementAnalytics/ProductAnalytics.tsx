@@ -15,10 +15,6 @@ import {
   ToggleButtonGroup, ToggleButton, Autocomplete, TextField, LinearProgress,
 } from '@mui/material';
 import {
-  Insights as InsightsIcon,
-  Info as InfoIcon,
-} from '@mui/icons-material';
-import {
   PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip,
   BarChart, Bar, XAxis, YAxis, CartesianGrid,
   AreaChart, Area,
@@ -58,7 +54,7 @@ function SectionCard({
       <Box sx={{ mb: 2 }}>
         <Typography sx={{ ...darkAdmin.sx.sectionLabel }}>{title}</Typography>
         {subtitle && (
-          <Typography sx={{ mt: 0.5, fontSize: 11, color: darkAdmin.text.secondary }}>
+          <Typography sx={{ mt: 0.5, fontSize: 12, color: darkAdmin.text.secondary }}>
             {subtitle}
           </Typography>
         )}
@@ -145,10 +141,8 @@ export default function ProductAnalytics() {
 
   return (
     <AdminShell
-      title="Ürün Kullanım Analitiği"
-      subtitle="Mobile SDK event'lerinden türetilen kullanım insightları"
-      icon={<InsightsIcon sx={{ fontSize: 26 }} />}
-      label="Kullanım Analitiği • Yalnızca Admin"
+      title="Uygulama Kullanımı"
+      subtitle="Mobil uygulamada hangi ekranların ve düğmelerin kullanıldığı."
       isFetching={anyFetching}
       lastUpdatedAt={lastUpdated || null}
       onRefresh={() => {
@@ -165,10 +159,10 @@ export default function ProductAnalytics() {
             bgcolor: darkAdmin.bg.surface,
             border: `1px solid ${darkAdmin.border.default}`,
             '& .MuiToggleButton-root': {
-              color: 'rgba(30,41,59,0.65)', fontSize: 11, fontWeight: 700,
+              color: 'rgba(30,41,59,0.65)', fontSize: 12, fontWeight: 700,
               px: 1.5, py: 0.5, border: 'none', textTransform: 'none',
               '&.Mui-selected': {
-                bgcolor: 'rgba(201,162,39,0.18)',
+                bgcolor: 'rgba(26,92,40,0.18)',
                 color: darkAdmin.status.primary,
               },
             },
@@ -180,36 +174,13 @@ export default function ProductAnalytics() {
         </ToggleButtonGroup>
       }
     >
-      {/* Info banner — SDK bilgilendirme */}
-      <Alert
-        severity="info"
-        icon={<InfoIcon sx={{ fontSize: 18 }} />}
-        sx={{
-          mb: 3,
-          bgcolor: 'rgba(37,99,235,0.06)',
-          border: '1px solid rgba(37,99,235,0.2)',
-          color: darkAdmin.text.primary,
-          '& .MuiAlert-icon': { color: darkAdmin.status.info },
-        }}
-      >
-        <Typography sx={{ fontSize: 12 }}>
-          Bu veriler mobile SDK'nın{' '}
-          <code style={{ fontFamily: 'monospace', fontSize: 11, background: 'rgba(0,0,0,0.05)', padding: '1px 4px', borderRadius: 3 }}>
-            /analytics/events/track
-          </code>{' '}
-          endpoint'ine POST attığı event'lerden biriktiriliyor.
-        </Typography>
-      </Alert>
-
       {allEmpty && (
         <Alert severity="warning" sx={{ mb: 3 }}>
           <Typography sx={{ fontSize: 13, fontWeight: 700 }}>
-            Henüz analytics event'i bulunamadı.
+            Seçtiğiniz sürede kullanım kaydı yok.
           </Typography>
-          <Typography sx={{ fontSize: 11, color: darkAdmin.text.secondary, mt: 0.5 }}>
-            Mobile app SDK'sının event gönderdiğinden emin olun. Ayrıca{' '}
-            <code style={{ fontFamily: 'monospace' }}>/analytics/events/track-batch</code>{' '}
-            endpoint'i de kullanılabilir.
+          <Typography sx={{ fontSize: 12, color: darkAdmin.text.secondary, mt: 0.5 }}>
+            Süreyi uzatmayı deneyin. Kayıtlar yalnız mobil uygulamadan gelir.
           </Typography>
         </Alert>
       )}
@@ -220,7 +191,7 @@ export default function ProductAnalytics() {
       <Grid container spacing={2} sx={{ mb: 3 }}>
         <Grid item xs={12} md={4}>
           <Paper variant="outlined" sx={{ p: 2, ...darkAdmin.sx.statTile, height: '100%' }}>
-            <Typography sx={{ ...darkAdmin.sx.sectionLabel }}>Toplam Event (son {days}g)</Typography>
+            <Typography sx={{ ...darkAdmin.sx.sectionLabel }}>Toplam Kullanım (son {days}g)</Typography>
             {anyLoading ? (
               <Skeleton variant="text" width="60%" height={36} sx={{ bgcolor: 'rgba(0,0,0,0.06)' }} />
             ) : (
@@ -228,8 +199,8 @@ export default function ProductAnalytics() {
                 {totalEvents.toLocaleString('tr-TR')}
               </Typography>
             )}
-            <Typography sx={{ mt: 0.5, fontSize: 10, color: darkAdmin.text.muted }}>
-              top 20 event toplamı
+            <Typography sx={{ mt: 0.5, fontSize: 12, color: darkAdmin.text.muted }}>
+              en çok kullanılan 20 hareketin toplamı
             </Typography>
           </Paper>
         </Grid>
@@ -244,7 +215,7 @@ export default function ProductAnalytics() {
                 {totalUniqueUsers.toLocaleString('tr-TR')}
               </Typography>
             )}
-            <Typography sx={{ mt: 0.5, fontSize: 10, color: darkAdmin.text.muted }}>
+            <Typography sx={{ mt: 0.5, fontSize: 12, color: darkAdmin.text.muted }}>
               platformlar toplamı
             </Typography>
           </Paper>
@@ -274,7 +245,7 @@ export default function ProductAnalytics() {
       {/* Top events + Platform breakdown */}
       <Grid container spacing={2} sx={{ mb: 3 }}>
         <Grid item xs={12} md={7}>
-          <SectionCard title="Top Event'ler" subtitle={`Son ${days} günde en çok tetiklenen event'ler`} minHeight={420}>
+          <SectionCard title="En Çok Kullanılanlar" subtitle={`Son ${days} günde en çok kullanılan ekran ve düğmeler`} minHeight={420}>
             {topQuery.isLoading ? (
               <Stack spacing={1}>
                 {[1, 2, 3, 4, 5, 6].map(i => (
@@ -283,7 +254,7 @@ export default function ProductAnalytics() {
               </Stack>
             ) : topEvents.length === 0 ? (
               <Typography sx={{ fontSize: 12, color: darkAdmin.text.secondary, py: 4, textAlign: 'center' }}>
-                Event bulunamadı.
+                Kayıt bulunamadı.
               </Typography>
             ) : (
               <Stack spacing={1}>
@@ -295,18 +266,18 @@ export default function ProductAnalytics() {
                       sx={{
                         px: 1, py: 0.75, borderRadius: 1,
                         cursor: 'pointer',
-                        '&:hover': { bgcolor: 'rgba(201,162,39,0.05)' },
+                        '&:hover': { bgcolor: 'rgba(26,92,40,0.05)' },
                       }}
                       onClick={() => setSelectedEvent(e.eventName)}
                     >
                       <Stack direction="row" alignItems="center" spacing={1.5} sx={{ mb: 0.5 }}>
-                        <Typography sx={{ fontSize: 10, color: darkAdmin.text.muted, width: 20, fontWeight: 700 }}>
+                        <Typography sx={{ fontSize: 12, color: darkAdmin.text.muted, width: 20, fontWeight: 700 }}>
                           {idx + 1}
                         </Typography>
-                        <Typography sx={{ fontSize: 12, fontFamily: 'monospace', fontWeight: 600, flex: 1, color: darkAdmin.text.primary }}>
+                        <Typography sx={{ fontSize: 12, fontWeight: 600, flex: 1, color: darkAdmin.text.primary }}>
                           {e.eventName}
                         </Typography>
-                        <Typography sx={{ fontSize: 12, fontWeight: 800, color: darkAdmin.status.primary, fontFamily: 'monospace' }}>
+                        <Typography sx={{ fontSize: 12, fontWeight: 700, color: darkAdmin.status.primary }}>
                           {e.count.toLocaleString('tr-TR')}
                         </Typography>
                       </Stack>
@@ -327,7 +298,7 @@ export default function ProductAnalytics() {
         </Grid>
 
         <Grid item xs={12} md={5}>
-          <SectionCard title="Platform Dağılımı" subtitle={`Son ${days}g · unique user`} minHeight={420}>
+          <SectionCard title="Platform Dağılımı" subtitle={`Son ${days} gün, kişi sayısı`} minHeight={420}>
             {platformQuery.isLoading ? (
               <Skeleton variant="circular" width={200} height={200} sx={{ mx: 'auto', bgcolor: 'rgba(0,0,0,0.04)' }} />
             ) : platforms.length === 0 ? (
@@ -375,7 +346,7 @@ export default function ProductAnalytics() {
                     sx={{
                       bgcolor: `${PLATFORM_COLORS[p.platform] || '#94a3b8'}22`,
                       color: PLATFORM_COLORS[p.platform] || '#94a3b8',
-                      fontSize: 10, fontWeight: 700, height: 22,
+                      fontSize: 12, fontWeight: 700, height: 22,
                     }}
                   />
                 ))}
@@ -387,7 +358,7 @@ export default function ProductAnalytics() {
 
       {/* First screen distribution */}
       <Box sx={{ mb: 3 }}>
-        <SectionCard title="Login Sonrası İlk Ekran" subtitle={`Son ${days}g · kullanıcıların login sonrası ilk açtığı ekranlar`}>
+        <SectionCard title="Girişten Sonra Açılan İlk Ekran" subtitle={`Son ${days} gün`}>
           {firstScreenQuery.isLoading ? (
             <Skeleton variant="rectangular" height={300} sx={{ bgcolor: 'rgba(0,0,0,0.04)', borderRadius: 1 }} />
           ) : firstScreens.length === 0 ? (
@@ -402,13 +373,13 @@ export default function ProductAnalytics() {
                   <XAxis
                     dataKey="screenName"
                     tickFormatter={screenLabel}
-                    tick={{ fontSize: 10, fill: darkAdmin.text.secondary }}
+                    tick={{ fontSize: 12, fill: darkAdmin.text.secondary }}
                     interval={0}
                     angle={-25}
                     textAnchor="end"
                     height={60}
                   />
-                  <YAxis tick={{ fontSize: 10, fill: darkAdmin.text.secondary }} />
+                  <YAxis tick={{ fontSize: 12, fill: darkAdmin.text.secondary }} />
                   <RechartsTooltip
                     contentStyle={{
                       background: '#FFFFFF',
@@ -432,8 +403,8 @@ export default function ProductAnalytics() {
       {/* Event trend */}
       <Box sx={{ mb: 3 }}>
         <SectionCard
-          title="Event Trendi (Son 30 gün)"
-          subtitle="Seçilen event'in günlük trendi"
+          title="Günlere Göre (son 30 gün)"
+          subtitle="Mobil uygulamada hangi ekranların ve düğmelerin kullanıldığı."
         >
           <Autocomplete
             size="small"
@@ -442,20 +413,20 @@ export default function ProductAnalytics() {
             onChange={(_, v) => setSelectedEvent(v)}
             sx={{ mb: 2, maxWidth: 360 }}
             renderInput={(params) => (
-              <TextField {...params} label="Event seç" placeholder="event_name" />
+              <TextField {...params} label="Hareket seçin" placeholder="event_name" />
             )}
             disabled={eventOptions.length === 0}
           />
 
           {!effectiveSelected ? (
             <Typography sx={{ fontSize: 12, color: darkAdmin.text.secondary, py: 4, textAlign: 'center' }}>
-              Önce bir event seçin.
+              Önce bir hareket seçin.
             </Typography>
           ) : trendQuery.isLoading ? (
             <Skeleton variant="rectangular" height={280} sx={{ bgcolor: 'rgba(0,0,0,0.04)', borderRadius: 1 }} />
           ) : trend.length === 0 ? (
             <Typography sx={{ fontSize: 12, color: darkAdmin.text.secondary, py: 4, textAlign: 'center' }}>
-              Seçili event için veri bulunamadı.
+              Seçtiğiniz hareket için kayıt yok.
             </Typography>
           ) : (
             <Box sx={{ height: 300 }}>
@@ -471,9 +442,9 @@ export default function ProductAnalytics() {
                   <XAxis
                     dataKey="date"
                     tickFormatter={formatDate}
-                    tick={{ fontSize: 10, fill: darkAdmin.text.secondary }}
+                    tick={{ fontSize: 12, fill: darkAdmin.text.secondary }}
                   />
-                  <YAxis tick={{ fontSize: 10, fill: darkAdmin.text.secondary }} />
+                  <YAxis tick={{ fontSize: 12, fill: darkAdmin.text.secondary }} />
                   <RechartsTooltip
                     contentStyle={{
                       background: '#FFFFFF',

@@ -194,7 +194,7 @@ export default function BusinessCreate() {
                 : 'Bilgileri gozden gecirin ve isletmeyi olusturun'}
             </Typography>
           </Box>
-          <Chip label={`${step} / ${TOTAL}`} size="small" variant="outlined" sx={{ fontWeight: 700, fontFamily: 'monospace' }} />
+          <Chip label={`${step} / ${TOTAL}`} size="small" variant="outlined" sx={{ fontWeight: 700 }} />
         </Stack>
         <Stack direction="row" alignItems="center" sx={{ maxWidth: 500 }}>
           {[1, 2, 3].map((s, i) => (
@@ -275,7 +275,7 @@ export default function BusinessCreate() {
 
             <Paper variant="outlined" sx={{ p: 2, borderRadius: 2.5, bgcolor: alpha(theme.palette.info.main, 0.04), borderColor: alpha(theme.palette.info.main, 0.2) }}>
               <Typography variant="body2" color="info.dark" sx={{ fontSize: 13 }}>
-                💡 <strong>Ipucu:</strong> Kullanici bulunamazsa once <strong>Dernekler → Yeni Dernek Olustur</strong> sayfasindan yeni hesap tanimlayabilirsiniz.
+                <strong>Ipucu:</strong> Kullanici bulunamazsa once <strong>Dernekler → Yeni Dernek Olustur</strong> sayfasindan yeni hesap tanimlayabilirsiniz.
               </Typography>
             </Paper>
           </Stack>
@@ -467,10 +467,10 @@ export default function BusinessCreate() {
                 <Divider />
                 <Box sx={{ px: 3, py: 2 }}>
                   {[
-                    form.city && `📍 ${form.city}${form.district ? ', ' + form.district : ''}`,
-                    form.email && `✉️ ${form.email}`,
-                    form.phoneNumber && `📞 ${form.phoneNumber}`,
-                    form.website && `🌐 ${form.website}`,
+                    form.city && `${form.city}${form.district ? ', ' + form.district : ''}`,
+                    form.email && `${form.email}`,
+                    form.phoneNumber && `${form.phoneNumber}`,
+                    form.website && `${form.website}`,
                   ].filter(Boolean).map((line, i) => (
                     <Typography key={i} variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>{line}</Typography>
                   ))}

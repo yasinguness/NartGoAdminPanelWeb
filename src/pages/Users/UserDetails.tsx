@@ -52,6 +52,7 @@ import UserLoginStatsPanel from './components/UserLoginStatsPanel';
 import { HometownCard, UserDetailHeader, UserGeneralTab } from './UserDetailParts';
 import { userSearchService, type UserOverview } from '../../services/user/userSearchService';
 import { filtersFromParams, serverQuery } from './userFilters';
+import { AUDIT_ACTION_LABEL, orUnknown } from '../../utils/adminLabels';
 import { au } from '../../theme/adminUsers';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import UserGamificationRewardsPanel from './components/UserGamificationRewardsPanel';
@@ -282,10 +283,10 @@ function eventLabel(type: string): string {
     LOGOUT: 'Çıkış',
     REGISTER: 'Kayıt',
     PASSWORD_RESET: 'Şifre Sıfırlama',
-    TOKEN_REFRESH: 'Token Yenileme',
+    TOKEN_REFRESH: 'Oturum Yenileme',
     PROFILE_UPDATE: 'Profil Güncelleme',
     EMAIL_VERIFICATION: 'E-posta Doğrulama',
-    TWO_FACTOR_AUTH: '2FA',
+    TWO_FACTOR_AUTH: 'İki Adımlı Doğrulama',
   };
   return map[type] ?? type ?? '-';
 }
@@ -301,7 +302,7 @@ function sessionStatusLabel(status: string): string {
   const map: Record<string, string> = {
     ACTIVE: 'Aktif',
     LOGGED_OUT: 'Sonlandırıldı',
-    EXPIRED: 'Expired',
+    EXPIRED: 'Süresi Doldu',
   };
   return map[status] ?? status;
 }
@@ -937,7 +938,7 @@ export default function UserDetails() {
                           <Box>
                             <Typography variant="subtitle1" fontWeight={800}>Son Oturum</Typography>
                             <Typography variant="caption" color="text.secondary">
-                              Session ID: {sessionSummary.lastSession.sessionId || '-'}
+                              Oturum No: {sessionSummary.lastSession.sessionId || '-'}
                             </Typography>
                           </Box>
                           <Chip
@@ -1004,7 +1005,7 @@ export default function UserDetails() {
                           <Grid item xs={12} sm={6}>
                             <Stack spacing={0.5}>
                               <Typography variant="caption" color="text.secondary">IP Adresi</Typography>
-                              <Typography variant="body2" fontWeight={700} sx={{ fontFamily: 'monospace' }}>
+                              <Typography variant="body2" fontWeight={700} sx={{ }}>
                                 {sessionSummary.lastSession.ipAddress || '-'}
                               </Typography>
                             </Stack>
@@ -1020,7 +1021,7 @@ export default function UserDetails() {
                     </Grid>
                     <Grid item xs={12} md={6}>
                       <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 3, height: '100%' }}>
-                        <Typography variant="subtitle1" fontWeight={800} gutterBottom>Ham User Agent</Typography>
+                        <Typography variant="subtitle1" fontWeight={800} gutterBottom>Tarayıcı Bilgisi</Typography>
                         <Typography variant="body2" color="text.secondary" sx={{ wordBreak: 'break-word' }}>
                           {sessionSummary.lastSession.userAgent || '-'}
                         </Typography>
@@ -1067,7 +1068,7 @@ export default function UserDetails() {
                           id: 'loginAt',
                           label: 'Başlangıç',
                           render: (s: UserSessionDto) => (
-                            <Typography variant="caption" sx={{ fontFamily: 'monospace' }}>
+                            <Typography variant="caption" sx={{ }}>
                               {formatDateTime(s.loginAt)}
                             </Typography>
                           ),
@@ -1076,7 +1077,7 @@ export default function UserDetails() {
                           id: 'lastActivityAt',
                           label: 'Son Aktiflik',
                           render: (s: UserSessionDto) => (
-                            <Typography variant="caption" sx={{ fontFamily: 'monospace' }}>
+                            <Typography variant="caption" sx={{ }}>
                               {formatDateTime(s.lastActivityAt)}
                             </Typography>
                           ),
@@ -1085,7 +1086,7 @@ export default function UserDetails() {
                           id: 'logoutAt',
                           label: 'Bitiş',
                           render: (s: UserSessionDto) => (
-                            <Typography variant="caption" sx={{ fontFamily: 'monospace' }}>
+                            <Typography variant="caption" sx={{ }}>
                               {formatDateTime(s.logoutAt)}
                             </Typography>
                           ),
@@ -1094,7 +1095,7 @@ export default function UserDetails() {
                           id: 'ipAddress',
                           label: 'IP',
                           render: (s: UserSessionDto) => (
-                            <Typography variant="caption" sx={{ fontFamily: 'monospace' }}>
+                            <Typography variant="caption" sx={{ }}>
                               {s.ipAddress || '-'}
                             </Typography>
                           ),
@@ -1219,7 +1220,7 @@ export default function UserDetails() {
                         id: 'createdAt',
                         label: 'Tarih',
                         render: (l: ActivityLogItem) => (
-                          <Typography variant="caption" sx={{ fontFamily: 'monospace' }}>
+                          <Typography variant="caption" sx={{ }}>
                             {format(new Date(l.createdAt), 'dd MMM yyyy HH:mm:ss', { locale: tr })}
                           </Typography>
                         ),
@@ -1249,9 +1250,9 @@ export default function UserDetails() {
                         label: 'Hata Nedeni',
                         render: (l: ActivityLogItem) =>
                           l.failureReason ? (
-                            <Tooltip title={l.failureReason}>
+                            <Tooltip title={orUnknown(l.failureReason)}>
                               <Typography variant="caption" color="error.main" noWrap sx={{ maxWidth: 180, display: 'block' }}>
-                                {l.failureReason}
+                                {orUnknown(l.failureReason)}
                               </Typography>
                             </Tooltip>
                           ) : (
@@ -1262,8 +1263,8 @@ export default function UserDetails() {
                         id: 'ipAddress',
                         label: 'IP Adresi',
                         render: (l: ActivityLogItem) => (
-                          <Typography variant="caption" sx={{ fontFamily: 'monospace' }}>
-                            {l.ipAddress ?? '-'}
+                          <Typography variant="caption" sx={{ }}>
+                            {orUnknown(l.ipAddress)}
                           </Typography>
                         ),
                       },
@@ -1272,7 +1273,7 @@ export default function UserDetails() {
                         label: 'Cihaz',
                         render: (l: ActivityLogItem) => (
                           <Typography variant="caption" noWrap sx={{ maxWidth: 160, display: 'block' }}>
-                            {l.device ?? '-'}
+                            {orUnknown(l.device)}
                           </Typography>
                         ),
                       },
@@ -1288,7 +1289,7 @@ export default function UserDetails() {
                         id: 'source',
                         label: 'Kaynak',
                         render: (l: ActivityLogItem) => (
-                          <Chip size="small" label={l.source ?? 'UNKNOWN'} variant="filled" sx={{ fontSize: 10 }} />
+                          <Chip size="small" label={orUnknown(l.source)} variant="filled" />
                         ),
                       },
                     ]}
@@ -1308,7 +1309,7 @@ export default function UserDetails() {
               {/* ── Admin Actions on this user ─────────────────────── */}
               <PageSection
                 title="Yönetici İşlemleri"
-                subtitle="Bu kullanıcı üzerinde gerçekleştirilen admin panel işlemleri"
+                subtitle="Bu kullanıcı üzerinde yapılan panel işlemleri"
               >
                 {userAuditLoading ? (
                   <Box display="flex" justifyContent="center" py={3}><CircularProgress size={24} /></Box>
@@ -1321,16 +1322,16 @@ export default function UserDetails() {
                         <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
                           <Box>
                             <Chip
-                              label={entry.action.replace(/_/g, ' ')}
+                              label={AUDIT_ACTION_LABEL[entry.action] ?? entry.action}
                               size="small"
                               color={
-                                entry.action.includes('BLOCKED') || entry.action.includes('DELETED') ? 'error' :
-                                entry.action.includes('UNBLOCKED') ? 'success' : 'default'
+                                entry.action.includes('UNBLOCKED') ? 'success' :
+                                entry.action.includes('BLOCKED') || entry.action.includes('DELETED') ? 'error' : 'default'
                               }
-                              sx={{ fontWeight: 700, mb: 0.5, fontSize: 11 }}
+                              sx={{ fontWeight: 700, mb: 0.5, fontSize: 12 }}
                             />
                             <Typography variant="caption" display="block" color="text.secondary">
-                              {entry.actorEmail} — {entry.targetDescription}
+                              {[entry.actorEmail, entry.targetDescription].filter(Boolean).join(' · ')}
                             </Typography>
                           </Box>
                           <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: 'nowrap', ml: 2 }}>

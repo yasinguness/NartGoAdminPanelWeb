@@ -1,3 +1,5 @@
+import LoadError from '../../components/Feedback/LoadError';
+import { PageContainer, PageHeader } from '../../components/Page';
 import React, { useState, useEffect } from 'react';
 import {
   Box, Typography, Button, Card, CardContent, CardActions, Grid, Chip,
@@ -24,7 +26,7 @@ const MiniSeatPreview: React.FC<{ rows: { name: string; seatCount: number }[] }>
     <Box sx={{ py: 1 }}>
       {displayRows.map((row) => (
         <Box key={row.name} sx={{ display: 'flex', alignItems: 'center', gap: 0.3, mb: 0.3 }}>
-          <Typography variant="caption" sx={{ width: 24, fontSize: 9, color: 'text.secondary', textAlign: 'right' }}>
+          <Typography variant="caption" sx={{ width: 24, fontSize: 12, color: 'text.secondary', textAlign: 'right' }}>
             {row.name}
           </Typography>
           <Box sx={{ display: 'flex', gap: '1px' }}>
@@ -41,14 +43,14 @@ const MiniSeatPreview: React.FC<{ rows: { name: string; seatCount: number }[] }>
             ))}
           </Box>
           {row.seatCount > 22 && (
-            <Typography variant="caption" sx={{ fontSize: 8, color: 'text.disabled' }}>
+            <Typography variant="caption" sx={{ fontSize: 12, color: 'text.disabled' }}>
               +{row.seatCount - 22}
             </Typography>
           )}
         </Box>
       ))}
       {rows.length > 12 && (
-        <Typography variant="caption" sx={{ fontSize: 9, color: 'text.disabled', ml: 3 }}>
+        <Typography variant="caption" sx={{ fontSize: 12, color: 'text.disabled', ml: 3 }}>
           +{rows.length - 12} sıra daha...
         </Typography>
       )}
@@ -57,7 +59,7 @@ const MiniSeatPreview: React.FC<{ rows: { name: string; seatCount: number }[] }>
         bgcolor: alpha(theme.palette.warning.main, 0.5), borderRadius: 1,
         textAlign: 'center',
       }}>
-        <Typography variant="caption" sx={{ fontSize: 7, lineHeight: '3px', color: 'warning.dark' }}>
+        <Typography variant="caption" sx={{ fontSize: 12, lineHeight: '3px', color: 'warning.dark' }}>
           SAHNE
         </Typography>
       </Box>
@@ -71,17 +73,19 @@ export default function SeatTemplateList() {
   const { enqueueSnackbar } = useSnackbar();
   const [templates, setTemplates] = useState<SeatTemplate[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
   const [deleteDialog, setDeleteDialog] = useState<string | null>(null);
 
   const fetchTemplates = async () => {
     try {
       setLoading(true);
+      setFailed(false);
       const res = await seatTemplateService.listTemplates();
       if (res.success) {
         setTemplates(res.data || []);
       }
     } catch (e) {
-      enqueueSnackbar('Şablonlar yüklenirken hata oluştu', { variant: 'error' });
+      setFailed(true);
     } finally {
       setLoading(false);
     }
@@ -110,16 +114,13 @@ export default function SeatTemplateList() {
   }
 
   return (
-    <Box sx={{ p: 3 }}>
+    <PageContainer>
       {/* Header */}
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-        <Box>
-          <Typography variant="h5" fontWeight={700}>Salon &amp; Koltuk Planları</Typography>
-          <Typography variant="body2" color="text.secondary">
-            Kayıtlı salon planı şablonlarını yönetin
-          </Typography>
-        </Box>
-        <Button
+      <PageHeader title="Salon ve Koltuk Planları" mb={2}
+        subtitle="Etkinliklerde kullanılan kayıtlı salon planları."
+        actions={(
+          <>
+            <Button
           variant="contained"
           startIcon={<AddIcon />}
           onClick={() => navigate('/seat-templates/new')}
@@ -127,10 +128,11 @@ export default function SeatTemplateList() {
         >
           Yeni Plan Oluştur
         </Button>
-      </Box>
+          </>
+        )} />
 
       {/* Template grid */}
-      {templates.length === 0 ? (
+      {failed ? <LoadError message="Salon planları alınamadı." onRetry={fetchTemplates} /> : templates.length === 0 ? (
         <Box sx={{
           textAlign: 'center', py: 8,
           border: '2px dashed',
@@ -231,6 +233,6 @@ export default function SeatTemplateList() {
           <Button color="error" variant="contained" onClick={handleDelete}>Sil</Button>
         </DialogActions>
       </Dialog>
-    </Box>
+    </PageContainer>
   );
 }

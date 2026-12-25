@@ -221,7 +221,7 @@ export default function ManualEmailSender() {
   return (
     <PageContainer maxWidth={selected ? 1400 : 1200}>
       <PageHeader
-        title="Hazır Mail Gönder"
+        title="E-posta Gönder"
         subtitle={
           selected
             ? 'Alanları doldur, sağdaki önizlemede kontrol et, gönder.'

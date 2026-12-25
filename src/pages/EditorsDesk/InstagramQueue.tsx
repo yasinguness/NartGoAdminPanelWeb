@@ -13,7 +13,7 @@ import {
   Stack, TextField, Typography,
 } from '@mui/material';
 import {
-  CameraAlt as InstagramIcon, ContentCopy as CopyIcon, Download as DownloadIcon, Send as SendIcon,
+  ContentCopy as CopyIcon, Download as DownloadIcon, Send as SendIcon,
   Schedule as ScheduleIcon, DeleteOutline as DeleteIcon,
 } from '@mui/icons-material';
 import AdminShell from '../../components/AdminShell';
@@ -186,12 +186,9 @@ export default function InstagramQueue() {
     <AdminShell
       title="Instagram Kuyruğu"
       subtitle="Editor's Desk'ten gelen gönderi paketleri"
-      icon={<InstagramIcon sx={{ fontSize: 26 }} />}
-      label="İçerik"
       isFetching={packages.isFetching}
       lastUpdatedAt={packages.dataUpdatedAt}
       onRefresh={() => packages.refetch()}
-      footerText="Paket eklemek için Editor's Desk'te gönderinin Stüdyo'sunda “Tümü (.zip)” ya da önizlemede “İndir (.zip)” kullan. Aynı gönderi yeniden indirilirse paket güncellenir."
     >
       {config.data && !enabled && (
         <Alert severity="info" sx={{ mb: 2 }}>

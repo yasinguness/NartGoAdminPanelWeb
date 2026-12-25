@@ -10,8 +10,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle,
-  Divider, FormControlLabel, Grid, Link, Paper, Stack, Switch, Tab, Tabs, TextField, Tooltip, Typography,
+  Alert, Avatar, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle,
+  Divider, FormControlLabel, Grid, Link, Paper, Skeleton, Stack, Switch, Tab, Tabs, TextField, Tooltip, Typography, useMediaQuery, useTheme,
 } from '@mui/material';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import RefreshIcon from '@mui/icons-material/Refresh';
@@ -19,6 +19,9 @@ import ImageNotSupportedIcon from '@mui/icons-material/ImageNotSupported';
 import AddIcon from '@mui/icons-material/Add';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
+import { PageContainer, PageHeader } from '../../components/Page';
+import { EmptyState, ListDetail } from '../../components/Data';
+import LoadError from '../../components/Feedback/LoadError';
 import UserSearchAutocomplete from '../../components/UserSearchAutocomplete';
 import GooglePlacesInput, { type AddressValue } from '../../components/GooglePlacesInput';
 import type { UserDTO } from '../../types/users/userModel';
@@ -31,14 +34,14 @@ const TABS: { value: CandidateStatus; label: string }[] = [
   { value: 'pending', label: 'Bekleyen' },
   { value: 'published', label: 'Yayınlanan' },
   { value: 'rejected', label: 'Reddedilen' },
-  { value: 'past', label: 'Tarihi geçmiş' },
+  { value: 'past', label: 'Tarihi Geçmiş' },
   { value: 'duplicate', label: 'Kopya' },
 ];
 
 const CONFIDENCE: Record<string, { label: string; color: 'success' | 'warning' | 'default' }> = {
-  high: { label: 'Güçlü eşleşme', color: 'success' },
-  medium: { label: 'Orta eşleşme', color: 'warning' },
-  low: { label: 'Zayıf eşleşme', color: 'default' },
+  high: { label: 'Güçlü Eşleşme', color: 'success' },
+  medium: { label: 'Orta Eşleşme', color: 'warning' },
+  low: { label: 'Zayıf Eşleşme', color: 'default' },
 };
 
 /** ISO → datetime-local girdisinin beklediği biçim (yerel saat). */
@@ -50,9 +53,9 @@ function toLocalInput(iso?: string | null): string {
 }
 
 function fmt(iso?: string | null): string {
-  if (!iso) return '—';
+  if (!iso) return '-';
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString('tr-TR');
+  return Number.isNaN(d.getTime()) ? '-' : d.toLocaleString('tr-TR');
 }
 
 export default function InstagramCandidates() {
@@ -65,9 +68,13 @@ export default function InstagramCandidates() {
   const [scan, setScan] = useState<ScanReport | null>(null);
   const [scanning, setScanning] = useState(false);
   const [sourcesOpen, setSourcesOpen] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Telefonda liste ile ayrıntı ayrı ekranlardır.
+  const [opened, setOpened] = useState(false);
+  const narrow = useMediaQuery(useTheme().breakpoints.down('md'));
 
   const load = useCallback(async () => {
-    setLoading(true);
+    setLoading(true); setItems(null);
     try { setItems(await instagramCandidateService.candidates(tab)); setFailed(null); }
     // Liste alınamadıysa "aday yok" denmez; iki durum birbirine karışmasın.
     catch (e) { setFailed(candidateError(e)); setItems([]); }
@@ -83,30 +90,60 @@ export default function InstagramCandidates() {
       const r = await instagramCandidateService.scan();
       setScan(r);
       const waiting = r.added - r.duplicates - r.past;
-      enqueueSnackbar(waiting > 0 ? `${waiting} yeni aday incelemeni bekliyor.` : 'İncelenecek yeni aday çıkmadı.', { variant: 'success' });
+      enqueueSnackbar(waiting > 0 ? `${waiting} yeni aday incelemenizi bekliyor.` : 'İncelenecek yeni aday çıkmadı.', { variant: 'success' });
       await load();
     } catch (e) { enqueueSnackbar(candidateError(e), { variant: 'error' }); }
     finally { setScanning(false); }
   };
 
-  return (
-    <Box sx={{ maxWidth: 1400 }}>
-      <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'flex-end' }} spacing={2} sx={{ mb: 2 }}>
-        <Box>
-          <Typography variant="h5" fontWeight={700}>Instagram etkinlik adayları</Typography>
-          <Typography color="text.secondary" sx={{ mt: 0.5, maxWidth: 820 }}>
-            Takip edilen dernek hesapları düzenli taranır; etkinlik anlatan gönderiler aday olur.
-            Hiçbir aday kendiliğinden yayınlanmaz, her birini sen kontrol edip yayınlar ya da
-            reddedersin. Yayınlanan aday normal etkinlik oluşturma akışından geçer.
+  const selected = items?.find((c) => c.id === selectedId) ?? items?.[0] ?? null;
+
+  /** Karardan sonra listedeki sıradaki aday açılır. */
+  const done = (id: string) => {
+    const at = items?.findIndex((c) => c.id === id) ?? -1;
+    const rest = (items ?? []).filter((c) => c.id !== id);
+    setItems(rest);
+    setSelectedId(rest[Math.min(Math.max(at, 0), rest.length - 1)]?.id ?? null);
+    void queryClient.invalidateQueries({ queryKey: ['admin-badge-counts'] });
+  };
+
+  const list = items?.map((c) => {
+    const active = c.id === selected?.id;
+    return (
+      <Box key={c.id} component="button" type="button" onClick={() => { setSelectedId(c.id); setOpened(true); }} aria-current={active || undefined}
+        sx={{
+          display: 'flex', gap: 1.5, width: '100%', p: 1.5, border: 0, borderBottom: 1, borderColor: 'divider', font: 'inherit', textAlign: 'left', cursor: 'pointer',
+          bgcolor: active ? 'action.selected' : 'transparent', '&:hover': { bgcolor: 'action.hover' },
+          '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: -2 },
+        }}>
+        <Avatar variant="rounded" src={c.mediaUrl ?? undefined} alt="" sx={{ width: 48, height: 48, bgcolor: 'action.hover', color: 'text.secondary' }}>
+          <ImageNotSupportedIcon fontSize="small" />
+        </Avatar>
+        <Box sx={{ minWidth: 0, flex: 1 }}>
+          <Typography variant="body2" fontWeight={600} noWrap>{c.title || c.caption?.split('\n')[0] || 'Başlıksız gönderi'}</Typography>
+          <Typography variant="caption" color="text.secondary" component="p" noWrap>
+            {c.eventTime ? fmt(c.eventTime) : 'Tarih bulunamadı'}
           </Typography>
+          <Typography variant="caption" color="text.secondary" component="p" noWrap>@{c.username}</Typography>
         </Box>
-        <Stack direction="row" spacing={1}>
-          <Button variant="outlined" onClick={() => setSourcesOpen(true)}>Kaynak hesaplar</Button>
-          <Button variant="contained" startIcon={<RefreshIcon />} disabled={scanning} onClick={() => void runScan()}>
-            {scanning ? 'Taranıyor…' : 'Şimdi tara'}
-          </Button>
-        </Stack>
-      </Stack>
+      </Box>
+    );
+  });
+
+  return (
+    <PageContainer sx={{ p: 0 }}>
+      <PageHeader
+        mb={2} title="Instagram Adayları"
+        subtitle="Dernek hesaplarında etkinlik anlatan gönderiler. Siz yayınlamadan hiçbiri uygulamada görünmez."
+        actions={(
+          <>
+            <Button variant="outlined" onClick={() => setSourcesOpen(true)}>Taranan Hesaplar</Button>
+            <Button variant="contained" startIcon={<RefreshIcon />} disabled={scanning} onClick={() => void runScan()}>
+              {scanning ? 'Taranıyor' : 'Şimdi Tara'}
+            </Button>
+          </>
+        )}
+      />
 
       {scan?.stoppedBecause && (
         <Alert severity="error" sx={{ mb: 2 }} onClose={() => setScan({ ...scan, stoppedBecause: null })}>
@@ -123,30 +160,31 @@ export default function InstagramCandidates() {
         </Alert>
       )}
 
-      <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}>
+      <Tabs value={tab} onChange={(_, v) => { setTab(v); setSelectedId(null); setOpened(false); }} sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}>
         {TABS.map((t) => <Tab key={t.value} value={t.value} label={t.label} />)}
       </Tabs>
 
-      {loading && !items ? <CircularProgress /> : failed ? (
-        <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => void load()}>Yeniden Dene</Button>}>
-          Adaylar yüklenemedi: {failed}
-        </Alert>
-      ) : !items?.length ? (
-        <Typography color="text.secondary">
-          {tab === 'pending' ? 'İncelenecek aday yok. Yayınladıkların ve reddettiklerin yandaki sekmelerde.' : 'Bu listede aday yok.'}
-        </Typography>
+      {loading && !items ? <Skeleton variant="rounded" height={420} /> : failed ? (
+        <LoadError message={`Adaylar yüklenemedi: ${failed}`} onRetry={() => void load()} />
+      ) : !selected ? (
+        <Paper variant="outlined">
+          <EmptyState compact title={tab === 'pending' ? 'İncelenecek aday yok' : 'Bu listede aday yok'}
+            description={tab === 'pending' ? 'Yayınladıklarınız ve reddettikleriniz öteki sekmelerde.' : undefined} />
+        </Paper>
       ) : (
-        <Stack spacing={2}>
-          {items.map((c) => <CandidateCard key={c.id} c={c} onDone={() => void load()} />)}
-        </Stack>
+        <ListDetail
+          list={list}
+          detail={opened || !narrow ? <CandidateDetail key={selected.id} c={selected} onDone={() => done(selected.id)} /> : null}
+          onBack={() => setOpened(false)}
+        />
       )}
 
       <SourcesDialog open={sourcesOpen} onClose={() => setSourcesOpen(false)} />
-    </Box>
+    </PageContainer>
   );
 }
 
-function CandidateCard({ c, onDone }: { c: InstagramCandidate; onDone: () => void }) {
+function CandidateDetail({ c, onDone }: { c: InstagramCandidate; onDone: () => void }) {
   const { enqueueSnackbar } = useSnackbar();
   const [name, setName] = useState(c.title ?? '');
   const [when, setWhen] = useState(toLocalInput(c.eventTime));
@@ -224,7 +262,7 @@ function CandidateCard({ c, onDone }: { c: InstagramCandidate; onDone: () => voi
   const conf = CONFIDENCE[c.confidence ?? 'low'] ?? CONFIDENCE.low;
 
   return (
-    <Paper variant="outlined" sx={{ p: 2.5 }}>
+    <Box sx={{ p: 2.5 }}>
       <Grid container spacing={2.5}>
         {/* Görsel — kararın yarısı. Instagram bağlantısı kırılırsa yer tutucu. */}
         <Grid item xs={12} sm={4} md={3}>
@@ -253,7 +291,7 @@ function CandidateCard({ c, onDone }: { c: InstagramCandidate; onDone: () => voi
             <Chip size="small" color={conf.color} label={conf.label} />
             {c.hasNartgoAccount === false && (
               <Tooltip title="Kuruluşun NartGo hesabı tanımlı değil; etkinlik NartGo adına açılır, açıklamada düzenleyen ve kaynak belirtilir.">
-                <Chip size="small" variant="outlined" label="NartGo adına açılır" />
+                <Chip size="small" variant="outlined" label="NartGo Adına Açılır" />
               </Tooltip>
             )}
             <Box sx={{ flex: 1 }} />
@@ -261,14 +299,14 @@ function CandidateCard({ c, onDone }: { c: InstagramCandidate; onDone: () => voi
             {c.permalink && (
               <Link href={c.permalink} target="_blank" rel="noreferrer" variant="caption"
                 sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.25 }}>
-                Gönderiyi aç <OpenInNewIcon sx={{ fontSize: 13 }} />
+                Gönderiyi Aç <OpenInNewIcon sx={{ fontSize: 13 }} />
               </Link>
             )}
           </Stack>
 
           {c.caption && (
             <Typography sx={{ whiteSpace: 'pre-wrap', fontSize: 14, lineHeight: 1.6, mb: 1,
-              maxHeight: 132, overflow: 'auto', color: 'text.secondary' }}>
+              maxHeight: 220, overflow: 'auto', color: 'text.secondary' }}>
               {c.caption}
             </Typography>
           )}
@@ -307,7 +345,7 @@ function CandidateCard({ c, onDone }: { c: InstagramCandidate; onDone: () => voi
                   size="small" type="datetime-local" label="Tarih ve saat *" value={when}
                   onChange={(e) => setWhen(e.target.value)} InputLabelProps={{ shrink: true }}
                   sx={{ minWidth: 230 }}
-                  helperText={c.timeFound === false ? 'Gönderide saat yok — elle gir' : undefined}
+                  helperText={c.timeFound === false ? 'Gönderide saat yok, elle girin' : undefined}
                   error={c.timeFound === false && !when}
                 />
               </Stack>
@@ -317,14 +355,14 @@ function CandidateCard({ c, onDone }: { c: InstagramCandidate; onDone: () => voi
                   value={addr}
                   onChange={setAddr}
                   label="Konum *"
-                  placeholder="Mekan adı veya adres yaz (yurt dışı dahil)"
+                  placeholder="Mekân adı ya da adres yazın"
                   showDetails
                   helperText={
                     addr
                       ? undefined
                       : c.placeName || c.city
-                        ? `Önerilen yer bulunamadı ya da eksik (${c.placeName ?? c.city}) — haritadan seç`
-                        : 'Etkinliğin yerini ara ve seç — yurt dışı dahil'
+                        ? `Önerilen yer bulunamadı ya da eksik (${c.placeName ?? c.city}) Haritadan seçin.`
+                        : 'Etkinliğin yerini arayıp seçin, yurt dışı da bulunur'
                   }
                 />
               </Box>
@@ -344,7 +382,7 @@ function CandidateCard({ c, onDone }: { c: InstagramCandidate; onDone: () => voi
           )}
         </Grid>
       </Grid>
-    </Paper>
+    </Box>
   );
 }
 
@@ -376,7 +414,7 @@ function SourcesDialog({ open, onClose }: { open: boolean; onClose: () => void }
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
-      <DialogTitle>Kaynak hesaplar</DialogTitle>
+      <DialogTitle>Taranan Hesaplar</DialogTitle>
       <DialogContent>
         <Typography color="text.secondary" sx={{ mb: 2 }}>
           Taranan dernek hesapları. Kapatılan hesap taramaya girmez. Instagram yalnız
@@ -465,7 +503,7 @@ function SourceForm({ onSaved }: { onSaved: () => void }) {
 
   return (
     <Box>
-      <Typography variant="body2" fontWeight={700} sx={{ mb: 1 }}>Hesap ekle</Typography>
+      <Typography variant="body2" fontWeight={700} sx={{ mb: 1 }}>Hesap Ekle</Typography>
       <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.25} sx={{ mb: 1 }} useFlexGap flexWrap="wrap">
         <TextField
           size="small" label="Instagram kullanıcı adı *" value={username}
@@ -482,7 +520,7 @@ function SourceForm({ onSaved }: { onSaved: () => void }) {
           value={organizer}
           onChange={setOrganizer}
           label="Düzenleyen (isteğe bağlı)"
-          placeholder="Kuruluşun NartGo hesabını ara"
+          placeholder="Kuruluşun NartGo hesabını arayın"
           helperText="Boş bırakılırsa etkinlikler NartGo adına açılır"
         />
       </Box>

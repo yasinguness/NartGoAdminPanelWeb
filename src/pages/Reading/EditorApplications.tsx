@@ -74,8 +74,7 @@ export default function EditorApplications() {
   return (
     <PageContainer>
       <PageHeader title="Editör Başvuruları"
-        subtitle="Uygulamadaki Editör Ol formundan gelir. Kabul edince kişiye bildirim gider; onunla iletişime geçmek size kalır."
-        breadcrumbs={[{ label: 'İçerik', href: '/editor-masasi?tab=makaleler' }, { label: 'Editör Başvuruları' }]} />
+        subtitle="Uygulamadaki Editör Ol formundan gelir. Kabul edince kişiye bildirim gider; onunla iletişime geçmek size kalır." />
       <Alert severity="info" sx={{ mb: 2 }}>
         Kabul etmek panel girişi vermez. Editör rolü Instagram paylaşımını da açtığı için ayrıca verilir.
       </Alert>

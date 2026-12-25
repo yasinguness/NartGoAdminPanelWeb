@@ -1,19 +1,23 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import {
-  Alert, Box, Button, Chip, CircularProgress, Link, Paper, Stack, Tab, Table, TableBody, TableCell, TableHead, TableRow,
-  TableSortLabel, Tabs, TextField, Typography,
+  Alert, Box, Button, Checkbox, Chip, CircularProgress, Link, Paper, Skeleton, Stack, Tab, Table, TableBody, TableCell, TableHead, TableRow,
+  TableSortLabel, Tabs, TextField, Typography, useMediaQuery, useTheme,
 } from '@mui/material';
+import { useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
+import { EmptyState, ListDetail, NumberStrip, type NumberItem } from '../../components/Data';
+import { PageContainer, PageHeader } from '../../components/Page';
 import { errorText } from '../../services/heritageReviewService';
 import { heritageDeskService, deskQueueTotal, type DeskActivity, type DeskSummary, type DeskVillage } from '../../services/heritageDeskService';
 import { heritagePhotoService, type ArchivePhoto } from '../../services/heritagePhotoService';
 import { heritageVillageService, type PendingSummary } from '../../services/heritageVillageService';
 import { heritageVoiceService, VOICE_PROMPT_LABEL, type VoiceMemory } from '../../services/heritageVoiceService';
 import { ANNOUNCEMENT_KIND_LABEL, heritageAnnouncementService, type ReportedAnnouncement } from '../../services/heritageAnnouncementService';
+import { askConfirm } from '../../components/Feedback/confirm';
 
 /**
- * Köy Masası (yönetici ve genel Köy Editörü). Ortak Hafıza'da karar bekleyen her şey tek kuyrukta: incelemedeki
+ * Gelen İşler (yönetici ve genel Köy Editörü). Ortak Hafıza'da karar bekleyen her şey tek kuyrukta: incelemedeki
  * fotoğraf ve ses kaydı, kaldırılması istenip gizlenen fotoğraf, şikâyetle gizlenen duyuru. Ayrıca köy bazında özet
  * ve son günlerin sayıları. Bkz. docs/plan/nartgo-koy-masasi.md
  */
@@ -52,10 +56,13 @@ const ACTIVITY_ROWS: { key: keyof DeskActivity; label: string }[] = [
   { key: 'inviteJoins', label: 'Davetle gelen yeni kayıt' },
 ];
 
+const bulkable = (i: QueueItem) => i.kind === 'photo' || i.kind === 'voice';
+
 type SortKey = 'name' | 'members' | 'families' | 'photos' | 'voices' | 'albums' | 'announcements30' | 'pending' | 'inviteJoins';
 
 export default function HeritageDesk() {
   const { enqueueSnackbar } = useSnackbar();
+  const queryClient = useQueryClient();
   const [params, setParams] = useSearchParams();
   const tab = params.get('sekme') ?? 'bekleyenler';
   const filter = (params.get('tur') as Kind | null) ?? null;
@@ -68,6 +75,11 @@ export default function HeritageDesk() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [checked, setChecked] = useState<string[]>([]);
+  // Telefonda liste ile ayrıntı ayrı ekranlardır.
+  const [opened, setOpened] = useState(false);
+  const narrow = useMediaQuery(useTheme().breakpoints.down('md'));
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<{ key: SortKey; dir: 'asc' | 'desc' }>({ key: 'pending', dir: 'desc' });
 
@@ -111,14 +123,18 @@ export default function HeritageDesk() {
   }, [tab, villages]);
 
   const act = async (item: QueueItem, label: string, action: (note?: string) => Promise<void>, confirm?: string) => {
-    if (confirm && !window.confirm(confirm)) return;
+    if (confirm && !await askConfirm(confirm)) return;
     setBusy(item.id);
     try {
       await action(notes[item.id]?.trim() || undefined);
       enqueueSnackbar(label, { variant: 'success' });
       // Karar verilen kayıt listeden hemen düşer; sayılar arkadan yenilenir.
+      const at = shown.findIndex((x) => x.id === item.id && x.kind === item.kind);
+      const next = shown[at + 1] ?? shown[at - 1];
+      setSelectedKey(next ? `${next.kind}-${next.id}` : null);
       setQueue((q) => (q ?? []).filter((x) => !(x.id === item.id && x.kind === item.kind)));
       void loadSummary();
+      void queryClient.invalidateQueries({ queryKey: ['admin-badge-counts'] });
     } catch (e) {
       enqueueSnackbar(errorText(e), { variant: 'error' });
       void loadQueue();
@@ -135,19 +151,6 @@ export default function HeritageDesk() {
     return [...rows].sort((a, b) => (sort.key === 'name' ? a.name.localeCompare(b.name, 'tr') : a[sort.key] - b[sort.key]) * dir);
   }, [villages, search, sort]);
 
-  const tile = (label: string, value: number, hint: string, onClick: (() => void) | null, to?: string, urgent = false) => {
-    const body = (
-      <Paper variant="outlined" onClick={onClick ?? undefined}
-        sx={{ p: 1.5, borderRadius: 2, minWidth: 150, flex: '1 1 150px', cursor: onClick || to ? 'pointer' : 'default',
-          borderColor: urgent && value > 0 ? 'error.main' : undefined, '&:hover': onClick || to ? { bgcolor: 'action.hover' } : undefined }}>
-        <Typography variant="h5" fontWeight={800} color={urgent && value > 0 ? 'error.main' : 'text.primary'}>{value}</Typography>
-        <Typography variant="body2" fontWeight={700}>{label}</Typography>
-        <Typography variant="caption" color="text.secondary">{hint}</Typography>
-      </Paper>
-    );
-    return to ? <Box component={RouterLink} to={to} sx={{ textDecoration: 'none', color: 'inherit', flex: '1 1 150px', display: 'flex' }}>{body}</Box> : body;
-  };
-
   const noteField = (id: string) => (
     <TextField size="small" fullWidth placeholder="Not (isteğe bağlı)" value={notes[id] ?? ''}
       onChange={(e) => setNotes((n) => ({ ...n, [id]: e.target.value }))} sx={{ mb: 1 }} />
@@ -161,7 +164,7 @@ export default function HeritageDesk() {
       preview = (
         <a href={p.imageUrl} target="_blank" rel="noreferrer">
           <Box component="img" src={p.imageUrl} alt={p.caption ?? 'Arşiv fotoğrafı'} loading="lazy"
-            sx={{ width: 150, height: 150, objectFit: 'cover', borderRadius: 1, bgcolor: 'action.hover', display: 'block' }} />
+            sx={{ maxWidth: '100%', maxHeight: 'min(340px, 38vh)', objectFit: 'contain', borderRadius: 1, bgcolor: 'action.hover', display: 'block' }} />
         </a>
       );
       info = (
@@ -185,16 +188,16 @@ export default function HeritageDesk() {
       );
       actions = item.kind === 'photo' ? (
         <Stack direction="row" spacing={1}>
-          <Button size="small" variant="contained" disabled={disabled}
-            onClick={() => void act(item, 'Fotoğraf yayınlandı.', (n) => heritagePhotoService.decide(p.id, 'approve', n))}>Yayınla</Button>
-          <Button size="small" color="error" variant="outlined" disabled={disabled}
+          <Button variant="contained" disabled={disabled}
+            onClick={() => void act(item, 'Fotoğraf yayınlandı.', (n) => heritagePhotoService.decide(p.id, 'approve', n))}>Onayla ve Yayınla</Button>
+          <Button color="error" variant="outlined" disabled={disabled}
             onClick={() => void act(item, 'Fotoğraf reddedildi, dosya silindi.', (n) => heritagePhotoService.decide(p.id, 'reject', n), 'Fotoğraf dosyası kalıcı olarak silinecek. Devam edilsin mi?')}>Reddet</Button>
         </Stack>
       ) : (
         <Stack direction="row" spacing={1}>
-          <Button size="small" color="error" variant="contained" disabled={disabled}
+          <Button color="error" variant="contained" disabled={disabled}
             onClick={() => void act(item, 'Fotoğraf kaldırıldı, dosya silindi.', (n) => heritagePhotoService.decide(p.id, 'remove', n), 'Fotoğraf dosyası kalıcı olarak silinecek. Devam edilsin mi?')}>Kaldır</Button>
-          <Button size="small" variant="outlined" disabled={disabled}
+          <Button variant="outlined" disabled={disabled}
             onClick={() => void act(item, 'Fotoğraf yeniden yayında.', (n) => heritagePhotoService.decide(p.id, 'keep', n))}>Yeniden Yayınla</Button>
         </Stack>
       );
@@ -211,9 +214,9 @@ export default function HeritageDesk() {
       );
       actions = (
         <Stack direction="row" spacing={1}>
-          <Button size="small" variant="contained" disabled={disabled}
-            onClick={() => void act(item, 'Ses kaydı yayınlandı.', (n) => heritageVoiceService.decide(v.id, 'approve', n))}>Yayınla</Button>
-          <Button size="small" color="error" variant="outlined" disabled={disabled}
+          <Button variant="contained" disabled={disabled}
+            onClick={() => void act(item, 'Ses kaydı yayınlandı.', (n) => heritageVoiceService.decide(v.id, 'approve', n))}>Onayla ve Yayınla</Button>
+          <Button color="error" variant="outlined" disabled={disabled}
             onClick={() => void act(item, 'Ses kaydı reddedildi, dosya silindi.', (n) => heritageVoiceService.decide(v.id, 'reject', n), 'Ses dosyası kalıcı olarak silinecek. Devam edilsin mi?')}>Reddet</Button>
         </Stack>
       );
@@ -234,34 +237,73 @@ export default function HeritageDesk() {
       );
       actions = (
         <Stack direction="row" spacing={1}>
-          <Button size="small" variant="outlined" disabled={disabled}
+          <Button variant="outlined" disabled={disabled}
             onClick={() => void act(item, a.status === 'pending' ? 'Taziye yayınlandı, köye bildirim gitti.' : 'Duyuru yeniden yayında.', (n) => heritageAnnouncementService.decide(a.id, 'restore', n))}>{a.status === 'pending' ? 'Yayınla' : 'Yeniden Yayınla'}</Button>
-          <Button size="small" color="error" variant="contained" disabled={disabled}
+          <Button color="error" variant="contained" disabled={disabled}
             onClick={() => void act(item, 'Duyuru kaldırıldı.', (n) => heritageAnnouncementService.decide(a.id, 'remove', n))}>Kaldır</Button>
         </Stack>
       );
     }
     const author = 'voice' in item ? item.voice : 'announcement' in item ? item.announcement : item.photo;
     return (
-      <Paper key={`${item.kind}-${item.id}`} variant="outlined" sx={{ p: 1.5, borderRadius: 2 }}>
-        <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems="flex-start">
-          <Box sx={{ flexShrink: 0, width: { xs: '100%', md: 264 } }}>{preview}</Box>
-          <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.5 }} flexWrap="wrap" useFlexGap>
-              <Chip size="small" color={KIND_COLOR[item.kind]} label={KIND_LABEL[item.kind]} />
-              <Typography variant="body2" fontWeight={700}>{item.village}</Typography>
-              <Typography variant="caption" color="text.secondary">
-                {author.authorName ?? 'Silinmiş hesap'}{author.authorEmail ? ` · ${author.authorEmail}` : ''} · {age(item.at)}
-              </Typography>
-            </Stack>
-            {info}
-          </Box>
-          <Box sx={{ width: { xs: '100%', md: 250 }, flexShrink: 0 }}>
-            {noteField(item.id)}
-            {actions}
-          </Box>
+      <Box sx={{ p: 2.5 }}>
+        <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1.5 }} flexWrap="wrap" useFlexGap>
+          <Chip size="small" color={KIND_COLOR[item.kind]} label={KIND_LABEL[item.kind]} />
+          <Typography variant="body2" fontWeight={700}>{item.village}</Typography>
         </Stack>
-      </Paper>
+        {preview}
+        <Box sx={{ my: 2 }}>{info}</Box>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+          Ekleyen: {author.authorName ?? 'Silinmiş hesap'}{author.authorEmail ? ` · ${author.authorEmail}` : ''} · {age(item.at)}
+        </Typography>
+        <Box sx={{ maxWidth: 480 }}>
+          {noteField(item.id)}
+          {actions}
+        </Box>
+      </Box>
+    );
+  };
+
+  const titleOf = (item: QueueItem) => ('photo' in item
+    ? item.photo.caption || item.photo.albumTitle || 'Eski fotoğraf'
+    : 'voice' in item ? item.voice.title || VOICE_PROMPT_LABEL[item.voice.prompt] || 'Ses kaydı' : item.announcement.title);
+  const keyOf = (item: QueueItem) => `${item.kind}-${item.id}`;
+  const current = shown.find((i) => keyOf(i) === selectedKey) ?? shown[0] ?? null;
+  const picked = shown.filter((i) => checked.includes(keyOf(i)) && bulkable(i));
+
+  /** Toplu karar yalnız yayın öncesi incelemede: kaldırma isteği ve duyuru tek tek okunur. */
+  const bulk = async (action: 'approve' | 'reject') => {
+    const n = picked.length;
+    if (!await askConfirm(action === 'approve'
+      ? { message: `${n} kayıt yayınlansın mı?`, confirmText: 'Yayınla' }
+      : { message: `${n} kayıt reddedilsin mi? Dosyaları kalıcı olarak silinir.`, confirmText: 'Reddet', danger: true })) return;
+    setBusy('toplu');
+    const results = await Promise.allSettled(picked.map((i) => (i.kind === 'voice'
+      ? heritageVoiceService.decide(i.id, action) : heritagePhotoService.decide(i.id, action))));
+    const failed = results.filter((r) => r.status === 'rejected').length;
+    enqueueSnackbar(failed ? `${n - failed} kayıt işlendi, ${failed} kayıtta hata oldu.` : `${n} kayıt ${action === 'approve' ? 'yayınlandı' : 'reddedildi'}.`, { variant: failed ? 'warning' : 'success' });
+    setChecked([]);
+    setBusy(null);
+    await loadQueue();
+    void loadSummary();
+    void queryClient.invalidateQueries({ queryKey: ['admin-badge-counts'] });
+  };
+
+  const queueRow = (item: QueueItem) => {
+    const k = keyOf(item);
+    const active = current === item;
+    return (
+      <Stack key={k} direction="row" alignItems="center" sx={{ borderBottom: 1, borderColor: 'divider', bgcolor: active ? 'action.selected' : undefined, '&:hover': { bgcolor: 'action.hover' } }}>
+        <Checkbox size="small" disabled={!bulkable(item)} checked={checked.includes(k)} inputProps={{ 'aria-label': `${titleOf(item)} seç` }}
+          onChange={(_, on) => setChecked((c) => (on ? [...c, k] : c.filter((x) => x !== k)))} />
+        <Box component="button" type="button" aria-current={active || undefined} onClick={() => { setSelectedKey(k); setOpened(true); }}
+          sx={{ flex: 1, minWidth: 0, py: 1.25, pr: 1.5, border: 0, bgcolor: 'transparent', font: 'inherit', textAlign: 'left', cursor: 'pointer',
+            '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: -2 } }}>
+          <Typography variant="body2" fontWeight={600} noWrap>{titleOf(item)}</Typography>
+          <Typography variant="caption" component="p" color="text.secondary" noWrap>{item.village} · {age(item.at)}</Typography>
+          <Typography variant="caption" component="p" noWrap color={item.kind === 'removal' ? 'error.main' : 'text.secondary'}>{KIND_LABEL[item.kind]}</Typography>
+        </Box>
+      </Stack>
     );
   };
 
@@ -273,65 +315,73 @@ export default function HeritageDesk() {
     </TableCell>
   );
 
+  const others: NumberItem[] = [
+    { label: 'Köy Katkıları', value: other ? other.villageContributions + other.decidableTasks : 0, to: '/heritage/villages?pending=1' },
+    { label: 'Köy Konumu', value: other?.locationQueue ?? 0, to: '/heritage/locations' },
+    { label: 'İtiraz Edilen Kayıt', value: other?.communityDisputed ?? 0, to: '/heritage/families?tab=6' },
+    { label: 'Yeni Sülale Önerisi', value: other?.familySuggestions ?? 0, to: '/heritage/families?tab=5' },
+    { label: 'Instagram Yorumu', value: other?.instagramComments ?? 0, to: '/heritage/families?tab=4' },
+    { label: 'Göç Yolu', value: p?.migration ?? 0, to: '/heritage/migration' },
+    { label: 'Köy Editörlüğü Başvurusu', value: p?.editorRequests ?? 0, to: '/heritage/village-editors' },
+  ].filter((x) => x.value > 0);
+
   return (
-    <Box>
-      <Typography variant="h5" fontWeight={700}>Köy Masası</Typography>
-      <Typography color="text.secondary" sx={{ mb: 2, maxWidth: 860 }}>
-        Ortak Hafıza'da kararınızı bekleyen her şey burada. Kaldırma istekleri en üstte durur: fotoğraftaki kişi ya da
-        yakını istemiştir ve fotoğraf siz karar verene kadar gizlidir.
-        {summary?.oldestPendingHours != null && summary.oldestPendingHours >= 24
-          ? ` En eski kayıt ${Math.round(summary.oldestPendingHours / 24)} gündür bekliyor.` : ''}
-      </Typography>
+    <PageContainer sx={{ p: 0 }}>
+      <PageHeader title="Gelen İşler" mb={1.5}
+        subtitle={`Köylerden gelen fotoğraf, ses kaydı ve duyurular.${summary?.oldestPendingHours != null && summary.oldestPendingHours >= 24
+          ? ` En eski kayıt ${Math.round(summary.oldestPendingHours / 24)} gündür bekliyor.` : ''}`} />
 
-      <Stack direction="row" spacing={1.5} flexWrap="wrap" useFlexGap sx={{ mb: 2 }}>
-        {tile('Kaldırma İsteği', p?.removals ?? 0, 'fotoğraf gizli, karar bekliyor', () => set({ sekme: 'bekleyenler', tur: 'removal' }), undefined, true)}
-        {tile('Fotoğraf', p?.photos ?? 0, 'yayın öncesi inceleme', () => set({ sekme: 'bekleyenler', tur: 'photo' }))}
-        {tile('Ses Kaydı', p?.voices ?? 0, 'dinleyin, yayınlayın', () => set({ sekme: 'bekleyenler', tur: 'voice' }))}
-        {tile('Bekleyen Duyuru', p?.announcements ?? 0, 'gizlenen ya da onay bekleyen taziye', () => set({ sekme: 'bekleyenler', tur: 'announcement' }))}
-        {tile('Göç Yolu', p?.migration ?? 0, 'ipucu var, yol girilmemiş', null, '/heritage/migration')}
-        {tile('Editör Başvurusu', p?.editorRequests ?? 0, 'yalnız yönetici karar verir', null, '/heritage/village-editors')}
-      </Stack>
-
-      {other && (
-        <>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>Ortak Hafıza'nın diğer kuyrukları</Typography>
-          <Stack direction="row" spacing={1.5} flexWrap="wrap" useFlexGap sx={{ mb: 2 }}>
-            {tile('Köy Katkıları', other.villageContributions + other.decidableTasks, 'ad, sülale, tarihçe, düzeltme', null, '/heritage/villages')}
-            {tile('Köy Konumu', other.locationQueue, 'konum inceleme kuyruğu', null, '/heritage/locations')}
-            {tile('Tartışmalı Kayıt', other.communityDisputed, 'köylü itiraz etti', null, '/heritage/families')}
-            {tile('Yeni Sülale Önerisi', other.familySuggestions, 'atlasta olmayan ad', null, '/heritage/families')}
-            {tile('Instagram Yorumu', other.instagramComments, 'sülale adı içeren yorum', null, '/heritage/families')}
-          </Stack>
-        </>
-      )}
-
-      <Tabs value={tab} onChange={(_, v: string) => set({ sekme: v })} sx={{ mb: 2 }}>
-        <Tab value="bekleyenler" label={p ? `Bekleyenler · ${deskQueueTotal(p)}` : 'Bekleyenler'} />
-        <Tab value="koyler" label="Köyler" />
+      <Tabs value={tab} onChange={(_, v: string) => set({ sekme: v })} sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}>
+        <Tab value="bekleyenler" label={p && deskQueueTotal(p) > 0 ? `Bekleyenler (${deskQueueTotal(p)})` : 'Bekleyenler'} />
+        <Tab value="koyler" label="Köylere Göre" />
         <Tab value="sayilar" label="Sayılar" />
       </Tabs>
       {error && <Alert severity="warning" sx={{ mb: 2 }}>{error}</Alert>}
 
       {tab === 'bekleyenler' && (
         <>
-          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mb: 2 }} alignItems="center">
-            <Chip label={`Tümü · ${queue?.length ?? 0}`} color={!filter ? 'primary' : 'default'} onClick={() => set({ tur: null })} />
-            {(['removal', 'photo', 'voice', 'announcement'] as Kind[]).map((k) => (
-              <Chip key={k} label={`${KIND_LABEL[k]} · ${countOf(k)}`} color={filter === k ? 'primary' : 'default'} onClick={() => set({ tur: k })} />
-            ))}
+          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mb: 1.5, minHeight: 36 }} alignItems="center">
+            {picked.length > 0 ? (
+              <>
+                <Typography variant="body2" fontWeight={600}>{picked.length} kayıt seçili</Typography>
+                <Button size="small" variant="contained" disabled={busy === 'toplu'} onClick={() => void bulk('approve')}>Onayla ve Yayınla</Button>
+                <Button size="small" color="error" variant="outlined" disabled={busy === 'toplu'} onClick={() => void bulk('reject')}>Reddet</Button>
+                <Button size="small" color="inherit" disabled={busy === 'toplu'} onClick={() => setChecked([])}>Seçimi Kaldır</Button>
+              </>
+            ) : (
+              <>
+                <Chip label={`Tümü (${queue?.length ?? 0})`} color={!filter ? 'primary' : 'default'} onClick={() => set({ tur: null })} />
+                {(['removal', 'photo', 'voice', 'announcement'] as Kind[]).map((k) => (
+                  <Chip key={k} label={`${KIND_LABEL[k]} (${countOf(k)})`} color={filter === k ? 'primary' : 'default'} onClick={() => set({ tur: k })} />
+                ))}
+                {shown.some(bulkable) && (
+                  <Button size="small" onClick={() => setChecked(shown.filter(bulkable).map(keyOf))}>Fotoğraf ve Sesleri Seç</Button>
+                )}
+              </>
+            )}
             <Box sx={{ flex: 1 }} />
             <Typography variant="body2" color="text.secondary">
               Yayındakiler:{' '}
-              <Link component={RouterLink} to="/heritage/photos">fotoğraflar</Link>{' · '}
-              <Link component={RouterLink} to="/heritage/voices">ses kayıtları</Link>{' · '}
+              <Link component={RouterLink} to="/heritage/photos">fotoğraflar</Link>,{' '}
+              <Link component={RouterLink} to="/heritage/voices">ses kayıtları</Link>,{' '}
               <Link component={RouterLink} to="/heritage/announcements">şikâyet alan duyurular</Link>
             </Typography>
           </Stack>
-          {!queue && <CircularProgress size={24} />}
-          {queue && shown.length === 0 && (
-            <Typography color="text.secondary">{filter ? 'Bu türde bekleyen kayıt yok.' : 'Bekleyen iş yok.'}</Typography>
+          {!queue ? <Skeleton variant="rounded" height={420} /> : !current ? (
+            <Paper variant="outlined"><EmptyState compact title={filter ? 'Bu türde bekleyen kayıt yok' : 'Bekleyen iş yok'} /></Paper>
+          ) : (
+            <ListDetail
+              list={shown.map(queueRow)}
+              detail={opened || !narrow ? <Box key={keyOf(current)}>{renderItem(current)}</Box> : null}
+              onBack={() => setOpened(false)}
+            />
           )}
-          <Stack spacing={1.5}>{shown.map(renderItem)}</Stack>
+          {others.length > 0 && (
+            <Box sx={{ mt: 3 }}>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 0.75 }}>Kendi sayfasında karar verilen işler</Typography>
+              <NumberStrip items={others} />
+            </Box>
+          )}
         </>
       )}
 
@@ -362,8 +412,8 @@ export default function HeritageDesk() {
                   {villageRows.map((v) => (
                     <TableRow key={v.id} hover>
                       <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                        <Typography variant="body2" fontWeight={700}>{v.name}</Typography>
-                        <Typography variant="caption" color="text.secondary">{v.district}, {v.province}</Typography>
+                        <Link component={RouterLink} to={`/heritage/villages?village=${v.id}`} variant="body2" fontWeight={700} color="text.primary" underline="hover">{v.name}</Link>
+                        <Typography variant="caption" component="p" color="text.secondary">{v.district}, {v.province}</Typography>
                       </TableCell>
                       <TableCell align="right">{v.pending > 0 ? <Chip size="small" color="warning" label={v.pending} /> : 0}</TableCell>
                       <TableCell align="right">{v.members}</TableCell>
@@ -394,14 +444,14 @@ export default function HeritageDesk() {
       {tab === 'sayilar' && (
         !summary ? <CircularProgress size={24} /> : (
           <Stack spacing={2}>
-            <Stack direction="row" spacing={1.5} flexWrap="wrap" useFlexGap>
-              {tile('Arşivi Olan Köy', summary.totals.villagesWithArchive, 'yayında fotoğraf ya da ses kaydı', null)}
-              {tile('Eski Fotoğraf', summary.totals.photos, 'yayında, toplam', null)}
-              {tile('Albüm Fotoğrafı', summary.totals.albumPhotos, 'yayında, toplam', null)}
-              {tile('Ses Kaydı', summary.totals.voices, 'yayında, toplam', null)}
-              {tile('Köy Editörü', summary.totals.villageEditors, 'köye bağlı, etkin', null)}
-              {tile('Göç Yolu', summary.totals.routesPublished, 'yayında', null)}
-            </Stack>
+            <NumberStrip items={[
+              { label: 'Arşivi Olan Köy', value: summary.totals.villagesWithArchive, hint: 'Yayında fotoğraf ya da ses' },
+              { label: 'Eski Fotoğraf', value: summary.totals.photos, hint: 'Yayında' },
+              { label: 'Albüm Fotoğrafı', value: summary.totals.albumPhotos, hint: 'Yayında' },
+              { label: 'Ses Kaydı', value: summary.totals.voices, hint: 'Yayında' },
+              { label: 'Köy Editörü', value: summary.totals.villageEditors },
+              { label: 'Göç Yolu', value: summary.totals.routesPublished, hint: 'Yayında' },
+            ]} />
             <Paper variant="outlined" sx={{ borderRadius: 2, overflowX: 'auto', maxWidth: 620 }}>
               <Table size="small">
                 <TableHead>
@@ -429,6 +479,6 @@ export default function HeritageDesk() {
           </Stack>
         )
       )}
-    </Box>
+    </PageContainer>
   );
 }

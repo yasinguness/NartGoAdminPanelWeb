@@ -1,45 +1,58 @@
 import { api } from '../api';
 
-class CustomerSupportService {
-    async searchCustomer(query: string): Promise<any> {
-        const response = await api.get('/tickets/customer-support/search', { params: { q: query } });
-        return response.data;
-    }
-
-    async getCustomerProfile(customerId: string): Promise<any> {
-        const response = await api.get(`/tickets/customer-support/${customerId}/profile`);
-        return response.data;
-    }
-
-    async getCustomerTimeline(customerId: string): Promise<any[]> {
-        const response = await api.get(`/tickets/customer-support/${customerId}/timeline`);
-        return response.data;
-    }
-
-    async resendTicketAction(customerId: string, orderId: string): Promise<any> {
-        const response = await api.post(`/tickets/customer-support/${customerId}/resend-ticket`, { orderId });
-        return response.data;
-    }
-
-    async resetCheckInStatus(customerId: string, ticketId: string): Promise<any> {
-        const response = await api.post(`/tickets/customer-support/${customerId}/reset-checkin`, { ticketId });
-        return response.data;
-    }
-
-    async refundOrder(customerId: string, orderId: string, note?: string): Promise<any> {
-        const response = await api.post(`/tickets/customer-support/${customerId}/refund`, { orderId, note });
-        return response.data;
-    }
-
-    async markAsFraud(customerId: string, reason: string): Promise<any> {
-        const response = await api.post(`/tickets/customer-support/${customerId}/mark-fraud`, { reason });
-        return response.data;
-    }
-
-    async addAgentLog(customerId: string, payload: { note: string; actionType?: string }): Promise<any> {
-        const response = await api.post(`/tickets/customer-support/${customerId}/agent-logs`, payload);
-        return response.data;
-    }
+/** ticket-service CustomerSearchResult */
+export interface TicketHolder {
+  /** Sunucuda kişinin anahtarı e-posta adresidir. */
+  customerId: string;
+  email: string;
+  fullName?: string;
+  phone?: string;
+  latestOrderReference?: string;
+  latestTicketCode?: string;
+  fraudFlagged?: boolean;
+  lastActivityAt?: string;
 }
 
-export const customerSupportService = new CustomerSupportService();
+/** ticket-service CustomerProfileResponse */
+export interface TicketHolderProfile extends TicketHolder {
+  fraudReason?: string;
+  totalOrders: number;
+  totalTickets: number;
+  checkedInTickets: number;
+  totalSpent?: number;
+  recentOrders: HolderOrder[];
+  recentTickets: HolderTicket[];
+}
+
+export interface HolderOrder {
+  id: string;
+  orderReference?: string;
+  eventId: string;
+  eventName?: string;
+  status: string;
+  totalAmount?: number;
+  currency?: string;
+  createdAt?: string;
+}
+
+export interface HolderTicket {
+  id: string;
+  orderId: string;
+  eventId: string;
+  ticketCode?: string;
+  serialNo?: string;
+  ticketTypeName?: string;
+  seat?: string;
+  status: string;
+  checkInTime?: string;
+}
+
+const ROOT = '/tickets/customer-support';
+const person = (id: string) => `${ROOT}/${encodeURIComponent(id)}`;
+
+export const customerSupportService = {
+  search: async (q: string): Promise<TicketHolder[]> => (await api.get(`${ROOT}/search`, { params: { q } })).data?.data ?? [],
+  profile: async (id: string): Promise<TicketHolderProfile> => (await api.get(`${person(id)}/profile`)).data.data,
+  resendTickets: (id: string, orderId: string) => api.post(`${person(id)}/resend-ticket`, { orderId }),
+  refundOrder: (id: string, orderId: string, note?: string) => api.post(`${person(id)}/refund`, { orderId, note }),
+};

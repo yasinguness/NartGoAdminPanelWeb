@@ -20,6 +20,7 @@ import {
   CardMembership as MembershipIcon,
   EmojiEvents as BenefitsIcon,
 } from '@mui/icons-material';
+import { BENEFIT_TYPE, MEMBER_STATUS } from './memberLabels';
 import { AssociationMemberDto } from '../../../types/associationMember/associationMemberDto';
 
 interface MemberDetailsDialogProps {
@@ -31,32 +32,19 @@ interface MemberDetailsDialogProps {
 const MemberDetailsDialog: React.FC<MemberDetailsDialogProps> = ({ open, onClose, member }) => {
   if (!member) return null;
 
-  const getStatusColor = (status: string) => {
-    switch (status.toLowerCase()) {
-      case 'active':
-        return 'success';
-      case 'inactive':
-        return 'error';
-      case 'pending':
-        return 'warning';
-      default:
-        return 'default';
-    }
-  };
-
   return (
     <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
       <DialogTitle>
         <Box display="flex" alignItems="center" gap={2}>
           <Avatar sx={{ bgcolor: 'primary.main' }}>
-            {member.userFirstName[0]}
+            {(member.userFirstName || member.userEmail || '?').charAt(0)}
           </Avatar>
           <Box>
             <Typography variant="h6">
               {member.userFirstName} {member.userLastName}
             </Typography>
             <Typography variant="body2" color="text.secondary">
-              {new Date(member.membershipStartDate).toLocaleDateString()} tarihinden beri üye
+              {new Date(member.membershipStartDate).toLocaleDateString('tr-TR')} tarihinden beri üye
             </Typography>
           </Box>
         </Box>
@@ -97,14 +85,14 @@ const MemberDetailsDialog: React.FC<MemberDetailsDialogProps> = ({ open, onClose
                   <Box display="flex" alignItems="center" gap={1}>
                     <CalendarIcon color="action" />
                     <Typography>
-                      Başlangıç Tarihi: {new Date(member.membershipStartDate).toLocaleDateString()}
+                      Başlangıç Tarihi: {new Date(member.membershipStartDate).toLocaleDateString('tr-TR')}
                     </Typography>
                   </Box>
                   {member.membershipEndDate && (
                     <Box display="flex" alignItems="center" gap={1}>
                       <CalendarIcon color="action" />
                       <Typography>
-                        Bitiş Tarihi: {new Date(member.membershipEndDate).toLocaleDateString()}
+                        Bitiş Tarihi: {new Date(member.membershipEndDate).toLocaleDateString('tr-TR')}
                       </Typography>
                     </Box>
                   )}
@@ -113,8 +101,8 @@ const MemberDetailsDialog: React.FC<MemberDetailsDialogProps> = ({ open, onClose
                     <Typography>
                       Durum:{' '}
                       <Chip
-                        label={member.status}
-                        color={getStatusColor(member.status)}
+                        label={MEMBER_STATUS[member.status]?.label ?? 'Bilinmiyor'}
+                        color={MEMBER_STATUS[member.status]?.color ?? 'default'}
                         size="small"
                       />
                     </Typography>
@@ -149,7 +137,7 @@ const MemberDetailsDialog: React.FC<MemberDetailsDialogProps> = ({ open, onClose
                           <BenefitsIcon color="primary" />
                           <Box>
                             <Typography variant="subtitle2">
-                              {benefit.benefitType}
+                              {BENEFIT_TYPE[benefit.benefitType] ?? 'Diğer'}
                             </Typography>
                             {benefit.discountPercentage && (
                               <Typography variant="body2" color="text.secondary">

@@ -37,14 +37,14 @@ export default function ExecutiveStatCard({
         display: 'flex',
         flexDirection: 'column',
         bgcolor: '#F8FAFC',
-        borderColor: 'rgba(201,162,39,0.18)',
+        borderColor: 'rgba(26,92,40,0.18)',
         color: '#1E293B',
         position: 'relative',
         overflow: 'hidden',
       }}
     >
       <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1}>
-        <Typography sx={{ fontSize: 10, letterSpacing: 1.5, fontWeight: 700, textTransform: 'uppercase', color: 'rgba(30,41,59,0.60)' }}>
+        <Typography sx={{ fontSize: 12, fontWeight: 700, color: 'rgba(30,41,59,0.60)' }}>
           {label}
         </Typography>
         {metric?.anomaly && <AnomalyChip zScore={metric.anomaly.zScore} severity={metric.anomaly.severity} />}
@@ -62,7 +62,7 @@ export default function ExecutiveStatCard({
                 fontSize: 28,
                 fontWeight: 700,
                 lineHeight: 1,
-                color: color || '#C9A227',
+                color: '#1E293B',
               }}
             >
               {format(metric.value)}
@@ -88,12 +88,12 @@ export default function ExecutiveStatCard({
 
       {!loading && metric?.series && metric.series.length > 1 && (
         <Box sx={{ mt: 1 }}>
-          <Sparkline data={metric.series} color={color || '#C9A227'} height={30} />
+          <Sparkline data={metric.series} color={color || '#1A5C28'} height={30} />
         </Box>
       )}
 
       {helperText && (
-        <Typography sx={{ mt: 1, fontSize: 10, color: 'rgba(30,41,59,0.45)' }}>
+        <Typography sx={{ mt: 1, fontSize: 12, color: 'rgba(30,41,59,0.45)' }}>
           {helperText}
         </Typography>
       )}

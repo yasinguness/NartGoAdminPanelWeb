@@ -38,7 +38,7 @@ interface ActionMenuProps extends Partial<MenuProps> {
 export default function ActionMenu({
   children,
   icon = <MoreVertIcon />,
-  title = 'More actions',
+  title = 'Diğer işlemler',
   size = 'small',
   ...props
 }: ActionMenuProps) {

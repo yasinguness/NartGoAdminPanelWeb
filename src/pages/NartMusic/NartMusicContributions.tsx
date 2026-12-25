@@ -42,7 +42,6 @@ export default function NartMusicContributions() {
       <PageHeader
         title="Topluluk Katkıları"
         subtitle="Dinleyicilerin gönderdiği yeni şarkı, söz, zamanlama ve bilgiler. Kabul edilen gönderi şarkıya yazılır; geri çevrilen müzik dosyasıyla birlikte silinir."
-        breadcrumbs={[{ label: 'NartMusic', href: '/music' }, { label: 'Topluluk Katkıları' }]}
       />
       <ToggleButtonGroup size="small" exclusive value={view} sx={{ ...toggleSx, mb: 2 }}
         onChange={(_, v) => { if (v) setView(v); }}>
@@ -126,7 +125,7 @@ function Queue() {
       {isLoading ? <LinearProgress /> : null}
       {error ? <Alert severity="error">{musicError(error, 'Liste alınamadı')}</Alert> : null}
       {!isLoading && !error && data.length === 0
-        ? <Alert severity="success">{status === 'pending' ? 'İnceleme bekleyen katkı yok.' : 'Bu süzgeçte kayıt yok.'}</Alert>
+        ? <Alert severity="success">{status === 'pending' ? 'İnceleme bekleyen katkı yok.' : 'Bu filtrede kayıt yok.'}</Alert>
         : null}
       {data.length ? (
         <Stack direction={{ xs: 'column', lg: 'row' }} spacing={2} alignItems="flex-start">

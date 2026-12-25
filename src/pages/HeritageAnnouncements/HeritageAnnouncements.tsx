@@ -1,6 +1,7 @@
+import { PageContainer, PageHeader } from '../../components/Page';
 import { useCallback, useEffect, useState } from 'react';
 import {
-  Alert, Box, Button, Chip, CircularProgress, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography,
+  Alert, Button, Chip, CircularProgress, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography,
 } from '@mui/material';
 import { useSnackbar } from 'notistack';
 import { errorText } from '../../services/heritageReviewService';
@@ -48,12 +49,9 @@ export default function HeritageAnnouncements() {
   };
 
   return (
-    <Box>
-      <Typography variant="h5" fontWeight={700}>Köy Duyuruları</Typography>
-      <Typography color="text.secondary" sx={{ mb: 2, maxWidth: 820 }}>
-        Şikâyet alan duyurular ve doğrulama bekleyen taziyeler. Üç ayrı şikâyet alan duyuru kendiliğinden gizlenir. Taziye,
-        köy editörü ya da iki köylü doğrulayınca yayınlanır; burada "Yayına al" da yayınlar ve köye bildirim gönderir.
-      </Typography>
+    <PageContainer>
+      <PageHeader title="Köy Duyuruları" mb={2}
+        subtitle={`Şikâyet alan duyurular ve doğrulama bekleyen taziyeler. Üç ayrı şikâyet alan duyuru kendiliğinden gizlenir. Taziye, köy editörü ya da iki köylü doğrulayınca yayınlanır; burada "Yayına al" da yayınlar ve köye bildirim gönderir.`} />
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
       {!data && !error && <CircularProgress size={24} />}
       {data && data.items.length === 0 && (
@@ -117,6 +115,6 @@ export default function HeritageAnnouncements() {
           </Table>
         </Paper>
       )}
-    </Box>
+    </PageContainer>
   );
 }

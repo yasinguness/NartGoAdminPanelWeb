@@ -17,12 +17,12 @@ const fmtMs = (v: number) => `${Math.round(v)} ms`;
 
 export default function PlatformHealthSection({ data, loading, partial }: Props) {
   return (
-    <SectionCard partial={partial} partialMessage="Platform sağlık metrikleri için /admin/executive/platform-health endpoint'i gerekli. Actuator + Elasticsearch entegrasyonu şart.">
+    <SectionCard partial={partial}>
       <SectionHeader
         title="Platform Sağlığı"
         subtitle="Hata oranı, ödeme başarısı, mesaj iletimi, servis durumu"
         icon={<HealthIcon sx={{ fontSize: 20 }} />}
-        refreshLabel="gerçek zamanlı"
+        refreshLabel="Anlık"
         accent="#ef4444"
       />
 
@@ -56,12 +56,12 @@ export default function PlatformHealthSection({ data, loading, partial }: Props)
             format={fmtPct}
             loading={loading}
             color="#22c55e"
-            helperText="Push bildirim"
+            helperText="Telefon bildirimi"
           />
         </Grid>
         <Grid item xs={12} sm={6} md={3}>
           <ExecutiveStatCard
-            label="Kafka Lag"
+            label="Bekleyen İş"
             metric={data?.kafkaLagTotal}
             format={(v) => v.toLocaleString('tr-TR')}
             loading={loading}
@@ -75,11 +75,11 @@ export default function PlatformHealthSection({ data, loading, partial }: Props)
       {/* Services list */}
       <Box sx={{ mt: 3, p: 2.5, borderRadius: 2, bgcolor: 'rgba(0,0,0,0.02)', border: '1px solid rgba(0,0,0,0.05)' }}>
         <Stack direction="row" justifyContent="space-between" alignItems="baseline" sx={{ mb: 2 }}>
-          <Typography sx={{ fontSize: 11, letterSpacing: 1.2, fontWeight: 700, color: 'rgba(30,41,59,0.60)', textTransform: 'uppercase' }}>
+          <Typography sx={{ fontSize: 12, fontWeight: 700, color: 'rgba(30,41,59,0.60)' }}>
             Mikroservis Durumu
           </Typography>
           {data?.uptime30dPct != null && (
-            <Typography sx={{ fontSize: 12, fontFamily: 'monospace', fontWeight: 700, color: data.uptime30dPct >= 99.9 ? '#22c55e' : data.uptime30dPct >= 99 ? '#f59e0b' : '#ef4444' }}>
+            <Typography sx={{ fontSize: 12, fontWeight: 700, color: data.uptime30dPct >= 99.9 ? '#22c55e' : data.uptime30dPct >= 99 ? '#f59e0b' : '#ef4444' }}>
               %{data.uptime30dPct.toFixed(2)} uptime • 30G
             </Typography>
           )}
@@ -108,11 +108,11 @@ export default function PlatformHealthSection({ data, loading, partial }: Props)
                 }}>
                   <HealthDot status={svc.status} label={svc.name} size={8} />
                   <Box sx={{ minWidth: 0, flex: 1 }}>
-                    <Typography sx={{ fontSize: 11, fontWeight: 700, color: '#1E293B', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    <Typography sx={{ fontSize: 12, fontWeight: 700, color: '#1E293B', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                       {svc.name}
                     </Typography>
                     {svc.latencyMs !== undefined && (
-                      <Typography sx={{ fontSize: 10, fontFamily: 'monospace', color: 'rgba(30,41,59,0.55)' }}>
+                      <Typography sx={{ fontSize: 12, color: 'rgba(30,41,59,0.55)' }}>
                         {fmtMs(svc.latencyMs)}
                       </Typography>
                     )}
@@ -123,7 +123,7 @@ export default function PlatformHealthSection({ data, loading, partial }: Props)
           </Grid>
         ) : (
           <Typography sx={{ fontSize: 12, fontStyle: 'normal', color: 'rgba(30,41,59,0.45)', py: 2, textAlign: 'center' }}>
-            Servis durum verisi yok
+            Servis durumu alınamadı
           </Typography>
         )}
       </Box>

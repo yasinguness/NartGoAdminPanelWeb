@@ -48,7 +48,7 @@ export default function RefundTable({ rows, loading, onAction, statusFilter, onS
   const paginated = filtered.slice(page * rowsPerPage, (page + 1) * rowsPerPage);
 
   return (
-    <Paper variant="outlined" sx={{ borderRadius: 2, bgcolor: '#FFFFFF', borderColor: 'rgba(201,162,39,0.12)', overflow: 'hidden' }}>
+    <Paper variant="outlined" sx={{ borderRadius: 2, bgcolor: '#FFFFFF', borderColor: 'rgba(26,92,40,0.12)', overflow: 'hidden' }}>
       {/* Filter bar */}
       <Box sx={{ px: 2.5, py: 2, borderBottom: '1px solid rgba(0,0,0,0.05)', display: 'flex', flexWrap: 'wrap', gap: 2, alignItems: 'center' }}>
         <ToggleButtonGroup
@@ -60,8 +60,8 @@ export default function RefundTable({ rows, loading, onAction, statusFilter, onS
             bgcolor: 'rgba(0,0,0,0.02)',
             border: '1px solid rgba(0,0,0,0.06)',
             '& .MuiToggleButton-root': {
-              color: 'rgba(30,41,59,0.60)', fontSize: 11, fontWeight: 700, px: 1.5, py: 0.5, border: 'none', textTransform: 'none',
-              '&.Mui-selected': { bgcolor: 'rgba(201,162,39,0.18)', color: '#C9A227' },
+              color: 'rgba(30,41,59,0.60)', fontSize: 12, fontWeight: 700, px: 1.5, py: 0.5, border: 'none', textTransform: 'none',
+              '&.Mui-selected': { bgcolor: 'rgba(26,92,40,0.18)', color: '#1A5C28' },
             },
           }}
         >
@@ -72,7 +72,7 @@ export default function RefundTable({ rows, loading, onAction, statusFilter, onS
 
         <TextField
           size="small"
-          placeholder="Refund/Payment/Order/TX ara..."
+          placeholder="İade, ödeme ya da sipariş numarası ara"
           value={search}
           onChange={e => { setSearch(e.target.value); setPage(0); }}
           InputProps={{
@@ -98,7 +98,7 @@ export default function RefundTable({ rows, loading, onAction, statusFilter, onS
       ) : !rows || rows.length === 0 ? (
         <Box sx={{ py: 6, textAlign: 'center' }}>
           <Typography sx={{ fontSize: 14, color: '#22c55e', fontWeight: 700 }}>
-            ✓ Hiç iade kaydı yok
+            Hiç iade kaydı yok
           </Typography>
         </Box>
       ) : filtered.length === 0 ? (
@@ -115,7 +115,7 @@ export default function RefundTable({ rows, loading, onAction, statusFilter, onS
             <TableHead>
               <TableRow>
                 <HeaderCell>Durum</HeaderCell>
-                <HeaderCell>Refund / Payment</HeaderCell>
+                <HeaderCell>İade / Ödeme</HeaderCell>
                 <HeaderCell align="right">Tutar</HeaderCell>
                 <HeaderCell>Sebep</HeaderCell>
                 <HeaderCell align="center">Yaş</HeaderCell>
@@ -125,7 +125,7 @@ export default function RefundTable({ rows, loading, onAction, statusFilter, onS
             </TableHead>
             <TableBody>
               {paginated.map(r => (
-                <TableRow key={r.refundId} hover sx={{ '&:hover': { bgcolor: 'rgba(201,162,39,0.05) !important' } }}>
+                <TableRow key={r.refundId} hover sx={{ '&:hover': { bgcolor: 'rgba(26,92,40,0.05) !important' } }}>
                   <TableCell>
                     <Stack direction="row" spacing={0.5} alignItems="center">
                       <Chip
@@ -134,11 +134,11 @@ export default function RefundTable({ rows, loading, onAction, statusFilter, onS
                         sx={{
                           bgcolor: `${STATUS_COLOR[r.status] || '#64748b'}22`,
                           color: STATUS_COLOR[r.status] || '#64748b',
-                          fontSize: 9, fontWeight: 800, letterSpacing: 0.5, height: 20,
+                          fontSize: 12, fontWeight: 700, height: 20,
                         }}
                       />
                       {r.slaBreach && (
-                        <Tooltip title="SLA ihlali (48sa üstü)" arrow>
+                        <Tooltip title="48 saatten uzun süredir bekliyor" arrow>
                           <WarnIcon sx={{ fontSize: 14, color: '#ef4444' }} />
                         </Tooltip>
                       )}
@@ -146,46 +146,46 @@ export default function RefundTable({ rows, loading, onAction, statusFilter, onS
                   </TableCell>
                   <TableCell>
                     <Stack spacing={0.25}>
-                      <Typography sx={{ fontSize: 10, fontFamily: 'monospace', color: 'rgba(30,41,59,0.70)' }}>
-                        refund: {r.refundId.slice(0, 8)}…
+                      <Typography sx={{ fontSize: 12, color: 'rgba(30,41,59,0.70)' }}>
+                        iade: {r.refundId.slice(0, 8)}…
                       </Typography>
                       {r.paymentId && (
-                        <Typography sx={{ fontSize: 9, fontFamily: 'monospace', color: 'rgba(30,41,59,0.45)' }}>
+                        <Typography sx={{ fontSize: 12, color: 'rgba(30,41,59,0.45)' }}>
                           pay: {r.paymentId.slice(0, 8)}…
                         </Typography>
                       )}
                     </Stack>
                   </TableCell>
-                  <TableCell align="right" sx={{ fontSize: 12, fontFamily: 'monospace', fontWeight: 700, color: '#ef4444' }}>
+                  <TableCell align="right" sx={{ fontSize: 12, fontWeight: 700, color: '#ef4444' }}>
                     −{formatMoneyFull(r.amount, r.currency)}
                   </TableCell>
-                  <TableCell sx={{ fontSize: 11, color: 'rgba(30,41,59,0.70)', maxWidth: 280 }}>
-                    <Typography sx={{ fontSize: 11, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  <TableCell sx={{ fontSize: 12, color: 'rgba(30,41,59,0.70)', maxWidth: 280 }}>
+                    <Typography sx={{ fontSize: 12, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                       {r.reason || '—'}
                     </Typography>
                   </TableCell>
                   <TableCell align="center">
                     <Typography sx={{
-                      fontSize: 11, fontFamily: 'monospace', fontWeight: 700,
+                      fontSize: 12, fontWeight: 700,
                       color: r.slaBreach ? '#ef4444' : (r.ageHours ?? 0) > 24 ? '#f59e0b' : 'rgba(30,41,59,0.70)',
                     }}>
                       {formatAge(r.ageHours)}
                     </Typography>
                   </TableCell>
-                  <TableCell sx={{ fontSize: 10, fontFamily: 'monospace', color: 'rgba(30,41,59,0.60)' }}>
+                  <TableCell sx={{ fontSize: 12, color: 'rgba(30,41,59,0.60)' }}>
                     {safeDate(r.refundDate)}
                   </TableCell>
                   <TableCell align="center">
                     <Stack direction="row" justifyContent="center">
                       {r.eventId && (
                         <Tooltip title="Etkinliği aç" arrow>
-                          <IconButton size="small" onClick={() => navigate(`/events/${r.eventId}`)} sx={{ color: 'rgba(201,162,39,0.7)' }}>
+                          <IconButton size="small" onClick={() => navigate(`/events/${r.eventId}`)} sx={{ color: 'rgba(26,92,40,0.7)' }}>
                             <OpenIcon sx={{ fontSize: 14 }} />
                           </IconButton>
                         </Tooltip>
                       )}
                       <Tooltip title="İade aksiyonu" arrow>
-                        <IconButton size="small" onClick={() => onAction(r)} sx={{ color: '#C9A227' }}>
+                        <IconButton size="small" onClick={() => onAction(r)} sx={{ color: '#1A5C28' }}>
                           <ActionIcon sx={{ fontSize: 16 }} />
                         </IconButton>
                       </Tooltip>
@@ -219,7 +219,7 @@ export default function RefundTable({ rows, loading, onAction, statusFilter, onS
 
 function HeaderCell({ children, align }: { children: React.ReactNode; align?: 'right' | 'center' }) {
   return (
-    <TableCell align={align} sx={{ fontSize: 10, fontWeight: 800, letterSpacing: 1, color: 'rgba(30,41,59,0.55) !important', textTransform: 'uppercase' }}>
+    <TableCell align={align} sx={{ fontSize: 12, fontWeight: 700, color: 'rgba(30,41,59,0.55) !important' }}>
       {children}
     </TableCell>
   );

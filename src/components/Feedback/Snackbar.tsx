@@ -43,7 +43,7 @@ export const CustomSnackbar: React.FC<CustomSnackbarProps> = ({
                 onClose && (
                     <IconButton
                         size="small"
-                        aria-label="close"
+                        aria-label="kapat"
                         color="inherit"
                         onClick={onClose}
                     >

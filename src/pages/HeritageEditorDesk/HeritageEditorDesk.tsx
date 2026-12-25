@@ -1,7 +1,8 @@
+import { PageContainer, PageHeader } from '../../components/Page';
 import { useCallback, useEffect, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import {
-  Alert, Box, Button, Chip, CircularProgress, Paper, Stack, Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, TextField, Typography,
+  Alert, Button, Chip, CircularProgress, Paper, Stack, Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, TextField, Typography,
 } from '@mui/material';
 import { useSnackbar } from 'notistack';
 import { errorText } from '../../services/heritageReviewService';
@@ -45,18 +46,15 @@ const actionLabel = (method: string, path: string) => {
 export default function HeritageEditorDesk() {
   const [tab, setTab] = useState(() => (new URLSearchParams(window.location.search).get('tab') === '1' ? 1 : 0));
   return (
-    <Box>
-      <Typography variant="h5" fontWeight={700}>Köy Editörü Masası</Typography>
-      <Typography color="text.secondary" sx={{ mb: 2, maxWidth: 820 }}>
-        Köy Editörünün yetkisi dışında kalıp size gönderdiği kararlar ve editörün Ortak Hafıza'da yaptığı değişiklikler.
-        Kaydı açıp kararı verdiğinizde talep kendiliğinden kapanır.
-      </Typography>
+    <PageContainer>
+      <PageHeader title="Editörün Gönderdikleri" mb={2}
+        subtitle="Köy Editörünün yetkisi dışında kalıp size gönderdiği kararlar ve editörün Ortak Hafıza'da yaptığı değişiklikler. Kaydı açıp kararı verdiğinizde talep kendiliğinden kapanır." />
       <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}>
         <Tab label="Size gönderilenler" />
         <Tab label="Editör hareketleri" />
       </Tabs>
       {tab === 0 ? <RequestsPanel /> : <ActionsPanel />}
-    </Box>
+    </PageContainer>
   );
 }
 

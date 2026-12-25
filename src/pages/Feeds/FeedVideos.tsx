@@ -310,12 +310,8 @@ export default function FeedVideos() {
   return (
     <PageContainer>
       <PageHeader
-        title="Video Akışı"
-        subtitle="Video feed içeriklerini yönetin"
-        breadcrumbs={[
-          { label: 'Kontrol Paneli', href: '/dashboard' },
-          { label: 'Video Akışı', active: true },
-        ]}
+        title="Video Akışı Moderasyonu"
+        subtitle="Üyelerin yüklediği videolar. Onaylamadığınız video akışta görünmez."
         actions={
           <Stack direction="row" spacing={1} alignItems="center">
             <Button
@@ -334,17 +330,6 @@ export default function FeedVideos() {
                 <Keyboard size={16} />
               </IconButton>
             </Tooltip>
-            <Button
-              variant="contained"
-              startIcon={<Video size={16} />}
-              sx={{
-                textTransform: 'none', fontWeight: 600, fontSize: '0.82rem',
-                bgcolor: 'primary.main', borderRadius: 2,
-                boxShadow: '0 2px 8px rgba(22, 70, 28, 0.25)',
-              }}
-            >
-              Video Ekle
-            </Button>
           </Stack>
         }
       />
@@ -355,9 +340,9 @@ export default function FeedVideos() {
           <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}>
             <Paper elevation={0} sx={{ p: 2, mb: 2, border: '1px solid', borderColor: 'divider', borderRadius: 2, bgcolor: '#fafafa' }}>
               <Stack direction="row" spacing={3} flexWrap="wrap">
-                {[['?', 'Toggle shortcuts'], ['Esc', 'Close panel'], ['j/k', 'Navigate'], ['a', 'Approve'], ['r', 'Reject']].map(([key, desc]) => (
+                {[['?', 'Bu listeyi aç'], ['Esc', 'Paneli kapat'], ['j/k', 'Sonraki ve önceki'], ['a', 'Onayla'], ['r', 'Reddet']].map(([key, desc]) => (
                   <Stack key={key} direction="row" alignItems="center" spacing={0.75}>
-                    <Box sx={{ px: 0.75, py: 0.25, bgcolor: '#e5e7eb', borderRadius: 0.75, fontSize: '0.7rem', fontWeight: 700, fontFamily: 'monospace' }}>{key}</Box>
+                    <Box sx={{ px: 0.75, py: 0.25, bgcolor: '#e5e7eb', borderRadius: 0.75, fontSize: '0.75rem', fontWeight: 700 }}>{key}</Box>
                     <Typography variant="caption" color="text.secondary">{desc}</Typography>
                   </Stack>
                 ))}
@@ -404,7 +389,7 @@ export default function FeedVideos() {
             }}
           >
             <Bookmark size={14} style={{ marginRight: 6 }} />
-            {savedView || 'Views'}
+            {savedView || 'Görünümler'}
           </Button>
           <Menu
             anchorEl={viewAnchor}
@@ -429,7 +414,7 @@ export default function FeedVideos() {
               borderColor: '#e5e7eb', color: 'text.primary', borderRadius: 2,
             }}
           >
-            {SORT_OPTIONS.find((s) => s.value === sortBy)?.label || 'Sort'}
+            {SORT_OPTIONS.find((s) => s.value === sortBy)?.label || 'Sıralama'}
           </Button>
           <Menu
             anchorEl={sortAnchor}
@@ -475,7 +460,7 @@ export default function FeedVideos() {
         <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" useFlexGap>
           <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 500, mr: 0.5 }}>
             <Filter size={12} style={{ marginRight: 4, verticalAlign: 'middle' }} />
-            Status:
+            Durum:
           </Typography>
           {(Object.values(FeedStatus)).map((s) => {
             const sc = STATUS_CONFIG[s];
@@ -488,7 +473,7 @@ export default function FeedVideos() {
                 size="small"
                 onClick={() => toggleStatusFilter(s)}
                 sx={{
-                  height: 26, fontSize: '0.72rem', fontWeight: 600,
+                  height: 26, fontSize: '0.75rem', fontWeight: 600,
                   color: active ? sc.color : '#6b7280',
                   bgcolor: active ? sc.bg : 'transparent',
                   border: `1px solid ${active ? sc.border : '#e5e7eb'}`,
@@ -499,15 +484,15 @@ export default function FeedVideos() {
           })}
           {activeFilterCount > 0 && (
             <Chip
-              label={`Clear (${activeFilterCount})`}
+              label={`Filtreleri Temizle (${activeFilterCount})`}
               size="small"
               onClick={() => { setStatusFilters([]); setSearchQuery(''); setSavedView('Tüm Videolar'); }}
-              sx={{ height: 26, fontSize: '0.7rem', ml: 0.5 }}
+              sx={{ height: 26, fontSize: '0.75rem', ml: 0.5 }}
             />
           )}
           <Box sx={{ ml: 'auto' }}>
             <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 500 }}>
-              {totalElements} videos found
+              {totalElements} video bulundu
             </Typography>
           </Box>
         </Stack>
@@ -589,12 +574,12 @@ export default function FeedVideos() {
           <motion.div initial={{ y: 80, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 80, opacity: 0 }}
             style={{ position: 'fixed', bottom: 24, left: '50%', translateX: '-50%', zIndex: 1100 }}>
             <Paper elevation={3} sx={{ px: 3, py: 1.5, borderRadius: 3, bgcolor: '#1a1a1a', color: '#fff', display: 'flex', alignItems: 'center', gap: 2 }}>
-              <Typography variant="body2" sx={{ fontWeight: 600 }}>{selectedIds.size} selected</Typography>
+              <Typography variant="body2" sx={{ fontWeight: 600 }}>{selectedIds.size} seçildi</Typography>
               <Box sx={{ width: 1, height: 24, bgcolor: 'rgba(0,0,0,0.10)' }} />
               
-               <Button size="small" startIcon={<CheckCircle2 size={14} />} onClick={() => handleBulkAction('approve')} sx={{ color: '#4ade80' }}>Approve</Button>
-               <Button size="small" startIcon={<XCircle size={14} />} onClick={() => handleBulkAction('reject')} sx={{ color: '#f87171' }}>Reject</Button>
-               <Button size="small" startIcon={<Trash2 size={14} />} onClick={() => handleBulkAction('delete')} sx={{ color: '#f87171' }}>Delete</Button>
+               <Button size="small" startIcon={<CheckCircle2 size={14} />} onClick={() => handleBulkAction('approve')} sx={{ color: '#4ade80' }}>Onayla</Button>
+               <Button size="small" startIcon={<XCircle size={14} />} onClick={() => handleBulkAction('reject')} sx={{ color: '#f87171' }}>Reddet</Button>
+               <Button size="small" startIcon={<Trash2 size={14} />} onClick={() => handleBulkAction('delete')} sx={{ color: '#f87171' }}>Sil</Button>
                <IconButton size="small" onClick={() => setSelectedIds(new Set())} sx={{ color: 'rgba(255,255,255,0.5)' }}><X size={16} /></IconButton>
              </Paper>
            </motion.div>
@@ -670,15 +655,15 @@ export default function FeedVideos() {
         onClose={() => setRejectDialog(prev => ({ ...prev, open: false }))}
         PaperProps={{ sx: { borderRadius: 3, p: 1, minWidth: 400 } }}
       >
-        <DialogTitle sx={{ fontWeight: 700 }}>Reject Video{rejectDialog.videoIds.length > 1 ? 's' : ''}</DialogTitle>
+        <DialogTitle sx={{ fontWeight: 700 }}>Videoyu Reddet{rejectDialog.videoIds.length > 1 ? 's' : ''}</DialogTitle>
         <DialogContent>
           <DialogContentText sx={{ mb: 2 }}>
-            Please provide a reason for rejecting the content. The creator will be notified of this reason.
+            Videoyu yükleyen üye bu nedeni bildirim olarak görecek.
           </DialogContentText>
           <TextField
             autoFocus
             margin="dense"
-            label="Rejection Reason"
+            label="Ret Nedeni"
             fullWidth
             multiline
             rows={3}
@@ -689,10 +674,10 @@ export default function FeedVideos() {
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
           <Button onClick={() => setRejectDialog(prev => ({ ...prev, open: false }))} color="inherit" sx={{ fontWeight: 600 }}>
-            Cancel
+            Vazgeç
           </Button>
           <Button onClick={confirmReject} variant="contained" color="error" sx={{ fontWeight: 600 }}>
-            Submit Rejection
+            Reddet
           </Button>
         </DialogActions>
       </Dialog>
@@ -723,7 +708,7 @@ export default function FeedVideos() {
         <Snackbar key={toast.id} open anchorOrigin={{ vertical: 'top', horizontal: 'right' }} sx={{ top: `${72 + i * 60}px !important` }}>
           <Alert severity={toast.severity} variant="filled" sx={{ borderRadius: 2 }} action={
             <Stack direction="row" spacing={0.5}>
-              {toast.undoAction && <Button size="small" sx={{ color: '#fff' }} onClick={() => { toast.undoAction!(); removeToast(toast.id); }}>Undo</Button>}
+              {toast.undoAction && <Button size="small" sx={{ color: '#fff' }} onClick={() => { toast.undoAction!(); removeToast(toast.id); }}>Geri Al</Button>}
               <IconButton size="small" sx={{ color: '#fff' }} onClick={() => removeToast(toast.id)}><X size={14} /></IconButton>
             </Stack>
           }>

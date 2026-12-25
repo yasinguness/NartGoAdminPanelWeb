@@ -1,14 +1,9 @@
-import { useState, useMemo } from 'react';
+import AdminShell from '../../components/AdminShell';
+import { useState } from 'react';
 import {
-  Box, Container, Typography, Stack, IconButton, Tooltip, Chip, Alert, Button, Grid,
+  Grid,
   ToggleButtonGroup, ToggleButton,
 } from '@mui/material';
-import {
-  Refresh as RefreshIcon,
-  FiberManualRecord as DotIcon,
-  Lock as LockIcon,
-  AccountBalance as FinanceIcon,
-} from '@mui/icons-material';
 import { Navigate } from 'react-router-dom';
 import { useRole } from '../../hooks/useRole';
 import { useFinanceOverview } from './useFinanceOverview';
@@ -21,29 +16,21 @@ import { formatMoney, formatPct, toNumber } from './components/formatters';
 import type { FinanceRange } from '../../services/financeOverview/financeOverviewTypes';
 
 const RANGES: { key: FinanceRange; label: string }[] = [
-  { key: '24h', label: '24s' },
-  { key: '7d', label: '7G' },
-  { key: '30d', label: '30G' },
-  { key: '90d', label: '90G' },
-  { key: 'ytd', label: 'YTD' },
+  { key: '24h', label: '24 saat' },
+  { key: '7d', label: '7 gün' },
+  { key: '30d', label: '30 gün' },
+  { key: '90d', label: '90 gün' },
+  { key: 'ytd', label: 'Bu yıl' },
 ];
 
 export default function FinanceOverview() {
-  const { isAdmin, userName } = useRole();
+  const { isAdmin } = useRole();
   const [range, setRange] = useState<FinanceRange>('30d');
-  const { data, isLoading, isFetching, refetch, dataUpdatedAt } = useFinanceOverview(range);
+  const { data, isLoading, isFetching, refetch } = useFinanceOverview(range);
 
   if (!isAdmin) return <Navigate to="/dashboard" replace />;
 
   const currency = data?.currency || 'TRY';
-
-  const lastUpdated = useMemo(() => {
-    if (!dataUpdatedAt) return '—';
-    const diff = Date.now() - dataUpdatedAt;
-    if (diff < 60_000) return `${Math.round(diff / 1000)}sn önce`;
-    if (diff < 3_600_000) return `${Math.round(diff / 60_000)}dk önce`;
-    return new Date(dataUpdatedAt).toLocaleTimeString('tr-TR');
-  }, [dataUpdatedAt, isFetching]);
 
   const hasData = !isLoading && !!data;
 
@@ -64,81 +51,34 @@ export default function FinanceOverview() {
   }));
 
   return (
-    <Box
-      sx={{
-        minHeight: 'calc(100vh - 64px)',
-        bgcolor: '#FAFAFA',
-        color: '#1E293B',
-        mx: { xs: -2, sm: -3 },
-        my: -3,
-        py: 4,
-      }}
-    >
-      <Container maxWidth="xl">
-        {/* Header */}
-        <Box sx={{ mb: 4 }}>
-          <Stack direction={{ xs: 'column', md: 'row' }} justifyContent="space-between" alignItems={{ xs: 'flex-start', md: 'flex-end' }} spacing={2}>
-            <Box>
-              <Stack direction="row" alignItems="center" spacing={1.5} sx={{ mb: 0.5 }}>
-                <LockIcon sx={{ fontSize: 16, color: '#C9A227' }} />
-                <Typography sx={{ fontSize: 10, letterSpacing: 2, fontWeight: 800, color: '#C9A227', textTransform: 'uppercase' }}>
-                  Finance Overview • Yalnızca Admin
-                </Typography>
-              </Stack>
-              <Stack direction="row" spacing={2} alignItems="center">
-                <Box sx={{
-                  width: 48, height: 48, borderRadius: 2,
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  bgcolor: 'rgba(201,162,39,0.15)', color: '#C9A227',
-                }}>
-                  <FinanceIcon sx={{ fontSize: 28 }} />
-                </Box>
-                <Box>
-                  <Typography sx={{ fontFamily: 'inherit', fontStyle: 'normal', fontSize: { xs: 28, md: 38 }, fontWeight: 700, lineHeight: 1, color: '#1E293B' }}>
-                    Finansal Genel Bakış
-                  </Typography>
-                  <Typography sx={{ mt: 0.5, fontSize: 13, color: 'rgba(30,41,59,0.70)' }}>
-                    {userName} — para nereden geliyor, nereye gidiyor, platformda ne kalıyor
-                  </Typography>
-                </Box>
-              </Stack>
-            </Box>
-
-            <Stack direction="row" spacing={1.5} alignItems="center">
-              <Chip
-                icon={<DotIcon sx={{ fontSize: '10px !important', color: `${isFetching ? '#f59e0b' : '#22c55e'} !important` }} />}
-                label={isFetching ? 'güncelleniyor' : `son: ${lastUpdated}`}
-                size="small"
-                sx={{
-                  bgcolor: 'rgba(0,0,0,0.03)',
-                  color: 'rgba(30,41,59,0.80)',
-                  fontSize: 11,
-                  fontWeight: 600,
-                  height: 26,
-                  border: '1px solid rgba(0,0,0,0.06)',
-                }}
-              />
-              <ToggleButtonGroup
+    <AdminShell
+      title="Gelir ve Gider"
+      subtitle="Bilet satışı, komisyon, iade ve ödemelerin dönem özeti."
+      isFetching={isFetching}
+      onRefresh={() => refetch()}
+      showEmptyDataAlert={!isLoading && !data}
+      onEmptyDataRetry={() => refetch()}
+      actions={<>
+            <ToggleButtonGroup
                 size="small"
                 value={range}
                 exclusive
                 onChange={(_, v) => v && setRange(v)}
                 sx={{
                   bgcolor: 'rgba(0,0,0,0.03)',
-                  border: '1px solid rgba(201,162,39,0.2)',
+                  border: '1px solid rgba(26,92,40,0.2)',
                   '& .MuiToggleButton-root': {
                     color: 'rgba(30,41,59,0.60)',
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: 700,
                     px: 1.5,
                     py: 0.5,
                     border: 'none',
                     textTransform: 'none',
-                    letterSpacing: 0.5,
                     '&.Mui-selected': {
-                      bgcolor: 'rgba(201,162,39,0.18)',
-                      color: '#C9A227',
-                      '&:hover': { bgcolor: 'rgba(201,162,39,0.22)' },
+                      bgcolor: 'rgba(26,92,40,0.18)',
+                      color: '#1A5C28',
+                      '&:hover': { bgcolor: 'rgba(26,92,40,0.22)' },
                     },
                     '&:hover': { bgcolor: 'rgba(0,0,0,0.05)' },
                   },
@@ -148,44 +88,8 @@ export default function FinanceOverview() {
                   <ToggleButton key={r.key} value={r.key}>{r.label}</ToggleButton>
                 ))}
               </ToggleButtonGroup>
-              <Tooltip title="Yenile" arrow>
-                <IconButton onClick={() => refetch()} size="small" sx={{ color: '#C9A227', border: '1px solid rgba(201,162,39,0.2)' }}>
-                  <RefreshIcon sx={{ fontSize: 18 }} />
-                </IconButton>
-              </Tooltip>
-            </Stack>
-          </Stack>
-        </Box>
-
-        {/* Missing data warning */}
-        {!isLoading && !data && (
-          <Alert
-            severity="info"
-            icon={false}
-            sx={{
-              mb: 3,
-              bgcolor: 'rgba(245,158,11,0.08)',
-              border: '1px solid rgba(245,158,11,0.25)',
-              color: 'rgba(30,41,59,0.85)',
-            }}
-            action={
-              <Button size="small" onClick={() => refetch()} sx={{ color: '#C9A227', fontSize: 11, fontWeight: 700 }}>
-                Tekrar Dene
-              </Button>
-            }
-          >
-            <Stack direction="row" alignItems="center" spacing={1}>
-              <Typography sx={{ fontSize: 11, fontWeight: 800, letterSpacing: 1, color: '#f59e0b' }}>
-                BACKEND YANIT VERMEDİ
-              </Typography>
-              <Typography sx={{ fontSize: 12 }}>
-                <code style={{ fontFamily: 'monospace', fontSize: 11 }}>/finance/admin/overview</code> endpoint'ine ulaşılamadı.
-              </Typography>
-            </Stack>
-          </Alert>
-        )}
-
-        {/* KPI row */}
+      </>}
+    >
         <Grid container spacing={2} sx={{ mb: 3 }}>
           <Grid item xs={12} sm={6} md={4} lg={2}>
             <KpiTile
@@ -193,8 +97,7 @@ export default function FinanceOverview() {
               value={hasData ? formatMoney(data?.grossRevenue?.value, currency) : undefined}
               deltaPct={data?.grossRevenue?.deltaPct}
               loading={isLoading}
-              color="#22c55e"
-              subtitle="GMV"
+              subtitle="Toplam Satış"
             />
           </Grid>
           <Grid item xs={12} sm={6} md={4} lg={2}>
@@ -203,8 +106,7 @@ export default function FinanceOverview() {
               value={hasData ? formatMoney(data?.netRevenue?.value, currency) : undefined}
               deltaPct={data?.netRevenue?.deltaPct}
               loading={isLoading}
-              color="#C9A227"
-              subtitle="platformda kalan"
+              subtitle="NartGo'da kalan"
             />
           </Grid>
           <Grid item xs={12} sm={6} md={4} lg={2}>
@@ -213,7 +115,6 @@ export default function FinanceOverview() {
               value={hasData ? formatMoney(data?.platformFee?.value, currency) : undefined}
               deltaPct={data?.platformFee?.deltaPct}
               loading={isLoading}
-              color="#8b5cf6"
               subtitle="%8 komisyon"
             />
           </Grid>
@@ -223,8 +124,7 @@ export default function FinanceOverview() {
               value={hasData ? formatPct(data?.marginPct?.value, 1) : undefined}
               deltaPct={data?.marginPct?.deltaPct}
               loading={isLoading}
-              color="#3b82f6"
-              subtitle="net / brüt"
+              subtitle="net kârın toplam satışa oranı"
             />
           </Grid>
           <Grid item xs={12} sm={6} md={4} lg={2}>
@@ -233,25 +133,22 @@ export default function FinanceOverview() {
               value={hasData ? formatPct(data?.refundRate?.value, 2) : undefined}
               deltaPct={data?.refundRate?.deltaPct}
               loading={isLoading}
-              color="#ef4444"
               invertDelta
               subtitle="düşük iyi"
             />
           </Grid>
           <Grid item xs={12} sm={6} md={4} lg={2}>
             <KpiTile
-              label="Chargeback"
-              value={hasData && data?.chargebackRate !== undefined ? formatPct(data?.chargebackRate?.value, 2) : 'n/a'}
+              label="Kart İtirazı"
+              value={hasData && data?.chargebackRate !== undefined ? formatPct(data?.chargebackRate?.value, 2) : '-'}
               deltaPct={data?.chargebackRate?.deltaPct}
               loading={isLoading}
-              color="#f59e0b"
               invertDelta
               subtitle="itiraz oranı"
             />
           </Grid>
         </Grid>
 
-        {/* P&L Waterfall + Chart */}
         <Grid container spacing={3} sx={{ mb: 3 }}>
           <Grid item xs={12} lg={6}>
             <PnlWaterfall data={data?.pnl} currency={currency} loading={isLoading} />
@@ -261,7 +158,6 @@ export default function FinanceOverview() {
           </Grid>
         </Grid>
 
-        {/* Breakdowns */}
         <Grid container spacing={3} sx={{ mb: 3 }}>
           <Grid item xs={12} md={4}>
             <BreakdownTable
@@ -276,7 +172,7 @@ export default function FinanceOverview() {
               title="Ödeme Yöntemi"
               rows={methodRows}
               loading={isLoading}
-              accentColor="#C9A227"
+              accentColor="#1A5C28"
             />
           </Grid>
           <Grid item xs={12} md={4}>
@@ -307,16 +203,7 @@ export default function FinanceOverview() {
           </Grid>
         </Grid>
 
-        {/* Top events */}
         <TopEventsTable rows={data?.topEvents} currency={currency} loading={isLoading} />
-
-        {/* Footer */}
-        <Box sx={{ mt: 5, pt: 3, borderTop: '1px solid rgba(0,0,0,0.05)', textAlign: 'center' }}>
-          <Typography sx={{ fontSize: 10, letterSpacing: 2, fontWeight: 700, color: 'rgba(30,41,59,0.35)' }}>
-            NARTGO FINANCE • {new Date().toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })}
-          </Typography>
-        </Box>
-      </Container>
-    </Box>
+    </AdminShell>
   );
 }

@@ -102,7 +102,7 @@ export default function PromotionsTable({ rows, empty, onEdit, onRemove }: {
                     <Stack direction="row" spacing={1} alignItems="center">
                       <Typography variant="body2" fontWeight={600} noWrap sx={{ maxWidth: 220 }}>{p.businessName ?? p.businessId}</Typography>
                       <Chip size="small" label={p.trial ? 'Deneme' : 'Sponsorlu'}
-                        sx={{ height: 20, fontSize: 11, fontWeight: 700,
+                        sx={{ height: 20, fontSize: 12, fontWeight: 700,
                           bgcolor: p.trial ? TONE.goBg : '#f6efe0', color: p.trial ? TONE.go : '#7a5a14' }} />
                     </Stack>
                     <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>

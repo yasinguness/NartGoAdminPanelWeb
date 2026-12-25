@@ -30,7 +30,7 @@ export function MinutesByDay<T extends { day: string; minutes: number }>({ rows,
   rows: T[]; days: number; detail: (row: T) => string; height?: number;
 }) {
   const theme = useTheme();
-  const tick = { fontSize: 11, fill: theme.palette.text.secondary };
+  const tick = { fontSize: 12, fill: theme.palette.text.secondary };
   return (
     <Box sx={{ height }}>
       <ResponsiveContainer>

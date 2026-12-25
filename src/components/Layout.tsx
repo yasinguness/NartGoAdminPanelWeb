@@ -1,7 +1,7 @@
 import { useOwnedEvents } from '../hooks/useEventData';
 import OwnedEventIcon from '@mui/icons-material/EventOutlined';
-import { useEffect, useMemo } from 'react';
-import { Outlet, useNavigate, useLocation } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link as RouterLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import {
     Box,
     CssBaseline,
@@ -15,20 +15,21 @@ import {
     IconButton,
 } from '@mui/material';
 import {
-    Notifications as NotificationsIcon,
     ExitToApp as LogoutIcon,
-    Settings as SettingsIcon,
     Menu as MenuIcon,
     Search as SearchIcon,
     SwapHoriz as SwapIcon,
 } from '@mui/icons-material';
 import { useAuth } from '../hooks/useAuth';
-import { useAdminBadgeCounts } from '../hooks/useAdminBadgeCounts';
-import { usePageTracking } from '../hooks/analytics/useAnalytics';
+import { useAttention } from '../hooks/useAttention';
 import { useRole } from '../hooks/useRole';
 import { useDefaultEvent } from '../hooks/useDefaultEvent';
-import { useState } from 'react';
-import SidebarNav, { focusNavSearch } from './SidebarNav';
+import SidebarNav from './SidebarNav';
+import AttentionBell from './shell/AttentionBell';
+import GlobalSearch from './shell/GlobalSearch';
+import PageBoundary from './shell/PageBoundary';
+import SectionTabs from './shell/SectionTabs';
+import { matchNav } from '../config/nav/lookup';
 import { nb } from '../theme/nbBrand';
 import { theme as baseTheme } from '../theme/index';
 import { nbTheme } from '../theme/nbTheme';
@@ -84,8 +85,10 @@ function LayoutShell({ workspace, canSwitch }: LayoutShellProps) {
     const location = useLocation();
     const { roles, userName, isAdmin, isOrganizer, canAccess } = useRole();
     const { logout } = useAuth();
-    // Sidebar "müdahale bekleyen" kuyruk sayıları (60sn polling).
-    const badgeCounts = useAdminBadgeCounts(!location.pathname.startsWith('/my-events'));
+    // Bekleyen işler: menüdeki sayılar, zil ve Kontrol Paneli aynı listeyi okur.
+    const attention = useAttention(!location.pathname.startsWith('/my-events'));
+    const badgeCounts = attention.badges;
+    const [searchOpen, setSearchOpen] = useState(false);
     const setLastWorkspace = useWorkspaceStore((st) => st.setLastWorkspace);
 
     // Organizator için aktif etkinlik sayısı (sidebar context indicator)
@@ -93,9 +96,6 @@ function LayoutShell({ workspace, canSwitch }: LayoutShellProps) {
     // Yöneticide yüzlerce etkinlik var; "Etkinlikler" zaten menünün başında, kısayol yalnız düzenleyene çıkar.
     const showEventContext = workspace.id === 'nartgo' && isOrganizer && !isAdmin;
     const { events, defaultEventId } = useDefaultEvent({ enabled: showEventContext });
-
-    // Analytics: track every page navigation
-    usePageTracking();
 
     const owned = useOwnedEvents(!isAdmin && !isOrganizer);
     const hasOwnedEvents = !!owned.data?.length && !isAdmin && !isOrganizer;
@@ -123,25 +123,19 @@ function LayoutShell({ workspace, canSwitch }: LayoutShellProps) {
                         }
                         // Sonra ROLE_ROUTE_MAP kontrolü (default-deny)
                         return canAccess(item.path);
-                    }),
+                    })
+                    .map((item) => (item.tabs ? { ...item, tabs: item.tabs.filter((t) => canAccess(t.path)) } : item)),
             }))
             .filter((s) => s.items.length > 0);
     }, [canAccess, isAdmin, roles, workspace.nav, hasOwnedEvents]);
 
-    // Seçili menü satırı: adresle birebir eşleşen ya da adresin önüne en uzun oturan yol.
-    // Böylece /music/works açıkken /music (Genel Bakış) seçili görünmez.
-    const activePath = useMemo(() => {
-        // Menüde kendi satırı olmayan alt sayfalar ait oldukları listeyi seçili gösterir.
-        const p = location.pathname.replace(/^\/music\/recordings\//, '/music/works/');
-        let best = '';
-        for (const s of visibleSections) {
-            for (const i of s.items) {
-                const hit = p === i.path || (i.path !== '/dashboard' && p.startsWith(i.path + '/'));
-                if (hit && i.path.length > best.length) best = i.path;
-            }
-        }
-        return best;
-    }, [location.pathname, visibleSections]);
+    const here = useMemo(() => matchNav(visibleSections, location.pathname), [visibleSections, location.pathname]);
+    const activePath = here.item?.path ?? '';
+    const tabs = here.detail ? [] : here.item?.tabs ?? [];
+
+    useEffect(() => {
+        document.title = here.title === 'NartGo Paneli' ? here.title : `${here.title} | NartGo Paneli`;
+    }, [here.title]);
 
     const isZenMode = location.pathname.includes('seat-map') && new URLSearchParams(location.search).get('zen') === 'true';
     // Kendi tam ekran düzenini taşıyan sayfalar: kenar boşluğu ve genişlik sınırı yok.
@@ -149,30 +143,9 @@ function LayoutShell({ workspace, canSwitch }: LayoutShellProps) {
     // Çok geniş ekranı kendi düzeniyle dolduran sayfalar; kenar boşluğu kalır.
     const wide = /^\/music(\/works\/[^/]+)?$/.test(location.pathname) && location.pathname !== '/music/works/aktar';
 
-    const currentPageTitle = useMemo(() => {
-        for (const s of workspace.nav) {
-            const found = s.items.find((i) => location.pathname === i.path);
-            if (found) return found.text;
-        }
-        // Detay sayfaları: üst bölümün başlığı ("/users/:id" → "Kullanıcı detayı").
-        if (/^\/users\/[^/]+$/.test(location.pathname)) return 'Kullanıcı detayı';
-        if (/^\/events\/[^/]+$/.test(location.pathname)) return 'Etkinlik';
-        if (/^\/music\/works\/[^/]+$/.test(location.pathname)) return 'Şarkı';
-        if (/^\/music\/recordings\/[^/]+\/timing$/.test(location.pathname)) return 'Zamanlama';
-        if (location.pathname.startsWith('/music/listening/dinleyici/')) return 'Dinleyici';
-        if (location.pathname.startsWith('/music/listening/sarki/')) return 'Şarkının Dinlenmesi';
-        return 'Kontrol Paneli';
-    }, [location.pathname, workspace.nav]);
-
-    // Sayfanın menüdeki bölümü; üst çubukta "Etkinlikler / Instagram Adayları" diye yazılır.
-    const currentSection = useMemo(
-        () => visibleSections.find((s) => s.items.some((i) => i.path === activePath))?.title,
-        [visibleSections, activePath],
-    );
-
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
-            if (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey) && !e.defaultPrevented && focusNavSearch()) e.preventDefault();
+            if (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey) && !e.defaultPrevented) { e.preventDefault(); setSearchOpen(true); }
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
@@ -224,10 +197,10 @@ function LayoutShell({ workspace, canSwitch }: LayoutShellProps) {
                     {workspace.monogram}
                 </Box>
                 <Box sx={{ minWidth: 0 }}>
-                    <Typography sx={{ fontWeight: 700, fontSize: 14, lineHeight: 1.2, color: 'white', letterSpacing: 0.3 }} noWrap>
+                    <Typography sx={{ fontWeight: 700, fontSize: 14, lineHeight: 1.2, color: 'white' }} noWrap>
                         {workspace.name}
                     </Typography>
-                    <Typography sx={{ fontSize: 10, color: 'rgba(255,255,255,0.5)', fontWeight: 500 }} noWrap>
+                    <Typography sx={{ fontSize: 12, color: 'rgba(255,255,255,0.6)' }} noWrap>
                         {workspace.tagline}
                     </Typography>
                 </Box>
@@ -252,16 +225,16 @@ function LayoutShell({ workspace, canSwitch }: LayoutShellProps) {
                         '&:hover': { bgcolor: 'rgba(201,162,39,0.14)' },
                     }}
                 >
-                    <Typography sx={{ fontSize: 9, color: 'rgba(255,255,255,0.4)', letterSpacing: 1, fontWeight: 600 }}>
-                        {events.length === 1 ? 'AKTİF ETKİNLİK' : `${events.length} ETKİNLİK`}
+                    <Typography sx={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', fontWeight: 500 }}>
+                        {events.length === 1 ? 'Aktif Etkinlik' : `${events.length} Etkinlik`}
                     </Typography>
                     <Typography sx={{ fontSize: 12, color: nb.goldSoft, fontWeight: 600, mt: 0.3 }} noWrap>
-                        {events.length === 1 ? events[0].name : 'Etkinlikleri Yönet →'}
+                        {events.length === 1 ? events[0].name : 'Etkinlikleri Yönet'}
                     </Typography>
                 </Box>
             )}
 
-            <SidebarNav sections={visibleSections} activePath={activePath} badges={badgeCounts} onNavigate={handleNav} />
+            <SidebarNav sections={visibleSections} activePath={activePath} badges={badgeCounts} onNavigate={() => setMobileOpen(false)} />
 
             {/* User footer */}
             <Box sx={{ borderTop: '1px solid rgba(255,255,255,0.08)', p: 1.5 }}>
@@ -281,7 +254,7 @@ function LayoutShell({ workspace, canSwitch }: LayoutShellProps) {
                         <Typography sx={{ fontSize: 13, fontWeight: 600, lineHeight: 1.2, color: 'white' }} noWrap>
                             {userName || 'Admin'}
                         </Typography>
-                        <Typography sx={{ fontSize: 10, color: 'rgba(255,255,255,0.5)', letterSpacing: 0.3 }} noWrap>
+                        <Typography sx={{ fontSize: 12, color: 'rgba(255,255,255,0.6)' }} noWrap>
                             {isAdmin ? 'Yönetici' : roles[0] ?? ''}
                         </Typography>
                     </Box>
@@ -308,7 +281,6 @@ function LayoutShell({ workspace, canSwitch }: LayoutShellProps) {
         <Box sx={{ display: 'flex' }}>
             <CssBaseline />
 
-            {/* Top bar — minimal, no page title duplication */}
             <Box
                 component="header"
                 sx={{
@@ -329,20 +301,23 @@ function LayoutShell({ workspace, canSwitch }: LayoutShellProps) {
                 {/* Mobile hamburger */}
                 <IconButton
                     onClick={() => setMobileOpen(!mobileOpen)}
+                    aria-label="Menüyü aç"
                     sx={{ display: { sm: 'none' }, color: theme.palette.text.primary }}
                 >
                     <MenuIcon />
                 </IconButton>
 
-                <Box sx={{ minWidth: 0 }}>
-                    {currentSection && currentSection !== currentPageTitle && (
-                        <Typography noWrap sx={{ fontSize: 12, lineHeight: 1.3, color: theme.palette.text.secondary }}>
-                            {currentSection}
-                        </Typography>
+                {/* Sayfanın adı içeride başlıkta; burada yalnız nerede olduğu ve geri dönüş yolu. */}
+                <Box component="nav" aria-label="Konum" sx={{ minWidth: 0, display: 'flex', alignItems: 'center', gap: 1, fontSize: 14, color: 'text.secondary', whiteSpace: 'nowrap', overflow: 'hidden' }}>
+                    {here.section && here.section.title !== here.item?.text && <span>{here.section.title}</span>}
+                    {here.detail && here.item && (
+                        <>
+                            {here.section && here.section.title !== here.item.text && <span aria-hidden>/</span>}
+                            <Box component={RouterLink} to={here.item.path} sx={{ color: 'primary.main', fontWeight: 600, textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}>
+                                {here.item.text}
+                            </Box>
+                        </>
                     )}
-                    <Typography noWrap sx={{ fontSize: 16, fontWeight: 700, lineHeight: 1.3, color: theme.palette.text.primary }}>
-                        {currentPageTitle}
-                    </Typography>
                 </Box>
 
                 <Box sx={{ flex: 1 }} />
@@ -386,49 +361,20 @@ function LayoutShell({ workspace, canSwitch }: LayoutShellProps) {
                     </Tooltip>
                 )}
 
-                {/* Sayfa arama: kenar çubuğundaki kutuya götürür */}
-                <Box component="button" type="button" onClick={() => focusNavSearch()} aria-label="Sayfa ara" sx={{
-                    font: 'inherit', bgcolor: 'transparent',
-                    display: { xs: 'none', md: 'flex' },
-                    alignItems: 'center', gap: 1,
-                    px: 1.5, py: 0.625,
-                    borderRadius: 2,
-                    border: `1px solid ${theme.palette.divider}`,
-                    cursor: 'pointer',
-                    transition: 'all 0.15s',
-                    '&:hover': { borderColor: theme.palette.primary.main, bgcolor: alpha(theme.palette.primary.main, 0.02) },
+                <Box component="button" type="button" onClick={() => setSearchOpen(true)} aria-label="Panelde ara" sx={{
+                    font: 'inherit', bgcolor: 'background.default', cursor: 'pointer',
+                    display: 'flex', alignItems: 'center', gap: 1, height: 36,
+                    width: { xs: 36, md: 280 }, px: { xs: 0, md: 1.5 }, justifyContent: { xs: 'center', md: 'flex-start' },
+                    borderRadius: 1.5, border: 1, borderColor: 'divider', color: 'text.secondary',
+                    '&:hover': { borderColor: 'primary.main' },
+                    '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 1 },
                 }}>
-                    <SearchIcon sx={{ fontSize: 15, color: theme.palette.text.disabled }} />
-                    <Typography sx={{ fontSize: 12, color: theme.palette.text.disabled, userSelect: 'none' }}>Sayfa ara</Typography>
-                    <Box sx={{
-                        px: 0.75, py: 0.125, borderRadius: 1,
-                        border: `1px solid ${theme.palette.divider}`,
-                        fontSize: 10, fontWeight: 700, fontFamily: 'monospace',
-                        color: theme.palette.text.disabled,
-                    }}>
-                        ⌘K
-                    </Box>
+                    <SearchIcon sx={{ fontSize: 18 }} />
+                    <Box component="span" sx={{ display: { xs: 'none', md: 'block' }, flex: 1, textAlign: 'left', fontSize: 13 }}>Panelde ara</Box>
+                    <Box component="span" sx={{ display: { xs: 'none', md: 'block' }, fontSize: 12 }}>⌘K</Box>
                 </Box>
 
-                {/* Notifications shortcut */}
-                {canAccess('/notifications') && (
-                    <Tooltip title="Bildirimler">
-                        <IconButton size="small" onClick={() => navigate('/notifications')}
-                            sx={{ color: theme.palette.text.secondary, '&:hover': { bgcolor: alpha(theme.palette.primary.main, 0.06) } }}>
-                            <NotificationsIcon sx={{ fontSize: 20 }} />
-                        </IconButton>
-                    </Tooltip>
-                )}
-
-                {/* Settings shortcut */}
-                {canAccess('/settings') && (
-                    <Tooltip title="Ayarlar">
-                        <IconButton size="small" onClick={() => navigate('/settings')}
-                            sx={{ color: theme.palette.text.secondary, '&:hover': { bgcolor: alpha(theme.palette.primary.main, 0.06) } }}>
-                            <SettingsIcon sx={{ fontSize: 20 }} />
-                        </IconButton>
-                    </Tooltip>
-                )}
+                <AttentionBell attention={attention} />
             </Box>
 
             {/* Sidebar */}
@@ -481,8 +427,11 @@ function LayoutShell({ workspace, canSwitch }: LayoutShellProps) {
                     overflowX: location.pathname.startsWith('/music') ? 'clip' : 'hidden',
                 }}
             >
-                <Outlet />
+                {!isZenMode && tabs.length > 1 && <SectionTabs tabs={tabs} active={location.pathname} badges={badgeCounts} flush={fullBleed} />}
+                {/* Adres değişince hata ve yükleme durumu sıfırlanır; menü yerinde kalır. */}
+                <PageBoundary key={location.pathname}><Outlet /></PageBoundary>
             </Box>
+            <GlobalSearch open={searchOpen} onClose={() => setSearchOpen(false)} sections={visibleSections} />
         </Box>
     );
 }

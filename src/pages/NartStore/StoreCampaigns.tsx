@@ -1,3 +1,4 @@
+import { PageContainer, PageHeader } from '../../components/Page';
 import { useEffect, useState } from 'react';
 import { Alert, Box, Button, Chip, CircularProgress, Paper, Stack, Typography } from '@mui/material';
 import { errorText } from '../../services/nartstore/storeActivityService';
@@ -46,18 +47,16 @@ export default function StoreCampaigns() {
   }, []);
 
   return (
-    <Box>
-      <Stack direction="row" alignItems="center" spacing={2} sx={{ mb: 0.5 }} flexWrap="wrap" useFlexGap>
-        <Typography variant="h5" fontWeight={700} sx={{ flex: 1 }}>NartStore kampanyaları</Typography>
-        <Button variant="contained" href={STORE_CAMPAIGN_ADMIN_URL} target="_blank" rel="noopener">
+    <PageContainer>
+      <PageHeader title="Mağaza Kampanyaları" mb={2}
+        subtitle={`Kampanyalar (Efsane Cuma vb.) NartStore panelinde, Platform Yönetimi › Kampanyalar ekranında yönetilir; bu ekran için mağaza süper yönetici hesabı gerekir. Kampanyayı başlatan ya da bitiren bir düğme yoktur: panelden katılımı açarsınız, başlangıç ve bitiş tarihe göre kendiliğinden olur.`}
+        actions={(
+          <>
+            <Button variant="contained" href={STORE_CAMPAIGN_ADMIN_URL} target="_blank" rel="noopener">
           Kampanya yönetimini aç
         </Button>
-      </Stack>
-      <Typography color="text.secondary" sx={{ mb: 3, maxWidth: 900 }}>
-        Kampanyalar (Efsane Cuma vb.) NartStore panelinde, Platform Yönetimi › Kampanyalar ekranında yönetilir; bu ekran için
-        mağaza süper yönetici hesabı gerekir. Kampanyayı başlatan ya da bitiren bir düğme yoktur: panelden katılımı açarsınız,
-        başlangıç ve bitiş tarihe göre kendiliğinden olur.
-      </Typography>
+          </>
+        )} />
 
       <Paper variant="outlined" sx={{ p: 2.5, mb: 3, borderRadius: 2 }}>
         <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 1 }}>Şu anki durum</Typography>
@@ -106,6 +105,6 @@ export default function StoreCampaigns() {
           </Stack>
         ))}
       </Paper>
-    </Box>
+    </PageContainer>
   );
 }

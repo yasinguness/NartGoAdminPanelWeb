@@ -119,7 +119,7 @@ export const ROLE_ROUTE_MAP: RouteAccess[] = [
   { path: '/sales-command', roles: ORG, description: 'Satış komuta merkezi' },
   { path: '/box-office', roles: ORG, description: 'Gişe' },
   { path: '/venue-inventory', roles: ADMIN_ONLY, description: 'Mekan envanter (global mekan y\u00f6netimi — admin)' },
-  { path: '/settlement-finance', roles: ADMIN_ONLY, description: 'Mutabakat & finans' },
+  { path: '/settlement-finance', roles: ADMIN_ONLY, description: '→ Organizatör Ödemeleri' },
   { path: '/finance/overview', roles: ADMIN_ONLY, description: 'Finansal genel bak\u0131\u015f (P&L)' },
   { path: '/finance/reconciliation', roles: ADMIN_ONLY, description: 'Iyzico \u2194 DB mutabakat\u0131' },
   { path: '/finance/payouts', roles: ADMIN_ONLY, description: 'Organizat\u00f6r payout takvimi' },
@@ -129,7 +129,7 @@ export const ROLE_ROUTE_MAP: RouteAccess[] = [
   // ── Operasyonlar ──
   { path: '/gate-ops', roles: ORG, description: 'Kapı operasyonları' },
   { path: '/customer-support', roles: [ROLES.ADMIN], description: 'Müşteri destek' },
-  { path: '/campaign-engine', roles: ADMIN_ONLY, description: 'Kampanya motoru' },
+  { path: '/campaign-engine', roles: ADMIN_ONLY, description: '→ Kuponlar' },
 
   // ── İçerik (editor için) ──
   { path: '/content', roles: CONTENT, description: 'Makale / blog yönetimi' },
@@ -210,7 +210,7 @@ export const ROLE_ROUTE_MAP: RouteAccess[] = [
   { path: '/devices', roles: ADMIN_ONLY, description: 'Cihaz yönetimi' },
   { path: '/gamification', roles: ADMIN_ONLY, description: 'Oyunlaştırma' },
   { path: '/audit-log', roles: ADMIN_ONLY, description: 'Denetim kayıtları' },
-  { path: '/analytics', roles: ADMIN_ONLY, description: 'Panel analitik' },
+  { path: '/analytics', roles: ADMIN_ONLY, description: '→ Kontrol Paneli' },
   { path: '/settings', roles: AUTHENTICATED, description: 'Ayarlar (herkes)' },
 
   // ── NartBusiness (NB rolleri + admin) ──

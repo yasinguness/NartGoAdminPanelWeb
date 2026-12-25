@@ -1,3 +1,4 @@
+import { TYPE_LABEL } from '../Users/userFilters';
 /**
  * EventCreationPage — 7-step guided wizard for creating events & tickets
  * Steps: (1) Organizer, (2) Event Type, (3) Event Info, (4) Seat Plan, (5) Ticket Config, (6) Refund Policy, (7) Preview
@@ -853,12 +854,12 @@ export default function TicketCreationPage() {
             <Box>
               {isConvertMode && (
                 <Chip label="Biletli Etkinliğe Dönüştürme" size="small" color="primary" variant="outlined"
-                  sx={{ fontWeight: 700, fontSize: 10, height: 22, mb: 0.5 }} />
+                  sx={{ fontWeight: 700, fontSize: 12, height: 22, mb: 0.5 }} />
               )}
               <Typography variant="subtitle1" fontWeight={800} sx={{ lineHeight: 1.3 }}>{labels[step - 1]}</Typography>
               <Typography variant="caption" color="text.secondary">{subs[step - 1]}</Typography>
             </Box>
-            <Chip label={`${step} / ${TOTAL}`} size="small" variant="outlined" sx={{ fontWeight: 700, fontFamily: 'monospace', ml: 2, flexShrink: 0 }} />
+            <Chip label={`${step} / ${TOTAL}`} size="small" variant="outlined" sx={{ fontWeight: 700, ml: 2, flexShrink: 0 }} />
           </Stack>
         </Box>
 
@@ -907,7 +908,6 @@ export default function TicketCreationPage() {
             bgcolor: t => alpha(t.palette.info.main, 0.04),
           }}>
             <Stack direction="row" spacing={2} alignItems="center">
-              <Typography fontSize={20}>🎫</Typography>
               <Box sx={{ flex: 1 }}>
                 <Typography variant="subtitle2" fontWeight={700}>
                   {eventName} — Biletli Etkinliğe Dönüştürülüyor
@@ -950,7 +950,7 @@ export default function TicketCreationPage() {
                         <Typography variant="body2" fontWeight={600}>{u.displayName || `${u.firstName || ''} ${u.lastName || ''}`}</Typography>
                         <Typography variant="caption" color="text.secondary">{u.email}</Typography>
                       </Box>
-                      <Chip label={u.accountType || 'INDIVIDUAL'} size="small" variant="outlined" sx={{ fontSize: 10, height: 20 }} />
+                      <Chip label={TYPE_LABEL[u.accountType || 'INDIVIDUAL'] ?? u.accountType} size="small" variant="outlined" sx={{ fontSize: 12, height: 20 }} />
                     </Stack>
                   );
                 })}
@@ -979,17 +979,16 @@ export default function TicketCreationPage() {
             <SH title="Ne tür bir etkinlik oluşturmak istiyorsunuz?" subtitle="Seçiminize göre sonraki adımlar otomatik şekillenir." />
             <Stack spacing={2}>
               {([
-                { key: 'paid' as EventType, icon: '🎟️', name: 'Ücretli Etkinlik', desc: 'Bilet satışı yapılacak. Farklı fiyat kategorileri tanımlayabilirsiniz.', features: ['Katmanlı fiyatlandırma', 'Online ödeme', 'QR bilet'], color: theme.palette.primary.main },
-                { key: 'free' as EventType, icon: '🎁', name: 'Ücretsiz Etkinlik', desc: 'Katılım bedava. Kayıt formu ile katılımcı bilgileri toplanır.', features: ['Ücretsiz kayıt', 'Kapasite kontrolü', 'Katılımcı listesi'], color: theme.palette.success.main },
-                { key: 'external' as EventType, icon: '🏷️', name: 'Ücretli — Bilet Satışı NartGo\'da Değil', desc: 'Etkinlik ücretli ama biletler kapıda, başka bir platformda ya da organizatörden alınıyor.', features: ['Fiyat bilgisi görünür', 'NartGo bilet satmaz', 'Kartta açıkça yazar'], color: theme.palette.info.main },
-                { key: 'invite' as EventType, icon: '🔒', name: 'Davetiye ile Giriş', desc: 'Sadece davet edilen kişiler katılabilir.', features: ['Özel davet kodları', 'Kontrollü erişim', 'VIP etkinlikler'], color: theme.palette.warning.main },
+                { key: 'paid' as EventType, name: 'Ücretli Etkinlik', desc: 'Bilet satışı yapılacak. Farklı fiyat kategorileri tanımlayabilirsiniz.', features: ['Katmanlı fiyatlandırma', 'Online ödeme', 'QR bilet'], color: theme.palette.primary.main },
+                { key: 'free' as EventType, name: 'Ücretsiz Etkinlik', desc: 'Katılım bedava. Kayıt formu ile katılımcı bilgileri toplanır.', features: ['Ücretsiz kayıt', 'Kapasite kontrolü', 'Katılımcı listesi'], color: theme.palette.success.main },
+                { key: 'external' as EventType, name: 'Ücretli, Bilet Satışı NartGo\'da Değil', desc: 'Etkinlik ücretli ama biletler kapıda, başka bir platformda ya da organizatörden alınıyor.', features: ['Fiyat bilgisi görünür', 'NartGo bilet satmaz', 'Kartta açıkça yazar'], color: theme.palette.info.main },
+                { key: 'invite' as EventType, name: 'Davetiye ile Giriş', desc: 'Sadece davet edilen kişiler katılabilir.', features: ['Özel davet kodları', 'Kontrollü erişim', 'VIP etkinlikler'], color: theme.palette.warning.main },
               ]).map(opt => {
                 const sel = eventType === opt.key;
                 return (
                   <Paper key={opt.key} variant="outlined" onClick={() => { setEventType(opt.key); clr('eventType'); }}
                     sx={{ p: 3, borderRadius: 3, cursor: 'pointer', transition: 'all 0.15s', border: '2px solid', borderColor: sel ? opt.color : 'divider', bgcolor: sel ? alpha(opt.color, 0.04) : 'transparent', boxShadow: sel ? `0 0 0 3px ${alpha(opt.color, 0.12)}` : 'none', '&:hover': { borderColor: sel ? opt.color : alpha(opt.color, 0.4), bgcolor: alpha(opt.color, 0.02) } }}>
                     <Stack direction="row" spacing={2.5} alignItems="flex-start">
-                      <Box sx={{ width: 56, height: 56, borderRadius: 3, bgcolor: alpha(opt.color, 0.1), display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28, flexShrink: 0 }}>{opt.icon}</Box>
                       <Box sx={{ flex: 1 }}>
                         <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.5 }}>
                           <Typography variant="subtitle1" fontWeight={700}>{opt.name}</Typography>
@@ -997,7 +996,7 @@ export default function TicketCreationPage() {
                         </Stack>
                         <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5, lineHeight: 1.5 }}>{opt.desc}</Typography>
                         <Stack direction="row" spacing={1} flexWrap="wrap">
-                          {opt.features.map(f => <Chip key={f} label={f} size="small" variant="outlined" sx={{ height: 24, fontSize: 11, fontWeight: 600, borderColor: alpha(opt.color, 0.3), color: sel ? opt.color : 'text.secondary' }} />)}
+                          {opt.features.map(f => <Chip key={f} label={f} size="small" variant="outlined" sx={{ height: 24, fontSize: 12, fontWeight: 600, borderColor: alpha(opt.color, 0.3), color: sel ? opt.color : 'text.secondary' }} />)}
                         </Stack>
                       </Box>
                       <Box sx={{ width: 22, height: 22, borderRadius: '50%', border: '2px solid', borderColor: sel ? opt.color : 'text.disabled', display: 'flex', alignItems: 'center', justifyContent: 'center', mt: 0.5, flexShrink: 0 }}>
@@ -1097,22 +1096,6 @@ export default function TicketCreationPage() {
                 }}
               />
             </Box>
-            <Divider />
-            <Box>
-              <SH title="Görünürlük" />
-              <Stack spacing={1}>
-                <Paper variant="outlined"
-                  sx={{ display: 'flex', alignItems: 'center', gap: 1.5, p: 1.5, border: '2px solid', borderRadius: 2.5, borderColor: 'primary.main', bgcolor: alpha(theme.palette.primary.main, 0.04) }}>
-                  <Box sx={{ width: 20, height: 20, borderRadius: '50%', border: '2px solid', borderColor: 'primary.main', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                    <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: 'primary.main' }} />
-                  </Box>
-                  <Box>
-                    <Typography variant="body2" fontWeight={600}>🌐 Herkese Açık</Typography>
-                    <Typography variant="caption" color="text.secondary">Tüm kullanıcılar etkinliği bulabilir</Typography>
-                  </Box>
-                </Paper>
-              </Stack>
-            </Box>
           </Stack>
         )}
 
@@ -1211,7 +1194,7 @@ export default function TicketCreationPage() {
         {logicalStep === 5 && (
           <Stack spacing={3.5}>
             <Paper variant="outlined" sx={{ display: 'flex', alignItems: 'center', gap: 2, p: 2, borderRadius: 2.5, bgcolor: 'grey.50' }}>
-              <Typography sx={{ fontSize: 24 }}>{eventType === 'paid' ? '🎟️' : eventType === 'free' ? '🎁' : '🔒'}</Typography>
+              <Typography sx={{ fontSize: 24 }}>{eventType === 'paid' ? '' : eventType === 'free' ? '' : ''}</Typography>
               <Box>
                 <Typography variant="body2" fontWeight={700}>{eventType === 'paid' ? 'Ücretli Etkinlik' : eventType === 'free' ? 'Ücretsiz Etkinlik' : 'Davetiye ile Giriş'}</Typography>
                 <Typography variant="caption" color="text.secondary">Değiştirmek için <Typography component="span" variant="caption" color="primary.main" sx={{ cursor: 'pointer', fontWeight: 600 }} onClick={() => goTo(2)}>2. adıma dönün</Typography></Typography>
@@ -1274,14 +1257,14 @@ export default function TicketCreationPage() {
                               <Box sx={{ flex: 1.5, minWidth: 0 }}>
                                 <Typography variant="subtitle2" fontWeight={700} noWrap>{sec.name}</Typography>
                                 <Chip size="small" label={CATEGORY_TR[sec.category] || sec.category} variant="outlined"
-                                  sx={{ fontWeight: 600, fontSize: 9, height: 18, mt: 0.3 }} />
+                                  sx={{ fontWeight: 600, fontSize: 12, height: 18, mt: 0.3 }} />
                               </Box>
 
                               {/* Sıralar */}
                               <Box sx={{ width: 100, textAlign: 'center' }}>
                                 {rowRange ? (
                                   <Chip label={rowRange} size="small"
-                                    sx={{ height: 22, fontSize: 11, fontWeight: 700, fontFamily: 'monospace', bgcolor: alpha(sec.color, 0.1) }} />
+                                    sx={{ height: 22, fontSize: 12, fontWeight: 700, bgcolor: alpha(sec.color, 0.1) }} />
                                 ) : (
                                   <Typography variant="caption" color="text.disabled">—</Typography>
                                 )}
@@ -1306,7 +1289,7 @@ export default function TicketCreationPage() {
                                     startAdornment: <Typography sx={{ mr: 0.5, color: 'text.secondary', fontSize: 13, fontWeight: 600 }}>{CURRENCY_SYMBOLS[currency] || currency}</Typography>,
                                     inputProps: { min: 0, step: 1 },
                                   }}
-                                  sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 }, '& .MuiOutlinedInput-input': { fontWeight: 700, fontFamily: 'monospace' } }}
+                                  sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 }, '& .MuiOutlinedInput-input': { fontWeight: 700 } }}
                                   onFocus={e => e.target.select()}
                                   onChange={e => {
                                     const newPrice = e.target.value === '' ? 0 : parseInt(e.target.value, 10) || 0;
@@ -1430,7 +1413,6 @@ export default function TicketCreationPage() {
               <Box>
                 <SH title="Davet Ayarları" />
                 <SC><Box sx={{ p: 3, textAlign: 'center' }}>
-                  <Typography sx={{ fontSize: 40, mb: 1, opacity: 0.3 }}>🔒</Typography>
                   <Typography variant="body2" color="text.secondary">Etkinlik yayınlandıktan sonra davet kodları oluşturabilirsiniz.</Typography>
                 </Box></SC>
               </Box>
@@ -1468,11 +1450,11 @@ export default function TicketCreationPage() {
               </LocalizationProvider>
               {eventType === 'paid' && (
                 <Stack direction="row" spacing={2}>
-                  <TextField fullWidth label="Kişi Başı Min. Bilet" type="number" value={minTickets}
+                  <TextField fullWidth label="Kişi Başı En Az Bilet" type="number" value={minTickets}
                     error={!!errors.minTickets} helperText={errors.minTickets}
                     InputProps={{ inputProps: { min: 1 } }}
                     onChange={e => { setMinTickets(Number(e.target.value)); clr('minTickets'); clr('maxTickets'); }} />
-                  <TextField fullWidth label="Kişi Başı Max. Bilet" type="number" value={maxTickets}
+                  <TextField fullWidth label="Kişi Başı En Çok Bilet" type="number" value={maxTickets}
                     error={!!errors.maxTickets} helperText={errors.maxTickets}
                     InputProps={{ inputProps: { min: 1 } }}
                     onChange={e => { setMaxTickets(Number(e.target.value)); clr('maxTickets'); }} />
@@ -1549,17 +1531,17 @@ export default function TicketCreationPage() {
                 <SC>
                   <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: 2.5, py: 1.2, borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'grey.50' }}>
                     <Typography variant="subtitle2" fontWeight={700}>Organizatör & Genel</Typography>
-                    <Button size="small" startIcon={<EditIcon sx={{ fontSize: '14px !important' }} />} onClick={() => goTo(1)} sx={{ textTransform: 'none', fontSize: 11, color: 'primary.main' }}>Adım 1'i düzenle</Button>
+                    <Button size="small" startIcon={<EditIcon sx={{ fontSize: '14px !important' }} />} onClick={() => goTo(1)} sx={{ textTransform: 'none', fontSize: 12, color: 'primary.main' }}>Adım 1'i düzenle</Button>
                   </Box>
                   {[
                     { l: 'Organizatör', v: effectiveOrganizer?.displayName || effectiveOrganizer?.email || '—' },
                     { l: 'E-posta', v: effectiveOrganizer?.email || '—' },
                     { l: 'Tür', v: eventType === 'paid' ? 'Ücretli' : eventType === 'free' ? 'Ücretsiz' : 'Davetiye', chip: true },
-                    { l: 'Görünürlük', v: visibility === 'public' ? 'Herkese Açık' : visibility === 'draft' ? 'Taslak (yayınlanmayacak)' : 'Bağlantı Paylaşımı', icon: '🌐' },
+                    { l: 'Görünürlük', v: visibility === 'public' ? 'Herkese Açık' : visibility === 'draft' ? 'Taslak (yayınlanmayacak)' : 'Bağlantı Paylaşımı' },
                   ].map((r, i) => (
                     <Box key={i} sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', px: 2.5, py: 1, borderBottom: '1px solid', borderColor: 'divider', '&:last-child': { borderBottom: 'none' } }}>
                       <Typography variant="body2" color="text.secondary">{r.l}</Typography>
-                      {r.chip ? <Chip label={r.v} size="small" variant="outlined" sx={{ fontWeight: 600, fontSize: 11, height: 22 }} /> : <Typography variant="body2" fontWeight={600}>{r.icon ? `${r.icon} ` : ''}{r.v}</Typography>}
+                      {r.chip ? <Chip label={r.v} size="small" variant="outlined" sx={{ fontWeight: 600, fontSize: 12, height: 22 }} /> : <Typography variant="body2" fontWeight={600}>{r.v}</Typography>}
                     </Box>
                   ))}
                 </SC>
@@ -1568,7 +1550,7 @@ export default function TicketCreationPage() {
                 <SC>
                   <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: 2.5, py: 1.2, borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'grey.50' }}>
                     <Typography variant="subtitle2" fontWeight={700}>Etkinlik Bilgileri</Typography>
-                    <Button size="small" startIcon={<EditIcon sx={{ fontSize: '14px !important' }} />} onClick={() => goTo(3)} sx={{ textTransform: 'none', fontSize: 11, color: 'primary.main' }}>Adım 3'ü düzenle</Button>
+                    <Button size="small" startIcon={<EditIcon sx={{ fontSize: '14px !important' }} />} onClick={() => goTo(3)} sx={{ textTransform: 'none', fontSize: 12, color: 'primary.main' }}>Adım 3'ü düzenle</Button>
                   </Box>
                   {([
                     { l: 'Etkinlik Adı', v: eventName || '—' },
@@ -1582,7 +1564,7 @@ export default function TicketCreationPage() {
                       <Stack direction="row" spacing={0.5} alignItems="center">
                         {r.warn && <WarningIcon sx={{ fontSize: 14, color: 'warning.main' }} />}
                         <Typography variant="body2" fontWeight={600} sx={{ color: r.warn ? 'warning.main' : 'text.primary' }}>{r.v}</Typography>
-                        {r.action && <Button size="small" onClick={r.action} sx={{ textTransform: 'none', fontSize: 11, minWidth: 0, p: 0, ml: 0.5, color: 'primary.main' }}>{r.actionLabel}</Button>}
+                        {r.action && <Button size="small" onClick={r.action} sx={{ textTransform: 'none', fontSize: 12, minWidth: 0, p: 0, ml: 0.5, color: 'primary.main' }}>{r.actionLabel}</Button>}
                       </Stack>
                     </Box>
                   ))}
@@ -1593,7 +1575,7 @@ export default function TicketCreationPage() {
                   <SC>
                     <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: 2.5, py: 1.2, borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'grey.50' }}>
                       <Typography variant="subtitle2" fontWeight={700}>Bilet Kategorileri</Typography>
-                      <Button size="small" startIcon={<EditIcon sx={{ fontSize: '14px !important' }} />} onClick={() => goTo(5)} sx={{ textTransform: 'none', fontSize: 11, color: 'primary.main' }}>Adım 5'i düzenle</Button>
+                      <Button size="small" startIcon={<EditIcon sx={{ fontSize: '14px !important' }} />} onClick={() => goTo(5)} sx={{ textTransform: 'none', fontSize: 12, color: 'primary.main' }}>Adım 5'i düzenle</Button>
                     </Box>
                     {tiers.map((t, i) => {
                       const suspicious = isSuspiciousName(t.name);
@@ -1603,7 +1585,7 @@ export default function TicketCreationPage() {
                             <Stack direction="row" spacing={1} alignItems="center">
                               <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: t.color }} />
                               <Typography variant="body2" fontWeight={600} sx={{ color: suspicious ? 'warning.main' : 'text.primary' }}>{t.name || '—'}</Typography>
-                              {suspicious && <Chip label="Anlamsız isim?" size="small" color="warning" variant="outlined" sx={{ height: 18, fontSize: 9, fontWeight: 700 }} />}
+                              {suspicious && <Chip label="Anlamsız isim?" size="small" color="warning" variant="outlined" sx={{ height: 22, fontSize: 12, fontWeight: 700 }} />}
                             </Stack>
                             <Typography variant="caption" color="text.secondary">{t.quota} kontenjan</Typography>
                           </Box>
@@ -1635,7 +1617,7 @@ export default function TicketCreationPage() {
                           {c.t}
                           {!c.ok && !c.blocker && !c.t.includes('(opsiyonel)') && <Typography component="span" variant="caption" color="text.disabled" sx={{ ml: 0.5 }}>(opsiyonel)</Typography>}
                         </Typography>
-                        {c.action && <Button size="small" onClick={c.action} sx={{ textTransform: 'none', fontSize: 11, minWidth: 0, color: 'primary.main' }}>{c.actionLabel}</Button>}
+                        {c.action && <Button size="small" onClick={c.action} sx={{ textTransform: 'none', fontSize: 12, minWidth: 0, color: 'primary.main' }}>{c.actionLabel}</Button>}
                       </Stack>
                     ))}
                   </Stack>
@@ -1648,9 +1630,9 @@ export default function TicketCreationPage() {
                   <Typography variant="subtitle2" fontWeight={700}>Canlı Önizleme</Typography>
                   <Stack direction="row" spacing={0.5}>
                     <Chip icon={<MobileIcon sx={{ fontSize: '16px !important' }} />} label="Mobil" size="small" variant={previewMode === 'mobile' ? 'filled' : 'outlined'}
-                      onClick={() => setPreviewMode('mobile')} sx={{ fontWeight: 600, fontSize: 11, cursor: 'pointer' }} />
+                      onClick={() => setPreviewMode('mobile')} sx={{ fontWeight: 600, fontSize: 12, cursor: 'pointer' }} />
                     <Chip icon={<DesktopIcon sx={{ fontSize: '16px !important' }} />} label="Masaüstü" size="small" variant={previewMode === 'desktop' ? 'filled' : 'outlined'}
-                      onClick={() => setPreviewMode('desktop')} sx={{ fontWeight: 600, fontSize: 11, cursor: 'pointer' }} />
+                      onClick={() => setPreviewMode('desktop')} sx={{ fontWeight: 600, fontSize: 12, cursor: 'pointer' }} />
                   </Stack>
                 </Stack>
 
@@ -1703,7 +1685,7 @@ export default function TicketCreationPage() {
                         <Button fullWidth variant="contained" color="success" sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600, pointerEvents: 'none' }}>Hemen Kayıt Ol</Button>
                       </Box>
                     ) : (
-                      <Box sx={{ textAlign: 'center', py: 2 }}><Typography sx={{ fontSize: 32 }}>🔒</Typography><Typography variant="body2" color="text.secondary">Sadece davet kodu ile katılım</Typography></Box>
+                      <Box sx={{ textAlign: 'center', py: 2 }}><Typography sx={{ fontSize: 32 }}></Typography><Typography variant="body2" color="text.secondary">Sadece davet kodu ile katılım</Typography></Box>
                     )}
                   </Box>
                 </SC>

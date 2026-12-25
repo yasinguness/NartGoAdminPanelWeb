@@ -19,13 +19,14 @@ import {
 } from '@mui/material';
 import { MoreVert as MoreIcon } from '@mui/icons-material';
 import { useSnackbar } from 'notistack';
+import { orUnknown } from '../../utils/adminLabels';
 import { au } from '../../theme/adminUsers';
 import { UserOverview, userSearchService } from '../../services/user/userSearchService';
 import { userService } from '../../services/user/userService';
 import type { ActivityLogItem, AdminNote } from '../../types/users/userModel';
 import { AGE_LABEL, TYPE_LABEL } from './userFilters';
 import { StatusBadge } from './userUi';
-import { exactAge, fmtBirthDate, initials, timeAgo } from './userFormat';
+import { loginAccountLabel, exactAge, fmtBirthDate, initials, timeAgo } from './userFormat';
 
 /**
  * Kullanıcı detayı başlık kartı ve "Genel" sekmesi (tasarım ekran 3, docs/plan/admin-kullanicilar.md).
@@ -36,14 +37,14 @@ import { exactAge, fmtBirthDate, initials, timeAgo } from './userFormat';
  */
 
 const card = { bgcolor: au.surface, border: `1px solid ${au.border}`, borderRadius: '18px', p: 2.5 } as const;
-const h2 = { fontSize: 17, fontWeight: 800, color: au.text } as const;
+const h2 = { fontSize: 17, fontWeight: 700, color: au.text } as const;
 
 const CHECK_LABEL: Record<string, string> = {
   photo: 'Profil fotoğrafı',
   village: 'Memleket ve köy',
   family: 'Sülale',
   birthYear: 'Doğum yılı',
-  email: 'E-posta doğrulı',
+  email: 'E-posta Doğrulandı',
   name: 'Ad soyad',
 };
 
@@ -138,7 +139,7 @@ export function UserDetailHeader({
           sx={{
             width: 112, height: 112, borderRadius: '28px',
             bgcolor: o.imageUrl ? au.avatar : au.avatarSoft, color: au.primary,
-            fontSize: 36, fontWeight: 800,
+            fontSize: 36, fontWeight: 700,
             ...(o.imageUrl ? {
               cursor: 'zoom-in',
               transition: 'transform .12s, box-shadow .12s',
@@ -163,7 +164,7 @@ export function UserDetailHeader({
       </Stack>
       <Stack spacing={1.25} sx={{ flex: '1 1 420px', minWidth: 0 }}>
         <Stack direction="row" alignItems="center" gap={1.25} flexWrap="wrap">
-          <Typography component="h1" sx={{ fontSize: 28, fontWeight: 800, letterSpacing: '-0.01em' }}>{o.name || o.email}</Typography>
+          <Typography component="h1" sx={{ fontSize: 28, fontWeight: 700 }}>{o.name || o.email}</Typography>
           <StatusBadge status={o.status} />
           <Badge tone="info">{TYPE_LABEL[o.accountType] ?? o.accountType}</Badge>
           {o.isAdmin && <Badge tone="info">Yönetici</Badge>}
@@ -239,11 +240,11 @@ export function HometownCard({ o, onEdit }: { o: UserOverview; onEdit: () => voi
       </Stack>
       {v ? (
         <Stack direction="row" alignItems="center" gap={1.75} flexWrap="wrap" sx={{ bgcolor: au.page, borderRadius: '14px', px: 2, py: 1.75 }}>
-          <Box sx={{ width: 44, height: 44, borderRadius: '12px', bgcolor: au.primary, color: au.gold, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800 }} aria-hidden>
+          <Box sx={{ width: 44, height: 44, borderRadius: '12px', bgcolor: au.primary, color: au.gold, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700 }} aria-hidden>
             ⌂
           </Box>
           <Box sx={{ flex: 1, minWidth: 160 }}>
-            <Typography sx={{ fontWeight: 800, fontSize: 16 }}>{v.name}</Typography>
+            <Typography sx={{ fontWeight: 700, fontSize: 16 }}>{v.name}</Typography>
             <Typography sx={{ color: au.muted, fontSize: 13 }}>
               {[v.district, v.province, o.villageVerified ? 'konum teyitli' : null].filter(Boolean).join(' · ')}
             </Typography>
@@ -256,7 +257,7 @@ export function HometownCard({ o, onEdit }: { o: UserOverview; onEdit: () => voi
         <Typography sx={{ color: au.placeholder }}>{o.hometownCity ? `Memleket: ${o.hometownCity} (köy seçilmemiş)` : 'Köy seçilmemiş'}</Typography>
       )}
       <Stack spacing={1}>
-        <Typography sx={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.1em', color: au.muted }}>SÜLALE</Typography>
+        <Typography sx={{ fontSize: 12, fontWeight: 700, color: au.muted }}>Sülale</Typography>
         {o.familyName ? (
           <Stack direction="row" gap={1} flexWrap="wrap">
             <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 1, minHeight: 40, pl: 1.75, pr: 1, bgcolor: au.cream, borderRadius: 999, fontWeight: 700 }}>
@@ -339,7 +340,7 @@ export function UserGeneralTab({
         <Box component="section" sx={{ ...card, display: 'flex', flexDirection: 'column', gap: 1.75 }}>
           <Stack direction="row" alignItems="baseline" justifyContent="space-between">
             <Typography component="h2" sx={h2}>Profil doluluğu</Typography>
-            <Typography sx={{ fontSize: 20, fontWeight: 800, color: au.primary }}>%{o.profileScore}</Typography>
+            <Typography sx={{ fontSize: 20, fontWeight: 700, color: au.primary }}>%{o.profileScore}</Typography>
           </Stack>
           <Box sx={{ height: 8, bgcolor: au.border, borderRadius: 4 }} role="img" aria-label={`Profil yüzde ${o.profileScore}, ${done} / ${o.checks.length} tamam`}>
             <Box sx={{ width: `${o.profileScore}%`, height: 8, bgcolor: au.success, borderRadius: 4 }} />
@@ -348,7 +349,7 @@ export function UserGeneralTab({
             {o.checks.map((c) => (
               <Stack key={c.key} direction="row" alignItems="center" gap={1.25} sx={{ minHeight: 36, color: c.done ? au.text : au.warningText }}>
                 <Box sx={{ width: 22, height: 22, borderRadius: '50%', bgcolor: c.done ? au.primaryTintStrong : au.goldTint, color: c.done ? au.primary : au.warningText,
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 800 }} aria-hidden>
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700 }} aria-hidden>
                   {c.done ? '✓' : '!'}
                 </Box>
                 {c.done ? CHECK_LABEL[c.key] : `${CHECK_LABEL[c.key]} eksik`}
@@ -390,7 +391,7 @@ export function UserGeneralTab({
             ['Durum', <StatusBadge key="s" status={o.status} />],
             ['Hesap türü', TYPE_LABEL[o.accountType] ?? o.accountType],
             ['Rol', o.isAdmin ? 'Yönetici' : 'Kullanıcı'],
-            ['Kimlik sağlayıcı', o.identityProvider],
+            ['Giriş hesabı', loginAccountLabel(o.identityProvider)],
             ['Etiketler', o.tags.length ? o.tags.join(', ') : '-'],
           ].map(([l, v]) => (
             <Stack key={l as string} direction="row" justifyContent="space-between" alignItems="center" sx={{ minHeight: 40 }}>
@@ -412,7 +413,7 @@ export function UserGeneralTab({
                 <Box sx={{ width: 8, height: 8, mt: '7px', borderRadius: '50%', flex: 'none', bgcolor: e.status === 'SUCCESS' ? au.success : au.warning }} />
                 <Box>
                   <Typography sx={{ fontWeight: 600 }}>{EVENT_LABEL[e.eventType ?? ''] ?? e.eventType ?? 'Hareket'}</Typography>
-                  <Typography sx={{ fontSize: 12.5, color: au.muted }}>{[timeAgo(e.createdAt), e.device, e.city].filter(Boolean).join(' · ')}</Typography>
+                  <Typography sx={{ fontSize: 12.5, color: au.muted }}>{[timeAgo(e.createdAt), e.device && orUnknown(e.device), e.city].filter(Boolean).join(' · ')}</Typography>
                 </Box>
               </Stack>
             ))

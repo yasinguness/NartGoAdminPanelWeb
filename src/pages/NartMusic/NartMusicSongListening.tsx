@@ -21,7 +21,6 @@ export default function NartMusicSongListening() {
     <PageContainer>
       <PageHeader
         title={title}
-        breadcrumbs={[{ label: 'NartMusic', href: '/music' }, { label: 'Dinleme', href: `/music/listening?gun=${days}` }, { label: title }]}
         actions={<PeriodPicker />}
       />
       {error ? <LoadError error={error} retry={() => void refetch()} /> : !d || !o ? <Loading /> : (

@@ -56,7 +56,8 @@ export const associationService = {
     galleryImages?: File[]
   ) => {
     const formData = new FormData();
-    formData.append('request', new Blob([JSON.stringify(request)], { type: 'application/json' }));
+    // Sunucu güncellemede parçayı "association" adıyla bekler (oluşturmada "request").
+    formData.append('association', new Blob([JSON.stringify(request)], { type: 'application/json' }));
     if (logoImage) formData.append('logoImage', logoImage);
     if (coverImage) formData.append('coverImage', coverImage);
     if (galleryImages) {
@@ -243,26 +244,3 @@ export const associationService = {
   },
 
 };
-
-
-
-
-export const getAssociationBenefits = async (associationId: string): Promise<MemberBenefitDto[]> => {
-  const response = await api.get<ApiResponse<MemberBenefitDto[]>>(`/businesses/associations/${associationId}/member-benefits`);
-  return response.data.data || [];
-};
-
-export const getAssociationStats = async (associationId: string): Promise<AssociationStatsDto> => {
-  const response = await api.get<ApiResponse<AssociationStatsDto>>(`/businesses/associations/${associationId}/statistics`);
-  return response.data.data;
-};
-
-export const getAssociationTimeline = async (associationId: string): Promise<any[]> => {
-  const response = await api.get<ApiResponse<any[]>>(`/businesses/associations/${associationId}/timeline`);
-  return response.data.data || [];
-};
-
-export const getAssociationLocation = async (associationId: string): Promise<any> => {
-  const response = await api.get<ApiResponse<any>>(`/businesses/associations/${associationId}/location`);
-  return response.data.data;
-}; 

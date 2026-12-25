@@ -139,7 +139,7 @@ export default function ImportDialog({ workId, version, onClose, onApplied, onLa
             </Box>
           </Stack>
           <TextField multiline minRows={8} maxRows={16} label="İçerik" value={content} helperText={FORMAT_HINT[format]}
-            onChange={(e) => changed(() => setContent(e.target.value))} InputProps={{ sx: { fontFamily: 'monospace', fontSize: 13 } }} />
+            onChange={(e) => changed(() => setContent(e.target.value))} InputProps={{ sx: { fontSize: 13 } }} />
 
           {layered ? (
             <Alert severity="info" action={<Button color="inherit" onClick={() => { onClose(); onLayered(content); }}>Kutulara Ayır</Button>}>

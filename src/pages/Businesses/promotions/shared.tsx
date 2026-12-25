@@ -201,7 +201,7 @@ export function RemainingBar({ endsAt, days }: { endsAt?: string | null; days: n
 export function TrialBadge() {
   return (
     <Chip size="small" label="Deneme"
-      sx={{ height: 20, fontSize: 11, fontWeight: 700, bgcolor: TONE.goBg, color: TONE.go }} />
+      sx={{ height: 20, fontSize: 12, fontWeight: 700, bgcolor: TONE.goBg, color: TONE.go }} />
   );
 }
 

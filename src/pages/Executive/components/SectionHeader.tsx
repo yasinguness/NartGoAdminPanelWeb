@@ -10,7 +10,7 @@ interface Props {
   accent?: string;
 }
 
-export default function SectionHeader({ title, subtitle, icon, refreshLabel, action, accent = '#C9A227' }: Props) {
+export default function SectionHeader({ title, subtitle, icon, refreshLabel, action, accent = '#1A5C28' }: Props) {
   return (
     <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
       <Stack direction="row" spacing={1.5} alignItems="center">
@@ -29,7 +29,7 @@ export default function SectionHeader({ title, subtitle, icon, refreshLabel, act
             {title}
           </Typography>
           {subtitle && (
-            <Typography sx={{ fontSize: 11, color: 'rgba(30,41,59,0.60)', letterSpacing: 0.5, mt: 0.5 }}>
+            <Typography sx={{ fontSize: 12, color: 'rgba(30,41,59,0.60)', mt: 0.5 }}>
               {subtitle}
             </Typography>
           )}
@@ -44,9 +44,8 @@ export default function SectionHeader({ title, subtitle, icon, refreshLabel, act
             sx={{
               bgcolor: 'rgba(0,0,0,0.05)',
               color: 'rgba(30,41,59,0.60)',
-              fontSize: 10,
+              fontSize: 12,
               fontWeight: 600,
-              letterSpacing: 0.5,
               height: 22,
             }}
           />
