@@ -25,6 +25,8 @@ export interface QueueItem {
   name: string;
   province: string;
   district: string;
+  /** Üyenin önerdiği yer türü; onaylanınca bu türle açılır. Eski sunucuda yok. */
+  adminType?: 'village' | 'neighbourhood';
   pointDistrict: { province: string; district: string } | null;
   oldNames: string[];
   reasons: ReviewReason[];

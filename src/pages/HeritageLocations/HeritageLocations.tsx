@@ -563,6 +563,7 @@ export default function HeritageLocations() {
                     <span className="qTop"><span className="qName">{q.name}</span>{qs && <span className={ST[qs.st].cls}>{ST[qs.st].label}</span>}</span>
                     <span className="qSub">{sub}</span>
                     <span className="qChips">
+                      {q.adminType === 'neighbourhood' && <span className="rchip rComm">Mahalle</span>}
                       {q.state === 'asked' && <span className="rchip rAsk">Toplulukta</span>}
                       {q.reasons.map((r) => <span key={r} className={CHIP[r].cls}>{CHIP[r].label}</span>)}
                       {(q.familyLinks ?? 0) > 0 && <span className="rchip rComm">{q.familyLinks} Sülale Bekliyor</span>}
@@ -665,6 +666,7 @@ export default function HeritageLocations() {
                   </div>
                 )}
                 <div className="tags">
+                  {detail.adminType === 'neighbourhood' && <span className="tag">Tür: Mahalle</span>}
                   {detail.groups && <span className="tag">{detail.groups}</span>}
                   {detail.families && <span className="tag">Sülaleler: {detail.families}</span>}
                   {detail.sources.map((s) => <span className="tag" key={s} title={s}>Kaynak: {s}</span>)}

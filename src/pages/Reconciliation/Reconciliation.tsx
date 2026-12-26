@@ -1,8 +1,6 @@
 import AdminShell from '../../components/AdminShell';
 import { useState } from 'react';
-import {
-  Box,
-} from '@mui/material';
+import { Alert, Box } from '@mui/material';
 import { Navigate } from 'react-router-dom';
 import { useSnackbar } from 'notistack';
 import { useRole } from '../../hooks/useRole';
@@ -36,7 +34,9 @@ export default function Reconciliation() {
         paymentId: selected.paymentId,
         payload: { action, reason },
       });
-      enqueueSnackbar('Uyuşmazlık çözüldü.', { variant: 'success' });
+      enqueueSnackbar(action === 'VERIFY'
+        ? 'iyzico ödemeyi doğruladı; ödeme tamamlandı.'
+        : 'Kararınız kaydedildi; satır listeden kalktı.', { variant: 'success' });
       setDialogOpen(false);
     } catch (err: any) {
       enqueueSnackbar(err?.response?.data?.message || err?.message || 'Çözümleme başarısız', { variant: 'error' });
@@ -46,25 +46,26 @@ export default function Reconciliation() {
   return (
     <AdminShell
       title="Ödeme Uyuşmazlıkları"
-      subtitle="iyzico ile bizim kayıtlarımızın tutmadığı ödemeler: takılı kalan, tutarı farklı ya da iki kez geçen işlemler."
+      subtitle="iyzico ile bizim kaydımızın çeliştiği ödemeler. Yarım bırakılan siparişler burada sayılmaz; para çekilmediği için kendiliğinden kapanır."
       isFetching={mismatches.isFetching}
       onRefresh={() => mismatches.refetch()}
-      showEmptyDataAlert={!mismatches.isLoading && !data}
+      showEmptyDataAlert={!mismatches.isLoading && (!data || mismatches.isError)}
       onEmptyDataRetry={() => mismatches.refetch()}
     >
-        <Box sx={{ mb: 3 }}>
-          <SummaryCards
-            summary={data?.summary}
-            totalMismatches={data?.totalMismatches || 0}
-            loading={mismatches.isLoading}
-          />
-        </Box>
+        {(mismatches.isLoading || data?.summary?.paidNotRecorded !== undefined) && (
+          <Box sx={{ mb: 3 }}>
+            <SummaryCards summary={data?.summary} loading={mismatches.isLoading} />
+          </Box>
+        )}
 
-        <MismatchTable
-          rows={rows}
-          loading={mismatches.isLoading}
-          onResolve={handleResolveClick}
-        />
+        {data && !mismatches.isError && data.summary?.paidNotRecorded === undefined && (
+          <Alert severity="info" sx={{ mb: 2 }}>
+            Ödeme servisinin yeni sürümü henüz yayında değil. Eski sürüm olağan satışları da uyuşmazlık saydığı için liste gösterilmiyor.
+          </Alert>
+        )}
+        {data && !mismatches.isError && data.summary?.paidNotRecorded !== undefined && (
+          <MismatchTable rows={rows} onResolve={handleResolveClick} />
+        )}
 
         <ResolveDialog
           open={dialogOpen}

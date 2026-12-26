@@ -15,9 +15,9 @@ export const formatMoney = (v: number | string | undefined | null, currency = 'T
 
 export const formatAge = (minutes?: number): string => {
   if (minutes === undefined || minutes === null) return '—';
-  if (minutes < 60) return `${Math.round(minutes)}dk`;
-  if (minutes < 1440) return `${(minutes / 60).toFixed(1)}s`;
-  return `${(minutes / 1440).toFixed(1)}g`;
+  if (minutes < 60) return `${Math.round(minutes)} dk`;
+  if (minutes < 1440) return `${Math.round(minutes / 60)} saat`;
+  return `${Math.round(minutes / 1440)} gün`;
 };
 
 export const safeDate = (iso?: string | null): string => {
@@ -32,17 +32,28 @@ export const safeDate = (iso?: string | null): string => {
 };
 
 export const TYPE_LABEL: Record<string, string> = {
-  STALE_PENDING: 'Takılı Kalmış',
-  ORPHANED_CHECKOUT: 'Boşta Checkout',
-  PROVIDER_DB_DRIFT: 'Durumu Farklı',
-  DUPLICATE_TRANSACTION: 'Mükerrer İşlem',
+  PAID_NOT_RECORDED: 'Ödenmiş, Bileti Yok',
+  PROVIDER_DB_DRIFT: 'Bizde Ödenmiş, iyzico’da Değil',
+  DUPLICATE_TRANSACTION: 'İki Kez Ödenmiş',
+  STALE_PENDING: 'Sonucu Gelmemiş',
 };
 
 export const TYPE_COLOR: Record<string, string> = {
-  STALE_PENDING: '#f59e0b',
-  ORPHANED_CHECKOUT: '#64748b',
+  PAID_NOT_RECORDED: '#ef4444',
   PROVIDER_DB_DRIFT: '#ef4444',
   DUPLICATE_TRANSACTION: '#ef4444',
+  STALE_PENDING: '#b45309',
+};
+
+/** Bizdeki kayıt. */
+export const STATUS_LABEL: Record<string, string> = {
+  PENDING: 'Bekliyor', PROCESSING: 'İşleniyor', SUCCESS: 'Başarılı',
+  FAILED: 'Başarısız', CANCELLED: 'İptal', REFUNDED: 'İade Edildi',
+};
+
+/** iyzico'nun son cevabı; küçük harfli "success" yalnız ödeme sayfasının açıldığını söyler. */
+export const PROVIDER_LABEL: Record<string, string> = {
+  SUCCESS: 'Ödeme alındı', FAILURE: 'Ödeme başarısız', success: 'Ödeme sayfası açıldı',
 };
 
 export const SEVERITY_COLOR: Record<string, string> = {
@@ -53,6 +64,6 @@ export const SEVERITY_COLOR: Record<string, string> = {
 
 export const SEVERITY_LABEL: Record<string, string> = {
   low: 'Düşük',
-  medium: 'Orta',
+  medium: 'Kontrol Edin',
   high: 'Kritik',
 };

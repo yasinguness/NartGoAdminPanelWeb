@@ -1,12 +1,11 @@
-export type MismatchType = 'STALE_PENDING' | 'ORPHANED_CHECKOUT' | 'PROVIDER_DB_DRIFT' | 'DUPLICATE_TRANSACTION';
+export type MismatchType = 'PAID_NOT_RECORDED' | 'STALE_PENDING' | 'PROVIDER_DB_DRIFT' | 'DUPLICATE_TRANSACTION';
 export type Severity = 'low' | 'medium' | 'high';
-export type ResolveAction = 'FORCE_SUCCESS' | 'FORCE_FAILED' | 'MARK_REFUNDED' | 'IGNORE';
+export type ResolveAction = 'VERIFY' | 'FORCE_FAILED' | 'MARK_REFUNDED' | 'IGNORE';
 
 export interface Mismatch {
   paymentId: string;
   orderId?: string;
   transactionId?: string;
-  sessionToken?: string;
   type: MismatchType | string;
   severity: Severity | string;
   dbStatus?: string;
@@ -14,7 +13,6 @@ export interface Mismatch {
   providerResponseCode?: string;
   providerResponseMsg?: string;
   dbAmount?: number | string;
-  providerAmount?: number | string;
   currency?: string;
   createdAt?: string;
   paymentDate?: string;
@@ -23,8 +21,9 @@ export interface Mismatch {
 }
 
 export interface ReconciliationSummary {
+  /** Eski ödeme servisinde yok. */
+  paidNotRecorded?: number;
   stalePending: number;
-  orphanedCheckout: number;
   providerDbStatusDrift: number;
   duplicateTransactions: number;
   criticalCount: number;

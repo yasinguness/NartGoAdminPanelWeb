@@ -1,7 +1,7 @@
-import { useMemo } from 'react';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useEffect, useMemo } from 'react';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { NARTBUSINESS_ENABLED } from '../config/workspaces';
-import { api } from '../services/api';
+import { api, onServerChange } from '../services/api';
 import { businessClaimService } from '../services/business/businessClaimService';
 import { featuredAdminService } from '../services/business/featuredAdminService';
 import { deskInstagramService } from '../services/content/deskInstagramService';
@@ -33,6 +33,10 @@ import { useRole } from './useRole';
  * birbirinden farklı sayı gösteremez.
  *
  * Yeni bir inceleme kuyruğu eklerken buraya bir kaynak yazmak yeterlidir.
+ *
+ * Kırmızı sayı bir söz verir: "karar verince düşerim". Yöneticinin bitiremeyeceği
+ * sayılar (bugünkü hata, son 3 ayın oranı) `info: true` olur; yoksa sayı hiç sıfırlanmaz
+ * ve gerçek iş arasında kaybolur.
  *
  * `skipAuthRedirect`: bunlar bilgi amaçlı sayılar; birinin 401 dönmesi oturumu
  * kapatmamalı (kapatıyordu: servislerden biri yeniden başlarken herkes çıkıyordu).
@@ -73,8 +77,8 @@ const SOURCES: Source[] = [
     name: 'Mağaza hareketleri', path: '/nartstore/activity',
     load: (push) => storeActivityService.overview(1, REQ).then((store) => {
       const count = (status: string) => store.orders.find((o) => o.status === status)?.count ?? 0;
-      push({ key: 'store-failed', n: count('FAILED'), title: "NartStore'da ödemesi başarısız sipariş", hint: 'bugün', urgency: 'critical', to: '/nartstore/activity' });
-      push({ key: 'store-errors', n: store.totals.peopleWithErrors, title: 'Mağazada hata alan kullanıcı', hint: 'bugün', urgency: 'critical', to: '/nartstore/activity' });
+      push({ key: 'store-failed', n: count('FAILED'), title: "NartStore'da ödemesi başarısız sipariş", hint: 'bugün', urgency: 'today', to: '/nartstore/activity', info: true });
+      push({ key: 'store-errors', n: store.totals.peopleWithErrors, title: 'Mağazada hata alan kullanıcı', hint: 'bugün', urgency: 'today', to: '/nartstore/activity', info: true });
       push({ key: 'store-pending', n: count('PENDING'), title: 'Ödeme bekleyen mağaza siparişi', hint: 'bugün', urgency: 'today', to: '/nartstore/activity', info: true });
     }),
   },
@@ -101,8 +105,13 @@ const SOURCES: Source[] = [
   },
   {
     name: 'Ödeme uyuşmazlıkları', path: '/finance/reconciliation',
-    load: (push) => api.get('/finance/admin/reconciliation/mismatches', REQ).then((r) =>
-      push({ key: 'reconciliation', n: data<{ totalMismatches?: number }>(r.data)?.totalMismatches ?? 0, title: 'Ödeme uyuşmazlığı', hint: 'iyzico ile bizim kaydımız aynı değil', urgency: 'critical', to: '/finance/reconciliation' })),
+    load: (push) => api.get('/finance/admin/reconciliation/mismatches', REQ).then((r) => {
+      const s = data<{ summary?: { criticalCount?: number; stalePending?: number; paidNotRecorded?: number } }>(r.data)?.summary;
+      // Eski ödeme servisi olağan satışları da "kritik" sayar; yenisi yayınlanana kadar bu sayıya güvenilmez.
+      if (s?.paidNotRecorded === undefined) return;
+      push({ key: 'reconciliation', n: s?.criticalCount ?? 0, title: 'iyzico ile çelişen ödeme', hint: 'müşteri ödemiş ama bileti olmayabilir', urgency: 'critical', to: '/finance/reconciliation' });
+      push({ key: 'reconciliation-stale', n: s?.stalePending ?? 0, title: 'Sonucu gelmemiş ödeme', hint: 'iyzico’ya sorun', urgency: 'today', to: '/finance/reconciliation' });
+    }),
   },
   {
     name: 'Organizatör ödemeleri', path: '/finance/payouts',
@@ -148,7 +157,7 @@ const SOURCES: Source[] = [
     name: 'Dolandırıcılık tespiti', path: '/security/fraud',
     load: (push) => api.get('/tickets/admin/fraud/overview', REQ).then((r) => {
       const list = data<{ suspicious?: { severity?: string }[] }>(r.data)?.suspicious ?? [];
-      push({ key: 'fraud', n: list.filter((s) => String(s.severity).toLowerCase() === 'high').length, title: 'Yüksek riskli bilet alıcısı', hint: 'iade ve başarısız ödeme oranı yüksek', urgency: 'today', to: '/security/fraud' });
+      push({ key: 'fraud', n: list.filter((s) => String(s.severity).toLowerCase() === 'high').length, title: 'Yüksek riskli bilet alıcısı', hint: 'son 3 ay; iade oranı yüksek', urgency: 'week', to: '/security/fraud', info: true });
     }),
   },
   {
@@ -350,7 +359,8 @@ async function loadAll(paths: string[]): Promise<{ items: AttentionItem[]; faile
       if (status !== 404 && status !== 403) failed.push(s.name);
     }
   }));
-  items.sort((a, b) => RANK[a.urgency] - RANK[b.urgency] || b.n - a.n);
+  // Bilgi satırları karar bekleyenlerin önüne geçmez.
+  items.sort((a, b) => Number(!!a.info) - Number(!!b.info) || RANK[a.urgency] - RANK[b.urgency] || b.n - a.n);
   return { items, failed };
 }
 
@@ -370,6 +380,18 @@ export function useAttention(enabled = true): Attention {
     staleTime: 30_000,
     placeholderData: keepPreviousData,
   });
+
+  // Panelde bir karar kaydedilince sayı iki dakika beklemeden düşer; sayfaların bunu bilmesi gerekmez.
+  const client = useQueryClient();
+  useEffect(() => {
+    if (!enabled) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const off = onServerChange(() => {
+      clearTimeout(timer);
+      timer = setTimeout(() => void client.invalidateQueries({ queryKey: ['admin-badge-counts'] }), 1500);
+    });
+    return () => { clearTimeout(timer); off(); };
+  }, [client, enabled]);
 
   const { items, failed } = query.data ?? NONE;
   const { badges, badgeNotes } = useMemo(() => {

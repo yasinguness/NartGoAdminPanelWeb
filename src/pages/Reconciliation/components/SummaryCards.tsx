@@ -11,24 +11,23 @@ import { formatMoney, safeDate } from './helpers';
 
 interface Props {
   summary?: ReconciliationSummary;
-  totalMismatches: number;
   loading?: boolean;
 }
 
-export default function SummaryCards({ summary, totalMismatches, loading }: Props) {
+export default function SummaryCards({ summary, loading }: Props) {
+  const red = (n?: number) => (n ? '#ef4444' : '#64748b');
   const cards = [
-    { label: 'Toplam Uyumsuzluk', value: totalMismatches, icon: <WarnIcon sx={{ fontSize: 20 }} />, color: '#ef4444', subtitle: `${summary?.criticalCount ?? 0} kritik, ${summary?.warningCount ?? 0} orta` },
-    { label: 'Takılı Kalmış', value: summary?.stalePending ?? 0, icon: <ClockIcon sx={{ fontSize: 20 }} />, color: '#f59e0b', subtitle: '1 saatten uzun bekleyen' },
-    { label: 'Yarım Kalan Ödeme', value: summary?.orphanedCheckout ?? 0, icon: <ClockIcon sx={{ fontSize: 20 }} />, color: '#64748b', subtitle: '2 saatten uzun süredir' },
-    { label: 'Durumu Farklı', value: summary?.providerDbStatusDrift ?? 0, icon: <DriftIcon sx={{ fontSize: 20 }} />, color: '#ef4444', subtitle: 'iyzico ile aynı değil' },
-    { label: 'Mükerrer İşlem', value: summary?.duplicateTransactions ?? 0, icon: <DupIcon sx={{ fontSize: 20 }} />, color: '#ef4444', subtitle: 'Aynı siparişe birden çok ödeme' },
-    { label: 'Etkilenen Tutar', value: formatMoney(summary?.totalAtRiskAmount), icon: <AtmIcon sx={{ fontSize: 20 }} />, color: '#1A5C28', subtitle: summary?.oldestMismatchAt ? `En eski: ${safeDate(summary.oldestMismatchAt)}` : '—' },
+    { label: 'Ödenmiş, Bileti Yok', value: summary?.paidNotRecorded ?? 0, icon: <WarnIcon sx={{ fontSize: 20 }} />, color: red(summary?.paidNotRecorded), subtitle: 'önce bunlara bakın' },
+    { label: 'iyzico’da Olmayan', value: summary?.providerDbStatusDrift ?? 0, icon: <DriftIcon sx={{ fontSize: 20 }} />, color: red(summary?.providerDbStatusDrift), subtitle: 'bizde ödenmiş görünüyor' },
+    { label: 'İki Kez Ödenmiş', value: summary?.duplicateTransactions ?? 0, icon: <DupIcon sx={{ fontSize: 20 }} />, color: red(summary?.duplicateTransactions), subtitle: 'fazlası iade edilmeli' },
+    { label: 'Sonucu Gelmemiş', value: summary?.stalePending ?? 0, icon: <ClockIcon sx={{ fontSize: 20 }} />, color: summary?.stalePending ? '#b45309' : '#64748b', subtitle: '2 saatten uzun süredir' },
+    { label: 'Kritik Ödemelerin Tutarı', value: formatMoney(summary?.totalAtRiskAmount), icon: <AtmIcon sx={{ fontSize: 20 }} />, color: '#1A5C28', subtitle: summary?.oldestMismatchAt ? `En eski kayıt: ${safeDate(summary.oldestMismatchAt)}` : '' },
   ];
 
   return (
     <Grid container spacing={2}>
       {cards.map(c => (
-        <Grid item xs={6} sm={4} md={2} key={c.label}>
+        <Grid item xs={6} sm={4} md key={c.label}>
           <Paper
             variant="outlined"
             sx={{

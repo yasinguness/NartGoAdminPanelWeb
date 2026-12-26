@@ -5,7 +5,7 @@ import {
   Stack, Typography, Box, Chip, Alert,
 } from '@mui/material';
 import type { Mismatch, ResolveAction } from '../../../services/reconciliation/reconciliationTypes';
-import { TYPE_LABEL, SEVERITY_LABEL, SEVERITY_COLOR, formatMoney } from './helpers';
+import { TYPE_LABEL, STATUS_LABEL, PROVIDER_LABEL, SEVERITY_LABEL, SEVERITY_COLOR, formatMoney } from './helpers';
 
 interface Props {
   open: boolean;
@@ -16,22 +16,30 @@ interface Props {
 }
 
 const ACTIONS: { key: ResolveAction; label: string; description: string; color: string }[] = [
-  { key: 'FORCE_SUCCESS', label: 'Başarılı Say', description: "iyzico'daki duruma bakılmadan ödeme başarılı sayılır", color: '#22c55e' },
-  { key: 'FORCE_FAILED', label: 'Başarısız Say', description: 'Ödeme başarısız sayılacak, müşteri bilgilendirilmeli', color: '#ef4444' },
-  { key: 'MARK_REFUNDED', label: 'REFUNDED olarak işaretle', description: 'İade yapıldı olarak kaydet (gerçek iade ayrıca tetiklenmeli)', color: '#f59e0b' },
-  { key: 'IGNORE', label: 'Yok Say', description: 'Ödemenin durumu değişmez, yalnız kararınız kaydedilir', color: '#64748b' },
+  { key: 'VERIFY', label: 'iyzico’ya Sor', description: 'iyzico ödemeyi aldıysa ödeme tamamlanır ve bilet ya da üyelik açılır. Almadıysa hiçbir şey değişmez.', color: '#15803d' },
+  { key: 'FORCE_FAILED', label: 'Başarısız Say', description: 'Önce iyzico’ya sorulur; para alınmışsa kapatılmaz. Alınmamışsa sipariş kapanır.', color: '#b91c1c' },
+  { key: 'MARK_REFUNDED', label: 'İade Ettim', description: 'Parayı siz iyzico panelinden iade ettiyseniz kaydeder. Buradan para gönderilmez.', color: '#b45309' },
+  { key: 'IGNORE', label: 'Baktım, Sorun Yok', description: 'Ödeme değişmez; satır listeden ve rozetten kalkar.', color: '#475569' },
 ];
 
+/** Sunucunun zaten reddedeceği seçenekler gösterilmez. */
+const allowed = (m: Mismatch) => ACTIONS.filter((a) => {
+  if (a.key === 'FORCE_FAILED') return m.type === 'STALE_PENDING';
+  if (a.key === 'MARK_REFUNDED') return m.type === 'PAID_NOT_RECORDED';
+  if (a.key === 'VERIFY') return m.type !== 'DUPLICATE_TRANSACTION';
+  return true;
+});
+
 export default function ResolveDialog({ open, mismatch, onClose, onConfirm, loading }: Props) {
-  const [action, setAction] = useState<ResolveAction>('IGNORE');
+  const [action, setAction] = useState<ResolveAction>('VERIFY');
   const [reason, setReason] = useState('');
 
   useEffect(() => {
     if (open) {
-      setAction('IGNORE');
+      setAction(mismatch && mismatch.type !== 'DUPLICATE_TRANSACTION' ? 'VERIFY' : 'IGNORE');
       setReason('');
     }
-  }, [open, mismatch?.paymentId]);
+  }, [open, mismatch?.paymentId, mismatch?.type]);
 
   if (!mismatch) return null;
 
@@ -48,7 +56,7 @@ export default function ResolveDialog({ open, mismatch, onClose, onConfirm, load
       <DialogTitle sx={{ borderBottom: '1px solid rgba(0,0,0,0.05)' }}>
         <Stack direction="row" spacing={1.5} alignItems="center">
           <Typography sx={{ fontFamily: 'inherit', fontStyle: 'normal', fontSize: 20, fontWeight: 700 }}>
-            Uyumsuzluk Çöz
+            Ödemeye Karar Ver
           </Typography>
           <Chip
             label={SEVERITY_LABEL[mismatch.severity] || mismatch.severity}
@@ -68,12 +76,11 @@ export default function ResolveDialog({ open, mismatch, onClose, onConfirm, load
         {/* Context */}
         <Box sx={{ mb: 2, p: 2, borderRadius: 1.5, bgcolor: 'rgba(0,0,0,0.02)', border: '1px solid rgba(0,0,0,0.05)' }}>
           <Stack spacing={0.5}>
-            <Row k="Tip" v={TYPE_LABEL[mismatch.type] || mismatch.type} />
-            <Row k="Payment ID" v={mismatch.paymentId} mono />
-            {mismatch.orderId && <Row k="Order ID" v={mismatch.orderId} mono />}
-            <Row k="DB Durumu" v={mismatch.dbStatus || '—'} />
-            {mismatch.providerResponseCode && <Row k="Provider Code" v={mismatch.providerResponseCode} mono />}
-            {mismatch.providerResponseMsg && <Row k="Provider Mesaj" v={mismatch.providerResponseMsg} />}
+            <Row k="Sorun" v={TYPE_LABEL[mismatch.type] || mismatch.type} />
+            <Row k="Sipariş no" v={mismatch.orderId || mismatch.paymentId} mono />
+            {mismatch.transactionId && <Row k="iyzico ödeme no" v={mismatch.transactionId} mono />}
+            <Row k="Bizde" v={STATUS_LABEL[mismatch.dbStatus ?? ''] || mismatch.dbStatus || '—'} />
+            {mismatch.providerResponseCode && <Row k="iyzico’da" v={PROVIDER_LABEL[mismatch.providerResponseCode] || mismatch.providerResponseCode} />}
             <Row k="Tutar" v={formatMoney(mismatch.dbAmount, mismatch.currency)} />
           </Stack>
         </Box>
@@ -91,7 +98,7 @@ export default function ResolveDialog({ open, mismatch, onClose, onConfirm, load
             }}
           >
             <Typography sx={{ fontSize: 12, fontWeight: 700, color: '#1A5C28', mb: 0.25 }}>
-              ÖNERİ
+              Öneri
             </Typography>
             {mismatch.suggestedAction}
           </Alert>
@@ -99,10 +106,10 @@ export default function ResolveDialog({ open, mismatch, onClose, onConfirm, load
 
         {/* Action */}
         <Typography sx={{ fontSize: 12, fontWeight: 700, color: 'rgba(30,41,59,0.60)', mb: 1 }}>
-          Aksiyon
+          Ne yapılsın?
         </Typography>
         <RadioGroup value={action} onChange={e => setAction(e.target.value as ResolveAction)}>
-          {ACTIONS.map(a => (
+          {allowed(mismatch).map(a => (
             <FormControlLabel
               key={a.key}
               value={a.key}
@@ -150,7 +157,7 @@ export default function ResolveDialog({ open, mismatch, onClose, onConfirm, load
 
       <DialogActions sx={{ borderTop: '1px solid rgba(0,0,0,0.05)', px: 3, py: 2 }}>
         <Button onClick={onClose} disabled={loading} sx={{ color: 'rgba(30,41,59,0.60)', fontWeight: 700 }}>
-          İptal
+          Vazgeç
         </Button>
         <Button
           variant="contained"
@@ -160,11 +167,11 @@ export default function ResolveDialog({ open, mismatch, onClose, onConfirm, load
             bgcolor: '#1A5C28',
             color: '#FFFFFF',
             fontWeight: 700,
-            '&:hover': { bgcolor: '#b58f1f' },
-            '&.Mui-disabled': { bgcolor: 'rgba(0,0,0,0.05)', color: 'rgba(255,255,255,0.3)' },
+            '&:hover': { bgcolor: '#134620' },
+            '&.Mui-disabled': { bgcolor: 'rgba(0,0,0,0.05)', color: 'rgba(30,41,59,0.45)' },
           }}
         >
-          {loading ? 'Kaydediliyor…' : 'Çöz'}
+          {loading ? 'Kaydediliyor…' : 'Kaydet'}
         </Button>
       </DialogActions>
     </Dialog>

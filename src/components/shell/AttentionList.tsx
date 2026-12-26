@@ -9,6 +9,8 @@ const TONE: Record<Urgency, { bg: string; fg: string }> = {
     week: { bg: '#F1F5F9', fg: '#475569' },
 };
 
+const tone = (i: AttentionItem) => TONE[i.info ? 'week' : i.urgency];
+
 /** Bekleyen işler; Kontrol Paneli'nde ve üst çubuktaki zilde aynı satır. */
 export default function AttentionList({ items, dense, onOpen }: {
     items: AttentionItem[]; dense?: boolean; onOpen?: () => void;
@@ -31,7 +33,7 @@ export default function AttentionList({ items, dense, onOpen }: {
                         <Box component="span" sx={{
                             minWidth: 44, px: 1, py: 0.25, borderRadius: 1, textAlign: 'center', flexShrink: 0,
                             fontSize: 14, fontWeight: 700, fontVariantNumeric: 'tabular-nums',
-                            bgcolor: TONE[item.urgency].bg, color: TONE[item.urgency].fg,
+                            bgcolor: tone(item).bg, color: tone(item).fg,
                         }}>
                             {item.n.toLocaleString('tr-TR')}
                         </Box>
@@ -44,7 +46,7 @@ export default function AttentionList({ items, dense, onOpen }: {
                             )}
                         </Box>
                         {!dense && (
-                            <Typography variant="caption" sx={{ color: TONE[item.urgency].fg, flexShrink: 0 }}>{LABEL[item.urgency]}</Typography>
+                            <Typography variant="caption" sx={{ color: tone(item).fg, flexShrink: 0 }}>{item.info ? 'Bilgi' : LABEL[item.urgency]}</Typography>
                         )}
                     </Box>
                 </Box>

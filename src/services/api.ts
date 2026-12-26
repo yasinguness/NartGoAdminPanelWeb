@@ -37,9 +37,19 @@ const plainMessage = (status?: number): string => {
     return `İşlem tamamlanamadı (kod ${status}).`;
 };
 
+/** Sunucuda bir şey değiştiren her başarılı istekten sonra çağrılır (menü rozetleri bununla tazelenir). */
+const changeListeners = new Set<() => void>();
+export const onServerChange = (listener: () => void) => {
+    changeListeners.add(listener);
+    return () => { changeListeners.delete(listener); };
+};
+
 // Response interceptor — 401'i tek-merkezden ele al
 api.interceptors.response.use(
-    (response) => response,
+    (response) => {
+        if (!/^get$/i.test(response.config.method ?? 'get') && !/\/(login|refresh-token)\b/.test(response.config.url ?? '')) changeListeners.forEach((notify) => notify());
+        return response;
+    },
     (error) => {
         const status = error.response?.status;
         const skipAuthRedirect = (error.config as any)?.skipAuthRedirect === true;
