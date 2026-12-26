@@ -12,6 +12,7 @@ import { api } from '../../services/api';
 import { ticketManagementService } from '../../services/ticket/ticketManagementService';
 import { TicketStatus } from '../../types/tickets/ticketTypes';
 import type { TicketListItem } from '../../types/tickets/ticketManagementTypes';
+import { eventFileName } from '../../utils/eventFileName';
 import { apiErrorMessage } from '../../utils/apiError';
 import { foldText } from '../../utils/foldText';
 import TicketDetailDrawer from './TicketDetailDrawer';
@@ -122,11 +123,11 @@ export default function EventTickets() {
 
   const exportCsv = async () => {
     try {
-      const res = await api.get(`/tickets/admin/events/${eventId}/export/participants`, { responseType: 'blob' });
+      const res = await api.get(`/tickets/admin/events/${eventId}/export/tickets`, { responseType: 'blob' });
       const url = URL.createObjectURL(new Blob([res.data], { type: 'text/csv;charset=utf-8' }));
       const a = document.createElement('a');
       a.href = url;
-      a.download = `biletler_${eventId.slice(0, 8)}_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.download = eventFileName(event?.name, 'Biletler');
       a.click();
       URL.revokeObjectURL(url);
     } catch (e) { enqueueSnackbar(apiErrorMessage(e, 'Liste indirilemedi.'), { variant: 'error' }); }

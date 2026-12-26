@@ -4,19 +4,22 @@ import { FileDownload as ExportIcon } from '@mui/icons-material';
 import { useSnackbar } from 'notistack';
 import { api } from '../../../services/api';
 import { apiErrorMessage } from '../../../utils/apiError';
+import { eventFileName } from '../../../utils/eventFileName';
 import { SectionProps } from '../sections';
 
 const EXPORTS: { key: string; label: string; desc: string; endpoint: string; filename: string }[] = [
-  { key: 'participants', label: 'Katılımcılar', desc: 'Bilet sahipleri, e-posta adresleri ve koltukları',
-    endpoint: 'participants', filename: 'katilimcilar' },
+  { key: 'participants', label: 'Katılımcılar', desc: 'Bileti alan kişi, telefonu, bilet adedi ve girişi; kapıda kullanılır',
+    endpoint: 'participants', filename: 'Katılımcılar' },
+  { key: 'tickets', label: 'Biletler', desc: 'Her bilet kodu ayrı satırda',
+    endpoint: 'tickets', filename: 'Biletler' },
   { key: 'orders', label: 'Siparişler', desc: 'Her siparişin ödeme durumu ve tutarı',
-    endpoint: 'orders', filename: 'siparisler' },
+    endpoint: 'orders', filename: 'Siparişler' },
   { key: 'checkins', label: 'Giriş Kayıtları', desc: 'Kim, ne zaman, hangi görevliyle giriş yaptı',
-    endpoint: 'checkins', filename: 'check_in' },
+    endpoint: 'checkins', filename: 'Giriş Kayıtları' },
   { key: 'sales', label: 'Satış Raporu', desc: 'Gün gün satış ve tutar',
-    endpoint: 'sales', filename: 'satis_raporu' },
+    endpoint: 'sales', filename: 'Satış Raporu' },
   { key: 'seats', label: 'Koltuk Durumu', desc: 'Satılan, boş ve kapatılmış koltuklar',
-    endpoint: 'seats', filename: 'koltuk_durumu' },
+    endpoint: 'seats', filename: 'Koltuk Durumu' },
 ];
 
 export default function ExportSection({ event }: SectionProps) {
@@ -30,9 +33,7 @@ export default function ExportSection({ event }: SectionProps) {
         responseType: 'blob',
       });
 
-      // Dosya adı ve tarih
-      const date = new Date().toISOString().split('T')[0];
-      const finalName = `${filename}_${event.id.slice(0, 8)}_${date}.csv`;
+      const finalName = eventFileName(event.name, filename);
 
       // Blob'u indir
       const blob = new Blob([response.data], { type: 'text/csv;charset=utf-8' });
