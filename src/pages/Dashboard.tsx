@@ -4,6 +4,7 @@ import { Link as RouterLink } from 'react-router-dom';
 import { Alert, Box, Button, Paper, Skeleton, Stack, Typography } from '@mui/material';
 import { PageContainer, PageHeader } from '../components/Page';
 import { NumberStrip, type NumberItem } from '../components/Data';
+import FamilyDailyCard from '../components/heritage/FamilyDailyCard';
 import AttentionList from '../components/shell/AttentionList';
 import AudienceHealth from '../components/dashboard/AudienceHealth';
 import OnboardingFunnelCard from '../components/dashboard/OnboardingFunnelCard';
@@ -56,7 +57,12 @@ export default function Dashboard() {
         )}
       />
       {isAdmin && <SystemAlerts />}
-      <AttentionSection />
+      {canAccess('/heritage/families') ? (
+        <Box sx={{ display: { lg: 'flex' }, gap: 2.5, alignItems: 'flex-start' }}>
+          <Box sx={{ flex: 1, minWidth: 0 }}><AttentionSection /></Box>
+          <FamilyDailyCard sx={{ mb: 3, width: { lg: 460 }, flexShrink: 0 }} />
+        </Box>
+      ) : <AttentionSection />}
       {isAdmin ? <PlatformNumbers /> : <MyArea />}
     </PageContainer>
   );

@@ -55,6 +55,18 @@ export interface MergeItem {
   communityState?: 'needsAdmin' | 'voting' | null;
 }
 
+/** Günün sülale sorusu. `a` köyü çok olan taraftır, birleşince o kayıt kalır. */
+export interface FamilyDailyItem {
+  a: MergeSide; b: MergeSide;
+  /** Elle incelenmiş çiftlerde ön görüş; yoksa null. */
+  advice: 'SAME' | 'MAYBE' | 'UNSURE' | 'DIFFERENT' | null;
+  reason: string;
+  /** Birleşince kalabilecek adlar; ilki önerilen. */
+  names: string[];
+}
+export interface FamilyDaily { goal: number; done: number; items: FamilyDailyItem[] }
+export type FamilyDailyChoice = 'SAME' | 'DIFFERENT' | 'UNSURE';
+
 export interface Candidate { id: number | string; name: string; race?: string; province?: string; district?: string }
 export interface IgComment {
   /** Yorum kimliğinin tek yönlü özeti; kişiye götürmez. */
@@ -298,6 +310,11 @@ export const familyAtlasService = {
   async mergeQueue(limit = 100, sort: 'score' | 'shared' = 'score'): Promise<{ total: number; items: MergeItem[] }> { return unwrap(await api.get(`${ROOT}/merge-queue`, { params: { limit, sort } })); },
   async decide(familyA: number, familyB: number, action: 'merge' | 'distinct', keep?: number): Promise<{ decisionId: string; summary: string }> {
     return unwrap(await api.post(`${ROOT}/merge`, { familyA, familyB, action, keep }));
+  },
+  /** Günün soruları; more: günün payı bittikten sonra ek tur. */
+  async daily(more = false, config?: Record<string, unknown>): Promise<FamilyDaily> { return unwrap(await api.get(`${ROOT}/daily`, { ...config, params: { more } })); },
+  async answerDaily(a: number, b: number, choice: FamilyDailyChoice, name?: string): Promise<{ done: number; decisionId?: string }> {
+    return unwrap(await api.post(`${ROOT}/daily`, { a, b, choice, name }));
   },
   async undo(decisionId: string): Promise<void> { await api.post(`${ROOT}/merge/${encodeURIComponent(decisionId)}/undo`); },
   async setCyrillic(familyId: number, cyrillic: string): Promise<void> { await api.put(`${ROOT}/${familyId}/cyrillic`, { cyrillic }); },

@@ -5,6 +5,7 @@ import { api, onServerChange } from '../services/api';
 import { businessClaimService } from '../services/business/businessClaimService';
 import { featuredAdminService } from '../services/business/featuredAdminService';
 import { deskInstagramService } from '../services/content/deskInstagramService';
+import { familyAtlasService } from '../services/familyAtlasService';
 import { emailTemplateService } from '../services/emailTemplateService';
 import { instagramCandidateService } from '../services/events/instagramCandidateService';
 import { instagramInsightsService } from '../services/events/instagramInsightsService';
@@ -192,6 +193,12 @@ const SOURCES: Source[] = [
     name: 'Öne çıkan işletmeler', path: '/businesses',
     load: (push) => featuredAdminService.list(REQ).then((f) =>
       push({ key: 'featured', n: f.items.filter((x) => x.remainingDays != null && x.remainingDays <= 7).length, title: 'Öne çıkarması 7 gün içinde bitecek işletme', hint: 'yenileme konuşulabilir', urgency: 'week', to: '/businesses?filter=featured', info: true })),
+  },
+  {
+    // Günlük pay: hepsi değil, yalnız bugün cevaplanacak kadarı sayılır.
+    name: 'Sülale soruları', path: '/heritage/families',
+    load: (push) => familyAtlasService.daily(false, REQ).then((d) =>
+      push({ key: 'h-family-daily', n: d.items.length, title: 'Günün sülale sorusu', hint: 'aynı mı, farklı mı; tek dokunuşla cevaplayın', urgency: 'today', to: '/heritage/families?tab=3' })),
   },
   {
     name: 'Köy ve sülale kuyrukları', path: '/heritage/villages',

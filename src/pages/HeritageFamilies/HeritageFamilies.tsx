@@ -17,6 +17,7 @@ import {
   type CleanupReport, type CrossRaceMergeReport, type IgComment, type NameSuggestion, type TrustItem, type ImportReport, type FamilyDetail, type FamilyListItem, type VillageDetail, type MergeItem, type MergeSide, type MemberLinksReport, type ProfileCleanupReport, type VillageHit,
 } from '../../services/familyAtlasService';
 import { askConfirm } from '../../components/Feedback/confirm';
+import FamilyDailyCard from '../../components/heritage/FamilyDailyCard';
 import TrustRecordList from '../../components/heritage/TrustRecordList';
 
 /**
@@ -37,12 +38,12 @@ export default function HeritageFamilies() {
   return (
     <PageContainer>
       <PageHeader title="Sülale Atlası" mb={2}
-        subtitle="Her sülalenin tek bir ana kaydı var; yazım çeşitleri ona bağlanır. Eşleştirme anahtarı yalnız aday önerir, birleştirme kararı burada verilir ve geri alınabilir. Açık sayfada kişi bilgisi ve Türkçe soyadı görünmez." />
+        subtitle="Sülaleler, köyleri ve farklı yazımları." />
       <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable" allowScrollButtonsMobile sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}>
         <Tab label="Sülaleler" />
         <Tab label="Köyler" />
         <Tab label="Kaynak listesi" sx={isAdmin ? undefined : { display: 'none' }} />
-        <Tab label="Birleştirme" />
+        <Tab label="Aynı Sülale mi?" />
         <Tab label={withCount('Instagram yorumları', counts?.instagramComments)} />
         <Tab label={withCount('Yeni ad önerileri', counts?.familySuggestions)} />
         <Tab label={withCount('İtiraz edilenler', counts?.communityDisputed)} />
@@ -50,7 +51,7 @@ export default function HeritageFamilies() {
       {tab === 0 && <FamiliesPanel />}
       {tab === 1 && <VillagesPanel />}
       {tab === 2 && isAdmin && <ImportPanel />}
-      {tab === 3 && <MergePanel />}
+      {tab === 3 && <MergeTab />}
       {tab === 4 && <InstagramPanel />}
       {tab === 5 && <SuggestionPanel />}
       {tab === 6 && <TrustPanel />}
@@ -567,6 +568,18 @@ function ListBlock({ title, rows }: { title: string; rows: string[] }) {
 
 // ── Birleştirme masası ──────────────────────────────────────────────
 
+/** Önce günün soruları; bütün adaylar ve toplu işler isteyene açılır. */
+function MergeTab() {
+  const [all, setAll] = useState(false);
+  return (
+    <Stack spacing={2} alignItems="flex-start">
+      <FamilyDailyCard sx={{ width: '100%', maxWidth: 720 }} />
+      <Button size="small" color="inherit" aria-expanded={all} onClick={() => setAll((v) => !v)}>{all ? 'Bütün Adayları Gizle' : 'Bütün Adaylar ve Toplu İşler'}</Button>
+      {all && <Box sx={{ width: '100%' }}><MergePanel /></Box>}
+    </Stack>
+  );
+}
+
 function MergePanel() {
   const { enqueueSnackbar } = useSnackbar();
   // Toplu temizlik ve halklar arası birleştirme yöneticide; editör aynı halk içinde tek tek birleştirir.
@@ -620,8 +633,8 @@ function MergePanel() {
         <MenuItem value="score">Ad benzerliğine göre</MenuItem>
       </TextField>
       <Alert severity="info">
-        {data.total.toLocaleString('tr-TR')} aday çift. Aynı köydeki benzer sülaleleri önce o köyün üyeleri oylar (3 “aynı” köyde birleştirir, iki köy “aynı” derse katalog birleşir; 2 “farklı” ayırır). Köylülerin karar veremediği çiftler en üstte, oylaması süren çiftler en altta. Köyü olan kayıtlar önce gelir. Farklı kabile ya da halktaki benzer adlar önerilmez; yazım anahtarı birebir aynıysa uyarıyla gelir.
-        <b> Aynı adı taşımak aynı soydan gelmek demek değildir</b>: emin değilsen “Farklı” de ya da atla.
+        {data.total.toLocaleString('tr-TR')} aday çift. Köylülerin karar veremedikleri üstte, oylaması sürenler altta.
+        <b> Aynı adı taşımak aynı soydan gelmek demek değildir.</b> Emin değilseniz atlayın.
       </Alert>
       {last && (
         <Alert severity="success" action={<Button color="inherit" size="small" disabled={busy} onClick={() => void undo()}>Geri al</Button>}>{last.summary}</Alert>
