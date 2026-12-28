@@ -261,6 +261,8 @@ export interface CollectionItem {
   workId: string; title: string; status: WorkStatus; sort: number; recordings?: number; publishedRecordings?: number; draftRecordings?: number;
   hasAudio?: boolean; audioRightsOk?: boolean; lyricsPublished?: boolean; hasLyrics?: boolean; hasArtist?: boolean; hasDuration?: boolean;
   hasCover?: boolean; processing?: boolean; ethnosCode?: string | null;
+  /** Yalnız yeni eklenip kaydedilmemiş satırda dolu; kayıtlı şarkınınki `works` yanıtından gelir. */
+  coverUrl?: string; artists?: SongArtist[];
 }
 export interface CollectionDetail { collection: MusicCollection; items: CollectionItem[] }
 /** Albüme sunucuda aktarılacak parça: ses ya SoundCloud adresi ya da yüklenmiş dosyadır. */

@@ -28,6 +28,9 @@ const NartMusicWorkEdit = lazy(() => import('./pages/NartMusic/NartMusicWorkEdit
 const NartMusicContributions = lazy(() => import('./pages/NartMusic/NartMusicContributions'));
 const NartMusicTiming = lazy(() => import('./pages/NartMusic/timing/NartMusicTiming'));
 const NartMusicCollections = lazy(() => import('./pages/NartMusic/NartMusicCollections'));
+const NartMusicAlbums = lazy(() => import('./pages/NartMusic/NartMusicAlbums'));
+const NartMusicLists = lazy(() => import('./pages/NartMusic/NartMusicLists'));
+const NartMusicCollection = lazy(() => import('./pages/NartMusic/NartMusicCollection'));
 const NartMusicLyricScan = lazy(() => import('./pages/NartMusic/NartMusicLyricScan'));
 const NartMusicPlaylists = lazy(() => import('./pages/NartMusic/NartMusicPlaylists'));
 const NartMusicListening = lazy(() => import('./pages/NartMusic/NartMusicListening'));
@@ -250,6 +253,10 @@ function App() {
                 <Route path="music/works/:id" element={<NartMusicWorkEdit />} />
                 <Route path="music/contributions" element={<NartMusicContributions />} />
                 <Route path="music/albums/yeni" element={<NartMusicAlbumUpload />} />
+                <Route path="music/albums" element={<NartMusicAlbums />} />
+                <Route path="music/albums/:id" element={<NartMusicCollection section="albums" />} />
+                <Route path="music/lists" element={<NartMusicLists />} />
+                <Route path="music/lists/:id" element={<NartMusicCollection section="lists" />} />
                 <Route path="music/collections" element={<NartMusicCollections />} />
                 <Route path="music/lyric-scan" element={<NartMusicLyricScan />} />
                 <Route path="music/playlists" element={<NartMusicPlaylists />} />

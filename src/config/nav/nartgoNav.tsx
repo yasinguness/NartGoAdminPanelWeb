@@ -108,9 +108,10 @@ export const nartgoNavSections: NavSection[] = [
             { text: 'Şarkılar', icon: <QueueMusicIcon />, path: '/music/works' },
             { text: 'Sanatçılar', icon: <MusicPersonsIcon />, path: '/music/persons' },
             {
-                text: 'Listeler ve Albümler', icon: <MusicCollectionsIcon />, path: '/music/collections',
+                text: 'Albümler ve Listeler', icon: <MusicCollectionsIcon />, path: '/music/albums',
                 tabs: [
-                    { text: 'Listeler ve Albümler', path: '/music/collections' },
+                    { text: 'Albümler', path: '/music/albums' },
+                    { text: 'Listeler', path: '/music/lists' },
                     { text: 'Kategoriler', path: '/music/genres' },
                 ],
             },

@@ -12,6 +12,8 @@ const DETAIL_TITLES: [RegExp, string][] = [
     [/^\/businesses\/(create|new)/, 'Yeni İşletme'],
     [/^\/businesses\/[^/]+$/, 'İşletme'],
     [/^\/music\/albums\/yeni/, 'Albüm Yükle'],
+    [/^\/music\/albums\/[^/]+$/, 'Albüm'],
+    [/^\/music\/lists\/[^/]+$/, 'Liste'],
     [/^\/music\/works\/aktar/, 'Toplu Şarkı Aktar'],
     [/^\/music\/works\/[^/]+$/, 'Şarkı'],
     [/^\/music\/recordings\//, 'Zamanlama'],
@@ -26,7 +28,7 @@ const DETAIL_TITLES: [RegExp, string][] = [
 /** Menüde yeri olmayan ama bir listeye ait sayfalar. */
 const PARENT: [RegExp, string][] = [
     [/^\/event-creation/, '/events'],
-    [/^\/music\/(recordings|albums)\//, '/music/works'],
+    [/^\/music\/recordings\//, '/music/works'],
     [/^\/heritage\/(photos|voices|announcements)/, '/heritage/desk'],
     [/^\/(content|articles)/, '/editor-masasi'],
 ];

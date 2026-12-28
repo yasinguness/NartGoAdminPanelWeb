@@ -12,13 +12,15 @@ type Target = { workId: string; title: string };
 type Props = {
   albumId?: string; enableAlbum?: boolean; publish: Target[]; unpublish: Target[];
   disabled?: boolean; onStarted?: () => void;
+  /** Düğmede şarkı sayısı yazıyla: albüm sayfasında albümün kendi yayınıyla karışmasın. */
+  songs?: boolean;
 };
 
 const active = (job: PublicationJob) => job.status === 'pending' || job.status === 'running';
 const title = (action: PublicationRequest['action']) => action === 'publish' ? 'Yayına Al' : 'Yayından Kaldır';
 const jobKey = (albumId?: string) => ['publication-jobs', albumId ?? 'all'];
 
-export function PublicationActions({ publish, unpublish, disabled, albumId, enableAlbum, onStarted }: Props) {
+export function PublicationActions({ publish, unpublish, disabled, albumId, enableAlbum, onStarted, songs }: Props) {
   const { canRights, canEdit } = useMusicCaps();
   const [choice, setChoice] = useState<{ requestId: string; action: PublicationRequest['action']; tracks: Target[] }>();
   const [reason, setReason] = useState('');
@@ -44,9 +46,9 @@ export function PublicationActions({ publish, unpublish, disabled, albumId, enab
   const removing = choice?.action === 'unpublish';
   return <>
     {publish.length > 0 && <Button size="small" variant="contained" disabled={disabled || submit.isPending}
-      onClick={() => open('publish', publish)}>Yayına Al ({publish.length})</Button>}
+      onClick={() => open('publish', publish)}>{songs ? `${publish.length} Şarkıyı Yayına Al` : `Yayına Al (${publish.length})`}</Button>}
     {unpublish.length > 0 && <Button size="small" color="warning" disabled={disabled || submit.isPending}
-      onClick={() => open('unpublish', unpublish)}>Yayından Kaldır ({unpublish.length})</Button>}
+      onClick={() => open('unpublish', unpublish)}>{songs ? `${unpublish.length} Şarkıyı Yayından Kaldır` : `Yayından Kaldır (${unpublish.length})`}</Button>}
     {choice && <Dialog open fullWidth maxWidth="sm" onClose={() => { if (!submit.isPending) setChoice(undefined); }}>
       <DialogTitle>{title(choice.action)} · {choice.tracks.length} şarkı</DialogTitle>
       <DialogContent dividers>

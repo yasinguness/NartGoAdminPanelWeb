@@ -330,7 +330,7 @@ export default function NartMusicAlbumUpload() {
                 Aktarım bitince şarkıları buradan yayına alabilirsiniz. Aynı işlemler albüm sayfasında da var.
               </Typography>
             </Box>
-            <Button variant="outlined" component={RouterLink} to={`/music/collections?liste=${albumId}`}>Albümü Aç</Button>
+            <Button variant="outlined" component={RouterLink} to={`/music/albums/${albumId}`}>Albümü Aç</Button>
             <Button onClick={reset}>Yeni Albüm Yükle</Button>
           </Stack>
           <AlbumImportStatus albumId={albumId} showFinished />
@@ -389,7 +389,7 @@ export default function NartMusicAlbumUpload() {
                 </Typography>
               </Box>
               <Button size="small" onClick={() => { setTargetId(c.id); window.scrollTo({ top: 0 }); }}>Parça Yükle</Button>
-              <Button size="small" variant="outlined" component={RouterLink} to={`/music/collections?liste=${c.id}`}>{c.itemCount ? 'Yayına Al' : 'Albümü Aç'}</Button>
+              <Button size="small" variant="outlined" component={RouterLink} to={`/music/albums/${c.id}`}>{c.itemCount ? 'Yayına Al' : 'Albümü Aç'}</Button>
             </Stack>
           ))}
         </PageSection>
