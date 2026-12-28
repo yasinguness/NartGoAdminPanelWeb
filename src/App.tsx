@@ -21,6 +21,7 @@ const HeritagePhotos = lazy(() => import('./pages/HeritagePhotos/HeritagePhotos'
 const HeritageMigration = lazy(() => import('./pages/HeritageMigration/HeritageMigration'));
 const HeritageVillageEditors = lazy(() => import('./pages/HeritageVillageEditors/HeritageVillageEditors'));
 const GroupRooms = lazy(() => import('./pages/GroupRooms/GroupRooms'));
+const Phrases = lazy(() => import('./pages/Phrases/Phrases'));
 const HeritageDesk = lazy(() => import('./pages/HeritageDesk/HeritageDesk'));
 const NartMusicOverview = lazy(() => import('./pages/NartMusic/NartMusicOverview'));
 const NartMusicWorks = lazy(() => import('./pages/NartMusic/NartMusicWorks'));
@@ -246,6 +247,7 @@ function App() {
                 <Route path="heritage/migration" element={<HeritageMigration />} />
                 <Route path="heritage/village-editors" element={<HeritageVillageEditors />} />
                 <Route path="community/rooms" element={<GroupRooms />} />
+                <Route path="phrases" element={<Phrases />} />
                 <Route path="heritage/desk" element={<HeritageDesk />} />
                 <Route path="music" element={<NartMusicOverview />} />
                 <Route path="music/works" element={<NartMusicWorks />} />

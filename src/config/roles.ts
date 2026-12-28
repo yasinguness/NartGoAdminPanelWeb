@@ -134,6 +134,7 @@ export const ROLE_ROUTE_MAP: RouteAccess[] = [
   // ── İçerik (editor için) ──
   { path: '/content', roles: CONTENT, description: 'Makale / blog yönetimi' },
   { path: '/articles', roles: CONTENT, description: 'Makale listesi' },
+  { path: '/phrases', roles: ADMIN_ONLY, description: 'Çerkesçe Söyle: hazır cümleler, onay, Günün Cümlesi, çeviri servisi' },
   { path: '/reading/comments', roles: ADMIN_ONLY, description: 'Makale yorumları ve şikâyetler' },
   { path: '/reading/editor-applications', roles: ADMIN_ONLY, description: 'Editör Ol başvuruları' },
 

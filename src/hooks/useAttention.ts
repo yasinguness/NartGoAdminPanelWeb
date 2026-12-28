@@ -21,6 +21,7 @@ import { jobMonitorService } from '../services/jobMonitor/jobMonitorService';
 import { musicContributionService } from '../services/musicContributionService';
 import { musicLyricScanService } from '../services/musicLyricScanService';
 import { musicPlaylistService } from '../services/musicPlaylistService';
+import { phraseService } from '../services/phraseService';
 import { nbAdminService } from '../services/nartbusiness/nbAdminService';
 import { sellerOutreachService } from '../services/nartstore/sellerOutreachService';
 import { storeActivityService } from '../services/nartstore/storeActivityService';
@@ -278,6 +279,12 @@ const SOURCES: Source[] = [
       push({ key: 'article-comments', n: r.reportedComments, title: 'Şikâyet alan makale yorumu', hint: 'yayında bırakın ya da kaldırın', urgency: 'today', to: '/reading/comments' });
       push({ key: 'editor-applications', n: r.editorApplications, title: 'Bekleyen editörlük başvurusu', hint: 'okuyun, kabul edin ya da geri çevirin', urgency: 'today', to: '/reading/editor-applications' });
     }),
+  },
+  {
+    // docs/plan/nartgo-cerkesce-soyle.md: onaysız cümle uygulamada görünmez; yazan onaylayamaz.
+    name: 'Çerkesçe cümleler', path: '/phrases',
+    load: (push) => phraseService.pending(REQ).then((p) =>
+      push({ key: 'phrases-pending', n: p.pending, title: 'Onay bekleyen Çerkesçe cümle', hint: 'dili bilen ikinci bir kişi onaylamalı', urgency: 'week', to: '/phrases' })),
   },
   {
     name: 'Instagram paylaşım kuyruğu', path: '/editor-masasi',
