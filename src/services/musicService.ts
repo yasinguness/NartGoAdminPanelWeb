@@ -622,6 +622,9 @@ export const musicService = {
   async publicationJobs(albumId?: string): Promise<PublicationJob[]> {
     return unwrap(await api.get(`${A}/publication-jobs`, { params: { albumId } }));
   },
+  async publicationJob(id: string): Promise<PublicationJob> {
+    return unwrap(await api.get(`${A}/publication-jobs/${id}`));
+  },
   async retryPublicationJob(id: string): Promise<PublicationJob> {
     return unwrap(await api.post(`${A}/publication-jobs/${id}/retry`));
   },

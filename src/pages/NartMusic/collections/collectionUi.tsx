@@ -3,7 +3,7 @@ import { Link as RouterLink } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import {
-  Alert, Box, Button, Card, CardActionArea, Chip, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, InputAdornment, ListItemText, Menu, MenuItem, Stack,
+  Alert, Box, Button, Card, CardActionArea, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, InputAdornment, ListItemText, Menu, MenuItem, Stack,
   TextField, Tooltip, Typography,
 } from '@mui/material';
 import AlbumOutlinedIcon from '@mui/icons-material/AlbumOutlined';
@@ -61,9 +61,17 @@ export const CardGrid = ({ wide, children }: { wide?: boolean; children: ReactNo
   </Box>
 );
 
-export function CollectionCard({ collection: c, lines }: { collection: MusicCollection; lines: string[] }) {
+export function CollectionCard({ collection: c, lines, selected, onSelect }: {
+  collection: MusicCollection; lines: string[];
+  /** Verilirse kapağın köşesinde seçim kutusu çıkar; kartın kendisi yine sayfayı açar. */
+  selected?: boolean; onSelect?: (on: boolean) => void;
+}) {
   return (
-    <Card variant="outlined" sx={{ borderRadius: 2, boxShadow: 'none' }}>
+    <Card variant="outlined" sx={{ position: 'relative', borderRadius: 2, boxShadow: 'none', ...(selected ? { borderColor: 'primary.main', outline: '1px solid', outlineColor: 'primary.main' } : {}) }}>
+      {onSelect ? (
+        <Checkbox checked={!!selected} onChange={(_, on) => onSelect(on)} inputProps={{ 'aria-label': `${c.nameTr}: seç` }}
+          sx={{ position: 'absolute', top: 8, left: 8, zIndex: 1, p: 0.5, borderRadius: 1, bgcolor: 'background.paper', '&:hover': { bgcolor: 'background.paper' } }} />
+      ) : null}
       <CardActionArea component={RouterLink} to={collectionHref(c)} sx={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'stretch', justifyContent: 'flex-start' }}>
         <CollectionCover assetId={c.coverAssetId} album={isAlbum(c)} />
         <Box sx={{ p: 1.5, flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>

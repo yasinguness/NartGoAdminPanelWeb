@@ -6,6 +6,7 @@ import {
   LinearProgress, Link, Stack, TextField, Typography,
 } from '@mui/material';
 import { musicError, musicService, type PublicationJob, type PublicationRequest } from '../../services/musicService';
+import { useCollections } from './collections/useCollections';
 import { fmtDateTime, useMusicCaps } from './musicUi';
 
 type Target = { workId: string; title: string };
@@ -18,6 +19,7 @@ type Props = {
 
 const active = (job: PublicationJob) => job.status === 'pending' || job.status === 'running';
 const title = (action: PublicationRequest['action']) => action === 'publish' ? 'Yayına Al' : 'Yayından Kaldır';
+const counts = (job: PublicationJob) => `${job.publishAlbum && !active(job) && !job.error ? 'albüm yayında, ' : ''}${job.succeeded} başarılı, ${job.skipped} atlandı, ${job.failed} hata`;
 const jobKey = (albumId?: string) => ['publication-jobs', albumId ?? 'all'];
 
 export function PublicationActions({ publish, unpublish, disabled, albumId, enableAlbum, onStarted, songs }: Props) {
@@ -83,6 +85,7 @@ export function PublicationHistory({ albumId }: { albumId?: string }) {
   const { canRights } = useMusicCaps();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
+  const { data: collections } = useCollections();
   const jobs = useQuery({
     queryKey: jobKey(albumId), enabled: canRights, queryFn: () => musicService.publicationJobs(albumId),
     refetchInterval: query => query.state.data?.some(active) ? 2000 : false,
@@ -112,7 +115,7 @@ export function PublicationHistory({ albumId }: { albumId?: string }) {
     <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1 }}>
       <Button size="small" onClick={() => setOpen(true)}>Yayın İşlerim</Button>
       {pending.length ? <Typography variant="body2">{pending.length} işlem sürüyor</Typography>
-        : <Typography variant="body2" color="text.secondary">Son işlem · {current[0].succeeded} başarılı, {current[0].skipped} atlandı, {current[0].failed} hata</Typography>}
+        : <Typography variant="body2" color="text.secondary">Son işlem · {counts(current[0])}</Typography>}
     </Stack>
     {pending.map(j => <LinearProgress key={j.id} variant="determinate" aria-label="Yayın ilerlemesi"
       value={100 * (j.succeeded + j.failed + j.skipped) / Math.max(1, j.total)} />)}
@@ -121,8 +124,8 @@ export function PublicationHistory({ albumId }: { albumId?: string }) {
       <DialogContent dividers>
         {retry.isError && <Alert severity="error">{musicError(retry.error)}</Alert>}
         {current.map(job => <Stack key={job.id} spacing={0.75} sx={{ py: 1.5, borderBottom: 1, borderColor: 'divider' }}>
-          <Typography fontWeight={600}>{fmtDateTime(job.createdAt)} · {title(job.action)} · {job.total} şarkı</Typography>
-          <Typography variant="body2">{active(job) ? 'Sürüyor · ' : ''}{job.succeeded} başarılı, {job.skipped} atlandı, {job.failed} hata</Typography>
+          <Typography fontWeight={600}>{fmtDateTime(job.createdAt)} · {title(job.action)} · {[collections?.find(c => c.id === job.albumId)?.nameTr, `${job.total} şarkı`].filter(Boolean).join(' · ')}</Typography>
+          <Typography variant="body2">{active(job) ? 'Sürüyor · ' : ''}{counts(job)}</Typography>
           {job.error && <Alert severity="warning">{job.error}</Alert>}
           {job.items.filter(i => i.message).map(i => <Link key={i.workId} component={RouterLink} to={`/music/works/${i.workId}?sekme=yayin`}>
             {i.title} · {i.message}</Link>)}
