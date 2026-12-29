@@ -9,7 +9,8 @@ import AddIcon from '@mui/icons-material/Add';
 import { errorText } from '../../services/heritageReviewService';
 import { countryLabel } from '../../data/heritagePlaces';
 import { CONFIDENCE_LABEL, heritageVillageService, type VillageList, type VillageView } from '../../services/heritageVillageService';
-import VillageEditor, { CONTRIBUTIONS_TAB } from './VillageEditor';
+import { useRecordEditors } from '../../components/heritage/useRecordEditors';
+import { CONTRIBUTIONS_TAB } from './VillageEditor';
 
 const PAGE = 50;
 
@@ -35,12 +36,7 @@ export default function HeritageVillages() {
   const [data, setData] = useState<VillageList | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [searchParams] = useSearchParams();
-  // ?village=<id> (yönetici talepleri masası) köyü doğrudan açar; &tab=katki katkı sekmesine gider.
-  const [editing, setEditing] = useState<{ id: string; tab: number; queue?: string[] } | null>(() => {
-    const id = searchParams.get('village');
-    return id ? { id, tab: searchParams.get('tab') === 'katki' ? CONTRIBUTIONS_TAB : 0 } : null;
-  });
+  const [searchParams, setSearchParams] = useSearchParams();
   // ?pending=1 (admin ana sayfası bağlantıları) "Karar bekleyen" görünümünü açar.
   const [view, setView] = useState<VillageView>(searchParams.get('pending') === '1' ? 'pending' : 'all');
 
@@ -53,11 +49,19 @@ export default function HeritageVillages() {
   }, [query, province, country, status, view, page]);
 
   useEffect(() => { void load(); }, [load]);
+  const { openVillage, editors } = useRecordEditors(() => void load());
+  // ?village=<id> köyü doğrudan açar (panel araması, yönetici talepleri); &tab=katki katkı sekmesine gider. Açınca adres sadeleşir ki aynı köy yeniden aranabilsin.
+  useEffect(() => {
+    const id = searchParams.get('village');
+    if (!id) return;
+    openVillage(id, { tab: searchParams.get('tab') === 'katki' ? CONTRIBUTIONS_TAB : 0 });
+    setSearchParams((p) => { p.delete('village'); p.delete('tab'); return p; }, { replace: true });
+  }, [searchParams, setSearchParams, openVillage]);
 
   return (
     <PageContainer>
       <PageHeader title="Köyler" subtitle="Köyün adını, konumunu, Çerkesçe adlarını ve sülalelerini düzenlemek için satıra tıklayın. Türkiye dışındaki köyleri de ekleyebilirsiniz."
-        actions={<Button variant="contained" startIcon={<AddIcon />} onClick={() => setEditing({ id: 'new', tab: 0 })}>Yeni Köy Ekle</Button>} />
+        actions={<Button variant="contained" startIcon={<AddIcon />} onClick={() => openVillage('new')}>Yeni Köy Ekle</Button>} />
       <Tabs value={view} onChange={(_, v: typeof view) => { setView(v); setPage(0); }} variant="scrollable" allowScrollButtonsMobile
         aria-label="Köy görünümü" sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}>
         {VIEWS.map((x) => {
@@ -101,7 +105,7 @@ export default function HeritageVillages() {
             {loading && <TableRow><TableCell colSpan={6} align="center" sx={{ py: 4 }}><CircularProgress size={24} /></TableCell></TableRow>}
             {!loading && data?.items.length === 0 && <TableRow><TableCell colSpan={6} align="center" sx={{ py: 4, color: 'text.secondary' }}>{view === 'all' ? 'Köy bulunamadı. Aradığınız köy yoksa "Yeni köy ekle" ile açın.' : 'Bu görünümde köy yok.'}</TableCell></TableRow>}
             {!loading && data?.items.map((v) => (
-              <TableRow key={v.id} hover sx={{ cursor: 'pointer', opacity: v.status === 'removed' ? 0.6 : 1 }} onClick={() => setEditing({ id: v.id, tab: v.pending_count > 0 ? CONTRIBUTIONS_TAB : 0, queue: data.items.map((x) => x.id) })}>
+              <TableRow key={v.id} hover sx={{ cursor: 'pointer', opacity: v.status === 'removed' ? 0.6 : 1 }} onClick={() => openVillage(v.id, { tab: v.pending_count > 0 ? CONTRIBUTIONS_TAB : 0, queue: data.items.map((x) => x.id) })}>
                 <TableCell><Stack direction="row" spacing={1} alignItems="center"><Typography fontWeight={600}>{v.official_name}</Typography>{v.pending_count > 0 && <Chip size="small" color="warning" label={`${v.pending_count} Karar Bekliyor`} />}{v.disputed && <Chip size="small" color="error" variant="outlined" label="İtiraz Var" />}</Stack>{v.admin_type === 'neighbourhood' && <Typography variant="caption" color="text.secondary">Mahalle</Typography>}</TableCell>
                 <TableCell>{v.district}, {v.province}</TableCell>
                 <TableCell>{countryLabel(v.country_code)}</TableCell>
@@ -119,8 +123,7 @@ export default function HeritageVillages() {
         </Table>
         {data && <TablePagination component="div" count={data.total} page={data.page} onPageChange={(_, p) => setPage(p)} rowsPerPage={PAGE} rowsPerPageOptions={[PAGE]} labelDisplayedRows={({ from, to, count }) => `${from}-${to} / ${count}`} />}
       </Paper>
-      {editing && <VillageEditor villageId={editing.id} initialTab={editing.tab} queue={editing.queue}
-        onOpen={(id) => setEditing((e) => e && { ...e, id })} onClose={() => setEditing(null)} onChanged={() => void load()} />}
+      {editors}
     </PageContainer>
   );
 }

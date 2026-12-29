@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSnackbar } from 'notistack';
+import { useRecordEditors } from '../../components/heritage/useRecordEditors';
 import { useRole } from '../../hooks/useRole';
 import './reviewDesk.css';
 import GeocodeFinder from '../HeritageVillages/GeocodeFinder';
@@ -152,6 +153,8 @@ export default function HeritageLocations() {
       if ('checks' in d) setDetails((cur) => ({ ...cur, [id]: d }));
     } catch (e) { enqueueSnackbar(errorText(e), { variant: 'error' }); }
   }, [details, enqueueSnackbar]);
+  // Köyün tamamı (ad, sülaleler, konum) kuyruktan çıkmadan düzenlenir.
+  const { openVillage, editors, editorOpen } = useRecordEditors(() => { if (sel) void fetchDetail(sel, true); });
 
   // ── Kuyruk görünümü ──
   const items = queue?.items ?? [];
@@ -432,7 +435,7 @@ export default function HeritageLocations() {
   const primaryRef = useRef<() => void>(() => undefined);
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
-      if (isTyping(e.target) || e.metaKey || e.ctrlKey || e.altKey || report.open) return;
+      if (isTyping(e.target) || e.metaKey || e.ctrlKey || e.altKey || report.open || editorOpen) return;
       const k = e.key.toLowerCase();
       if (k === 'a') { e.preventDefault(); primaryRef.current(); }
       else if (k === 'r' && !decided) { e.preventDefault(); setRejOpen((v) => !v); }
@@ -636,6 +639,7 @@ export default function HeritageLocations() {
                 <div className="pEyebrow"><span>{idx >= 0 ? `${idx + 1} / ${visible.length}` : ''}</span><span>{detail.type === 'village' ? 'Yeni köy kaydı' : detail.confidence ? `Kaynak güveni ${detail.confidence}` : 'Mevcut köy'}</span></div>
                 <h2 className="pName">{detail.name}</h2>
                 {detail.oldNames.length > 0 && <div className="ady serif">{detail.oldNames.join(' · ')}</div>}
+                {detail.villageId && <button type="button" className="mini" style={{ margin: '6px 0' }} onClick={() => openVillage(detail.villageId!)}>Köyü Düzenle</button>}
                 {!decided && (
                   <div className="where">
                     <div className="seg" role="group" aria-label="Köy nerede">
@@ -864,6 +868,7 @@ export default function HeritageLocations() {
           </div>
         </div>
       )}
+      {editors}
     </div>
   );
 }

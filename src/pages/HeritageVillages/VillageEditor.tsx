@@ -46,6 +46,10 @@ interface EditorProps {
   /** Listedeki köyler, açıldığı andaki sırayla: önceki / sonraki köye pencereden çıkmadan geçilir. */
   queue?: string[];
   onOpen?: (id: string) => void;
+  /** Sülalenin düzenleme penceresi bunun üstünde açılır; 'new' yeni sülale açıp bu köye bağlar. */
+  onOpenFamily?: (id: number | 'new', name?: string) => void;
+  /** Üstte açılan pencere kapanınca değişir: ayrıntı yenilenir, yazılanlar silinmez. */
+  refreshKey?: number;
 }
 
 /** Pencere açık kalır, içindeki köy değişir; kaydedilmemiş değişiklik varsa kapatmadan önce sorulur. */
@@ -66,11 +70,10 @@ export default function VillageEditor(props: EditorProps) {
   );
 }
 
-function EditorBody({ villageId, onClose, onChanged, initialTab = 0, queue = [], onOpen, dirty }: EditorProps & { dirty: MutableRefObject<boolean> }) {
-  // Köyü kaldırma / geri alma yöneticide; Köy Editörü düzenler ve yeni köy ekler.
+function EditorBody({ villageId, onClose, onChanged, initialTab = 0, queue = [], onOpen, onOpenFamily, refreshKey = 0, dirty }: EditorProps & { dirty: MutableRefObject<boolean> }) {
   const { isAdmin } = useRole();
   const { enqueueSnackbar } = useSnackbar();
-  // Köyü kaldırmak yöneticide; editör gerekçesiyle yöneticiye önerir.
+  // Köy Editörü üyesi olmayan köyü kaldırır; üyesi olanı gerekçesiyle yöneticiye önerir (kural sunucuda).
   const requests = useAdminRequestTargets(!isAdmin);
   const [sendRemove, setSendRemove] = useState(false);
   const [id, setId] = useState<string | null>(villageId === 'new' ? null : villageId);
@@ -108,6 +111,8 @@ function EditorBody({ villageId, onClose, onChanged, initialTab = 0, queue = [],
   }, []);
 
   useEffect(() => { if (id) { void load(id); void loadContrib(id); } }, [id, load, loadContrib]);
+  const seenRefresh = useRef(refreshKey);
+  useEffect(() => { if (seenRefresh.current !== refreshKey) { seenRefresh.current = refreshKey; if (id) void load(id, true); } }, [refreshKey, id, load]);
   const contribCount = contrib ? contrib.pending.length + contrib.community.length + contrib.tasks.length : 0;
 
   const set = <K extends keyof VillageBody>(key: K, value: VillageBody[K]) => setBody((b) => ({ ...b, [key]: value, ...(key === 'latitude' || key === 'longitude' || key === 'officialName' ? { duplicateReviewed: false } : {}) }));
@@ -173,6 +178,7 @@ function EditorBody({ villageId, onClose, onChanged, initialTab = 0, queue = [],
   const nearby = useMemo(() => (check?.duplicates ?? []).map((d) => ({ id: d.id, name: `${d.official_name} · ${d.distance_m} m`, lat: d.latitude, lng: d.longitude })), [check]);
   const isTurkey = body.countryCode === 'TR';
   const removed = detail?.status === 'removed';
+  const canRemove = isAdmin || removed || !detail?.memberCount;
   const at = id ? queue.indexOf(id) : -1;
 
   return (
@@ -248,7 +254,7 @@ function EditorBody({ villageId, onClose, onChanged, initialTab = 0, queue = [],
               : contribFailed ? <LoadError message="Kullanıcı katkıları alınamadı." onRetry={() => void loadContrib(id)} />
               : <Box sx={{ p: 4, textAlign: 'center' }}><CircularProgress size={24} /></Box>)}
             {tab === 2 && id && detail && <NamesTab detail={detail} onChange={() => { void load(id, true); onChanged(); }} />}
-            {tab === 3 && id && detail && <FamiliesTab detail={detail} onChange={() => { void load(id, true); onChanged(); }} />}
+            {tab === 3 && id && detail && <FamiliesTab detail={detail} onOpenFamily={onOpenFamily} onChange={() => { void load(id, true); onChanged(); }} />}
             {tab === 4 && detail && <LogTab detail={detail} />}
           </>
         )}
@@ -256,13 +262,13 @@ function EditorBody({ villageId, onClose, onChanged, initialTab = 0, queue = [],
       {/* Köyün kendisini değiştiren düğmeler yalnız bilgilerin yanında; katkı kararlarına karışmaz. */}
       {tab === 0 && !loading && (
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 3, py: 1.5, borderTop: 1, borderColor: 'divider' }}>
-        {detail && isAdmin && (
+        {detail && canRemove && (
           <Button color={removed ? 'primary' : 'error'} onClick={() => void removeOrRestore()} disabled={saving}>{removed ? 'Geri Al' : 'Köyü Kaldır'}</Button>
         )}
-        {detail && !isAdmin && !removed && (requests.get('village_remove', detail.id)?.status === 'open'
+        {detail && !canRemove && (requests.get('village_remove', detail.id)?.status === 'open'
           ? <AdminRequestBadge value={requests.get('village_remove', detail.id)} />
           : <>
-              <Button color="error" onClick={() => setSendRemove(true)}>Kaldırılmasını yöneticiye öner</Button>
+              <Button color="error" onClick={() => setSendRemove(true)}>Kaldırılmasını Yöneticiye Öner</Button>
               <AdminRequestBadge value={requests.get('village_remove', detail.id)} />
             </>)}
         {detail && sendRemove && (
@@ -344,7 +350,7 @@ function NamesTab({ detail, onChange }: { detail: VillageDetail; onChange: () =>
   );
 }
 
-function FamiliesTab({ detail, onChange }: { detail: VillageDetail; onChange: () => void }) {
+function FamiliesTab({ detail, onChange, onOpenFamily }: { detail: VillageDetail; onChange: () => void; onOpenFamily?: (id: number | 'new', name?: string) => void }) {
   const { enqueueSnackbar } = useSnackbar();
   const [options, setOptions] = useState<FamilyOption[]>([]);
   const [input, setInput] = useState('');
@@ -363,16 +369,19 @@ function FamiliesTab({ detail, onChange }: { detail: VillageDetail; onChange: ()
   const active = detail.families.filter((f) => f.status === 'approved').sort((a, b) => Number(b.trust === 'disputed') - Number(a.trust === 'disputed') || a.name.localeCompare(b.name, 'tr'));
   return (
     <Stack spacing={2}>
-      <Typography color="text.secondary">Bu köyde yaşayan (ya da yaşamış) sülaleler. Listede olmayan yeni bir sülale için önce Sülale Atlası'nda kayıt açılmalı.</Typography>
+      <Typography color="text.secondary">Bu köyde yaşayan (ya da yaşamış) sülaleler. Adını ya da yazılışlarını düzeltmek için sülaleye tıklayın.</Typography>
+      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
       <Autocomplete<FamilyOption> options={options} inputValue={input} onInputChange={(_, v) => setInput(v)} value={null} disabled={busy}
         getOptionLabel={(o) => `${o.family_name} (${o.race})`} filterOptions={(o) => o} noOptionsText={input.trim().length < 2 ? 'En az 2 harf yazın' : 'Sülale bulunamadı'}
         onChange={(_, v) => { if (v) { setInput(''); void act(() => heritageVillageService.addFamily(detail.id, v.id)); } }}
-        renderInput={(p) => <TextField {...p} size="small" label="Sülale ara ve ekle" />} />
+        renderInput={(p) => <TextField {...p} size="small" label="Sülale ara ve ekle" />} sx={{ flex: 1 }} />
+      {onOpenFamily && <Button variant="outlined" disabled={busy} onClick={() => { onOpenFamily('new', input.trim()); setInput(''); }} sx={{ flexShrink: 0 }}>Yeni Sülale Aç</Button>}
+      </Stack>
       <Divider />
       {active.length === 0 && <Typography color="text.secondary">Bu köye bağlı sülale yok.</Typography>}
       <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
         {active.map((f) => (
-          <Chip key={f.id} variant="outlined" color={f.trust === 'disputed' ? 'error' : 'default'} label={`${f.name}${f.trust === 'pending' ? ' · teyit bekliyor' : f.trust === 'disputed' ? ' · itiraz var' : ''}`}
+          <Chip key={f.id} variant="outlined" onClick={onOpenFamily && (() => onOpenFamily(f.family_id))} color={f.trust === 'disputed' ? 'error' : 'default'} label={`${f.name}${f.trust === 'pending' ? ' · teyit bekliyor' : f.trust === 'disputed' ? ' · itiraz var' : ''}`}
             onDelete={async () => { if (await askConfirm({ message: `"${f.name}" bu köyden kaldırılsın mı?`, confirmText: 'Kaldır', danger: true })) void act(() => heritageVillageService.removeFamily(detail.id, f.id)); }} />
         ))}
       </Stack>

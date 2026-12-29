@@ -7,6 +7,7 @@ import type { NavSection } from '../../config/nav/types';
 import { useRole } from '../../hooks/useRole';
 import { api } from '../../services/api';
 import { eventService } from '../../services/event/eventService';
+import { familyRaceLabel, heritageFamilyService } from '../../services/heritageFamilyService';
 import { heritageVillageService } from '../../services/heritageVillageService';
 import { musicService } from '../../services/musicService';
 import { userSearchService } from '../../services/user/userSearchService';
@@ -42,6 +43,12 @@ const SOURCES: { group: string; path: string; find: (q: string) => Promise<Hit[]
         group: 'Köyler', path: '/heritage/villages',
         find: async (q) => (await heritageVillageService.list({ q, size: 5 })).items.map((v) => ({
             key: `v${v.id}`, group: 'Köyler', title: v.official_name, sub: join(v.district, v.province), to: `/heritage/villages?village=${v.id}`,
+        })),
+    },
+    {
+        group: 'Sülaleler', path: '/heritage/families',
+        find: async (q) => (await heritageFamilyService.list({ q, size: 5 })).items.map((f) => ({
+            key: `f${f.id}`, group: 'Sülaleler', title: f.name, sub: join(familyRaceLabel(f.race), `${f.villages} köy`), to: `/heritage/families?sulale=${f.id}`,
         })),
     },
     {
@@ -104,7 +111,7 @@ export default function GlobalSearch({ open, onClose, sections }: { open: boolea
                 <SearchIcon sx={{ color: 'text.secondary' }} />
                 <InputBase
                     autoFocus fullWidth value={text} onChange={(e) => setText(e.target.value)}
-                    placeholder="Kişi, etkinlik, şarkı, köy, işletme ya da sayfa ara"
+                    placeholder="Kişi, etkinlik, şarkı, köy, sülale, işletme ya da sayfa ara"
                     inputProps={{ 'aria-label': 'Panelde ara' }}
                     onKeyDown={(e) => {
                         if (e.key === 'ArrowDown') { e.preventDefault(); setCursor((c) => Math.min(c + 1, hits.length - 1)); }

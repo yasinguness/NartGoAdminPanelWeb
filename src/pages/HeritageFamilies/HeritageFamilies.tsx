@@ -1,7 +1,7 @@
 import { PageContainer, PageHeader } from '../../components/Page';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Alert, Autocomplete, Box, Button, Chip, CircularProgress, Divider, Link, List, ListItemButton,
+  Alert, Autocomplete, Box, Button, Chip, CircularProgress, Divider,
   MenuItem, Paper, Stack, Tab, Tabs, TextField, Typography,
 } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
@@ -14,9 +14,10 @@ import { familyPairKey } from '../../services/heritageEditorService';
 import { errorText } from '../../services/heritageReviewService';
 import {
   familyAtlasService, parseCommentFile,
-  type CleanupReport, type CrossRaceMergeReport, type IgComment, type NameSuggestion, type TrustItem, type ImportReport, type FamilyDetail, type FamilyListItem, type VillageDetail, type MergeItem, type MergeSide, type MemberLinksReport, type ProfileCleanupReport, type VillageHit,
+  type CleanupReport, type CrossRaceMergeReport, type IgComment, type NameSuggestion, type TrustItem, type ImportReport, type MergeItem, type MergeSide, type MemberLinksReport, type ProfileCleanupReport, type VillageHit,
 } from '../../services/familyAtlasService';
 import { askConfirm } from '../../components/Feedback/confirm';
+import FamilyList from './FamilyList';
 import FamilyDailyCard from '../../components/heritage/FamilyDailyCard';
 import TrustRecordList from '../../components/heritage/TrustRecordList';
 
@@ -29,27 +30,25 @@ const SITE = 'https://nartgo.net/harita/sulale/';
 const RACES = [['adige', 'Çerkes (Adige)'], ['abhaz', 'Abhaz / Abaza'], ['cecen', 'Çeçen'], ['oset', 'Oset'], ['dagistan', 'Dağıstan'], ['karacay', 'Karaçay']];
 
 export default function HeritageFamilies() {
-  // Köy Editörü: kaynak listesi içe aktarma sekmesi gizli (sekme sırası değişmesin diye yalnız görünmez).
+  // Kaynak listesi yalnız yöneticide. Sekme numaraları bağlantılarda (?tab=) kullanılır; 1 numara (eski Köyler) boştur, köyler kendi sayfasında.
   const { isAdmin } = useRole();
   // ?tab=: panel ana sayfasındaki "bekleyenler" kartı doğrudan ilgili sekmeye götürür.
   const counts = useQuery({ queryKey: ['admin-badge-counts', 'sulale-atlasi'], queryFn: () => heritageVillageService.pendingSummary({ skipAuthRedirect: true }), staleTime: 30_000 }).data;
   const withCount = (label: string, n?: number) => (n ? `${label} (${n.toLocaleString('tr-TR')})` : label);
-  const [tab, setTab] = useState(() => Math.min(6, Math.max(0, Number(new URLSearchParams(window.location.search).get('tab')) || 0)));
+  const [tab, setTab] = useState(() => { const t = Number(new URLSearchParams(window.location.search).get('tab')); return t >= 2 && t <= 6 ? t : 0; });
   return (
     <PageContainer>
       <PageHeader title="Sülale Atlası" mb={2}
-        subtitle="Sülaleler, köyleri ve farklı yazımları." />
+        subtitle="Adını, yazılışlarını ve köylerini düzenlemek için sülaleye tıklayın." />
       <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable" allowScrollButtonsMobile sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}>
-        <Tab label="Sülaleler" />
-        <Tab label="Köyler" />
-        <Tab label="Kaynak listesi" sx={isAdmin ? undefined : { display: 'none' }} />
-        <Tab label="Aynı Sülale mi?" />
-        <Tab label={withCount('Instagram yorumları', counts?.instagramComments)} />
-        <Tab label={withCount('Yeni ad önerileri', counts?.familySuggestions)} />
-        <Tab label={withCount('İtiraz edilenler', counts?.communityDisputed)} />
+        <Tab value={0} label="Sülaleler" />
+        {isAdmin && <Tab value={2} label="Kaynak listesi" />}
+        <Tab value={3} label="Aynı Sülale mi?" />
+        <Tab value={4} label={withCount('Instagram yorumları', counts?.instagramComments)} />
+        <Tab value={5} label={withCount('Yeni ad önerileri', counts?.familySuggestions)} />
+        <Tab value={6} label={withCount('İtiraz edilenler', counts?.communityDisputed)} />
       </Tabs>
-      {tab === 0 && <FamiliesPanel />}
-      {tab === 1 && <VillagesPanel />}
+      {tab === 0 && <FamilyList />}
       {tab === 2 && isAdmin && <ImportPanel />}
       {tab === 3 && <MergeTab />}
       {tab === 4 && <InstagramPanel />}
@@ -59,440 +58,10 @@ export default function HeritageFamilies() {
   );
 }
 
-// ── Sülaleler: gözatma ve yönetim ───────────────────────────────────
-
-/**
- * Sülale kataloğu.
- *
- * Panelde bugüne kadar sülaleler yalnız kuyruklar üzerinden görülebiliyordu:
- * birleştirme adayı, ad önerisi, yorum eşleşmesi. "Bu sülale hangi köylerde?"
- * sorusunun karşılığı hiçbir ekranda yoktu. Burası o görünüm — soldan seç,
- * sağda köyleri kabileye göre gruplu gör.
- */
 /** Köydeki "aynı sülale mi?" sorusunun durumu. */
 const PAIR_STATUS: Record<string, string> = {
   open: 'oylamada', same: 'köyde birleşti', distinct: 'farklı dendi', disputed: 'oylar ayrıştı', expired: '30 günde karar çıkmadı',
 };
-
-function FamiliesPanel() {
-  const { enqueueSnackbar } = useSnackbar();
-  const [q, setQ] = useState('');
-  const [list, setList] = useState<FamilyListItem[] | null>(null);
-  const [slug, setSlug] = useState<string | null>(null);
-  const [detail, setDetail] = useState<FamilyDetail | null>(null);
-  const [loadingDetail, setLoadingDetail] = useState(false);
-  /** Arama boşken "en çok köye yayılmış" listesi gösterilir. */
-  const [mode, setMode] = useState<'top' | 'search'>('top');
-
-  useEffect(() => {
-    const query = q.trim();
-    const t = setTimeout(async () => {
-      try {
-        if (query.length < 2) {
-          setMode('top');
-          setList(await familyAtlasService.topFamilies(50));
-        } else {
-          setMode('search');
-          const r = await familyAtlasService.searchFamilies(query);
-          // Tam eşleşenler önce; yakın yazımlar arkasından.
-          setList([...r.exact, ...r.suggestions]);
-        }
-      } catch (e) { enqueueSnackbar(errorText(e), { variant: 'error' }); }
-    }, 300);
-    return () => clearTimeout(t);
-  }, [q, enqueueSnackbar]);
-
-  useEffect(() => {
-    if (!slug) { setDetail(null); return; }
-    let alive = true;
-    setLoadingDetail(true);
-    familyAtlasService.familyDetail(slug)
-      .then((d) => { if (alive) setDetail(d); })
-      .catch((e) => enqueueSnackbar(errorText(e), { variant: 'error' }))
-      .finally(() => { if (alive) setLoadingDetail(false); });
-    return () => { alive = false; };
-  }, [slug, enqueueSnackbar]);
-
-  return (
-    <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems="flex-start">
-      {/* Sol: arama + liste */}
-      <Paper variant="outlined" sx={{ width: { xs: '100%', md: 340 }, flexShrink: 0, maxHeight: '75vh', overflow: 'auto' }}>
-        <Box sx={{ p: 1.5, position: 'sticky', top: 0, bgcolor: 'background.paper', borderBottom: 1, borderColor: 'divider', zIndex: 1 }}>
-          <TextField
-            size="small" fullWidth value={q} onChange={(e) => setQ(e.target.value)}
-            label="Sülale ara" placeholder="Ad ya da yazım çeşidi"
-            helperText={mode === 'top' ? 'En çok köye yayılmış sülaleler' : 'Arama sonuçları'}
-          />
-        </Box>
-        {!list ? <Box sx={{ p: 3, textAlign: 'center' }}><CircularProgress size={22} /></Box> : list.length === 0 ? (
-          <Typography color="text.secondary" sx={{ p: 2 }}>Eşleşen sülale yok.</Typography>
-        ) : (
-          <List disablePadding>
-            {list.map((f) => (
-              <ListItemButton key={f.slug} selected={f.slug === slug} onClick={() => setSlug(f.slug)} sx={{ display: 'block', py: 1.25 }}>
-                <Typography variant="body2" fontWeight={600}>{f.name}</Typography>
-                <Stack direction="row" spacing={1} sx={{ mt: 0.25 }}>
-                  {f.race && <Typography variant="caption" color="text.secondary">{raceLabel(f.race)}</Typography>}
-                  <Typography variant="caption" color="text.secondary">
-                    {f.villages} köy{f.provinces != null ? ` · ${f.provinces} il` : ''}
-                  </Typography>
-                </Stack>
-              </ListItemButton>
-            ))}
-          </List>
-        )}
-      </Paper>
-
-      {/* Sağ: detay */}
-      <Paper variant="outlined" sx={{ flex: 1, p: 2.5, minHeight: 320, width: '100%' }}>
-        {!slug ? (
-          <Typography color="text.secondary">Soldan bir sülale seç.</Typography>
-        ) : loadingDetail && !detail ? <CircularProgress size={24} /> : !detail ? (
-          <Typography color="text.secondary">Sülale bulunamadı.</Typography>
-        ) : (
-          <FamilyDetailView d={detail} onChanged={() => setSlug((x) => x)} />
-        )}
-      </Paper>
-    </Stack>
-  );
-}
-
-/** Halk kodunu okunur ada çevir (adige → Çerkes (Adige)). */
-function raceLabel(race?: string): string {
-  if (!race) return '';
-  return RACES.find(([v]) => v === race.toLowerCase())?.[1] ?? race;
-}
-
-function FamilyDetailView({ d, onChanged }: { d: FamilyDetail; onChanged: () => void }) {
-  const { enqueueSnackbar } = useSnackbar();
-  const [cyr, setCyr] = useState(d.cyrillic ?? '');
-  const [saving, setSaving] = useState(false);
-  useEffect(() => { setCyr(d.cyrillic ?? ''); }, [d.slug, d.cyrillic]);
-
-  // Kiril yazım, panelden düzenlenebilen tek sülale alanı; ad değişikliği
-  // birleştirme kuyruğundan geçer, buradan serbest yeniden adlandırma yok.
-  const saveCyrillic = async () => {
-    if (!d.id) {
-      enqueueSnackbar('Sunucu bu sülalenin kimliğini döndürmüyor (eski sürüm); Kiril yazım kaydedilemiyor.', { variant: 'warning' });
-      return;
-    }
-    setSaving(true);
-    try {
-      await familyAtlasService.setCyrillic(d.id, cyr.trim());
-      enqueueSnackbar('Kiril yazım kaydedildi.', { variant: 'success' });
-      onChanged();
-    } catch (e) { enqueueSnackbar(errorText(e), { variant: 'error' }); } finally { setSaving(false); }
-  };
-
-  return (
-    <Stack spacing={2}>
-      <Box>
-        <Typography variant="h6" fontWeight={700}>{d.name}</Typography>
-        <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 0.5 }}>
-          {d.race && <Chip size="small" label={raceLabel(d.race)} />}
-          <Link href={`${SITE}${d.slug}`} target="_blank" rel="noreferrer" variant="body2">
-            Açık sayfayı gör
-          </Link>
-        </Stack>
-      </Box>
-
-      <Stack direction="row" spacing={3} flexWrap="wrap" useFlexGap>
-        <Stat n={d.villageCount} t="köy" />
-        <Stat n={d.provinceCount} t="il" />
-        <Stat n={d.mappedCount} t="haritada konumlu" />
-        <Stat n={d.spellings?.length ?? 0} t="yazım çeşidi" />
-      </Stack>
-
-      {!!d.spellings?.length && (
-        <Box>
-          <Typography variant="body2" fontWeight={700} sx={{ mb: 0.75 }}>Yazım çeşitleri</Typography>
-          <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
-            {d.spellings.map((sp) => <Chip key={sp} size="small" variant="outlined" label={sp} />)}
-          </Stack>
-        </Box>
-      )}
-
-      <Box>
-        <Typography variant="body2" fontWeight={700} sx={{ mb: 0.75 }}>Kiril yazım</Typography>
-        <Stack direction="row" spacing={1} alignItems="center">
-          <TextField
-            size="small" value={cyr} onChange={(e) => setCyr(e.target.value)}
-            placeholder="Örn. Къэнэкъо" sx={{ minWidth: 220 }} disabled={!d.id}
-            helperText={d.id ? undefined : 'Sunucu eski sürüm — düzenleme kapalı'}
-          />
-          <Button size="small" variant="outlined" disabled={!d.id || saving || cyr.trim() === (d.cyrillic ?? '')} onClick={() => void saveCyrillic()}>
-            Kaydet
-          </Button>
-        </Stack>
-      </Box>
-
-      <Divider />
-
-      <Box>
-        <Typography variant="body2" fontWeight={700} sx={{ mb: 1 }}>
-          Köyler {d.villageCount > 0 && `· ${d.villageCount}`}
-        </Typography>
-        {!d.groups?.length ? (
-          <Typography color="text.secondary" variant="body2">Bu sülale henüz hiçbir köye bağlanmamış.</Typography>
-        ) : d.groups.map((g) => (
-          <Box key={g.tribe || 'kabilesiz'} sx={{ mb: 1.5 }}>
-            <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700 }}>
-              {(g.tribe || 'Kabile Belirtilmemiş').toLocaleUpperCase('tr')} · {g.villages.length}
-            </Typography>
-            <Stack spacing={0.5} sx={{ mt: 0.5 }}>
-              {g.villages.map((v) => (
-                <Stack key={v.id} direction="row" spacing={1} alignItems="baseline" sx={{ flexWrap: 'wrap' }} useFlexGap>
-                  <Typography variant="body2" fontWeight={600}>{v.name}</Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    {[v.province, v.district].filter(Boolean).join(' / ') || 'il/ilçe yok'}
-                  </Typography>
-                  {v.latitude == null && <Chip size="small" variant="outlined" label="konumsuz" />}
-                  {v.sourceLabel && <Typography variant="caption" color="text.disabled">{v.sourceLabel}</Typography>}
-                </Stack>
-              ))}
-            </Stack>
-          </Box>
-        ))}
-      </Box>
-
-      {!!d.unplaced?.length && (
-        <Alert severity="info">
-          {d.unplaced.length} kayıt bu sülalenin adını taşıyor ama henüz bir köye oturmamış.
-          Instagram yorumları ve ad önerileri sekmelerinden köye bağlanabilirler.
-        </Alert>
-      )}
-    </Stack>
-  );
-}
-
-// ── Köyler: bilgi ve köydeki sülaleler ──────────────────────────────
-
-/**
- * Köy kataloğu.
- *
- * "Köy Konumları" sayfası konum teyit kuyruğudur; tek tek köye bakıp
- * "burada hangi sülaleler var, adları teyitli mi" sorusunu soracak bir yer
- * yoktu. Burası o görünüm, ve köye sülale bağlamanın tek paneldeki yolu.
- */
-function VillagesPanel() {
-  const { enqueueSnackbar } = useSnackbar();
-  const [q, setQ] = useState('');
-  const [hits, setHits] = useState<VillageHit[]>([]);
-  const [searching, setSearching] = useState(false);
-  const [picked, setPicked] = useState<VillageHit | null>(null);
-  const [detail, setDetail] = useState<VillageDetail | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [reloadKey, setReloadKey] = useState(0);
-
-  useEffect(() => {
-    const query = q.trim();
-    if (query.length < 2) { setHits([]); setSearching(false); return; }
-    setSearching(true);
-    const t = setTimeout(async () => {
-      try { setHits(await familyAtlasService.searchVillages(query)); }
-      catch { setHits([]); } finally { setSearching(false); }
-    }, 300);
-    return () => clearTimeout(t);
-  }, [q]);
-
-  useEffect(() => {
-    if (!picked) { setDetail(null); return; }
-    let alive = true;
-    setLoading(true);
-    familyAtlasService.villageDetail(picked.id)
-      .then((d) => { if (alive) setDetail(d); })
-      .catch((e) => enqueueSnackbar(errorText(e), { variant: 'error' }))
-      .finally(() => { if (alive) setLoading(false); });
-    return () => { alive = false; };
-  }, [picked, reloadKey, enqueueSnackbar]);
-
-  return (
-    <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems="flex-start">
-      <Paper variant="outlined" sx={{ width: { xs: '100%', md: 340 }, flexShrink: 0, maxHeight: '75vh', overflow: 'auto' }}>
-        <Box sx={{ p: 1.5, position: 'sticky', top: 0, bgcolor: 'background.paper', borderBottom: 1, borderColor: 'divider', zIndex: 1 }}>
-          <TextField
-            size="small" fullWidth value={q} onChange={(e) => setQ(e.target.value)}
-            label="Köy ara" placeholder="Köy adı ya da eski adı"
-            helperText={q.trim().length < 2 ? 'Aramak için en az 2 harf yaz' : searching ? 'Aranıyor…' : `${hits.length} sonuç`}
-          />
-        </Box>
-        <List disablePadding>
-          {hits.map((v) => (
-            <ListItemButton key={v.id} selected={picked?.id === v.id} onClick={() => setPicked(v)} sx={{ display: 'block', py: 1.25 }}>
-              <Typography variant="body2" fontWeight={600}>{v.name}</Typography>
-              <Typography variant="caption" color="text.secondary">
-                {[v.province, v.district].filter(Boolean).join(' / ') || 'il/ilçe yok'}
-                {v.altName ? ` · ${v.altName}` : ''}
-              </Typography>
-            </ListItemButton>
-          ))}
-        </List>
-      </Paper>
-
-      <Paper variant="outlined" sx={{ flex: 1, p: 2.5, minHeight: 320, width: '100%' }}>
-        {!picked ? (
-          <Typography color="text.secondary">Köy ara ve soldan seç.</Typography>
-        ) : loading && !detail ? <CircularProgress size={24} /> : !detail ? (
-          <Typography color="text.secondary">Köy bulunamadı.</Typography>
-        ) : (
-          <VillageDetailView d={detail} onLinked={() => setReloadKey((k) => k + 1)} />
-        )}
-      </Paper>
-    </Stack>
-  );
-}
-
-function VillageDetailView({ d, onLinked }: { d: VillageDetail; onLinked: () => void }) {
-  const { enqueueSnackbar } = useSnackbar();
-  const [fq, setFq] = useState('');
-  const [fOpts, setFOpts] = useState<FamilyListItem[]>([]);
-  const [fPick, setFPick] = useState<FamilyListItem | null>(null);
-  const [linking, setLinking] = useState(false);
-
-  useEffect(() => {
-    const query = fq.trim();
-    if (query.length < 2) { setFOpts([]); return; }
-    const t = setTimeout(async () => {
-      try { const r = await familyAtlasService.searchFamilies(query); setFOpts([...r.exact, ...r.suggestions]); }
-      catch { setFOpts([]); }
-    }, 300);
-    return () => clearTimeout(t);
-  }, [fq]);
-
-  const already = new Set((d.families ?? []).map((f) => f.familyId));
-
-  const link = async () => {
-    if (!fPick?.id) { enqueueSnackbar('Bu sülalenin kimliği arama sonucunda yok.', { variant: 'warning' }); return; }
-    setLinking(true);
-    try {
-      await familyAtlasService.addVillageFamily(d.id, fPick.id);
-      // Bu uç topluluk ucu: admin eklese de bağ "köylü teyidi bekliyor"
-      // olarak giriyor ve onaylanana kadar aşağıdaki listede görünmüyor.
-      // "Bağlandı" demek, olmamış bir şeyi olmuş gibi göstermek olurdu.
-      enqueueSnackbar(
-        `${fPick.name} önerildi — köylü teyidi bekliyor, onaylanınca listede görünecek.`,
-        { variant: 'success' },
-      );
-      setFPick(null); setFq(''); onLinked();
-    } catch (e) { enqueueSnackbar(errorText(e), { variant: 'error' }); } finally { setLinking(false); }
-  };
-
-  return (
-    <Stack spacing={2}>
-      <Box>
-        <Typography variant="h6" fontWeight={700}>{d.name}</Typography>
-        <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 0.5, flexWrap: 'wrap' }} useFlexGap>
-          <Typography variant="body2" color="text.secondary">
-            {[d.province, d.district].filter(Boolean).join(' / ') || 'il/ilçe yok'}
-          </Typography>
-          {d.confidenceLabel && (
-            <Chip size="small" variant={d.verified ? 'filled' : 'outlined'}
-              color={d.verified ? 'success' : 'default'} label={d.confidenceLabel} />
-          )}
-          {d.lat == null && <Chip size="small" variant="outlined" label="haritada gösterilmiyor" />}
-        </Stack>
-      </Box>
-
-      <Stack direction="row" spacing={3} flexWrap="wrap" useFlexGap>
-        <Stat n={d.families?.length ?? 0} t="kayıtlı sülale" />
-        <Stat n={d.names?.length ?? 0} t="Çerkesçe / eski ad" />
-        <Stat n={d.tribes?.length ?? 0} t="kabile" />
-        {typeof d.memberCount === 'number' && <Stat n={d.memberCount} t="bu köyden üye" />}
-      </Stack>
-
-      {!!d.names?.length && (
-        <Box>
-          <Typography variant="body2" fontWeight={700} sx={{ mb: 0.75 }}>Çerkesçe / eski adlar</Typography>
-          <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
-            {d.names.map((n) => (
-              <Chip
-                key={n.id} size="small"
-                variant={n.trust === 'verified' ? 'filled' : 'outlined'}
-                color={n.trust === 'verified' ? 'success' : n.trust === 'disputed' ? 'warning' : 'default'}
-                label={`${n.name}${n.trust === 'verified' ? '' : ` · ${n.confirms}/${d.trustNeeded ?? '?'} teyit`}`}
-              />
-            ))}
-          </Stack>
-        </Box>
-      )}
-
-      {!!d.tribes?.length && (
-        <Box>
-          <Typography variant="body2" fontWeight={700} sx={{ mb: 0.75 }}>Kabileler</Typography>
-          <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
-            {d.tribes.map((t) => <Chip key={t} size="small" variant="outlined" label={t} />)}
-          </Stack>
-        </Box>
-      )}
-
-      <Divider />
-
-      <Box>
-        <Typography variant="body2" fontWeight={700} sx={{ mb: 0.75 }}>
-          Köydeki sülaleler {d.families?.length ? `· ${d.families.length}` : ''}
-        </Typography>
-        {!d.families?.length ? (
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-            Bu köye henüz sülale bağlanmamış.
-          </Typography>
-        ) : (
-          <Stack spacing={0.5} sx={{ mb: 1 }}>
-            {d.families.map((f) => (
-              <Stack key={f.familyId} direction="row" spacing={1} alignItems="baseline">
-                <Typography variant="body2" fontWeight={600}>{f.name}</Typography>
-                {typeof f.villages === 'number' && (
-                  <Typography variant="caption" color="text.secondary">
-                    toplam {f.villages} köyde
-                  </Typography>
-                )}
-                {f.slug && (
-                  <Link href={`${SITE}${f.slug}`} target="_blank" rel="noreferrer" variant="caption">
-                    sülale sayfası
-                  </Link>
-                )}
-              </Stack>
-            ))}
-          </Stack>
-        )}
-        {d.familySource && (
-          <Typography variant="caption" color="text.disabled" sx={{ display: 'block', mb: 1 }}>
-            Bağların kaynağı: {d.familySource}
-          </Typography>
-        )}
-
-        {/* Yazma: köye sülale önerisi. Katalogda olmayan bir ad buradan
-            yaratılmaz — yeni ad önerisi kendi kuyruğundan geçer. */}
-        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.75 }}>
-          Buradan eklenen bağ, admin eklese de <b>köylü teyidi bekleyen</b> olarak girer ve
-          onaylanana kadar yukarıdaki listede görünmez. Teyit durumu “İtiraz edilenler”
-          sekmesinden izlenir.
-        </Typography>
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ sm: 'center' }}>
-          <Autocomplete
-            size="small" sx={{ minWidth: 300 }}
-            options={fOpts}
-            value={fPick}
-            onChange={(_, v) => setFPick(v)}
-            inputValue={fq}
-            onInputChange={(_, v) => setFq(v)}
-            isOptionEqualToValue={(o, v) => o.slug === v.slug}
-            getOptionLabel={(o) => `${o.name}${o.race ? ` · ${raceLabel(o.race)}` : ''}`}
-            getOptionDisabled={(o) => !!o.id && already.has(o.id)}
-            noOptionsText={fq.trim().length < 2 ? 'Aramak için en az 2 harf yaz' : 'Eşleşen sülale yok'}
-            renderInput={(params) => <TextField {...params} label="Köye sülale öner" placeholder="Sülale adı" />}
-          />
-          <Button variant="contained" size="small" disabled={!fPick || linking} onClick={() => void link()}>
-            Öner
-          </Button>
-        </Stack>
-      </Box>
-
-      {d.source && (
-        <Typography variant="caption" color="text.secondary">Kaynak: {d.source}</Typography>
-      )}
-    </Stack>
-  );
-}
 
 // ── Kaynak listesi ──────────────────────────────────────────────────
 
