@@ -6,6 +6,7 @@ import { useEventOrders } from '../../../hooks/useEventData';
 import { formatMoney } from '../../../utils/money';
 import { OrderGroup, summarizeOrders } from '../orders';
 import { SectionProps } from '../sections';
+import SalesReportCard from './SalesReportCard';
 import { Metric, SectionError, SectionListSkeleton } from './_shared';
 
 const GROUPS: { key: OrderGroup; label: string; color: string }[] = [
@@ -47,6 +48,8 @@ export default function SalesSection({ event }: SectionProps) {
         <Metric label="Ortalama sipariş" value={s.byGroup.paid > 0 ? formatMoney(s.revenue / s.byGroup.paid, s.currency) : 'Yok'} />
         <Metric label="İade edilen" value={formatMoney(s.refunded, s.currency)} hint={`${s.byGroup.refunded} sipariş`} />
       </Grid>
+
+      <SalesReportCard event={event} />
 
       {occupancy !== null && (
         <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
