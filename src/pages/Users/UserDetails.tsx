@@ -49,6 +49,7 @@ import {
   UserSessionDto,
 } from '../../types/users/userModel';
 import UserLoginStatsPanel from './components/UserLoginStatsPanel';
+import UserProfileViewers from './UserProfileViewers';
 import { HometownCard, UserDetailHeader, UserGeneralTab } from './UserDetailParts';
 import { userSearchService, type UserOverview } from '../../services/user/userSearchService';
 import { filtersFromParams, serverQuery } from './userFilters';
@@ -720,8 +721,10 @@ export default function UserDetails() {
             sx={{ minHeight: 52, '& .MuiTabs-flexContainer': { flexWrap: 'wrap' }, '& .MuiTabs-indicator': { bgcolor: au.primary, height: 3 },
               '& .MuiTab-root': { minHeight: 52, textTransform: 'none', fontSize: 14.5, color: au.textSoft }, '& .Mui-selected': { color: `${au.primary} !important`, fontWeight: 700 } }}
           >
-            {['Genel', 'Memleket ve sülale', 'Aktivite', 'Siparişler', 'Ödüller', 'Bildirimler', 'Notlar'].map((l) => (
-              <Tab key={l} label={l} />
+            {/* Değer panelin index'idir; sıra değişse de bağlar bozulmaz. */}
+            {([[0, 'Genel'], [1, 'Memleket ve sülale'], [2, 'Aktivite'], [7, 'Profilini görüntüleyenler'], [3, 'Siparişler'],
+              [4, 'Ödüller'], [5, 'Bildirimler'], [6, 'Notlar']] as const).map(([v, l]) => (
+              <Tab key={v} value={v} label={l} />
             ))}
           </Tabs>
         </Box>
@@ -1493,6 +1496,11 @@ export default function UserDetails() {
                 </Stack>
               </PageSection>
             </Box>
+          </TabPanel>
+
+          {/* ─── Profilini görüntüleyenler (sekme sırası yukarıda) ─── */}
+          <TabPanel value={tabValue} index={7}>
+            {id && <UserProfileViewers key={id} userId={id} />}
           </TabPanel>
 
         </Box>

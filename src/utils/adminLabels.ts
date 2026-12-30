@@ -5,6 +5,7 @@ export const AUDIT_ACTION_LABEL: Record<AdminAuditAction, string> = {
     USER_PASSWORD_CHANGED: 'Şifre Değiştirildi',
     USER_SENSITIVE_FILTER: 'Memleket ya da Sülaleye Göre Filtrelendi',
     USER_PHONE_REVEALED: 'Telefon Numarası Görüntülendi',
+    USER_PROFILE_VIEWERS_VIEWED: 'Profilini Görüntüleyenlere Bakıldı',
     USER_EXPORTED: 'Kullanıcı Listesi Dışa Aktarıldı',
     USER_BULK_ACTION: 'Toplu İşlem Yapıldı',
     USER_TAGGED: 'Etiket Eklendi',
