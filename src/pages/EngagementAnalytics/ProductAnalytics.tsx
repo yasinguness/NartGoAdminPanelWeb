@@ -20,7 +20,7 @@ import {
   AreaChart, Area,
 } from 'recharts';
 import AppUsagePanel from './AppUsagePanel';
-import { screenLabel } from './screenLabels';
+import { eventLabel, screenLabel } from './screenLabels';
 import AdminShell from '../../components/AdminShell';
 import { useRole } from '../../hooks/useRole';
 import { darkAdmin } from '../../theme/darkAdmin';
@@ -275,7 +275,7 @@ export default function ProductAnalytics() {
                           {idx + 1}
                         </Typography>
                         <Typography sx={{ fontSize: 12, fontWeight: 600, flex: 1, color: darkAdmin.text.primary }}>
-                          {e.eventName}
+                          {eventLabel(e.eventName)}
                         </Typography>
                         <Typography sx={{ fontSize: 12, fontWeight: 700, color: darkAdmin.status.primary }}>
                           {e.count.toLocaleString('tr-TR')}
@@ -409,11 +409,12 @@ export default function ProductAnalytics() {
           <Autocomplete
             size="small"
             options={eventOptions}
+            getOptionLabel={eventLabel}
             value={effectiveSelected}
             onChange={(_, v) => setSelectedEvent(v)}
             sx={{ mb: 2, maxWidth: 360 }}
             renderInput={(params) => (
-              <TextField {...params} label="Hareket seçin" placeholder="event_name" />
+              <TextField {...params} label="Hareket seçin" />
             )}
             disabled={eventOptions.length === 0}
           />

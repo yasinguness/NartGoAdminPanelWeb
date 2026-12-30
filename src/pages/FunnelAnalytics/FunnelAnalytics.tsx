@@ -188,7 +188,7 @@ export default function FunnelAnalytics() {
                           fontSize: 12,
                         }}
                       >
-                        {idx === 0 ? '%100' : `%${((step.count / steps[0].count) * 100).toFixed(1)}`}
+                        {steps[0].count > 0 ? `%${((step.count / steps[0].count) * 100).toFixed(1)}` : '%0'}
                       </Box>
                     </Box>
                   </Box>
@@ -221,7 +221,7 @@ export default function FunnelAnalytics() {
                       </Typography>
                       {step.dropOffPct !== undefined && step.dropOffPct > 0 && (
                         <Typography sx={{ mt: 0.5, fontSize: 12, color: step.dropOffPct > 50 ? '#ef4444' : step.dropOffPct > 25 ? '#f59e0b' : 'rgba(30,41,59,0.55)', fontWeight: 700 }}>
-                          Drop-off: %{step.dropOffPct.toFixed(1)}
+                          Kayıp: %{step.dropOffPct.toFixed(1)}
                         </Typography>
                       )}
                     </Box>

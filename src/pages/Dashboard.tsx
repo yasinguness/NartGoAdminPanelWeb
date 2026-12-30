@@ -6,8 +6,7 @@ import { PageContainer, PageHeader } from '../components/Page';
 import { NumberStrip, type NumberItem } from '../components/Data';
 import FamilyDailyCard from '../components/heritage/FamilyDailyCard';
 import AttentionList from '../components/shell/AttentionList';
-import AudienceHealth from '../components/dashboard/AudienceHealth';
-import OnboardingFunnelCard from '../components/dashboard/OnboardingFunnelCard';
+import GrowthSection from '../components/dashboard/GrowthSection';
 import HeritageStatsCard from '../components/dashboard/HeritageStatsCard';
 import { nartgoNavSections } from '../config/nav/nartgoNav';
 import { useAttention } from '../hooks/useAttention';
@@ -16,6 +15,7 @@ import { useRole } from '../hooks/useRole';
 import { api } from '../services/api';
 import { adminLoginStatsService } from '../services/auth/adminLoginStatsService';
 import { dashboardStatsService } from '../services/dashboardStatsService';
+import { growthService } from '../services/growthService';
 import { executiveService } from '../services/executive/executiveService';
 import { useAuthStore } from '../store/authStore';
 import { formatEventDateTime, parseDate } from '../utils/dateUtils';
@@ -136,15 +136,7 @@ function AttentionSection() {
 
 function PlatformNumbers() {
   const opts = { staleTime: 60_000, retry: 1 } as const;
-  const users = useQuery({
-    queryKey: ['dashboard', 'users'], ...opts,
-    queryFn: async () => {
-      const d = unwrap((await api.get('/auth/admin/users/stats', REQ)).data);
-      return { total: Number(d?.total ?? 0), newThisMonth: Number(d?.newThisMonth ?? 0) };
-    },
-  });
-  const logins = useQuery({ queryKey: ['dashboard', 'logins'], ...opts, queryFn: () => adminLoginStatsService.getLoginCounts() });
-  const engagement = useQuery({ queryKey: ['dashboard', 'engagement'], ...opts, queryFn: () => adminLoginStatsService.getEngagementOverview(REQ) });
+  const growth = useQuery({ queryKey: ['growth', 'overview'], ...opts, queryFn: () => growthService.overview() });
   const operational = useQuery({ queryKey: ['dashboard', 'operational'], ...opts, queryFn: () => executiveService.getOperational() });
   const revenue = useQuery({ queryKey: ['dashboard', 'revenue'], ...opts, queryFn: () => executiveService.getRevenue('30d') });
   const businesses = useQuery({
@@ -159,9 +151,10 @@ function PlatformNumbers() {
   const v = <T,>(q: { data?: T; isPending: boolean }, pick: (d: NonNullable<T>) => string | null) => (q.isPending ? undefined : q.data == null ? null : pick(q.data));
 
   const items: NumberItem[] = [
-    { label: 'Kullanıcı', value: v(users, (d) => nn(d.total)), hint: users.data ? `Bu ay ${nn(users.data.newThisMonth)} yeni` : undefined, to: '/users' },
-    { label: 'Bugün Giriş Yapan', value: v(logins, (d) => nn(d.today)), hint: logins.data ? `Dün ${nn(logins.data.yesterday)}` : undefined, to: '/engagement/login-frequency' },
-    { label: 'Bu Hafta Giriş Yapan', value: v(logins, (d) => nn(d.thisWeek)), hint: 'Pazartesiden bugüne', to: '/engagement/login-frequency' },
+    { label: 'Kullanıcı', value: v(growth, (d) => nn(d.totalUsers)), hint: growth.data ? `Son 30 günde ${nn(growth.data.signups.value)} yeni` : undefined, to: '/users' },
+    { label: 'Bugün Açan', value: v(growth, (d) => nn(d.daily.value)), hint: growth.data?.daily.previous != null ? `Dün ${nn(growth.data.daily.previous)}` : undefined },
+    { label: 'Son 7 Günde Açan', value: v(growth, (d) => nn(d.weekly.value)), hint: growth.data?.weekly.previous != null ? `Önceki 7 gün ${nn(growth.data.weekly.previous)}` : undefined },
+    { label: 'Son 30 Günde Açan', value: v(growth, (d) => nn(d.monthly.value)), hint: growth.data?.monthly.previous != null ? `Önceki 30 gün ${nn(growth.data.monthly.previous)}` : undefined },
     { label: '72 Saat İçindeki Etkinlik', value: v(operational, (d) => nn(d.upcomingEvents72h)), to: '/events' },
     { label: 'Gelir', value: v(revenue, (d) => (d.gmvMonth?.value == null ? null : `${nn(Math.round(d.gmvMonth.value))} ₺`)), hint: 'Son 30 gün', to: '/finance/overview' },
     { label: 'İşletme', value: v(businesses, (d) => nn(d)), to: '/businesses' },
@@ -170,11 +163,8 @@ function PlatformNumbers() {
   return (
     <>
       <NumberStrip items={items} sx={{ mb: 3 }} />
-      <Box sx={{ display: 'grid', gap: 2.5, gridTemplateColumns: { xs: '1fr', md: 'repeat(auto-fit, minmax(320px, 1fr))' }, alignItems: 'start' }}>
-        <AudienceHealth engagement={engagement.data ?? null} totalUsers={users.data?.total ?? null} />
-        {funnel.data && <OnboardingFunnelCard data={funnel.data} />}
-        {heritage.data && <HeritageStatsCard data={heritage.data} />}
-      </Box>
+      <GrowthSection data={growth.data} failed={growth.isError} funnel={funnel.data} onRetry={() => void growth.refetch()} />
+      {heritage.data && <HeritageStatsCard data={heritage.data} />}
     </>
   );
 }

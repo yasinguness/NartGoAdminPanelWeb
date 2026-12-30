@@ -10,17 +10,17 @@ import { useRole } from '../../hooks/useRole';
 import { useCohorts } from './useCohorts';
 
 const WEEK_OPTIONS = [
-  { key: 8, label: '8H' },
-  { key: 16, label: '16H' },
-  { key: 26, label: '26H' },
+  { key: 8, label: '8 Hafta' },
+  { key: 16, label: '16 Hafta' },
+  { key: 26, label: '26 Hafta' },
 ];
 
 const COLUMNS = [
-  { key: 'w1Pct', label: 'W1', tooltip: '7–13 gün sonra aktif' },
-  { key: 'w2Pct', label: 'W2', tooltip: '14–20 gün sonra aktif' },
-  { key: 'w4Pct', label: 'W4', tooltip: '28–34 gün sonra aktif' },
-  { key: 'w8Pct', label: 'W8', tooltip: '56–62 gün sonra aktif' },
-  { key: 'w12Pct', label: 'W12', tooltip: '84–90 gün sonra aktif' },
+  { key: 'w1Pct', sum: 'avgW1Pct', label: '1. Hafta', tooltip: '7–13 gün sonra aktif' },
+  { key: 'w2Pct', sum: 'avgW2Pct', label: '2. Hafta', tooltip: '14–20 gün sonra aktif' },
+  { key: 'w4Pct', sum: 'avgW4Pct', label: '4. Hafta', tooltip: '28–34 gün sonra aktif' },
+  { key: 'w8Pct', sum: 'avgW8Pct', label: '8. Hafta', tooltip: '56–62 gün sonra aktif' },
+  { key: 'w12Pct', sum: 'avgW12Pct', label: '12. Hafta', tooltip: '84–90 gün sonra aktif' },
 ] as const;
 
 function cellColor(pct: number | null | undefined): string {
@@ -81,12 +81,12 @@ export default function Cohorts() {
     >
         <Grid container spacing={2} sx={{ mb: 3 }}>
           {COLUMNS.map(col => {
-            const value = summary ? (summary as any)[`avg${col.label}Pct`] : null;
+            const value = summary ? (summary as any)[col.sum] : null;
             return (
               <Grid item xs={6} md={2.4} key={col.key}>
                 <Paper variant="outlined" sx={{ p: 2, borderRadius: 2, bgcolor: '#F8FAFC', borderColor: 'rgba(26,92,40,0.18)' }}>
                   <Typography sx={{ fontSize: 12, fontWeight: 700, color: 'rgba(30,41,59,0.60)' }}>
-                    Ortalama {col.label}
+                    {col.label} Ortalaması
                   </Typography>
                   {isLoading ? (
                     <Skeleton variant="text" width="60%" height={32} sx={{ bgcolor: 'rgba(0,0,0,0.06)' }} />
@@ -182,7 +182,7 @@ export default function Cohorts() {
         </Paper>
 
         <Stack direction="row" spacing={1.5} sx={{ mt: 2, flexWrap: 'wrap' }}>
-          <LegendChip color={cellColor(null)} label="veri yok" />
+          <LegendChip color={cellColor(null)} label="Süresi Dolmadı" />
           <LegendChip color={cellColor(5)} label="< %10" />
           <LegendChip color={cellColor(15)} label="%10–24" />
           <LegendChip color={cellColor(30)} label="%25–39" />
