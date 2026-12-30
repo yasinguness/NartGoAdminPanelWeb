@@ -114,7 +114,7 @@ export interface VillageContributions {
 
 export interface VillageName { id: string; name: string; language: string; script: 'latin' | 'cyrillic'; status: string; trust: string; source: string }
 export interface VillageFamilyLink { id: string; family_id: number; name: string; race: string; status: string; trust: string; source: string }
-export interface VillageLogEntry { id: string; action: string; detail: string; created_at: string; admin_name: string | null }
+export interface VillageLogEntry { id: string; action: string; detail: string; created_at: string; admin_name: string | null; undone?: boolean; can_undo?: boolean }
 
 export interface VillageDetail extends Omit<VillageRow, 'family_count'> {
   source: string;
@@ -209,6 +209,13 @@ export const heritageVillageService = {
   async addName(id: string, name: string, script: 'latin' | 'cyrillic'): Promise<void> {
     await api.post(`${ROOT}/${id}/names`, { name, script });
   },
+  async updateName(id: string, nameId: string, name: string, script: 'latin' | 'cyrillic'): Promise<void> {
+    await api.put(`${ROOT}/${id}/names/${nameId}`, { name, script });
+  },
+  /** Geçmişteki tek değişikliği geri alır. */
+  async undo(id: string, logId: string): Promise<void> {
+    await api.post(`${ROOT}/${id}/log/${logId}/undo`);
+  },
   async removeName(id: string, nameId: string): Promise<void> {
     await api.delete(`${ROOT}/${id}/names/${nameId}`);
   },
@@ -254,5 +261,5 @@ export const ACTION_LABEL: Record<string, string> = {
   CREATE: 'Köy eklendi', UPDATE: 'Köy düzenlendi', REMOVE: 'Köy kaldırıldı', RESTORE: 'Köy geri alındı',
   CONTRIB_APPROVE: 'Kullanıcı katkısı onaylandı', CONTRIB_REJECT: 'Kullanıcı katkısı reddedildi',
   COMMUNITY_ACCEPT: 'Topluluk kaydı kabul edildi', COMMUNITY_REMOVE: 'Topluluk kaydı kaldırıldı', TASK_DECIDE: 'Köy sorusu karara bağlandı',
-  NAME_ADD: 'Ad eklendi', NAME_REMOVE: 'Ad kaldırıldı', FAMILY_ADD: 'Sülale eklendi', FAMILY_REMOVE: 'Sülale kaldırıldı',
+  UNDO: 'Değişiklik geri alındı', NAME_UPDATE: 'Ad düzeltildi', NAME_ADD: 'Ad eklendi', NAME_REMOVE: 'Ad kaldırıldı', FAMILY_ADD: 'Sülale eklendi', FAMILY_REMOVE: 'Sülale kaldırıldı',
 };

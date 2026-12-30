@@ -255,7 +255,7 @@ function EditorBody({ villageId, onClose, onChanged, initialTab = 0, queue = [],
               : <Box sx={{ p: 4, textAlign: 'center' }}><CircularProgress size={24} /></Box>)}
             {tab === 2 && id && detail && <NamesTab detail={detail} onChange={() => { void load(id, true); onChanged(); }} />}
             {tab === 3 && id && detail && <FamiliesTab detail={detail} onOpenFamily={onOpenFamily} onChange={() => { void load(id, true); onChanged(); }} />}
-            {tab === 4 && detail && <LogTab detail={detail} />}
+            {tab === 4 && detail && <LogTab detail={detail} edited={edited} onChange={() => { void load(detail.id); onChanged(); }} />}
           </>
         )}
       </DialogContent>
@@ -326,23 +326,37 @@ function NamesTab({ detail, onChange }: { detail: VillageDetail; onChange: () =>
     try { await fn(); onChange(); } catch (e) { enqueueSnackbar(errorText(e), { variant: 'error' }); } finally { setBusy(false); }
   };
   const active = detail.names.filter((n) => n.status === 'approved');
+  // Ada tıklanınca kutuya gelir ve yerinde düzeltilir.
+  const [editing, setEditing] = useState<string | null>(null);
+  const box = useRef<HTMLInputElement>(null);
+  const stop = () => { setEditing(null); setName(''); };
+  const current = active.find((n) => n.id === editing);
+  const submit = () => void act(async () => {
+    if (current) await heritageVillageService.updateName(detail.id, current.id, name.trim(), script);
+    else await heritageVillageService.addName(detail.id, name.trim(), script);
+    stop();
+  });
+  const blocked = busy || name.trim().length < 2 || (!!current && name.trim() === current.name && script === current.script);
   return (
     <Stack spacing={2}>
-      <Typography color="text.secondary">Köyün Çerkesçe ya da eski adları. Köy sayfasında ve aramada görünür; takma adlardan farkı, yazı türünün (Latin / Kiril) bilinmesidir.</Typography>
+      <Typography color="text.secondary">Köyün Çerkesçe ya da eski adları. Köy sayfasında ve aramada görünür; düzeltmek için ada tıklayın.</Typography>
       <Stack direction="row" spacing={1}>
-        <TextField size="small" label="Ad" value={name} onChange={(e) => setName(e.target.value)} fullWidth />
+        <TextField size="small" label={current ? `"${current.name}" adını düzeltin` : 'Ad'} value={name} onChange={(e) => setName(e.target.value)} fullWidth inputRef={box}
+          onKeyDown={(e) => { if (e.key === 'Enter' && !blocked) { e.preventDefault(); submit(); } if (e.key === 'Escape' && current) { e.stopPropagation(); stop(); } }} />
         <TextField size="small" select label="Yazı" value={script} onChange={(e) => setScript(e.target.value as 'latin' | 'cyrillic')} sx={{ minWidth: 130 }}>
           <MenuItem value="latin">Latin</MenuItem>
           <MenuItem value="cyrillic">Kiril</MenuItem>
         </TextField>
-        <Button variant="contained" disabled={busy || name.trim().length < 2} onClick={() => void act(async () => { await heritageVillageService.addName(detail.id, name.trim(), script); setName(''); })}>Ekle</Button>
+        <Button variant="contained" disabled={blocked} onClick={submit}>{current ? 'Düzelt' : 'Ekle'}</Button>
+        {current && <Button color="inherit" onClick={stop}>Vazgeç</Button>}
       </Stack>
       <Divider />
       {active.length === 0 && <Typography color="text.secondary">Henüz ad yok.</Typography>}
       <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
         {active.map((n) => (
           <Chip key={n.id} label={`${n.name} · ${n.script === 'cyrillic' ? 'Kiril' : 'Latin'}${n.trust === 'pending' ? ' · teyit bekliyor' : n.trust === 'disputed' ? ' · itiraz var' : ''}`}
-            color={n.trust === 'disputed' ? 'error' : 'default'} variant="outlined"
+            color={editing === n.id ? 'primary' : n.trust === 'disputed' ? 'error' : 'default'} variant={editing === n.id ? 'filled' : 'outlined'}
+            title="Düzeltmek için tıklayın" onClick={() => { setEditing(n.id); setName(n.name); setScript(n.script === 'cyrillic' ? 'cyrillic' : 'latin'); box.current?.focus(); }}
             onDelete={async () => { if (await askConfirm({ message: `"${n.name}" bu köyden kaldırılsın mı?`, confirmText: 'Kaldır', danger: true })) void act(() => heritageVillageService.removeName(detail.id, n.id)); }} />
         ))}
       </Stack>
@@ -389,17 +403,62 @@ function FamiliesTab({ detail, onChange, onOpenFamily }: { detail: VillageDetail
   );
 }
 
-function LogTab({ detail }: { detail: VillageDetail }) {
+/** Kayıttaki ayrıntıyı okunur cümleye çevirir: eski değer yerine yeni değer. */
+function describeLog(action: string, raw: string): string {
+  let d: Record<string, unknown>;
+  try { d = JSON.parse(raw) as Record<string, unknown>; } catch { return ''; }
+  if (action === 'UNDO') return ACTION_LABEL[String(d.of)] ?? '';
+  const out: string[] = [];
+  const pair = (key: string): [unknown, unknown] | null => (Array.isArray(d[key]) && (d[key] as unknown[]).length === 2 ? d[key] as [unknown, unknown] : null);
+  const name = pair('name');
+  if (name) out.push(`Ad: ${name[0]} yerine ${name[1]}`); else if (typeof d.name === 'string') out.push(d.name);
+  const area = pair('area');
+  if (area) out.push(`Yer: ${String(area[0]).split('/').slice(1).reverse().join(', ')} yerine ${String(area[1]).split('/').slice(1).reverse().join(', ')}`);
+  const moved = pair('moved') as [number[], number[]] | null;
+  if (moved) out.push(`Konum: ${moved.map((p) => p.map((n) => Number(n).toFixed(5)).join(', ')).join(' yerine ')}`);
+  const precision = pair('precision');
+  if (precision) out.push(`Hassasiyet: ${PRECISION_LABEL[precision[1] as keyof typeof PRECISION_LABEL] ?? precision[1]}`);
+  const aliases = pair('aliases') as [string[], string[]] | null;
+  if (aliases) {
+    const added = aliases[1].filter((a) => !aliases[0].includes(a)), removed = aliases[0].filter((a) => !aliases[1].includes(a));
+    if (added.length) out.push(`Eklenen eski ad: ${added.join(', ')}`);
+    if (removed.length) out.push(`Silinen eski ad: ${removed.join(', ')}`);
+  }
+  const type = pair('adminType');
+  if (type) out.push(`Tür: ${type[1] === 'neighbourhood' ? 'Mahalle' : 'Köy'}`);
+  return out.join(' · ');
+}
+
+function LogTab({ detail, edited, onChange }: { detail: VillageDetail; edited: boolean; onChange: () => void }) {
+  const { enqueueSnackbar } = useSnackbar();
+  const [busy, setBusy] = useState(false);
+  const undo = async (logId: string) => {
+    setBusy(true);
+    try {
+      await heritageVillageService.undo(detail.id, logId);
+      enqueueSnackbar('Değişiklik geri alındı.', { variant: 'success' });
+      onChange();
+    } catch (e) { enqueueSnackbar(errorText(e), { variant: 'error' }); } finally { setBusy(false); }
+  };
   if (detail.log.length === 0) return <Typography color="text.secondary">Panelden yapılmış bir değişiklik yok.</Typography>;
   return (
-    <Stack spacing={1}>
-      {detail.log.map((l) => (
-        <Box key={l.id} sx={{ display: 'flex', gap: 2, alignItems: 'baseline' }}>
-          <Typography variant="body2" color="text.secondary" sx={{ minWidth: 150 }}>{new Date(l.created_at).toLocaleString('tr-TR')}</Typography>
-          <Typography fontWeight={600}>{ACTION_LABEL[l.action] ?? l.action}</Typography>
-          <Typography variant="body2" color="text.secondary">{l.admin_name ?? 'Bilinmiyor'}</Typography>
-        </Box>
-      ))}
-    </Stack>
+    <>
+      {edited && <Alert severity="info" sx={{ mb: 1 }}>"Bilgiler ve Konum"da kaydedilmemiş değişiklik var. Geri almadan önce kaydedin ya da pencereyi kapatıp yeniden açın.</Alert>}
+      <Stack divider={<Divider />}>
+        {detail.log.map((l) => {
+          const text = describeLog(l.action, l.detail);
+          return (
+            <Stack key={l.id} direction="row" spacing={2} alignItems="center" sx={{ py: 1.25 }}>
+              <Box sx={{ flex: 1, minWidth: 0 }}>
+                <Typography fontWeight={600}>{ACTION_LABEL[l.action] ?? l.action}{l.undone ? ' (geri alındı)' : ''}</Typography>
+                {text && <Typography variant="body2">{text}</Typography>}
+                <Typography variant="body2" color="text.secondary">{l.admin_name ?? 'Bilinmiyor'} · {new Date(l.created_at).toLocaleString('tr-TR')}</Typography>
+              </Box>
+              {l.can_undo && <Button size="small" disabled={busy || edited} onClick={() => void undo(l.id)}>Geri Al</Button>}
+            </Stack>
+          );
+        })}
+      </Stack>
+    </>
   );
 }
