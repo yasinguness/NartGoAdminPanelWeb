@@ -25,6 +25,9 @@ import { RichContentRenderer } from '../../components/RichContentEditor';
 import type { ContentBlock } from '../../types/notification.types';
 import { PageContainer, PageHeader } from '../../components/Page';
 import { useRole } from '../../hooks/useRole';
+import { useQuery } from '@tanstack/react-query';
+import ArticleEngagement from '../../components/reading/ArticleEngagement';
+import { articleService } from '../../services/article/articleService';
 
 const statusColors: Record<ArticleStatus, string> = {
   [ArticleStatus.DRAFT]: '#94A3B8',
@@ -127,6 +130,8 @@ export default function ContentDetail() {
   }, [id, fetchArticle]);
 
   const article = currentArticle;
+  // Yorum ya da beğeni kaldırılınca sayılar da tazelensin; makale gövdesi mağazadan okunmaya devam eder.
+  const counts = useQuery({ queryKey: ['reading', 'article-counts', id], queryFn: () => articleService.getArticle(id!), enabled: !!id && !isEditorOnly });
 
   // Editor can only view their own articles
   const canEdit = !isEditorOnly || isOwner(article?.author);
@@ -368,6 +373,10 @@ export default function ContentDetail() {
                 ))}
               </Grid>
             </Card>
+          )}
+          {!isEditorOnly && article.slug && (
+            <ArticleEngagement articleId={article.id} slug={article.slug} published={article.status === ArticleStatus.PUBLISHED}
+              likes={counts.data?.likeCount ?? 0} dislikes={counts.data?.dislikeCount ?? 0} comments={counts.data?.commentCount ?? 0} />
           )}
         </Grid>
 

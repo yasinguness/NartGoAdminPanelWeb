@@ -7,6 +7,7 @@ import { NumberStrip, type NumberItem } from '../components/Data';
 import FamilyDailyCard from '../components/heritage/FamilyDailyCard';
 import AttentionList from '../components/shell/AttentionList';
 import GrowthSection from '../components/dashboard/GrowthSection';
+import ReadingSection from '../components/dashboard/ReadingSection';
 import HeritageStatsCard from '../components/dashboard/HeritageStatsCard';
 import { nartgoNavSections } from '../config/nav/nartgoNav';
 import { useAttention } from '../hooks/useAttention';
@@ -164,6 +165,7 @@ function PlatformNumbers() {
     <>
       <NumberStrip items={items} sx={{ mb: 3 }} />
       <GrowthSection data={growth.data} failed={growth.isError} funnel={funnel.data} onRetry={() => void growth.refetch()} />
+      <ReadingSection />
       {heritage.data && <HeritageStatsCard data={heritage.data} />}
     </>
   );
