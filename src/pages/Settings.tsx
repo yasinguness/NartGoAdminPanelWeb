@@ -6,6 +6,7 @@ import { ErrorState, LoadingState } from '../components/Feedback';
 import { useRole } from '../hooks/useRole';
 import { useAuthStore } from '../store/authStore';
 import { executiveService } from '../services/executive/executiveService';
+import { serviceIssueText } from '../services/executive/serviceIssue';
 import type { ServiceHealth } from '../services/executive/executiveTypes';
 
 /**
@@ -27,7 +28,7 @@ const LINKS = [
 const STATUS: Record<ServiceHealth['status'], { label: string; color: 'success' | 'warning' | 'error' | 'default' }> = {
   up: { label: 'Çalışıyor', color: 'success' },
   degraded: { label: 'Yavaş', color: 'warning' },
-  down: { label: 'Kapalı', color: 'error' },
+  down: { label: 'Sorunlu', color: 'error' },
   unknown: { label: 'Bilinmiyor', color: 'default' },
 };
 
@@ -91,7 +92,10 @@ function ServiceStatus() {
               {services.map((s) => (
                 <Stack key={s.name} direction="row" alignItems="center" spacing={2}
                   sx={{ py: 1.25, '&:not(:last-child)': { borderBottom: 1, borderColor: 'divider' } }}>
-                  <Typography variant="body2" sx={{ flex: 1 }}>{s.name}</Typography>
+                  <Box sx={{ flex: 1 }}>
+                    <Typography variant="body2">{s.name}</Typography>
+                    {s.issue && <Typography variant="body2" color="text.secondary">{serviceIssueText(s)}</Typography>}
+                  </Box>
                   {s.latencyMs != null && (
                     <Typography variant="body2" color="text.secondary">{s.latencyMs} ms</Typography>
                   )}

@@ -65,6 +65,9 @@ export interface ServiceHealth {
   status: 'up' | 'degraded' | 'down' | 'unknown';
   latencyMs?: number;
   lastChecked?: string;
+  /** Yalnız sorunlu serviste dolu. */
+  issue?: 'SLOW' | 'UNHEALTHY' | 'UNREACHABLE';
+  failedComponents?: string[];
 }
 
 export interface PlatformHealthKpi {

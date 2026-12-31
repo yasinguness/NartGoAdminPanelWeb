@@ -18,6 +18,7 @@ import { adminLoginStatsService } from '../services/auth/adminLoginStatsService'
 import { dashboardStatsService } from '../services/dashboardStatsService';
 import { growthService } from '../services/growthService';
 import { executiveService } from '../services/executive/executiveService';
+import { serviceIssueText } from '../services/executive/serviceIssue';
 import { useAuthStore } from '../store/authStore';
 import { formatEventDateTime, parseDate } from '../utils/dateUtils';
 import { eventPhase, eventPlace } from '../utils/eventStatus';
@@ -81,8 +82,8 @@ function SystemAlerts() {
   return (
     <>
       {down.length > 0 && (
-        <Alert severity="error" sx={{ mb: 2 }}>
-          {down.length} serviste sorun var: {down.map((s) => s.name).join(', ')}
+        <Alert severity={down.some((s) => s.status === 'down') ? 'error' : 'warning'} sx={{ mb: 2 }}>
+          {down.map((s) => <div key={s.name}><b>{s.name}:</b> {serviceIssueText(s)}</div>)}
         </Alert>
       )}
       {top && (
