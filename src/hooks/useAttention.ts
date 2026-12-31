@@ -22,6 +22,7 @@ import { musicContributionService } from '../services/musicContributionService';
 import { musicLyricScanService } from '../services/musicLyricScanService';
 import { musicPlaylistService } from '../services/musicPlaylistService';
 import { phraseService } from '../services/phraseService';
+import { broadcastService } from '../services/notification/broadcastService';
 import { nbAdminService } from '../services/nartbusiness/nbAdminService';
 import { sellerOutreachService } from '../services/nartstore/sellerOutreachService';
 import { storeActivityService } from '../services/nartstore/storeActivityService';
@@ -321,6 +322,12 @@ const SOURCES: Source[] = [
     name: 'Sohbet odası şikâyetleri', path: '/community/rooms',
     load: (push) => groupRoomService.reportCount(REQ).then((n) =>
       push({ key: 'room-reports', n, title: 'Odalarda şikâyet edilen mesaj ya da yorum', hint: 'gizleyin ya da sorun yok deyin', urgency: 'today', to: '/community/rooms?sekme=sikayet' })),
+  },
+  {
+    // "Gördüm" denince iner (docs/plan/nartgo-telefon-bildirimleri.md).
+    name: 'Telefon bildirimleri', path: '/notifications',
+    load: (push) => broadcastService.list({ page: 0, size: 1 }, REQ).then((p) =>
+      push({ key: 'broadcast-problems', n: p.attention, title: 'Gönderilemeyen ya da eksik kalan telefon bildirimi', hint: 'sebebine bakın, sonra "Gördüm" deyin', urgency: 'today', to: '/notifications?sekme=sorunlu' })),
   },
   ...(NARTBUSINESS_ENABLED ? [
     {

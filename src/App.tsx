@@ -74,7 +74,9 @@ const EventCategories = lazy(() => import('./pages/EventCategories/EventCategori
 const AssociationDetails = lazy(() => import('./pages/Associations/AssociationDetails'));
 const Associations = lazy(() => import('./pages/Associations/Associations'));
 const AssociationCreatePage = lazy(() => import('./pages/Associations/AssociationCreatePage'));
-const NotificationsRefactored = lazy(() => import('./pages/Notifications/NotificationsRefactored'));
+const PhoneNotifications = lazy(() => import('./pages/Notifications/broadcast/PhoneNotifications'));
+const NotificationComposer = lazy(() => import('./pages/Notifications/broadcast/NotificationComposer'));
+const NotificationDetail = lazy(() => import('./pages/Notifications/broadcast/NotificationDetail'));
 const ManualEmailSender = lazy(() => import('./pages/ManualEmail/ManualEmailSender'));
 const EmailLogs = lazy(() => import('./pages/ManualEmail/EmailLogs'));
 const EmailTemplateEditor = lazy(() => import('./pages/ManualEmail/EmailTemplateEditor'));
@@ -219,7 +221,10 @@ function App() {
                 <Route path="engagement/product-analytics" element={<ProductAnalytics />} />
 
                 <Route path="devices" element={<Navigate to="/users" replace />} />
-                <Route path="notifications" element={<NotificationsRefactored />} />
+                <Route path="notifications" element={<PhoneNotifications />} />
+                <Route path="notifications/new" element={<NotificationComposer />} />
+                <Route path="notifications/:id" element={<NotificationDetail />} />
+                <Route path="notifications/:id/edit" element={<NotificationComposer />} />
                 <Route path="manual-email" element={<ManualEmailSender />} />
                 <Route path="email-templates" element={<EmailTemplateEditor />} />
                 <Route path="email-logs" element={<EmailLogs />} />

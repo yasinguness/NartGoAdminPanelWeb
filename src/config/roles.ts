@@ -139,7 +139,7 @@ export const ROLE_ROUTE_MAP: RouteAccess[] = [
   { path: '/reading/editor-applications', roles: ADMIN_ONLY, description: 'Editör Ol başvuruları' },
 
   // ── Bildirim ──
-  { path: '/notifications', roles: ADMIN_ONLY, description: 'Bildirim kampanyaları' },
+  { path: '/notifications', roles: ADMIN_ONLY, description: 'Telefon bildirimleri' },
   { path: '/notification-calendar', roles: ADMIN_ONLY, description: 'Bildirim takvimi' },
 
   // ── Video & Akış (admin) ──
