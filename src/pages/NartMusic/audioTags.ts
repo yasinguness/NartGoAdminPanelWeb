@@ -12,7 +12,7 @@ const AUDIO_TYPE: Record<string, string> = {
 };
 export const withAudioType = (f: File) => {
   const type = AUDIO_TYPE[f.name.split('.').pop()?.toLowerCase() ?? ''];
-  return type && type !== f.type ? new File([f], f.name, { type }) : f;
+  return type && type !== f.type ? new File([f], f.name, { type, lastModified: f.lastModified }) : f;
 };
 
 export interface AudioTags {
@@ -24,10 +24,10 @@ const PLACEHOLDER = /^(unknown|bilinmeyen|untitled)\b|^track\s*\d*$/i;
 const real = (s?: string) => (s && s.trim() && !PLACEHOLDER.test(s.trim()) ? s.trim() : undefined);
 
 /** Dosyanın içine yazılmış ad, sanatçı, albüm, sıra ve kapak. Okunamazsa boş döner; ekran dosya adını kullanır. */
-export async function readAudioTags(file: File): Promise<AudioTags> {
+export async function readAudioTags(file: File, skipCovers = false): Promise<AudioTags> {
   try {
     const { parseBlob } = await import('music-metadata');
-    const { common, format } = await parseBlob(file);
+    const { common, format } = await parseBlob(file, { skipCovers });
     const pic = common.picture?.find((p) => /^image\/(jpe?g|png|webp)$/i.test(p.format));
     const type = pic?.format.toLowerCase().replace('jpg', 'jpeg');
     return {

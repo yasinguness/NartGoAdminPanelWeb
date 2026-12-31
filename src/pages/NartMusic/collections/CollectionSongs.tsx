@@ -118,6 +118,12 @@ export default function CollectionSongs({ detail, canEdit, items, setItems, onPa
         <Typography variant="h6" component="h2">Şarkılar</Typography>
         <Typography color="text.secondary" sx={{ flex: 1 }}>{shown.length}</Typography>
         {album && detail.items.length ? <AlbumEthnosField detail={detail} disabled={!canEdit || dirty} /> : null}
+        {canEdit && !album ? (
+          <Tooltip title={dirty ? 'Önce şarkı sırasını kaydedin veya değişiklikleri geri alın.' : ''}>
+            <span><Button variant="outlined" startIcon={<UploadIcon />} disabled={dirty || locked}
+              component={RouterLink} to={`/music/albums/yeni?list=${collection.id}`}>Bilgisayardan Toplu Yükle</Button></span>
+          </Tooltip>
+        ) : null}
         {canEdit && album ? <Button variant="outlined" startIcon={<UploadIcon />} component={RouterLink} to={`/music/albums/yeni?album=${collection.id}`}>Parça Yükle</Button> : null}
         {canEdit ? <Button variant="outlined" startIcon={<AddIcon />} disabled={save.isPending} onClick={() => setAdding(true)}>Şarkı Ekle</Button> : null}
       </Stack>

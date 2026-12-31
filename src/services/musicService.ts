@@ -310,10 +310,19 @@ function putWithProgress(url: string, file: File, contentType: string, onProgres
     const xhr = new XMLHttpRequest();
     xhr.open('PUT', url);
     xhr.setRequestHeader('Content-Type', contentType);
-    xhr.upload.onprogress = (ev) => { if (ev.lengthComputable && onProgress) onProgress(Math.round((ev.loaded / ev.total) * 100)); };
+    // İlerleme sürdükçe uzun yüklemeyi kesme. Bağlantı sessizce koparsa kuyruk takılmasın.
+    let timer: number;
+    const arm = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => xhr.abort(), 90_000);
+    };
+    xhr.onloadend = () => window.clearTimeout(timer);
+    xhr.onabort = () => reject(new Error('90 saniyedir ilerleme yok. Bağlantınızı kontrol edip yeniden deneyin.'));
+    xhr.upload.onprogress = (ev) => { arm(); if (ev.lengthComputable && onProgress) onProgress(Math.round((ev.loaded / ev.total) * 100)); };
     xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(`Yükleme başarısız (${xhr.status})`)));
     xhr.onerror = () => reject(new Error('Yükleme sırasında bağlantı koptu'));
     xhr.send(file);
+    arm();
   });
 }
 

@@ -113,7 +113,7 @@ function Detail({ detail, backTo }: { detail: CollectionDetail; backTo: string }
       </Stack>
 
       {c.sameAsAlbum ? <Alert severity="warning" sx={{ mb: 2 }}>&quot;{c.sameAsAlbum}&quot; albümüyle aynı şarkılar. Uygulamada yalnız albüm görünür; bu listeyi silebilirsiniz.</Alert> : null}
-      {album ? <AlbumImportStatus albumId={c.id} /> : null}
+      {c.selection === 'manual' ? <AlbumImportStatus albumId={c.id} /> : null}
       <Visibility detail={detail} unsaved={items !== null} busy={show.isPending} canEdit={canEdit} onToggle={(on) => show.mutate(on)} />
 
       {ethnosPage ? <Children kids={kids} /> : null}
