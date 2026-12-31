@@ -117,6 +117,8 @@ export interface ArticleDto {
   readTimeMinutes: number;
   viewCount: number;
   likeCount?: number;
+  recordedLikes?: number;
+  recordedComments?: number;
   dislikeCount?: number;
   commentCount?: number;
   author?: string;

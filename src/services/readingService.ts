@@ -43,6 +43,16 @@ export const readingService = {
   async setHidden(id: number, hidden: boolean): Promise<void> {
     await api.put(`${P}/article-comments/${id}/hidden`, { hidden });
   },
+  async myReaction(slug: string): Promise<ReactionKind | null> {
+    const result = unwrap<{ myReaction?: ReactionKind }>(await api.get(`/content/articles/${encodeURIComponent(slug)}/engagement`));
+    return result.myReaction ?? null;
+  },
+  async setLike(slug: string, liked: boolean): Promise<void> {
+    await api.put(`/content/articles/${encodeURIComponent(slug)}/reaction`, { kind: liked ? 'LIKE' : null });
+  },
+  async adjustCounter(articleId: string, counter: 'LIKES' | 'COMMENTS', change: 'INCREASE' | 'DECREASE' | 'RESET'): Promise<void> {
+    await api.post(`${P}/articles/${articleId}/engagement`, { counter, change });
+  },
   async articleComments(articleId: string, before?: number): Promise<Paged<ArticleCommentItem>> {
     return unwrap(await api.get(`${P}/articles/${articleId}/comments`, { params: { before } }));
   },

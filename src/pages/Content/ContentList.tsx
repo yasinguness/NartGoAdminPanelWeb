@@ -22,6 +22,7 @@ import {
   ArticleCategory, ArticleStatus, ArticleType,
   CATEGORY_LABELS, STATUS_LABELS, TYPE_LABELS,
 } from '../../types/article/articleModel';
+import EngagementDialog from '../../components/reading/EngagementDialog';
 import { useRole } from '../../hooks/useRole';
 import { PageContainer, PageHeader } from '../../components/Page';
 
@@ -45,7 +46,7 @@ export default function ContentList() {
     articles, totalElements, loading, fetchArticles,
     deleteArticle, publishArticle, archiveArticle,
   } = useArticleStore();
-  const { isEditorOnly, userEmail } = useRole();
+  const { isEditorOnly, userEmail, isAdmin } = useRole();
 
   const visibleArticles = useMemo(() => articles, [articles]);
 
@@ -56,6 +57,7 @@ export default function ContentList() {
   const [filterType, setFilterType] = useState<string>('');
   const [search, setSearch] = useState('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [engagementId, setEngagementId] = useState<string | null>(null);
   const [deleteDialog, setDeleteDialog] = useState<string | null>(null);
 
   useEffect(() => {
@@ -503,6 +505,14 @@ export default function ContentList() {
                   <Typography variant="caption" color="text.secondary" component="div" noWrap>
                     {article.likeCount ?? 0} beğeni · {article.dislikeCount ?? 0} beğenmeme · {article.commentCount ?? 0} yorum
                   </Typography>
+                  {isAdmin && (
+                    <Button size="small" onClick={(event) => {
+                      event.stopPropagation();
+                      setEngagementId(article.id);
+                    }}>
+                      Etkileşimi yönet
+                    </Button>
+                  )}
                 </TableCell>
                 <TableCell align="right" onClick={(e) => e.stopPropagation()}>
                   <Tooltip title="Düzenle">
@@ -558,6 +568,8 @@ export default function ContentList() {
           )}
         />
       </Stack>
+
+      {engagementId && <EngagementDialog articleId={engagementId} onClose={() => setEngagementId(null)} />}
 
       {/* Delete Confirmation */}
       <Dialog

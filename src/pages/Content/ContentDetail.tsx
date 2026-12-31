@@ -376,7 +376,7 @@ export default function ContentDetail() {
           )}
           {!isEditorOnly && article.slug && (
             <ArticleEngagement articleId={article.id} slug={article.slug} published={article.status === ArticleStatus.PUBLISHED}
-              likes={counts.data?.likeCount ?? 0} dislikes={counts.data?.dislikeCount ?? 0} comments={counts.data?.commentCount ?? 0} />
+              likes={counts.data?.recordedLikes ?? counts.data?.likeCount ?? 0} dislikes={counts.data?.dislikeCount ?? 0} comments={counts.data?.recordedComments ?? counts.data?.commentCount ?? 0} />
           )}
         </Grid>
 
