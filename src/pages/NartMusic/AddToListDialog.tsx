@@ -8,7 +8,7 @@ import {
 import { musicError, musicService, type QuickEditInput, type SongArtist } from '../../services/musicService';
 import ArtistField from './ArtistField';
 import { ImageSlot } from './ImageSlot';
-import { useDictionaries } from './musicUi';
+import { useDictionaries, useMusicCaps } from './musicUi';
 
 const NONE = 'none';
 
@@ -31,6 +31,7 @@ export default function AddToListDialog({ workIds, onClose, onDone }: { workIds:
     ...(ethnos ? { ethnosCode: ethnos === NONE ? '' : ethnos } : {}),
   };
   const edits = Object.keys(edit).length > 0;
+  const { canCatalog } = useMusicCaps();
   const genres = useQuery({ queryKey: ['music', 'genres'], queryFn: musicService.genres });
   const collections = useQuery({ queryKey: ['music', 'collections'], queryFn: musicService.collections });
   const lists = (collections.data ?? []).filter((c) => (c.parentId || !c.ethnosCode) && c.selection === 'manual');
@@ -91,7 +92,7 @@ export default function AddToListDialog({ workIds, onClose, onDone }: { workIds:
           <ImageSlot label="Kapak" hint="Seçilen bütün şarkılara konur" url={cover?.url} assetId={cover?.id} ratio="1 / 1" width={72}
             onChange={(id, url) => setCover(id ? { id, url } : null)} />
         </Stack>
-        <List subheader={<ListSubheader>Kategoriye Ekle</ListSubheader>}>
+        {canCatalog ? <><List subheader={<ListSubheader>Kategoriye Ekle</ListSubheader>}>
           {genres.data?.map((g) => item({ kind: 'genre', id: g.code, name: g.nameTr }, `${g.works} şarkı`))}
         </List>
         <Stack direction="row" spacing={1} sx={{ px: 2, pb: 1.5 }} component="form"
@@ -103,7 +104,7 @@ export default function AddToListDialog({ workIds, onClose, onDone }: { workIds:
           <List subheader={<ListSubheader>Listeye Ekle</ListSubheader>}>
             {lists.map((c) => item({ kind: 'collection', id: c.id, name: c.nameTr }, `${c.itemCount} şarkı`))}
           </List>
-        ) : null}
+        ) : null}</> : null}
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>Vazgeç</Button>

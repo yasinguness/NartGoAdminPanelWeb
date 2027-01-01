@@ -28,6 +28,7 @@ import { sellerOutreachService } from '../services/nartstore/sellerOutreachServi
 import { storeActivityService } from '../services/nartstore/storeActivityService';
 import { readingService } from '../services/readingService';
 import { ticketService } from '../services/ticket/ticketService';
+import type { Permission } from '../config/permissions';
 import { useRole } from './useRole';
 
 /**
@@ -60,6 +61,8 @@ export interface AttentionItem {
   to: string;
   /** Yalnız bilgi: karar istemez, zilde ve menüde sayılmaz. */
   info?: boolean;
+  /** Satırdaki işi yapabilmek için gereken yetkilerden biri; yoksa satır çıkmaz. */
+  perm?: Permission[];
 }
 
 type Push = (item: AttentionItem) => void;
@@ -69,6 +72,8 @@ interface Source {
   name: string;
   /** Bu sayfayı açabilen kişi için sorulur. */
   path: string;
+  /** Sayfayı açan herkesin okuyamadığı veri: bunlardan biri gerekir. Yetkisiz istek hiç atılmaz. */
+  perm?: Permission[];
   load: (push: Push) => Promise<unknown>;
 }
 
@@ -125,7 +130,7 @@ const SOURCES: Source[] = [
     }),
   },
   {
-    name: 'Havale siparişleri', path: '/events',
+    name: 'Havale siparişleri', path: '/events', perm: ['payments.view'],
     load: (push) => ticketService.getBankTransferAdminSummary(REQ).then((s) => {
       if (!s?.firstEventId) return;
       const to = `/events/${s.firstEventId}?section=bank-transfer`;
@@ -192,26 +197,26 @@ const SOURCES: Source[] = [
       push({ key: 'claims', n: p?.totalElements ?? 0, title: 'İşletme sahiplenme talebi', urgency: 'today', to: '/business-claims' })),
   },
   {
-    name: 'Öne çıkan işletmeler', path: '/businesses',
+    name: 'Öne çıkan işletmeler', path: '/businesses', perm: ['businesses.view'],
     load: (push) => featuredAdminService.list(REQ).then((f) =>
       push({ key: 'featured', n: f.items.filter((x) => x.remainingDays != null && x.remainingDays <= 7).length, title: 'Öne çıkarması 7 gün içinde bitecek işletme', hint: 'yenileme konuşulabilir', urgency: 'week', to: '/businesses?filter=featured', info: true })),
   },
   {
     // Günlük pay: hepsi değil, yalnız bugün cevaplanacak kadarı sayılır.
-    name: 'Sülale soruları', path: '/heritage/families',
+    name: 'Sülale soruları', path: '/heritage/families', perm: ['heritage.family.merge'],
     load: (push) => familyAtlasService.daily(false, REQ).then((d) =>
       push({ key: 'h-family-daily', n: d.items.length, title: 'Günün sülale sorusu', hint: 'aynı mı, farklı mı; tek dokunuşla cevaplayın', urgency: 'today', to: '/heritage/families?tab=3' })),
   },
   {
-    name: 'Köy ve sülale kuyrukları', path: '/heritage/villages',
+    name: 'Köy ve sülale kuyrukları', path: '/heritage/villages', perm: ['heritage.review', 'heritage.village.location'],
     load: (push) => heritageVillageService.pendingSummary(REQ).then((h) => {
       if (!h) return;
-      push({ key: 'h-disputed', n: h.communityDisputed, title: 'İtiraz edilen köy ya da sülale kaydı', urgency: 'today', to: '/heritage/families?tab=6' });
-      push({ key: 'h-decidable', n: h.decidableTasks, title: 'Karara hazır köy sorusu', urgency: 'today', to: '/heritage/villages?pending=1' });
-      push({ key: 'h-location', n: h.locationQueue, title: 'Köy konumu incelemesi', urgency: 'today', to: '/heritage/locations' });
-      push({ key: 'h-village', n: h.villageContributions, title: 'Köy bilgisi önerisi', urgency: 'week', to: '/heritage/villages?pending=1' });
-      push({ key: 'h-family', n: h.familySuggestions, title: 'Yeni sülale önerisi', urgency: 'week', to: '/heritage/families?tab=5' });
-      push({ key: 'h-ig', n: h.instagramComments, title: 'Köye bağlanmamış Instagram yorumu', hint: 'acelesi yok; boş vaktinizde eşleştirin', urgency: 'week', to: '/heritage/families?tab=4', info: true });
+      push({ key: 'h-disputed', perm: ['heritage.review'], n: h.communityDisputed, title: 'İtiraz edilen köy ya da sülale kaydı', urgency: 'today', to: '/heritage/families?tab=6' });
+      push({ key: 'h-decidable', perm: ['heritage.review'], n: h.decidableTasks, title: 'Karara hazır köy sorusu', urgency: 'today', to: '/heritage/villages?pending=1' });
+      push({ key: 'h-location', perm: ['heritage.village.location'], n: h.locationQueue, title: 'Köy konumu incelemesi', urgency: 'today', to: '/heritage/locations' });
+      push({ key: 'h-village', perm: ['heritage.review'], n: h.villageContributions, title: 'Köy bilgisi önerisi', urgency: 'week', to: '/heritage/villages?pending=1' });
+      push({ key: 'h-family', perm: ['heritage.review'], n: h.familySuggestions, title: 'Yeni sülale önerisi', urgency: 'week', to: '/heritage/families?tab=5' });
+      push({ key: 'h-ig', perm: ['heritage.review'], n: h.instagramComments, title: 'Köye bağlanmamış Instagram yorumu', hint: 'acelesi yok; boş vaktinizde eşleştirin', urgency: 'week', to: '/heritage/families?tab=4', info: true });
     }),
   },
   {
@@ -367,11 +372,11 @@ export interface Attention {
   badgeNotes: Record<string, string[]>;
 }
 
-async function loadAll(paths: string[]): Promise<{ items: AttentionItem[]; failed: string[] }> {
+async function loadAll(names: string[]): Promise<{ items: AttentionItem[]; failed: string[] }> {
   const items: AttentionItem[] = [];
   const failed: string[] = [];
   const push: Push = (i) => { if (i.n > 0) items.push(i); };
-  await Promise.all(SOURCES.filter((s) => paths.includes(s.path)).map(async (s) => {
+  await Promise.all(SOURCES.filter((s) => names.includes(s.name)).map(async (s) => {
     try {
       await s.load(push);
     } catch (e) {
@@ -388,14 +393,14 @@ async function loadAll(paths: string[]): Promise<{ items: AttentionItem[]; faile
 const NONE = { items: [] as AttentionItem[], failed: [] as string[] };
 
 export function useAttention(enabled = true): Attention {
-  const { canAccess } = useRole();
-  const paths = useMemo(() => [...new Set(SOURCES.map((s) => s.path))].filter(canAccess), [canAccess]);
+  const { canAccess, can } = useRole();
+  const names = useMemo(() => SOURCES.filter((s) => canAccess(s.path) && (!s.perm || can(...s.perm))).map((s) => s.name), [canAccess, can]);
 
   const query = useQuery({
     // Karar veren sayfalar bu anahtarı geçersiz kılarak sayıları hemen tazeler.
-    queryKey: ['admin-badge-counts', paths],
-    queryFn: () => loadAll(paths),
-    enabled: enabled && paths.length > 0,
+    queryKey: ['admin-badge-counts', names],
+    queryFn: () => loadAll(names),
+    enabled: enabled && names.length > 0,
     refetchInterval: 2 * 60_000,
     refetchOnWindowFocus: true,
     staleTime: 30_000,
@@ -414,7 +419,9 @@ export function useAttention(enabled = true): Attention {
     return () => { clearTimeout(timer); off(); };
   }, [client, enabled]);
 
-  const { items, failed } = query.data ?? NONE;
+  const { items: all, failed } = query.data ?? NONE;
+  // Açamayacağı sayfaya götüren satır gösterilmez.
+  const items = useMemo(() => all.filter((i) => canAccess(i.to.split('?')[0]) && (!i.perm || can(...i.perm))), [all, canAccess, can]);
   const { badges, badgeNotes } = useMemo(() => {
     const out: Record<string, number> = {};
     const notes: Record<string, string[]> = {};

@@ -38,7 +38,7 @@ export default function NartMusicListenerDetail() {
                   : `Son ${days} günde dinleme yapmadı.`}
               </Typography>
               {d.accountId && canAccess('/users')
-                ? <Button size="small" component={RouterLink} to={`/users/${d.accountId}`} sx={{ ml: -0.75 }}>Kullanıcı Sayfasını Aç</Button> : null}
+                ? <Button data-people size="small" component={RouterLink} to={`/users/${d.accountId}`} sx={{ ml: -0.75 }}>Kullanıcı Sayfasını Aç</Button> : null}
             </Box>
           </Stack>
           {o.plays || o.minutes ? (

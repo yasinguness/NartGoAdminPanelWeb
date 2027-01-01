@@ -21,7 +21,7 @@ import UploadIcon from '@mui/icons-material/CloudUpload';
 import { musicError, musicService, type MediaAsset, type Person, type Title } from '../../services/musicService';
 import { licenseLabel } from './linkRights';
 import { ConfirmDialog } from '../../components/Actions';
-import { useDictionaries } from './musicUi';
+import { useDictionaries, useMusicCaps } from './musicUi';
 import { ImagePickerDialog, useImageUpload } from './ImageSlot';
 import QueueMusicIcon from '@mui/icons-material/QueueMusicOutlined';
 import { parseSong } from './musicTitles';
@@ -263,6 +263,7 @@ export default function AddSongDialog({ onClose, onCreated }: {
     }
   };
 
+  const { canLyrics, canCatalog } = useMusicCaps();
   const busy = saving || audioPct !== null || coverPct !== null || fetching || fetchingId !== null;
   const hasTitle = !!(titleLatn.trim() || titleCyrl.trim());
   const withLyrics = hasPaste(lyrics);
@@ -467,7 +468,7 @@ export default function AddSongDialog({ onClose, onCreated }: {
           </Section>
 
           {/* 3. Sözler */}
-          <Section
+          {canLyrics ? <Section
             icon={<LyricsOutlinedIcon fontSize="small" />}
             title="Sözler"
             badge="İsteğe bağlı"
@@ -475,17 +476,17 @@ export default function AddSongDialog({ onClose, onCreated }: {
           >
             <LyricsPasteFields value={lyrics} onChange={setLyrics} disabled={saving} minRows={6} ethnosCode={ethnosCode} dialectCode={dialectCode}
               stampNote={asset ? 'LRC zamanları ses kaydına satır satır yazılacak.' : 'Ses eklemediğiniz için yalnız söz alınır; zamanlar kaydedilmez.'} />
-          </Section>
+          </Section> : null}
 
           {/* 4. Oynatma Listeleri */}
-          <Section
+          {canCatalog ? <Section
             icon={<QueueMusicIcon fontSize="small" />}
             title="Oynatma Listeleri"
             badge="İsteğe bağlı"
             hint="Şarkı işaretlediğiniz her listenin ve albümün sonuna eklenir. Uygulamada yayına girince görünür."
           >
             <ListPicker value={listIds} onChange={setListIds} disabled={saving} />
-          </Section>
+          </Section> : null}
 
           {/* 5. Diğer Bilgiler */}
           <Paper variant="outlined" sx={{ borderRadius: 2, overflow: 'hidden' }}>

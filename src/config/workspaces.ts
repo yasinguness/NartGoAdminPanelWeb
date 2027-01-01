@@ -14,7 +14,7 @@
 import type { NavSection } from './nav/types';
 import { nartgoNavSections } from './nav/nartgoNav';
 import { nartbusinessNavSections } from './nav/nartbusinessNav';
-import { ROLES, normalizeRole, getDefaultPath, type Role } from './roles';
+import { ROLES, normalizeRole, getDefaultPath, hasPanelPermission, type Role } from './roles';
 import { nb } from '../theme/nbBrand';
 
 export type WorkspaceId = 'nartgo' | 'nartbusiness';
@@ -109,7 +109,7 @@ export function workspacesForRoles(userRoles: string[]): Workspace[] {
     const normalized = userRoles.map(normalizeRole);
     if (normalized.includes(ROLES.ADMIN)) return enabled;
     return enabled.filter((w) =>
-        w.roles.some((r) => normalized.includes(normalizeRole(r))),
+        w.roles.some((r) => normalized.includes(normalizeRole(r))) || (w.id === 'nartgo' && hasPanelPermission(normalized)),
     );
 }
 

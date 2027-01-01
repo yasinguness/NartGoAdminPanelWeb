@@ -110,7 +110,7 @@ export default function Associations() {
             renderRowActions={(a) => (
               <ActionMenu>
                 <MenuItem onClick={() => navigate(pathOf(a))}>Aç</MenuItem>
-                <MenuItem onClick={() => setEditing(a.id)}>Düzenle</MenuItem>
+                <MenuItem data-edit onClick={() => setEditing(a.id)}>Düzenle</MenuItem>
                 {isAdmin && <MenuItem onClick={() => { void handleDelete(a); }} sx={{ color: 'error.main' }}>Sil</MenuItem>}
               </ActionMenu>
             )}

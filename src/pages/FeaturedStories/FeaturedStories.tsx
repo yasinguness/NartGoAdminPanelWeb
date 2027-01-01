@@ -388,7 +388,7 @@ const FeaturedStories = () => {
         title="Öne Çıkan Hikâyeler"
         subtitle="Mobil hikaye akışında gösterilecek işletme, etkinlik, reels veya topluluk bülteni kartlarını yönet"
         actions={
-          <Button variant="contained" startIcon={<AddIcon />} onClick={openCreate}>
+          <Button data-edit variant="contained" startIcon={<AddIcon />} onClick={openCreate}>
             Yeni Yerleşim
           </Button>
         }
@@ -458,12 +458,12 @@ const FeaturedStories = () => {
                   <TableCell align="right">
                     <Stack direction="row" spacing={0.5} justifyContent="flex-end">
                       <Tooltip title="Düzenle">
-                        <IconButton size="small" onClick={() => openEdit(row)}>
+                        <IconButton data-edit size="small" onClick={() => openEdit(row)}>
                           <EditIcon fontSize="small" />
                         </IconButton>
                       </Tooltip>
                       <Tooltip title="Sil">
-                        <IconButton size="small" color="error" onClick={() => setDeleteId(row.id)}>
+                        <IconButton data-edit size="small" color="error" onClick={() => setDeleteId(row.id)}>
                           <DeleteIcon fontSize="small" />
                         </IconButton>
                       </Tooltip>

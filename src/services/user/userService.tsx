@@ -74,12 +74,6 @@ export const userService = {
         }
     },
 
-    // Update user role
-    updateUserRole: async (userId: string, roles: string[]) => {
-        const response = await api.put<ApiResponse<UserDTO>>(`/auth/users/${userId}/role`, { roles });
-        return response.data;
-    },
-
     // Toggle user status
     toggleUserStatus: async (userId: string, status: UserStatusEnum) => {
         const response = await api.put<ApiResponse<UserDTO>>(`/auth/users/${userId}/status`, { status });

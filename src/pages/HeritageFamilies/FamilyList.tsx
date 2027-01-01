@@ -6,6 +6,7 @@ import {
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import SearchIcon from '@mui/icons-material/Search';
+import { useRole } from '../../hooks/useRole';
 import { useRecordEditors } from '../../components/heritage/useRecordEditors';
 import { errorText } from '../../services/heritageReviewService';
 import { FAMILY_RACES, familyRaceLabel, heritageFamilyService, type FamilyPage } from '../../services/heritageFamilyService';
@@ -37,6 +38,7 @@ export default function FamilyList() {
   }, [query, race, status, page]);
   useEffect(() => { void load(); }, [load]);
 
+  const canCreate = useRole().can('heritage.family.create');
   const { openFamily, editors } = useRecordEditors(() => void load());
   useEffect(() => {
     const id = Number(searchParams.get('sulale'));
@@ -59,7 +61,7 @@ export default function FamilyList() {
             <MenuItem value="active">Yayında</MenuItem>
             <MenuItem value="deleted">Silinenler</MenuItem>
           </TextField>
-          <Button variant="contained" startIcon={<AddIcon />} onClick={() => openFamily('new', data?.total === 0 ? q.trim() : '')} sx={{ flexShrink: 0 }}>Yeni Sülale Ekle</Button>
+          {canCreate && <Button variant="contained" startIcon={<AddIcon />} onClick={() => openFamily('new', data?.total === 0 ? q.trim() : '')} sx={{ flexShrink: 0 }}>Yeni Sülale Ekle</Button>}
         </Stack>
       </Paper>
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
@@ -71,7 +73,7 @@ export default function FamilyList() {
             </TableHead>
             <TableBody>
               {loading && !data && <TableRow><TableCell colSpan={4} align="center" sx={{ py: 4 }}><CircularProgress size={24} /></TableCell></TableRow>}
-              {!loading && data?.items.length === 0 && <TableRow><TableCell colSpan={4} align="center" sx={{ py: 4, color: 'text.secondary' }}>{status === 'deleted' ? 'Silinmiş sülale yok.' : 'Sülale bulunamadı. Aradığınız sülale yoksa "Yeni Sülale Ekle" ile açın.'}</TableCell></TableRow>}
+              {!loading && data?.items.length === 0 && <TableRow><TableCell colSpan={4} align="center" sx={{ py: 4, color: 'text.secondary' }}>{status === 'deleted' ? 'Silinmiş sülale yok.' : canCreate ? 'Sülale bulunamadı. Aradığınız sülale yoksa "Yeni Sülale Ekle" ile açın.' : 'Sülale bulunamadı.'}</TableCell></TableRow>}
               {data?.items.map((f) => (
                 <TableRow key={f.id} hover tabIndex={0} sx={{ cursor: 'pointer', opacity: loading ? 0.6 : 1 }} onClick={() => openFamily(f.id)}
                   onKeyDown={(e) => { if (e.key === 'Enter') openFamily(f.id); }}>

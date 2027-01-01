@@ -11,6 +11,7 @@ import { SearchInput } from '../../components/Filter';
 import LoadError from '../../components/Feedback/LoadError';
 import { askConfirm } from '../../components/Feedback/confirm';
 import { customerSupportService, type HolderOrder, type TicketHolderProfile } from '../../services/customer-support/customerSupport.service';
+import { useRole } from '../../hooks/useRole';
 import { apiErrorMessage } from '../../utils/apiError';
 import { ORDER_STATUS, TICKET_STATUS, money } from './ticketStatus';
 
@@ -145,6 +146,7 @@ function HolderDetail({ id }: { id: string }) {
 function OrderCard({ order, profile, busy, onResend, onRefund }: {
   order: HolderOrder; profile: TicketHolderProfile; busy: boolean; onResend: () => void; onRefund: () => void;
 }) {
+  const { can } = useRole();
   const status = ORDER_STATUS[order.status] ?? { label: order.status, color: 'default' as const };
   const tickets = profile.recentTickets.filter((t) => t.orderId === order.id);
   const paid = order.status === 'PAID' || order.status === 'COMPLETED';
@@ -174,8 +176,8 @@ function OrderCard({ order, profile, busy, onResend, onRefund }: {
       })}
       {paid && tickets.length > 0 && (
         <Stack direction="row" spacing={1} sx={{ mt: 1.5 }}>
-          <Button size="small" variant="outlined" disabled={busy} onClick={onResend}>Biletleri Yeniden Gönder</Button>
-          {Number(order.totalAmount ?? 0) > 0 && <Button size="small" color="error" disabled={busy} onClick={onRefund}>İade Et</Button>}
+          {can('events.manage') && <Button size="small" variant="outlined" disabled={busy} onClick={onResend}>Biletleri Yeniden Gönder</Button>}
+          {Number(order.totalAmount ?? 0) > 0 && can('payments.manage') && <Button size="small" color="error" disabled={busy} onClick={onRefund}>İade Et</Button>}
         </Stack>
       )}
     </Paper>

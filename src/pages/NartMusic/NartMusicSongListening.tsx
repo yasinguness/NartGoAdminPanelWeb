@@ -13,7 +13,7 @@ import { Cover, Figures, ListeningCharts, LoadError, Loading, PeriodPicker, n, p
 export default function NartMusicSongListening() {
   const { workId = '' } = useParams();
   const [days] = usePeriod();
-  const { canManage } = useMusicCaps();
+  const { canSeeListeners: canManage } = useMusicCaps();
   const { data: d, error, refetch } = useQuery({ queryKey: ['music', 'song-listening', workId, days], queryFn: () => listeningService.song(workId, days) });
   const o = d?.overview;
   const title = d?.song.title ?? 'Şarkı';

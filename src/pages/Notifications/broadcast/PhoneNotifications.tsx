@@ -36,7 +36,7 @@ export default function PhoneNotifications() {
   const c = reach.isError ? null : reach.data;
   const value = (pick: (x: NonNullable<typeof c>) => number) => (c ? n(pick(c)) : c);
 
-  const newButton = <Button variant="contained" startIcon={<AddIcon />} component={RouterLink} to="/notifications/new">Yeni Bildirim</Button>;
+  const newButton = <Button data-edit variant="contained" startIcon={<AddIcon />} component={RouterLink} to="/notifications/new">Yeni Bildirim</Button>;
   return (
     <PageContainer>
       <PageHeader title="Telefon Bildirimleri" subtitle="Uygulaması olan telefonlara bildirim gönderin, planlayın ve sonucunu görün." actions={newButton} />
@@ -142,11 +142,11 @@ function Item({ b, actions }: { b: Broadcast; actions: ReturnType<typeof useBroa
       <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums' }}>{number(notReached(b) + r.stopped)}</TableCell>
       <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums' }}>{number(r.opened)}</TableCell>
       <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-        {b.needsAttention && <Button size="small" disabled={actions.busy} onClick={() => actions.acknowledge(b)}>Gördüm</Button>}
-        {(b.status === 'DRAFT' || b.status === 'SCHEDULED') && <Button size="small" component={RouterLink} to={`/notifications/${b.id}/edit`}>Düzenle</Button>}
-        {b.status === 'SCHEDULED' && <Button size="small" color="error" disabled={actions.busy} onClick={() => void actions.cancel(b)}>İptal Et</Button>}
-        {b.status === 'SENDING' && <Button size="small" color="error" disabled={actions.busy} onClick={() => void actions.cancel(b)}>Durdur</Button>}
-        {b.status === 'DRAFT' && <Button size="small" color="error" disabled={actions.busy} onClick={() => void actions.remove(b)}>Sil</Button>}
+        {b.needsAttention && <Button data-edit size="small" disabled={actions.busy} onClick={() => actions.acknowledge(b)}>Gördüm</Button>}
+        {(b.status === 'DRAFT' || b.status === 'SCHEDULED') && <Button data-edit size="small" component={RouterLink} to={`/notifications/${b.id}/edit`}>Düzenle</Button>}
+        {b.status === 'SCHEDULED' && <Button data-edit size="small" color="error" disabled={actions.busy} onClick={() => void actions.cancel(b)}>İptal Et</Button>}
+        {b.status === 'SENDING' && <Button data-edit size="small" color="error" disabled={actions.busy} onClick={() => void actions.cancel(b)}>Durdur</Button>}
+        {b.status === 'DRAFT' && <Button data-edit size="small" color="error" disabled={actions.busy} onClick={() => void actions.remove(b)}>Sil</Button>}
       </TableCell>
     </TableRow>
   );

@@ -10,9 +10,8 @@ import {
   WarningAmber as WarnIcon,
   OpenInNew as OpenIcon,
 } from '@mui/icons-material';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { useRole } from '../../hooks/useRole';
 import { activeSessionsService, type ActiveSessionsResponse } from '../../services/activeSessions/activeSessionsService';
 
 const WINDOWS = [
@@ -32,7 +31,6 @@ function formatMinutes(m?: number): string {
 }
 
 export default function ActiveSessions() {
-  const { isAdmin } = useRole();
   const navigate = useNavigate();
   const [hours, setHours] = useState(24);
   const [search, setSearch] = useState('');
@@ -45,7 +43,6 @@ export default function ActiveSessions() {
     refetchInterval: 60_000,
   });
 
-  if (!isAdmin) return <Navigate to="/dashboard" replace />;
 
   const sessions = data?.sessions || [];
 
@@ -214,7 +211,7 @@ export default function ActiveSessions() {
                     <TableCell align="center">
                       {s.userId && (
                         <Tooltip title="Kişiyi Aç" arrow>
-                          <IconButton size="small" onClick={() => navigate(`/users/${s.userId}/360`)} sx={{ color: 'rgba(26,92,40,0.7)' }}>
+                          <IconButton data-people size="small" onClick={() => navigate(`/users/${s.userId}/360`)} sx={{ color: 'rgba(26,92,40,0.7)' }}>
                             <OpenIcon sx={{ fontSize: 14 }} />
                           </IconButton>
                         </Tooltip>

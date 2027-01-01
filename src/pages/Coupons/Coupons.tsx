@@ -10,9 +10,7 @@ import {
   Delete as DeleteIcon,
   ContentCopy as CopyIcon,
 } from '@mui/icons-material';
-import { Navigate } from 'react-router-dom';
 import { useSnackbar } from 'notistack';
-import { useRole } from '../../hooks/useRole';
 import { useCoupons } from './useCoupons';
 import CouponForm from './components/CouponForm';
 import type { Coupon, CouponRequest } from '../../services/coupons/couponTypes';
@@ -44,13 +42,11 @@ function safeDate(iso?: string): string {
 }
 
 export default function Coupons() {
-  const { isAdmin } = useRole();
   const { enqueueSnackbar } = useSnackbar();
   const { list, createMutation, updateMutation, removeMutation, toggleMutation } = useCoupons();
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Coupon | null>(null);
 
-  if (!isAdmin) return <Navigate to="/dashboard" replace />;
 
   const data = list.data;
   const coupons = data?.coupons || [];
@@ -102,7 +98,7 @@ export default function Coupons() {
       showEmptyDataAlert={!list.isLoading && !data}
       onEmptyDataRetry={() => list.refetch()}
       actions={<>
-            <Button
+            <Button data-edit
                 variant="contained" size="small" startIcon={<AddIcon />}
                 onClick={handleCreate}
                 sx={{ bgcolor: '#1A5C28', color: '#FFFFFF', fontWeight: 700, '&:hover': { bgcolor: '#b58f1f' } }}
@@ -145,7 +141,7 @@ export default function Coupons() {
               <Typography sx={{ fontSize: 13, color: 'rgba(30,41,59,0.55)' }}>
                 Henüz kupon yok
               </Typography>
-              <Button startIcon={<AddIcon />} onClick={handleCreate} sx={{ mt: 2, color: '#1A5C28', fontWeight: 700 }}>
+              <Button data-edit startIcon={<AddIcon />} onClick={handleCreate} sx={{ mt: 2, color: '#1A5C28', fontWeight: 700 }}>
                 İlk Kuponu Oluştur
               </Button>
             </Box>
@@ -213,7 +209,7 @@ export default function Coupons() {
                         {safeDate(c.validFrom)} → {safeDate(c.validTo)}
                       </TableCell>
                       <TableCell align="center">
-                        <Switch
+                        <Switch data-edit
                           size="small"
                           checked={c.active}
                           onChange={() => handleToggle(c)}
@@ -222,12 +218,12 @@ export default function Coupons() {
                       <TableCell align="center">
                         <Stack direction="row" justifyContent="center" spacing={0.5}>
                           <Tooltip title="Düzenle" arrow>
-                            <IconButton size="small" onClick={() => handleEdit(c)} sx={{ color: '#1A5C28' }}>
+                            <IconButton data-edit size="small" onClick={() => handleEdit(c)} sx={{ color: '#1A5C28' }}>
                               <EditIcon sx={{ fontSize: 14 }} />
                             </IconButton>
                           </Tooltip>
                           <Tooltip title="Sil" arrow>
-                            <IconButton size="small" onClick={() => handleDelete(c)} sx={{ color: 'rgba(239,68,68,0.7)' }}>
+                            <IconButton data-edit size="small" onClick={() => handleDelete(c)} sx={{ color: 'rgba(239,68,68,0.7)' }}>
                               <DeleteIcon sx={{ fontSize: 14 }} />
                             </IconButton>
                           </Tooltip>

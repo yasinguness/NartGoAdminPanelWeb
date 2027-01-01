@@ -1,9 +1,7 @@
 import AdminShell from '../../components/AdminShell';
 import { useState } from 'react';
 import { Alert, Box } from '@mui/material';
-import { Navigate } from 'react-router-dom';
 import { useSnackbar } from 'notistack';
-import { useRole } from '../../hooks/useRole';
 import { useReconciliation } from './useReconciliation';
 import SummaryCards from './components/SummaryCards';
 import MismatchTable from './components/MismatchTable';
@@ -11,13 +9,11 @@ import ResolveDialog from './components/ResolveDialog';
 import type { Mismatch, ResolveAction } from '../../services/reconciliation/reconciliationTypes';
 
 export default function Reconciliation() {
-  const { isAdmin } = useRole();
   const { enqueueSnackbar } = useSnackbar();
   const { mismatches, resolveMutation } = useReconciliation();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selected, setSelected] = useState<Mismatch | null>(null);
 
-  if (!isAdmin) return <Navigate to="/dashboard" replace />;
 
   const data = mismatches.data;
   const rows = data?.mismatches || [];

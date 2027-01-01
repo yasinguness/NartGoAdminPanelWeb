@@ -30,7 +30,7 @@ const SIZE = 50;
 export default function NartMusicGenres() {
   const qc = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
-  const { canEdit } = useMusicCaps();
+  const { canCatalog: canEdit } = useMusicCaps();
   const { data = [], isLoading, error } = useQuery({ queryKey: ['music', 'genres'], queryFn: musicService.genres });
   const [code, setCode] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -160,6 +160,7 @@ export default function NartMusicGenres() {
 }
 
 function GenreDetail({ genre, canEdit, onDeleted }: { genre: MusicGenre; canEdit: boolean; onDeleted: () => void }) {
+  const { canDeleteCatalog } = useMusicCaps();
   const qc = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
   const [page, setPage] = useState(1);
@@ -216,7 +217,7 @@ function GenreDetail({ genre, canEdit, onDeleted }: { genre: MusicGenre; canEdit
         {canEdit ? (
           <Stack direction="row" spacing={1}>
             <Button size="small" variant="outlined" startIcon={<EditOutlinedIcon />} onClick={() => setRenaming(true)}>Adını Değiştir</Button>
-            <Button size="small" variant="outlined" color="error" onClick={() => setConfirmDelete(true)}>Sil</Button>
+            {canDeleteCatalog ? <Button size="small" variant="outlined" color="error" onClick={() => setConfirmDelete(true)}>Sil</Button> : null}
           </Stack>
         ) : null}
       </Stack>

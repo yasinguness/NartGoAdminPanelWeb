@@ -15,9 +15,7 @@ import {
   Public as IpIcon,
   Search as SearchIcon,
 } from '@mui/icons-material';
-import { Navigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { useRole } from '../../hooks/useRole';
 import { anomalyService, type Anomaly, type AnomalyScanResponse } from '../../services/anomaly/anomalyService';
 
 const WINDOWS = [
@@ -53,7 +51,6 @@ function safeDate(iso?: string): string {
 }
 
 export default function AnomalyDetector() {
-  const { isAdmin } = useRole();
   const [hours, setHours] = useState(24);
   const [severityFilter, setSeverityFilter] = useState<string>('ALL');
   const [search, setSearch] = useState('');
@@ -64,7 +61,6 @@ export default function AnomalyDetector() {
     staleTime: 60_000,
   });
 
-  if (!isAdmin) return <Navigate to="/dashboard" replace />;
 
   const anomalies = data?.anomalies || [];
 

@@ -7,8 +7,7 @@ import {
   OpenInNew as OpenIcon,
   EmojiEvents as TrophyIcon,
 } from '@mui/icons-material';
-import { Navigate, useNavigate } from 'react-router-dom';
-import { useRole } from '../../hooks/useRole';
+import { useNavigate } from 'react-router-dom';
 import { useReferrals } from './useReferrals';
 
 function safeDate(iso?: string): string {
@@ -21,11 +20,9 @@ function safeDate(iso?: string): string {
 }
 
 export default function Referrals() {
-  const { isAdmin } = useRole();
   const navigate = useNavigate();
   const { data, isLoading, isFetching, refetch } = useReferrals();
 
-  if (!isAdmin) return <Navigate to="/dashboard" replace />;
 
   const summary = data?.summary;
   const top = data?.topReferrers || [];
@@ -182,7 +179,7 @@ export default function Referrals() {
                     </TableCell>
                     <TableCell align="center">
                       <Tooltip title="Kullanıcıyı aç" arrow>
-                        <IconButton size="small" onClick={() => navigate(`/users/${r.userId}/360`)} sx={{ color: 'rgba(26,92,40,0.7)' }}>
+                        <IconButton data-people size="small" onClick={() => navigate(`/users/${r.userId}/360`)} sx={{ color: 'rgba(26,92,40,0.7)' }}>
                           <OpenIcon sx={{ fontSize: 14 }} />
                         </IconButton>
                       </Tooltip>

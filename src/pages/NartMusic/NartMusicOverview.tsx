@@ -12,7 +12,8 @@ import { listeningService } from '../../services/musicListeningService';
 import { musicContributionService } from '../../services/musicContributionService';
 import { musicError, musicService, type Script } from '../../services/musicService';
 import { Cover, Empty, Figures, LoadError, Panel, n, percent, songPath, versus } from './listening/parts';
-import { MISSING, WorkStatusChip, useMissingCounts } from './musicUi';
+import { useRole } from '../../hooks/useRole';
+import { MISSING, WorkStatusChip, useMissingCounts, useMusicCaps } from './musicUi';
 
 /** NartMusic › Genel Bakış: sayılar, bekleyen işler, son 30 günün dinlemesi, en çok dinlenen ve son eklenen şarkılar. */
 
@@ -56,7 +57,8 @@ const RowsLoading = () => (
 
 function Todos({ drafts }: { drafts: number }) {
   const missing = useMissingCounts();
-  const waiting = useQuery({ queryKey: ['music', 'contributions', 'count'], queryFn: () => musicContributionService.count() });
+  const { canAccess: canOpen } = useRole();
+  const waiting = useQuery({ queryKey: ['music', 'contributions', 'count'], queryFn: () => musicContributionService.count(), enabled: canOpen('/music/contributions') });
   const rows = [
     { count: waiting.data?.pending ?? 0, to: '/music/contributions', text: 'topluluk katkısı incelenmeyi bekliyor' },
     { count: drafts, to: '/music/works?durum=draft', text: 'şarkı taslakta, dinleyici henüz görmüyor' },
@@ -64,7 +66,7 @@ function Todos({ drafts }: { drafts: number }) {
     ...MISSING.filter((m) => m.kind !== 'lyrics').map((m) => ({
       count: missing.data?.[m.kind] ?? 0, to: `/music/works?eksik=${m.kind}`, text: m.todo.replace(/\.$/, ''),
     })),
-  ].filter((t) => t.count > 0);
+  ].filter((t) => t.count > 0 && canOpen(t.to.split('?')[0]));
   const failed = missing.error ?? waiting.error;
   return (
     <Panel title="Yapılacaklar" note="Satıra tıklayınca o şarkıların listesi açılır." flush>
@@ -86,16 +88,17 @@ function Todos({ drafts }: { drafts: number }) {
 }
 
 function TopSongs() {
+  const { canSeeListening } = useMusicCaps();
   const { data = [], isLoading, error, refetch } = useQuery({ queryKey: ['music', 'plays', DAYS], queryFn: () => musicService.plays(DAYS) });
   const top = [...data].sort((a, b) => b.plays - a.plays).slice(0, 6);
   return (
     <Panel title="En çok dinlenenler" note={`Son ${DAYS} gün`} flush
-      action={<Button size="small" component={RouterLink} to={`/music/listening?gun=${DAYS}`}>Tümü</Button>}>
+      action={canSeeListening ? <Button size="small" component={RouterLink} to={`/music/listening?gun=${DAYS}`}>Tümü</Button> : undefined}>
       {error ? <Box sx={{ px: 2.5, pb: 2.5 }}><LoadError error={error} retry={refetch} /></Box>
         : isLoading ? <RowsLoading />
           : !top.length ? <Empty>Son {DAYS} günde dinleme yok.</Empty>
             : top.map((s) => (
-              <SongRow key={s.workId} to={songPath(s.workId, DAYS)} coverUrl={s.coverUrl} title={s.title} artist={s.artistName}>
+              <SongRow key={s.workId} to={canSeeListening ? songPath(s.workId, DAYS) : `/music/works/${s.workId}`} coverUrl={s.coverUrl} title={s.title} artist={s.artistName}>
                 <Typography variant="body2" fontWeight={600}>{n(s.plays)} dinleme</Typography>
                 <Typography variant="caption" color="text.secondary">%{percent(s.completes, s.plays)} sonuna kadar</Typography>
               </SongRow>
@@ -159,8 +162,8 @@ function PrimaryScript({ canEdit }: { canEdit: boolean }) {
 
 export default function NartMusicOverview() {
   const { data, isLoading, error, refetch } = useQuery({ queryKey: ['music', 'overview'], queryFn: musicService.overview });
-  const listening = useQuery({ queryKey: ['music', 'listening', DAYS], queryFn: () => listeningService.overview(DAYS), enabled: !!data });
-  const canEdit = !!data?.capabilities.includes('edit');
+  const { canSongs, canAlbumUpload, canSeeListening, canPrimaryScript } = useMusicCaps();
+  const listening = useQuery({ queryKey: ['music', 'listening', DAYS], queryFn: () => listeningService.overview(DAYS), enabled: !!data && canSeeListening });
   const o = listening.data;
   const published = data?.works.published ?? 0;
   const drafts = data?.works.draft ?? 0;
@@ -170,9 +173,9 @@ export default function NartMusicOverview() {
       <PageHeader
         title="NartMusic Genel Bakış"
         subtitle="Bekleyen işler, dinlenme ve son eklenen şarkılar."
-        actions={canEdit ? (
+        actions={canSongs ? (
           <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-            <Button variant="outlined" startIcon={<AlbumIcon />} component={RouterLink} to="/music/albums/yeni">Albüm Yükle</Button>
+            {canAlbumUpload ? <Button variant="outlined" startIcon={<AlbumIcon />} component={RouterLink} to="/music/albums/yeni">Albüm Yükle</Button> : null}
             <Button variant="contained" startIcon={<AddIcon />} component={RouterLink} to="/music/works?yeni=1">Şarkı Ekle</Button>
           </Stack>
         ) : null}
@@ -184,9 +187,9 @@ export default function NartMusicOverview() {
         <Stack spacing={2}>
           <Figures items={[
             { label: 'Yayındaki şarkı', value: published, note: drafts ? `${n(drafts)} şarkı taslakta` : 'Taslakta şarkı yok' },
-            { label: `Dinleyen kişi, ${DAYS} gün`, value: o ? o.listeners : '…', note: o ? versus(o.listeners, o.previousListeners, DAYS) : undefined },
+            ...(canSeeListening ? [{ label: `Dinleyen kişi, ${DAYS} gün`, value: o ? o.listeners : '…', note: o ? versus(o.listeners, o.previousListeners, DAYS) : undefined },
             { label: `Dinleme, ${DAYS} gün`, value: o ? o.plays : '…', note: o ? versus(o.plays, o.previousPlays, DAYS) : undefined },
-            { label: `Dinleme süresi, ${DAYS} gün`, value: o ? fmtMinutes(o.minutes) : '…', note: o ? versus(o.minutes, o.previousMinutes, DAYS) : undefined },
+            { label: `Dinleme süresi, ${DAYS} gün`, value: o ? fmtMinutes(o.minutes) : '…', note: o ? versus(o.minutes, o.previousMinutes, DAYS) : undefined }] : []),
           ]} />
           <Box sx={{
             display: 'grid', gap: 2,
@@ -195,16 +198,16 @@ export default function NartMusicOverview() {
             '@media (min-width: 2200px)': { gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr)' },
           }}>
             <Todos drafts={drafts} />
-            <Panel title="Gün gün dinleme süresi" note={`Son ${DAYS} gün`}
+            {canSeeListening ? <Panel title="Gün gün dinleme süresi" note={`Son ${DAYS} gün`}
               action={<Button size="small" component={RouterLink} to={`/music/listening?gun=${DAYS}`}>Ayrıntılar</Button>}>
               {listening.error ? <LoadError error={listening.error} retry={listening.refetch} />
                 : o ? <MinutesByDay height={320} rows={o.daily} days={o.days} detail={(r) => `${n(r.listeners)} kişi, ${n(r.plays)} dinleme`} />
                   : <Skeleton variant="rounded" height={320} />}
-            </Panel>
+            </Panel> : null}
             <TopSongs />
             <RecentSongs />
           </Box>
-          <PrimaryScript canEdit={canEdit} />
+          <PrimaryScript canEdit={canPrimaryScript} />
         </Stack>
       )}
     </PageContainer>

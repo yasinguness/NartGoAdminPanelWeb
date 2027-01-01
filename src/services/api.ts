@@ -55,7 +55,7 @@ api.interceptors.response.use(
         const skipAuthRedirect = (error.config as any)?.skipAuthRedirect === true;
 
         if (status === 401 && !skipAuthRedirect) {
-            handleUnauthorized();
+            handleUnauthorized(error.response?.data?.code === 'TOKEN_STALE');
         } else if ((status === 401 || status === 403) && import.meta.env.DEV) {
             // eslint-disable-next-line no-console
             console.warn(

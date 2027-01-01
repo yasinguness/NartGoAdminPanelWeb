@@ -186,7 +186,7 @@ export default function ContentList() {
             >
               CSV İndir
             </Button>
-            <Button
+            <Button data-edit
               variant="contained"
               startIcon={<AddIcon />}
               onClick={() => navigate('/content/new')}
@@ -347,7 +347,7 @@ export default function ContentList() {
             </Typography>
             <Divider orientation="vertical" flexItem sx={{ bgcolor: 'rgba(255,255,255,0.2)' }} />
             {!isEditorOnly && (
-              <Button
+              <Button data-edit
                 size="small"
                 color="inherit"
                 startIcon={<CheckCircleIcon />}
@@ -358,7 +358,7 @@ export default function ContentList() {
               </Button>
             )}
             {!isEditorOnly && (
-              <Button
+              <Button data-edit
                 size="small"
                 color="inherit"
                 startIcon={<ArchiveIcon />}
@@ -368,7 +368,7 @@ export default function ContentList() {
                 Arşive
               </Button>
             )}
-            <Button
+            <Button data-edit
               size="small"
               color="inherit"
               startIcon={<DeleteIcon />}
@@ -516,12 +516,12 @@ export default function ContentList() {
                 </TableCell>
                 <TableCell align="right" onClick={(e) => e.stopPropagation()}>
                   <Tooltip title="Düzenle">
-                    <IconButton size="small" onClick={() => navigate(`/content/${article.id}/edit`)}>
+                    <IconButton data-edit size="small" onClick={() => navigate(`/content/${article.id}/edit`)}>
                       <EditIcon sx={{ fontSize: 18 }} />
                     </IconButton>
                   </Tooltip>
                   <Tooltip title="Sil">
-                    <IconButton size="small" color="error" onClick={() => setDeleteDialog(article.id)}>
+                    <IconButton data-edit size="small" color="error" onClick={() => setDeleteDialog(article.id)}>
                       <DeleteIcon sx={{ fontSize: 18 }} />
                     </IconButton>
                   </Tooltip>

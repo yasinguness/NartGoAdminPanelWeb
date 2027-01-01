@@ -73,7 +73,7 @@ function MatchDialog({ post, onClose }: { post: PerfPost; onClose: () => void })
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} disabled={save.isPending}>Vazgeç</Button>
-        <Button variant="contained" disabled={!pick || save.isPending} onClick={() => save.mutate()}>Eşleştir</Button>
+        <Button data-edit variant="contained" disabled={!pick || save.isPending} onClick={() => save.mutate()}>Eşleştir</Button>
       </DialogActions>
     </Dialog>
   );
@@ -172,10 +172,10 @@ export default function PerformanceTab() {
                       {p.deskPostId ? (
                         <Stack direction="row" spacing={0.5} alignItems="center">
                           <Chip size="small" label={p.matchSource === 'manual' ? 'Elle eşleşti' : 'Kuyruktan'} />
-                          <Button size="small" disabled={unmatch.isPending} onClick={() => unmatch.mutate(p)}>Kaldır</Button>
+                          <Button data-edit size="small" disabled={unmatch.isPending} onClick={() => unmatch.mutate(p)}>Kaldır</Button>
                         </Stack>
                       ) : (
-                        <Button size="small" onClick={() => setMatching(p)}>Eşleştir</Button>
+                        <Button data-edit size="small" onClick={() => setMatching(p)}>Eşleştir</Button>
                       )}
                     </TableCell>
                   </TableRow>

@@ -177,7 +177,7 @@ export default function Events({ ownerOnly = false }: { ownerOnly?: boolean }) {
   ];
 
   const createButton = ownerOnly ? undefined : (
-    <Button component={RouterLink} to="/event-creation" variant="contained" startIcon={<AddIcon />}>
+    <Button data-edit component={RouterLink} to="/event-creation" variant="contained" startIcon={<AddIcon />}>
       Yeni Etkinlik
     </Button>
   );

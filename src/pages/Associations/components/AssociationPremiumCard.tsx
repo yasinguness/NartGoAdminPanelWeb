@@ -31,7 +31,7 @@ const AssociationPremiumCard: React.FC<{ association: AssociationDto }> = ({ ass
       <CardHeader title="NartPremium" titleTypographyProps={{ variant: 'h6', fontWeight: 'medium' }} sx={{ pb: 1 }} />
       <CardContent sx={{ pt: 0 }}>
         <FormControlLabel
-          control={<Switch checked={on} disabled={busy} onChange={(e) => toggle(e.target.checked)} />}
+          control={<Switch data-edit checked={on} disabled={busy} onChange={(e) => toggle(e.target.checked)} />}
           label={on ? 'Pakete Katıldı' : 'Pakete Katılmadı'}
         />
         <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>

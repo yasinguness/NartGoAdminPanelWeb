@@ -162,7 +162,7 @@ function DetailPanel({ id, onDone }: { id: string; onDone: () => void }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
-  const { canEdit, canRights } = useMusicCaps();
+  const { canCommunity: canEdit, canPublish: canRights } = useMusicCaps();
   const [note, setNote] = useState('');
   const { data, isLoading, error } = useQuery({ queryKey: ['music', 'contribution', id], queryFn: () => musicContributionService.detail(id) });
 

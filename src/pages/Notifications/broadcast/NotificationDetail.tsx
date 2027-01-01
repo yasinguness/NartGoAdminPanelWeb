@@ -37,11 +37,11 @@ export default function NotificationDetail() {
       <PageHeader title={b.title} titleStatus={<Chip size="small" label={STATUS[b.status].label} color={STATUS[b.status].color} />}
         showBackButton backPath="/notifications"
         actions={<>
-          {editable && <Button variant="outlined" component={RouterLink} to={`/notifications/${b.id}/edit`}>Düzenle</Button>}
-          {b.status === 'DRAFT' && <Button color="error" disabled={actions.busy} onClick={() => void actions.remove(b).then((ok) => ok && navigate('/notifications'))}>Sil</Button>}
-          {b.status === 'SCHEDULED' && <Button color="error" disabled={actions.busy} onClick={() => void actions.cancel(b)}>Planı İptal Et</Button>}
-          {b.status === 'SENDING' && <Button color="error" disabled={actions.busy} onClick={() => void actions.cancel(b)}>Gönderimi Durdur</Button>}
-          {!editable && b.status !== 'SENDING' && <Button variant="outlined" component={RouterLink} to={`/notifications/new?from=${b.id}`}>Kopyasını Oluştur</Button>}
+          {editable && <Button data-edit variant="outlined" component={RouterLink} to={`/notifications/${b.id}/edit`}>Düzenle</Button>}
+          {b.status === 'DRAFT' && <Button data-edit color="error" disabled={actions.busy} onClick={() => void actions.remove(b).then((ok) => ok && navigate('/notifications'))}>Sil</Button>}
+          {b.status === 'SCHEDULED' && <Button data-edit color="error" disabled={actions.busy} onClick={() => void actions.cancel(b)}>Planı İptal Et</Button>}
+          {b.status === 'SENDING' && <Button data-edit color="error" disabled={actions.busy} onClick={() => void actions.cancel(b)}>Gönderimi Durdur</Button>}
+          {!editable && b.status !== 'SENDING' && <Button data-edit variant="outlined" component={RouterLink} to={`/notifications/new?from=${b.id}`}>Kopyasını Oluştur</Button>}
         </>} />
       <Stack spacing={2.5}>
         {query.isError && <LoadError message="Son durum alınamadı; gösterilen bilgi eski olabilir." onRetry={() => void query.refetch()} />}
@@ -49,7 +49,7 @@ export default function NotificationDetail() {
         {b.status === 'SENDING' && <Progress b={b} />}
         {b.needsAttention && (
           <Alert severity={b.status === 'FAILED' ? 'error' : 'warning'}
-            action={<Button color="inherit" size="small" disabled={actions.busy} onClick={() => actions.acknowledge(b)}>Gördüm</Button>}>
+            action={<Button data-edit color="inherit" size="small" disabled={actions.busy} onClick={() => actions.acknowledge(b)}>Gördüm</Button>}>
             {b.failureReason || `${n(b.results.rejected + b.results.temporary + b.results.unknown)} telefonda sorun çıktı. Sebepleri aşağıda.`}
           </Alert>
         )}

@@ -121,12 +121,12 @@ export default function FeedVideoTable({
 
       <Menu anchorEl={statusAnchor?.el} open={Boolean(statusAnchor)} onClose={() => setStatusAnchor(null)}>
         {(Object.keys(statusConfig) as FeedStatus[]).map((s) => (
-          <MenuItem key={s} onClick={() => { if (statusAnchor) onStatusChange(statusAnchor.videoId, s); setStatusAnchor(null); }} sx={{ fontSize: '0.75rem' }}>
+          <MenuItem data-edit key={s} onClick={() => { if (statusAnchor) onStatusChange(statusAnchor.videoId, s); setStatusAnchor(null); }} sx={{ fontSize: '0.75rem' }}>
             {statusConfig[s].label}
           </MenuItem>
         ))}
         <Divider />
-        <MenuItem onClick={() => { if (statusAnchor) onDelete(statusAnchor.videoId); setStatusAnchor(null); }} sx={{ fontSize: '0.75rem', color: 'error.main' }}>
+        <MenuItem data-edit onClick={() => { if (statusAnchor) onDelete(statusAnchor.videoId); setStatusAnchor(null); }} sx={{ fontSize: '0.75rem', color: 'error.main' }}>
           <Trash2 size={14} style={{ marginRight: 8 }} /> Sil
         </MenuItem>
       </Menu>

@@ -5,8 +5,6 @@ import {
   ToggleButtonGroup, ToggleButton,
   Table, TableHead, TableRow, TableCell, TableBody,
 } from '@mui/material';
-import { Navigate } from 'react-router-dom';
-import { useRole } from '../../hooks/useRole';
 import { useCohorts } from './useCohorts';
 
 const WEEK_OPTIONS = [
@@ -43,11 +41,9 @@ function formatWeek(iso?: string): string {
 }
 
 export default function Cohorts() {
-  const { isAdmin } = useRole();
   const [weeks, setWeeks] = useState(16);
   const { data, isLoading, isFetching, refetch } = useCohorts(weeks);
 
-  if (!isAdmin) return <Navigate to="/dashboard" replace />;
 
   const cohorts = data?.cohorts || [];
   const summary = data?.summary;

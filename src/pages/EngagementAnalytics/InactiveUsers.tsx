@@ -5,7 +5,6 @@
  * Bulk push: POST /notifications/admin/push/bulk
  */
 import { useMemo, useState } from 'react';
-import { Navigate } from 'react-router-dom';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import {
@@ -18,7 +17,6 @@ import {
   NotificationsActive as NotifyIcon,
 } from '@mui/icons-material';
 import AdminShell from '../../components/AdminShell';
-import { useRole } from '../../hooks/useRole';
 import { darkAdmin } from '../../theme/darkAdmin';
 import { userEngagementService } from '../../services/engagement/userEngagementService';
 import type { InactiveUserDto, BulkPushResponse } from '../../types/engagement';
@@ -48,7 +46,6 @@ function HeaderCell({ children, align }: { children: React.ReactNode; align?: 'r
 }
 
 export default function InactiveUsers() {
-  const { isAdmin } = useRole();
   const { enqueueSnackbar } = useSnackbar();
 
   const [days, setDays] = useState<number>(30);
@@ -66,7 +63,6 @@ export default function InactiveUsers() {
     queryKey: ['engagement', 'inactive-users', days, platform, page, size],
     queryFn: () => userEngagementService.getInactiveUsers({ days, platform, page, size }),
     staleTime: 60_000,
-    enabled: isAdmin,
   });
 
   const pushMutation = useMutation({
@@ -90,7 +86,6 @@ export default function InactiveUsers() {
     },
   });
 
-  if (!isAdmin) return <Navigate to="/dashboard" replace />;
 
   const users = data?.content ?? [];
   const totalElements = data?.totalElements ?? 0;

@@ -104,7 +104,7 @@ export default function GroupRooms() {
     <PageContainer>
       <PageHeader title="Sohbet Odaları" mb={2}
         subtitle="Odalar herkese açık; yazmak için 18 yaş, ad ve soyad gerekir. Üç farklı kişiden şikâyet alan mesaj, konu ya da yorum siz bakana kadar gizli kalır. Oda adına halk, köken ya da bölge adı yazmayın. Odaları uygulamadan tümden kaldırmak için Özellik Açma / Kapama sayfasındaki Topluluk bölümünü kullanın."
-        actions={tab === 'rooms' ? <Button variant="contained" onClick={() => setEditing('new')}>Oda Ekle</Button> : undefined} />
+        actions={tab === 'rooms' ? <Button data-edit variant="contained" onClick={() => setEditing('new')}>Oda Ekle</Button> : undefined} />
       <Tabs value={tab} onChange={(_, v: TabKey) => { if (v !== 'comments') setCommentTopic(null); goTab(v); }} sx={{ mb: 2 }}
         variant="scrollable" allowScrollButtonsMobile>
         <Tab value="rooms" label="Odalar" />
@@ -152,7 +152,7 @@ export default function GroupRooms() {
                         onDelete={m.userId ? () => void run(`m-${r.id}-${m.userId}`,
                           () => groupRoomService.removeModerator(r.id, m.userId!), `${m.name} artık moderatör değil.`) : undefined} />
                     ))}
-                    <Button size="small" onClick={() => setAddingTo(r)}>Moderatör Ekle</Button>
+                    <Button data-edit size="small" onClick={() => setAddingTo(r)}>Moderatör Ekle</Button>
                   </Stack>
                 </Box>
                 <Stack gap={1} alignItems={{ xs: 'flex-start', md: 'flex-end' }} sx={{ flexShrink: 0 }}>
@@ -161,15 +161,15 @@ export default function GroupRooms() {
                       onChange={(e) => void setStatus(r, e.target.value as RoomStatus)} sx={{ minWidth: 120 }}>
                       {STATUS.map((x) => <MenuItem key={x.value} value={x.value}>{x.label}</MenuItem>)}
                     </TextField>
-                    <Button size="small" variant="outlined" onClick={() => setEditing(r)}>Düzenle</Button>
+                    <Button data-edit size="small" variant="outlined" onClick={() => setEditing(r)}>Düzenle</Button>
                     <Button size="small" variant="contained" onClick={() => openTopics(r)}>Konular</Button>
                   </Stack>
                   <FormControlLabel sx={{ mr: 0 }} label="Sohbet akışı"
-                    control={<Switch size="small" checked={r.chatEnabled !== false} disabled={busy === `t-${r.id}`}
+                    control={<Switch data-edit size="small" checked={r.chatEnabled !== false} disabled={busy === `t-${r.id}`}
                       onChange={(e) => void toggle(r, { chatEnabled: e.target.checked },
                         e.target.checked ? 'Sohbet akışı açıldı.' : 'Sohbet akışı kapandı, odada yalnız konular var.')} />} />
                   <FormControlLabel sx={{ mr: 0 }} label="Üye konu açabilir"
-                    control={<Switch size="small" checked={!!r.memberTopics} disabled={busy === `t-${r.id}`}
+                    control={<Switch data-edit size="small" checked={!!r.memberTopics} disabled={busy === `t-${r.id}`}
                       onChange={(e) => void toggle(r, { memberTopics: e.target.checked },
                         e.target.checked ? 'Üyeler bu odada konu açabilir.' : 'Bu odada konuyu yalnız moderatörler açar.')} />} />
                 </Stack>
@@ -217,11 +217,11 @@ export default function GroupRooms() {
                     <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>Gerekçe: {it.reasons.join(' · ')}</Typography>
                   )}
                   <Stack direction="row" gap={1} flexWrap="wrap">
-                    <Button size="small" variant="outlined" disabled={busy === `r-${it.messageId}`}
+                    <Button data-edit size="small" variant="outlined" disabled={busy === `r-${it.messageId}`}
                       onClick={() => void resolve(it, 'DISMISS')}>Sorun Yok</Button>
-                    <Button size="small" variant="contained" disabled={busy === `r-${it.messageId}`}
+                    <Button data-edit size="small" variant="contained" disabled={busy === `r-${it.messageId}`}
                       onClick={() => void resolve(it, 'HIDE')}>Gizle</Button>
-                    <Button size="small" variant="contained" color="error" disabled={busy === `r-${it.messageId}`}
+                    <Button data-edit size="small" variant="contained" color="error" disabled={busy === `r-${it.messageId}`}
                       onClick={() => void resolve(it, 'HIDE_AND_SILENCE')}>Gizle ve 24 Saat Sustur</Button>
                   </Stack>
                 </Paper>
@@ -320,7 +320,7 @@ function BlockedWordsPanel() {
         <TextField size="small" fullWidth multiline maxRows={6} label="Eklenecek kelimeler"
           helperText="Virgülle ayırın ya da her satıra bir kelime yazın. İki kelimelik ifade de olur."
           value={input} onChange={(e) => setInput(e.target.value)} />
-        <Button variant="contained" disabled={!input.trim() || busy === 'add'} onClick={() => void add()}>Ekle</Button>
+        <Button data-edit variant="contained" disabled={!input.trim() || busy === 'add'} onClick={() => void add()}>Ekle</Button>
       </Stack>
       {words === null && !error ? <CircularProgress size={24} /> : (
         <Paper variant="outlined" sx={{ p: 2, borderRadius: 2 }}>

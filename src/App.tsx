@@ -115,7 +115,7 @@ const Cohorts = lazy(() => import('./pages/Cohorts/Cohorts'));
 const FunnelAnalytics = lazy(() => import('./pages/FunnelAnalytics/FunnelAnalytics'));
 const Coupons = lazy(() => import('./pages/Coupons/Coupons'));
 const Referrals = lazy(() => import('./pages/Referrals/Referrals'));
-const RbacMatrix = lazy(() => import('./pages/RbacMatrix/RbacMatrix'));
+const AccessPage = lazy(() => import('./pages/Access/AccessPage'));
 const ActiveSessions = lazy(() => import('./pages/ActiveSessions/ActiveSessions'));
 const AnomalyDetector = lazy(() => import('./pages/AnomalyDetector/AnomalyDetector'));
 const FraudDetection = lazy(() => import('./pages/FraudDetection/FraudDetection'));
@@ -209,7 +209,7 @@ function App() {
                 <Route path="growth/funnel" element={<FunnelAnalytics />} />
                 <Route path="growth/coupons" element={<Coupons />} />
                 <Route path="growth/referrals" element={<Referrals />} />
-                <Route path="security/rbac" element={<RbacMatrix />} />
+                <Route path="security/rbac" element={<AccessPage />} />
                 <Route path="security/sessions" element={<ActiveSessions />} />
                 <Route path="security/anomalies" element={<AnomalyDetector />} />
                 <Route path="security/fraud" element={<FraudDetection />} />

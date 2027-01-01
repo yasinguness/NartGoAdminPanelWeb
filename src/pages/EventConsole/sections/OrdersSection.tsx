@@ -159,7 +159,7 @@ function OrderDetail({ order }: { order: EventOrder }) {
           </Box>
         ))}
         {order.userId && (
-          <Link component={RouterLink} to={`/users/${order.userId}/360`} variant="body2" sx={{ alignSelf: 'flex-end' }}>Kullanıcıyı Aç</Link>
+          <Link data-people component={RouterLink} to={`/users/${order.userId}/360`} variant="body2" sx={{ alignSelf: 'flex-end' }}>Kullanıcıyı Aç</Link>
         )}
       </Stack>
       {(order.items ?? []).map((item, i) => {

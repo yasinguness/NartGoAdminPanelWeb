@@ -51,6 +51,7 @@ import {
 import UserLoginStatsPanel from './components/UserLoginStatsPanel';
 import UserProfileViewers from './UserProfileViewers';
 import { HometownCard, UserDetailHeader, UserGeneralTab } from './UserDetailParts';
+import { accessError } from '../../services/access/accessService';
 import { userSearchService, type UserOverview } from '../../services/user/userSearchService';
 import { filtersFromParams, serverQuery } from './userFilters';
 import { AUDIT_ACTION_LABEL, orUnknown } from '../../utils/adminLabels';
@@ -75,7 +76,8 @@ import { adminAuditService } from '../../services/admin/adminAuditService';
 import type { AdminAuditLogEntry } from '../../types/admin/adminAuditLog';
 import { nbAdminService } from '../../services/nartbusiness/nbAdminService';
 import { NARTBUSINESS_ENABLED } from '../../config/workspaces';
-import { heritageEditorService } from '../../services/heritageEditorService';
+import PanelAccessCard from '../Access/PanelAccessCard';
+import { useRole } from '../../hooks/useRole';
 import type { NbMember } from '../../services/nartbusiness/nbTypes';
 import { TIER_LABEL, STATUS_LABEL } from '../../utils/nbDisplay';
 import LtvCard from '../User360/components/LtvCard';
@@ -127,58 +129,6 @@ const ACCOUNT_TYPE_LABELS: Record<string, string> = {
  * kayıtlar userId ile doğrulanıyor — aynı e-postayı taşıyan başka bir kayıt
  * yanlışlıkla eşleşmesin.
  */
-/**
- * Köy Editörü rolü (Keycloak nart_village_editor). Editör yalnız Ortak Hafıza ekranlarını görür ve
- * tek kayıt kararları verir; toplu işler yöneticide kalır. Değişiklik kullanıcının bir sonraki girişinde etkili olur.
- */
-function VillageEditorCard({ userId }: { userId: string }) {
-  const { enqueueSnackbar } = useSnackbar();
-  const [editor, setEditor] = useState<boolean | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [confirm, setConfirm] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    heritageEditorService.status(userId).then((v) => { if (alive) setEditor(v); }).catch(() => { if (alive) setEditor(null); });
-    return () => { alive = false; };
-  }, [userId]);
-  const apply = async () => {
-    setBusy(true);
-    try {
-      const next = editor ? await heritageEditorService.revoke(userId) : await heritageEditorService.grant(userId);
-      setEditor(next);
-      enqueueSnackbar(next ? 'Köy Editörü yapıldı. Bir sonraki girişinde etkili olur.' : 'Köy Editörü rolü kaldırıldı.', { variant: 'success' });
-    } catch (e) {
-      const err = e as { response?: { data?: { message?: string } } };
-      enqueueSnackbar(err?.response?.data?.message ?? 'Rol değiştirilemedi.', { variant: 'error' });
-    } finally { setBusy(false); setConfirm(false); }
-  };
-  return (
-    <Stack spacing={1.5}>
-      <Stack direction="row" spacing={1} alignItems="center">
-        {editor === null ? <CircularProgress size={18} /> : <Chip size="small" color={editor ? 'success' : 'default'} label={editor ? 'Köy Editörü' : 'Rol Yok'} />}
-        <Typography variant="body2" color="text.secondary">
-          Köy Editörü yalnız Ortak Hafıza ekranlarını (köy kayıtları, konum inceleme, sülale atlası) görür; konum, katkı ve birleştirme kararı verir, yeni köy ekler. Köy silme ve toplu işler yöneticide kalır.
-        </Typography>
-      </Stack>
-      <Box>
-        <Button variant={editor ? 'outlined' : 'contained'} color={editor ? 'error' : 'primary'} disabled={busy || editor === null} onClick={() => setConfirm(true)}>
-          {editor ? 'Köy Editörü rolünü kaldır' : 'Köy Editörü yap'}
-        </Button>
-      </Box>
-      <ConfirmDialog
-        open={confirm}
-        title={editor ? 'Köy Editörü rolü kaldırılsın mı?' : 'Köy Editörü yapılsın mı?'}
-        message={editor ? 'Kullanıcı Ortak Hafıza ekranlarına bir sonraki girişinde erişemez.' : 'Kullanıcı bir sonraki girişinde Ortak Hafıza ekranlarını görür ve köy kayıtlarında karar verebilir.'}
-        confirmText={editor ? 'Kaldır' : 'Köy Editörü yap'}
-        severity={editor ? 'warning' : 'info'}
-        onConfirm={() => void apply()}
-        onClose={() => setConfirm(false)}
-        loading={busy}
-      />
-    </Stack>
-  );
-}
-
 function NbMembershipCard({ userId, email }: { userId: string; email?: string }) {
   const navigate = useNavigate();
   const [member, setMember] = useState<NbMember | null>(null);
@@ -332,6 +282,8 @@ export default function UserDetails() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { enqueueSnackbar } = useSnackbar();
+  const { isAdmin, can } = useRole();
+  const canAudit = can('security.view');
 
   // ── Core data ──────────────────────────────
   const [user, setUser] = useState<UserDTO | null>(null);
@@ -519,7 +471,7 @@ export default function UserDetails() {
     if (val === 2) {
       if (logs.length === 0) fetchLogs(0);
       if (!sessionSummary && sessions.length === 0) fetchSessions(0);
-      if (userAuditLogs.length === 0) fetchUserAuditLogs();
+      if (canAudit && userAuditLogs.length === 0) fetchUserAuditLogs();
     }
   };
 
@@ -723,7 +675,9 @@ export default function UserDetails() {
           >
             {/* Değer panelin index'idir; sıra değişse de bağlar bozulmaz. */}
             {([[0, 'Genel'], [1, 'Memleket ve sülale'], [2, 'Aktivite'], [7, 'Profilini görüntüleyenler'], [3, 'Siparişler'],
-              [4, 'Ödüller'], [5, 'Bildirimler'], [6, 'Notlar']] as const).map(([v, l]) => (
+              [4, 'Ödüller'], [5, 'Bildirimler'], [6, 'Notlar']] as const)
+              // Kişiye bildirim göndermek yalnız yöneticiye açıktır.
+              .filter(([v]) => isAdmin || v !== 5).map(([v, l]) => (
               <Tab key={v} value={v} label={l} />
             ))}
           </Tabs>
@@ -747,6 +701,15 @@ export default function UserDetails() {
                     onEdit={() => setEditing(true)}
                     onBlock={async (reason, unblock) => {
                       if (!id) return;
+                      if (!isAdmin) {
+                        try {
+                          await userSearchService.setBlocked(id, !unblock, reason);
+                          enqueueSnackbar(unblock ? 'Engel kaldırıldı' : 'Kullanıcı engellendi', { variant: 'success' });
+                        } catch (e) { enqueueSnackbar(accessError(e), { variant: 'error' }); }
+                        loadOverview();
+                        fetchData();
+                        return;
+                      }
                       const r = await userSearchService.bulk([id], unblock ? 'unblock' : 'block', { reason });
                       enqueueSnackbar(r.failed.length ? 'İşlem yapılamadı' : unblock ? 'Engel kaldırıldı' : 'Kullanıcı engellendi',
                         { variant: r.failed.length ? 'error' : 'success' });
@@ -880,10 +843,14 @@ export default function UserDetails() {
                 </>
               ) : null}
 
-              <Divider sx={{ my: 4 }} />
-              <PageSection title="Ortak Hafıza Yetkisi">
-                <VillageEditorCard userId={user.id} />
-              </PageSection>
+              {isAdmin && (
+                <>
+                  <Divider sx={{ my: 4 }} />
+                  <PageSection title="Panel rolleri ve yetkileri">
+                    <PanelAccessCard userId={user.id} />
+                  </PageSection>
+                </>
+              )}
 
               <Divider sx={{ my: 4 }} />
               <PageSection title="Konum Bilgileri">
@@ -1316,6 +1283,8 @@ export default function UserDetails() {
               >
                 {userAuditLoading ? (
                   <Box display="flex" justifyContent="center" py={3}><CircularProgress size={24} /></Box>
+                ) : !canAudit ? (
+                  <Typography variant="body2" color="text.secondary">İşlem kaydını görmek için güvenlik kayıtları yetkisi gerekir.</Typography>
                 ) : userAuditLogs.length === 0 ? (
                   <Typography variant="body2" color="text.secondary">Henüz yönetici işlemi kaydedilmemiş.</Typography>
                 ) : (
@@ -1470,7 +1439,7 @@ export default function UserDetails() {
                       value={newNote}
                       onChange={e => setNewNote(e.target.value)}
                     />
-                    <Button variant="contained" onClick={handleAddNote} disabled={!newNote.trim()} sx={{ alignSelf: 'flex-end', px: 3 }}>
+                    <Button data-edit variant="contained" onClick={handleAddNote} disabled={!newNote.trim()} sx={{ alignSelf: 'flex-end', px: 3 }}>
                       Kaydet
                     </Button>
                   </Box>
@@ -1485,7 +1454,7 @@ export default function UserDetails() {
                             <Typography variant="caption" color="text.secondary">
                               <strong>{note.createdBy}</strong> · {format(new Date(note.createdAt), 'dd MMMM yyyy HH:mm', { locale: tr })}
                             </Typography>
-                            <IconButton size="small" color="error" onClick={() => handleDeleteNote(note.id)}>
+                            <IconButton data-edit size="small" color="error" onClick={() => handleDeleteNote(note.id)}>
                               <DeleteIcon fontSize="inherit" />
                             </IconButton>
                           </Stack>

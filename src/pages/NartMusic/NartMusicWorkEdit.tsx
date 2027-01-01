@@ -45,8 +45,9 @@ export default function NartMusicWorkEdit() {
   const qc = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
   const [params, setParams] = useSearchParams();
-  const tab = TABS.find((t) => t.key === params.get('sekme'))?.key ?? 'bilgi';
-  const { canEdit, canRights } = useMusicCaps();
+  const { canSongs: canEdit, canDeleteSongs, canPublish: canRights, canLyrics, canApprove, canSeeListening } = useMusicCaps();
+  // Yalnız sözle çalışan kişi doğrudan söz sekmesine iner.
+  const tab = TABS.find((t) => t.key === params.get('sekme'))?.key ?? (!canEdit && (canLyrics || canApprove) ? 'sozler' : 'bilgi');
   const { data: dict } = useDictionaries();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [menu, setMenu] = useState<HTMLElement | null>(null);
@@ -92,21 +93,21 @@ export default function NartMusicWorkEdit() {
         actions={work ? (
           <Stack direction="row" spacing={1} alignItems="center">
             <SongPublish work={work} unsaved={unsaved} />
-            <Tooltip title="Diğer işlemler">
+            {canSeeListening || canEdit ? <Tooltip title="Diğer işlemler">
               <IconButton aria-label="Diğer işlemler" aria-haspopup="menu" onClick={(e) => setMenu(e.currentTarget)}><MoreIcon /></IconButton>
-            </Tooltip>
+            </Tooltip> : null}
             <Menu anchorEl={menu} open={!!menu} onClose={() => setMenu(null)}>
-              <MenuItem component={RouterLink} to={songPath(id, 30)}>
+              {canSeeListening ? <MenuItem component={RouterLink} to={songPath(id, 30)}>
                 <ListItemIcon><ListeningIcon fontSize="small" /></ListItemIcon><ListItemText>Dinlenme Sayıları</ListItemText>
-              </MenuItem>
+              </MenuItem> : null}
               {canEdit && work.status !== 'draft' ? (
                 <MenuItem disabled={archive.isPending} onClick={() => { setMenu(null); archive.mutate(work.status !== 'archived'); }}>
                   <ListItemIcon><ArchiveIcon fontSize="small" /></ListItemIcon>
                   <ListItemText>{work.status === 'archived' ? 'Arşivden Çıkar' : 'Arşivle'}</ListItemText>
                 </MenuItem>
               ) : null}
-              {canEdit ? <Divider /> : null}
-              {canEdit ? (
+              {canDeleteSongs ? <Divider /> : null}
+              {canDeleteSongs ? (
                 <MenuItem sx={{ color: 'error.main' }} disabled={remove.isPending} onClick={() => { setMenu(null); setConfirmDelete(true); }}>
                   <ListItemIcon><DeleteIcon fontSize="small" color="error" /></ListItemIcon><ListItemText>Şarkıyı Sil</ListItemText>
                 </MenuItem>

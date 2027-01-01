@@ -168,7 +168,7 @@ export default function UserCards() {
                       </TableCell>
                       <TableCell>{formatDate(card.createdAt)}</TableCell>
                       <TableCell align="center">
-                        <Switch
+                        <Switch data-edit
                           checked={card.mobileVisible}
                           disabled={pendingId === card.userEmail}
                           onChange={() => toggleVisibility(card)}

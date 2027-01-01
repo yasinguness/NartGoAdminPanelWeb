@@ -18,7 +18,7 @@ const WHAT: Record<string, string> = {
   'lyric_version.base_script': 'Sözün ana yazısını değiştirdi', 'lyric_version.approve': 'Sözü gözden geçirdi',
   'lyric_version.unapprove': 'Sözün gözden geçirme işaretini kaldırdı',
 };
-const ROLE: Record<string, string> = { admin: 'Yönetici', music_admin: 'Müzik yöneticisi', music_editor: 'Editör', rights_officer: 'Yayın sorumlusu' };
+const ROLE: Record<string, string> = { admin: 'Yönetici', music_admin: 'Müzik yöneticisi', music_editor: 'Editör', rights_officer: 'Yayın sorumlusu', music_panel: 'NartMusic yetkilisi' };
 const SUBJECT: Record<string, string> = { work: 'Şarkıda', recording: 'Ses kaydında', lyric_version: 'Sözde' };
 
 const what = (e: AuditEntry) => WHAT[`${e.entityType}.${e.action}`] ?? `${SUBJECT[e.entityType] ?? 'Şarkıda'} değişiklik yaptı`;

@@ -138,7 +138,7 @@ export default function InstagramCandidates() {
         actions={(
           <>
             <Button variant="outlined" onClick={() => setSourcesOpen(true)}>Taranan Hesaplar</Button>
-            <Button variant="contained" startIcon={<RefreshIcon />} disabled={scanning} onClick={() => void runScan()}>
+            <Button data-edit variant="contained" startIcon={<RefreshIcon />} disabled={scanning} onClick={() => void runScan()}>
               {scanning ? 'Taranıyor' : 'Şimdi Tara'}
             </Button>
           </>
@@ -368,10 +368,10 @@ function CandidateDetail({ c, onDone }: { c: InstagramCandidate; onDone: () => v
               </Box>
 
               <Stack direction="row" spacing={1} alignItems="center">
-                <Button variant="contained" size="small" disabled={busy || missing.length > 0} onClick={() => void publish()}>
+                <Button data-edit variant="contained" size="small" disabled={busy || missing.length > 0} onClick={() => void publish()}>
                   Yayınla
                 </Button>
-                <Button size="small" color="inherit" disabled={busy} onClick={() => void reject()}>Reddet</Button>
+                <Button data-edit size="small" color="inherit" disabled={busy} onClick={() => void reject()}>Reddet</Button>
                 {missing.length > 0 && (
                   <Typography variant="caption" color="text.secondary">
                     Yayınlamak için {missing.join(', ')} gerekli.
@@ -446,7 +446,7 @@ function SourcesDialog({ open, onClose }: { open: boolean; onClose: () => void }
                     {s.lastCheckedAt ? fmt(s.lastCheckedAt) : 'hiç taranmadı'}
                   </Typography>
                   <FormControlLabel
-                    control={<Switch size="small" checked={s.enabled} disabled={busy} onChange={() => void toggle(s)} />}
+                    control={<Switch data-edit size="small" checked={s.enabled} disabled={busy} onChange={() => void toggle(s)} />}
                     label={<Typography variant="caption">{s.enabled ? 'Açık' : 'Kapalı'}</Typography>}
                   />
                   {s.lastError && (
@@ -524,7 +524,7 @@ function SourceForm({ onSaved }: { onSaved: () => void }) {
           helperText="Boş bırakılırsa etkinlikler NartGo adına açılır"
         />
       </Box>
-      <Button variant="contained" size="small" startIcon={<AddIcon />} disabled={busy || !username.trim()} onClick={() => void save()}>
+      <Button data-edit variant="contained" size="small" startIcon={<AddIcon />} disabled={busy || !username.trim()} onClick={() => void save()}>
         Ekle
       </Button>
     </Box>

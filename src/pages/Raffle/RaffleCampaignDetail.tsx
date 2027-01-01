@@ -258,15 +258,15 @@ export default function RaffleCampaignDetail({
             </Stack>
 
             <Stack direction="row" spacing={1} sx={{ mt: 2 }} flexWrap="wrap" useFlexGap>
-              <Button variant="contained" color="warning" startIcon={<CasinoIcon />}
+              <Button data-edit variant="contained" color="warning" startIcon={<CasinoIcon />}
                 disabled={c.status === 'CANCELLED' || participantCount === 0}
                 onClick={() => { setForce(false); setConfirmOpen(true); }}>
                 {c.winnersDrawn ? 'Kurayı yeniden çek' : 'Kurayı çek'}
               </Button>
-              <Button variant="outlined" startIcon={<EditIcon />} onClick={() => onEdit(c)}>Düzenle</Button>
+              <Button data-edit variant="outlined" startIcon={<EditIcon />} onClick={() => onEdit(c)}>Düzenle</Button>
               {join && (
                 <>
-                  <Button startIcon={<AutoStoriesIcon />} onClick={() => navigate(`/featured-stories?raffle=${c.id}`)}>
+                  <Button data-edit startIcon={<AutoStoriesIcon />} onClick={() => navigate(`/featured-stories?raffle=${c.id}`)}>
                     Hikâyede Tanıt
                   </Button>
                   <Button startIcon={<DownloadIcon />} onClick={downloadCsv} disabled={participantCount === 0}>
@@ -277,16 +277,16 @@ export default function RaffleCampaignDetail({
             </Stack>
             <Stack direction="row" spacing={1} sx={{ mt: 1 }} flexWrap="wrap" useFlexGap>
               {c.status === 'ACTIVE' ? (
-                <Button size="small" color="inherit" startIcon={<VisibilityOffOutlinedIcon />} disabled={busy}
+                <Button data-edit size="small" color="inherit" startIcon={<VisibilityOffOutlinedIcon />} disabled={busy}
                   onClick={() => openRemoval('unpublish')}>
                   Yayından kaldır
                 </Button>
               ) : c.status === 'DRAFT' ? (
-                <Button size="small" color="success" startIcon={<PublishOutlinedIcon />} disabled={busy} onClick={publish}>
+                <Button data-edit size="small" color="success" startIcon={<PublishOutlinedIcon />} disabled={busy} onClick={publish}>
                   Yayına al
                 </Button>
               ) : null}
-              <Button size="small" color="error" startIcon={<DeleteOutlineIcon />} disabled={busy}
+              <Button data-edit size="small" color="error" startIcon={<DeleteOutlineIcon />} disabled={busy}
                 onClick={() => openRemoval('delete')}>
                 Sil
               </Button>

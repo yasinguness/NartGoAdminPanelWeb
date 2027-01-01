@@ -157,7 +157,7 @@ export function UserDetailHeader({
           onClose={() => setPhotoOpen(false)}
         />
         {o.imageUrl && (
-          <Button onClick={() => setConfirmPhoto(true)} sx={{ minHeight: 36, color: au.danger, fontSize: 12.5, fontWeight: 600, textTransform: 'none' }}>
+          <Button data-admin onClick={() => setConfirmPhoto(true)} sx={{ minHeight: 36, color: au.danger, fontSize: 12.5, fontWeight: 600, textTransform: 'none' }}>
             Fotoğrafı kaldır
           </Button>
         )}
@@ -176,7 +176,7 @@ export function UserDetailHeader({
             <span>
               {phone ?? o.phoneMasked}
               {!phone && (
-                <Button onClick={reveal} sx={{ minHeight: 32, px: 0.75, color: au.primary, fontWeight: 700, textTransform: 'none' }}
+                <Button data-edit onClick={reveal} sx={{ minHeight: 32, px: 0.75, color: au.primary, fontWeight: 700, textTransform: 'none' }}
                   aria-label="Telefonu göster (denetim kaydına yazılır)">
                   Göster
                 </Button>
@@ -199,11 +199,11 @@ export function UserDetailHeader({
         </Stack>
       </Stack>
       <Stack direction="row" gap={1.25} flexWrap="wrap">
-        <Button variant="contained" disableElevation onClick={onEdit}
+        <Button data-admin variant="contained" disableElevation onClick={onEdit}
           sx={{ height: 46, px: 2.5, bgcolor: au.primary, borderRadius: '12px', fontWeight: 700, textTransform: 'none', '&:hover': { bgcolor: au.primaryDark } }}>
           Düzenle
         </Button>
-        <Button variant="outlined" onClick={onNotify}
+        <Button data-admin variant="outlined" onClick={onNotify}
           sx={{ height: 46, px: 2.25, color: au.primary, borderColor: au.primary, borderWidth: 1.5, borderRadius: '12px', fontWeight: 700, textTransform: 'none' }}>
           Bildirim gönder
         </Button>
@@ -212,7 +212,7 @@ export function UserDetailHeader({
           <MoreIcon />
         </IconButton>
         <Menu anchorEl={menu} open={!!menu} onClose={() => setMenu(null)}>
-          <MenuItem onClick={() => { setMenu(null); onPasswordReset(); }}>Şifre sıfırlama bağlantısı gönder</MenuItem>
+          <MenuItem data-admin onClick={() => { setMenu(null); onPasswordReset(); }}>Şifre sıfırlama bağlantısı gönder</MenuItem>
           <MenuItem onClick={() => { setMenu(null); navigator.clipboard?.writeText(o.email); }}>E-postayı kopyala</MenuItem>
         </Menu>
       </Stack>
@@ -236,7 +236,7 @@ export function HometownCard({ o, onEdit }: { o: UserOverview; onEdit: () => voi
     <Box component="section" sx={{ ...card, display: 'flex', flexDirection: 'column', gap: 1.75 }}>
       <Stack direction="row" alignItems="baseline" justifyContent="space-between">
         <Typography component="h2" sx={h2}>Memleket ve sülale</Typography>
-        <Button onClick={onEdit} sx={{ color: au.primary, fontWeight: 700, textTransform: 'none' }}>Düzenle</Button>
+        <Button data-admin onClick={onEdit} sx={{ color: au.primary, fontWeight: 700, textTransform: 'none' }}>Düzenle</Button>
       </Stack>
       {v ? (
         <Stack direction="row" alignItems="center" gap={1.75} flexWrap="wrap" sx={{ bgcolor: au.page, borderRadius: '14px', px: 2, py: 1.75 }}>
@@ -424,7 +424,7 @@ export function UserGeneralTab({
           <Typography component="h2" sx={h2}>Yönetici notları</Typography>
           <TextField multiline minRows={3} placeholder="Yalnız yöneticiler görür" value={note} onChange={(e) => setNote(e.target.value)}
             inputProps={{ 'aria-label': 'Yeni not' }} sx={{ '& .MuiOutlinedInput-root': { borderRadius: '12px' } }} />
-          <Button variant="contained" disableElevation disabled={!note.trim()} onClick={async () => { await onAddNote(note.trim()); setNote(''); }}
+          <Button data-edit variant="contained" disableElevation disabled={!note.trim()} onClick={async () => { await onAddNote(note.trim()); setNote(''); }}
             sx={{ alignSelf: 'flex-end', height: 42, px: 2.25, bgcolor: au.primary, borderRadius: '10px', fontWeight: 700, textTransform: 'none' }}>
             Notu ekle
           </Button>
@@ -439,11 +439,11 @@ export function UserGeneralTab({
         <Box component="section" sx={{ ...card, borderColor: au.dangerBorder, display: 'flex', flexDirection: 'column', gap: 1.25 }}>
           <Typography component="h2" sx={{ ...h2, color: au.danger }}>Riskli işlemler</Typography>
           <Typography sx={{ fontSize: 13, color: au.muted }}>Her işlem sebep ister ve denetim kaydına yazılır.</Typography>
-          <Button variant="outlined" onClick={() => { setReason(''); setRisk('block'); }}
+          <Button data-edit variant="outlined" onClick={() => { setReason(''); setRisk('block'); }}
             sx={{ height: 44, color: blocked ? au.primary : au.danger, borderColor: blocked ? au.primaryOutline : au.dangerBorder, borderRadius: '10px', fontWeight: 700, textTransform: 'none' }}>
             {blocked ? 'Engeli kaldır' : 'Hesabı engelle'}
           </Button>
-          <Button variant="outlined" onClick={() => { setReason(''); setRisk('delete'); }}
+          <Button data-admin variant="outlined" onClick={() => { setReason(''); setRisk('delete'); }}
             sx={{ height: 44, color: au.danger, borderColor: au.dangerBorder, borderRadius: '10px', fontWeight: 700, textTransform: 'none' }}>
             Hesabı sil
           </Button>

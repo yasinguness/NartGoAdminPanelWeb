@@ -38,7 +38,7 @@ export default function PublishTab({ work }: { work: Work }) {
 export function QuickPublish({ work, summary, recording, disabled }: {
   work?: Work; summary?: Pick<WorkSummary, 'id' | 'title' | 'status'>; recording?: Recording; disabled?: boolean;
 }) {
-  const { canRights } = useMusicCaps();
+  const { canPublish: canRights } = useMusicCaps();
   const workId = summary?.id;
   const location = useLocation();
   const [openedAt, setOpenedAt] = useState<string | null>(null);
@@ -74,7 +74,7 @@ export function QuickPublish({ work, summary, recording, disabled }: {
  * Birden çok yayınlanmamış kayıt varsa yalnız anahtar görünür, hangisi olacağı pencerede seçilir.
  */
 export function SongPublish({ work, unsaved }: { work: Work; unsaved: boolean }) {
-  const { canRights } = useMusicCaps();
+  const { canPublish: canRights } = useMusicCaps();
   const { data: recordings } = useQuery({ queryKey: ['music', 'recordings', work.id], queryFn: () => musicService.recordings(work.id) });
   const { data: versions } = useQuery({ queryKey: ['music', 'lyric-versions', work.id], queryFn: () => musicService.lyricVersions(work.id) });
   const publish = usePublishSong(work.id);
@@ -225,7 +225,7 @@ function ReasonDialog({ title, onClose, onConfirm, busy }: { title: string; onCl
 function RecordingPublish({ r }: { r: Recording }) {
   const qc = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
-  const { canRights } = useMusicCaps();
+  const { canPublish: canRights } = useMusicCaps();
   const [asking, setAsking] = useState(false);
   const { data: check, isFetching, isError, refetch } = useQuery({ staleTime: 0, queryKey: ['music', 'gate', r.id, r.updatedAt], queryFn: () => musicService.publishCheck(r.id) });
   const { data: pub } = useQuery({ queryKey: ['music', 'publication', r.id, r.updatedAt], queryFn: () => musicService.publication(r.id) });
@@ -277,7 +277,7 @@ function RecordingPublish({ r }: { r: Recording }) {
 function LyricsOnlyPublish({ work }: { work: Work }) {
   const qc = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
-  const { canRights } = useMusicCaps();
+  const { canPublish: canRights } = useMusicCaps();
   const [asking, setAsking] = useState(false);
   const { data: check, isFetching, isError, refetch } = useQuery({ staleTime: 0, queryKey: ['music', 'lyrics-gate', work.id, work.updatedAt], queryFn: () => musicService.lyricsPublishCheck(work.id) });
   const { data: pub, isError: pubError, refetch: reloadPub } = useQuery({ queryKey: ['music', 'lyrics-pub', work.id, work.updatedAt], queryFn: () => musicService.lyricsPublication(work.id) });

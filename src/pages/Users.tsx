@@ -207,6 +207,13 @@ export default function Users() {
   const runBulk = async (action: 'block' | 'unblock' | 'tag', targets: UserRow[]) => {
     setBusy(true);
     try {
+      if (!isAdmin && action !== 'tag') {
+        await userSearchService.setBlocked(targets[0].id, action === 'block', text.trim());
+        enqueueSnackbar(action === 'block' ? 'Kullanıcı engellendi' : 'Engel kaldırıldı', { variant: 'success' });
+        setDialog(null);
+        load();
+        return;
+      }
       const r = await userSearchService.bulk(targets.map((t) => t.id), action, action === 'tag' ? { tag: text.trim() } : { reason: text.trim() });
       enqueueSnackbar(`${r.ok} başarılı · ${r.skipped} atlandı · ${r.failed.length} hatalı`, { variant: r.failed.length ? 'warning' : 'success' });
       setDialog(null);
@@ -248,13 +255,13 @@ export default function Users() {
           subtitle={stats ? [`${fmtNum(stats.total)} kullanıcı`, `${fmtNum(stats.active)} aktif`, stats.pending ? `${fmtNum(stats.pending)} bekleyen` : '', stats.blocked ? `${fmtNum(stats.blocked)} engelli` : '', `bu ay ${fmtNum(stats.new_this_month)} yeni`].filter(Boolean).join(' · ') : 'Kullanıcıları arayın, filtreleyin, toplu işlem yapın.'}
           actions={(
             <>
-              <Button variant="contained" onClick={() => setDialog('create')}>Yeni Kullanıcı</Button>
+              <Button data-admin variant="contained" onClick={() => setDialog('create')}>Yeni Kullanıcı</Button>
               <IconButton aria-label="Diğer işlemler" onClick={(e) => setMoreEl(e.currentTarget)}><MoreIcon /></IconButton>
             </>
           )} />
         <Menu anchorEl={moreEl} open={!!moreEl} onClose={() => setMoreEl(null)}>
-          <MenuItem onClick={() => { setMoreEl(null); openDialog('export'); }}>Bu Listeyi Dışa Aktar</MenuItem>
-          <MenuItem disabled={syncing} onClick={() => { setMoreEl(null); void syncKeycloak(); }}>
+          <MenuItem data-admin onClick={() => { setMoreEl(null); openDialog('export'); }}>Bu Listeyi Dışa Aktar</MenuItem>
+          <MenuItem data-admin disabled={syncing} onClick={() => { setMoreEl(null); void syncKeycloak(); }}>
             <ListItemText primary={syncing ? 'Eşitleniyor…' : 'Hesap Durumlarını Eşitle'} secondary="Giriş sistemindeki açık/kapalı bilgisini listeye işler" />
           </MenuItem>
         </Menu>
@@ -329,18 +336,18 @@ export default function Users() {
             <Stack direction="row" alignItems="center" justifyContent="space-between" gap={1.5} flexWrap="wrap" sx={{ px: 2.25, py: 1.75, bgcolor: au.bulkBar, color: '#fff' }}>
               <Typography sx={{ fontWeight: 700 }}>{selected.size} kullanıcı seçili</Typography>
               <Stack direction="row" gap={1} flexWrap="wrap">
-                <Button onClick={() => setDialog('notify')} sx={{ height: 38, px: 1.75, bgcolor: '#fff', color: au.primary, borderRadius: '10px', fontWeight: 700, textTransform: 'none', '&:hover': { bgcolor: au.primaryTint } }}>
+                <Button data-admin onClick={() => setDialog('notify')} sx={{ height: 38, px: 1.75, bgcolor: '#fff', color: au.primary, borderRadius: '10px', fontWeight: 700, textTransform: 'none', '&:hover': { bgcolor: au.primaryTint } }}>
                   Bildirim Gönder
                 </Button>
                 {[
                   ['Etiketle', () => openDialog('tag')],
                   ['Seçilileri Dışa Aktar', exportSelected],
                 ].map(([l, fn]) => (
-                  <Button key={l as string} onClick={fn as () => void} sx={{ height: 38, px: 1.75, color: '#fff', border: `1px solid ${au.bulkBarBorder}`, borderRadius: '10px', fontWeight: 600, textTransform: 'none' }}>
+                  <Button data-admin key={l as string} onClick={fn as () => void} sx={{ height: 38, px: 1.75, color: '#fff', border: `1px solid ${au.bulkBarBorder}`, borderRadius: '10px', fontWeight: 600, textTransform: 'none' }}>
                     {l as string}
                   </Button>
                 ))}
-                <Button onClick={() => { setBlockTargets([...selected.values()]); openDialog('block'); }}
+                <Button data-admin onClick={() => { setBlockTargets([...selected.values()]); openDialog('block'); }}
                   sx={{ height: 38, px: 1.75, color: au.bulkDanger, border: `1px solid ${au.bulkDangerBorder}`, borderRadius: '10px', fontWeight: 600, textTransform: 'none' }}>
                   Engelle
                 </Button>
@@ -472,12 +479,12 @@ export default function Users() {
       <Menu anchorEl={rowMenu?.el} open={!!rowMenu} onClose={() => setRowMenu(null)}>
         {isAdmin && <MenuItem onClick={() => { setPasswordTarget(rowMenu!.row); setRowMenu(null); }}>Şifre Değiştir</MenuItem>}
         <MenuItem onClick={() => { const r = rowMenu!.row; setRowMenu(null); navigate(detailHref(r.id)); }}>Kullanıcı Sayfasını Aç</MenuItem>
-        <MenuItem onClick={() => { const r = rowMenu!.row; setRowMenu(null); setSelected(new Map([[r.id, r]])); setDialog('notify'); }}>Bildirim Gönder</MenuItem>
-        <MenuItem onClick={() => { const r = rowMenu!.row; setRowMenu(null); setSelected(new Map([[r.id, r]])); openDialog('tag'); }}>Etiketle</MenuItem>
+        <MenuItem data-admin onClick={() => { const r = rowMenu!.row; setRowMenu(null); setSelected(new Map([[r.id, r]])); setDialog('notify'); }}>Bildirim Gönder</MenuItem>
+        <MenuItem data-admin onClick={() => { const r = rowMenu!.row; setRowMenu(null); setSelected(new Map([[r.id, r]])); openDialog('tag'); }}>Etiketle</MenuItem>
         {rowMenu?.row.status === 'BLOCKED' ? (
-          <MenuItem onClick={() => { const r = rowMenu!.row; setRowMenu(null); setText(''); runBulk('unblock', [r]); }}>Engeli Kaldır</MenuItem>
+          <MenuItem data-edit onClick={() => { const r = rowMenu!.row; setRowMenu(null); setText(''); runBulk('unblock', [r]); }}>Engeli Kaldır</MenuItem>
         ) : (
-          <MenuItem sx={{ color: au.danger }} onClick={() => { const r = rowMenu!.row; setRowMenu(null); setBlockTargets([r]); openDialog('block'); }}>Engelle</MenuItem>
+          <MenuItem data-edit sx={{ color: au.danger }} onClick={() => { const r = rowMenu!.row; setRowMenu(null); setBlockTargets([r]); openDialog('block'); }}>Engelle</MenuItem>
         )}
       </Menu>
 

@@ -82,10 +82,10 @@ export default function SubMerchantDetails() {
             <Button variant="outlined" onClick={() => navigate('/sub-merchants')}>
               Listeye Dön
             </Button>
-            <Button variant="outlined" onClick={() => navigate(`/sub-merchants/${id}/edit`)} disabled={!detail}>
+            <Button data-edit variant="outlined" onClick={() => navigate(`/sub-merchants/${id}/edit`)} disabled={!detail}>
               Düzenle
             </Button>
-            <Button
+            <Button data-edit
               variant="contained"
               startIcon={<SyncIcon />}
               onClick={handleSync}

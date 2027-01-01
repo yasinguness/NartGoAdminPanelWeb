@@ -7,9 +7,7 @@ import {
 import {
   Search as SearchIcon,
 } from '@mui/icons-material';
-import { Navigate } from 'react-router-dom';
 import { useSnackbar } from 'notistack';
-import { useRole } from '../../hooks/useRole';
 import { usePayouts } from './usePayouts';
 import SummaryCards from './components/SummaryCards';
 import OrganizerRow from './components/OrganizerRow';
@@ -22,14 +20,12 @@ const FILTERS = [
 ];
 
 export default function Payouts() {
-  const { isAdmin } = useRole();
   const { enqueueSnackbar } = useSnackbar();
   const { byOrganizer, approveMutation, retryMutation } = usePayouts();
   const [selectedBatches, setSelectedBatches] = useState<Set<string>>(new Set());
   const [filter, setFilter] = useState<string>('ALL');
   const [search, setSearch] = useState('');
 
-  if (!isAdmin) return <Navigate to="/dashboard" replace />;
 
   const data = byOrganizer.data;
   const organizers = data?.organizers || [];

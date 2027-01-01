@@ -48,7 +48,7 @@ export default function BulkPublishDialog({ action, albums, all, onStarted, onCl
   action: BulkAction; albums: MusicCollection[]; all: MusicCollection[]; onStarted: () => void; onClose: () => void;
 }) {
   const removing = action === 'unpublish';
-  const { canRights } = useMusicCaps();
+  const { canPublish: canRights } = useMusicCaps();
   const qc = useQueryClient();
   const [withSongs, setWithSongs] = useState(false);
   const [reason, setReason] = useState('');

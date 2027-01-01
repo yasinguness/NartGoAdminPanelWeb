@@ -33,7 +33,7 @@ function SourcesSection({ workId, sources, targets }: {
   const { enqueueSnackbar } = useSnackbar();
   const [editing, setEditing] = useState<Source | 'new' | null>(null);
   const [reuseOpen, setReuseOpen] = useState(false);
-  const { canEdit } = useMusicCaps();
+  const { canSources: canEdit } = useMusicCaps();
 
   const targetLabel = (l: SourceLink) => targets.find((t) => t.subjectType === l.subjectType && t.subjectId === l.subjectId)?.label ?? l.subjectType;
   const unlink = useMutation({

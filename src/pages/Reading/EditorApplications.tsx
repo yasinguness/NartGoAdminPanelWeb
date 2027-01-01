@@ -34,7 +34,7 @@ function Card({ a }: { a: EditorApplicationItem }) {
           <Typography fontWeight={700}>{a.person?.name ?? 'NartGo Üyesi'}</Typography>
           <Typography variant="body2" color="text.secondary">{a.email} · {when(a.createdAt)}</Typography>
         </Box>
-        {a.person?.userId ? <Button size="small" component={RouterLink} to={`/users/${a.person.userId}`}>Kullanıcıyı Aç</Button> : null}
+        {a.person?.userId ? <Button data-people size="small" component={RouterLink} to={`/users/${a.person.userId}`}>Kullanıcıyı Aç</Button> : null}
       </Stack>
       <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mt: 1.5 }}>
         {a.topics.map((t) => <Chip key={t} size="small" label={CATEGORY_LABELS[t as ArticleCategory] ?? t} />)}
@@ -52,8 +52,8 @@ function Card({ a }: { a: EditorApplicationItem }) {
           <TextField fullWidth multiline minRows={2} size="small" sx={{ mt: 2 }} value={note} onChange={(e) => setNote(e.target.value)}
             inputProps={{ maxLength: 500 }} placeholder="Başvurana not (isteğe bağlı, uygulamada görünür)" />
           <Stack direction="row" spacing={1} sx={{ mt: 1.5 }}>
-            <Button variant="contained" disableElevation disabled={decide.isPending} onClick={() => decide.mutate(true)}>Kabul Et</Button>
-            <Button variant="outlined" color="inherit" disabled={decide.isPending} onClick={() => decide.mutate(false)}>Geri Çevir</Button>
+            <Button data-edit variant="contained" disableElevation disabled={decide.isPending} onClick={() => decide.mutate(true)}>Kabul Et</Button>
+            <Button data-edit variant="outlined" color="inherit" disabled={decide.isPending} onClick={() => decide.mutate(false)}>Geri Çevir</Button>
           </Stack>
         </>
       ) : (

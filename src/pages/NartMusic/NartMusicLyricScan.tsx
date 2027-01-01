@@ -19,7 +19,7 @@ const host = (url: string) => { try { return new URL(url).hostname.replace(/^www
 export default function NartMusicLyricScan() {
   const qc = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
-  const { canEdit, canManage } = useMusicCaps();
+  const { canApprove: canEdit, canSettings: canManage } = useMusicCaps();
   const [found, setFound] = useState(true);
   const [page, setPage] = useState(0);
   const state = useQuery({ queryKey: ['music', 'lyric-scan', 'state'], queryFn: musicLyricScanService.state,

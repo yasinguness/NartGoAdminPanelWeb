@@ -19,6 +19,8 @@
  *  3. App.tsx'e Route ekle
  */
 
+import { permissionsOf, routePermissions } from './permissions';
+
 // ─── Rol sabitleri (normalize edilmiş — uppercase) ───────────
 export const ROLES = {
   ADMIN: 'ADMIN',
@@ -138,6 +140,8 @@ export const ROLE_ROUTE_MAP: RouteAccess[] = [
   { path: '/reading/comments', roles: ADMIN_ONLY, description: 'Makale yorumları ve şikâyetler' },
   { path: '/reading/editor-applications', roles: ADMIN_ONLY, description: 'Editör Ol başvuruları' },
 
+  { path: '/featured-stories', roles: ADMIN_ONLY, description: 'Öne çıkan hikâyeler' },
+
   // ── Bildirim ──
   { path: '/notifications', roles: ADMIN_ONLY, description: 'Telefon bildirimleri' },
   { path: '/notification-calendar', roles: ADMIN_ONLY, description: 'Bildirim takvimi' },
@@ -185,6 +189,19 @@ export const ROLE_ROUTE_MAP: RouteAccess[] = [
   { path: '/users/360', roles: ADMIN_ONLY, description: 'User 360\u00b0 destek g\u00f6r\u00fcn\u00fcm\u00fc' },
   { path: '/associations', roles: [ROLES.ADMIN, ROLES.ASSOCIATION], description: 'Dernekler' },
 
+  { path: '/user-activity', roles: ADMIN_ONLY, description: 'Kullanıcı hareketleri' },
+  { path: '/user-cards', roles: ADMIN_ONLY, description: 'Üye kartları' },
+  { path: '/nartlive/users', roles: ADMIN_ONLY, description: 'NartLive haritası: kişilerin konumu, yalnız yönetici' },
+  { path: '/support/contact', roles: ADMIN_ONLY, description: 'İletişim mesajları' },
+  { path: '/engagement/messaging', roles: ADMIN_ONLY, description: 'Mesajlaşma raporu' },
+  { path: '/manual-email', roles: ADMIN_ONLY, description: 'E-posta gönderme' },
+  { path: '/email-templates', roles: ADMIN_ONLY, description: 'E-posta şablonları' },
+  { path: '/email-logs', roles: ADMIN_ONLY, description: 'E-posta gönderim kayıtları' },
+  { path: '/nartstore/outreach', roles: ADMIN_ONLY, description: 'NartStore satıcı daveti' },
+  { path: '/nartstore/campaigns', roles: ADMIN_ONLY, description: 'NartStore kampanyaları' },
+  { path: '/feature-flags', roles: ADMIN_ONLY, description: 'Özellik açma ve kapama' },
+  { path: '/raffle', roles: ADMIN_ONLY, description: 'Çekilişler' },
+
   // ── Operasyonel sistem ──
   { path: '/ops/dlq', roles: ADMIN_ONLY, description: 'Dead Letter Queue monitor' },
   { path: '/ops/jobs', roles: ADMIN_ONLY, description: 'Scheduled Jobs monitor' },
@@ -198,7 +215,7 @@ export const ROLE_ROUTE_MAP: RouteAccess[] = [
   { path: '/growth/churn', roles: ADMIN_ONLY, description: 'Churn risk skorlamas\u0131' },
 
   // ── G\u00fcvenlik ──
-  { path: '/security/rbac', roles: ADMIN_ONLY, description: 'RBAC matrisi \u00b7 rol y\u00f6netimi' },
+  { path: '/security/rbac', roles: ADMIN_ONLY, description: 'Roller, yetkiler ve kimde olduğu; yalnız yönetici' },
   { path: '/security/sessions', roles: ADMIN_ONLY, description: 'Aktif oturumlar' },
   { path: '/security/anomalies', roles: ADMIN_ONLY, description: 'Anomali tarama' },
   { path: '/security/fraud', roles: ADMIN_ONLY, description: 'Fraud tespiti' },
@@ -266,6 +283,10 @@ export function canAccessPath(path: string, userRoles: string[]): boolean {
   // Admin her yere girer
   if (normalized.includes(ROLES.ADMIN)) return true;
 
+  // Panelden tek tek verilen yetkiler (docs/plan/nartgo-rol-yetki-yonetimi.md)
+  const owned = permissionsOf(normalized);
+  if (routePermissions(path).some((p) => owned.has(p))) return true;
+
   // En spesifik eşleşmeyi bul (uzun path önce)
   const sorted = [...ROLE_ROUTE_MAP].sort((a, b) => b.path.length - a.path.length);
   const match = sorted.find(
@@ -297,9 +318,15 @@ export function getRouteAccess(path: string): RouteAccess | undefined {
   return sorted.find((r) => path === r.path || path.startsWith(r.path + '/'));
 }
 
-/**
- * Varsayılan landing path (login sonrası).
- */
+/** Verilen yetkiyle ilk iş yapılabilecek sayfa; menü sırasıyla. */
+const LANDING_ORDER = [
+  '/music/works', '/music/persons', '/music/contributions', '/music/lyric-scan', '/music/listening', '/music',
+  '/heritage/families', '/heritage/villages', '/heritage/locations', '/heritage/desk', '/heritage/migration',
+  '/events', '/users', '/associations', '/editor-masasi', '/businesses', '/nartstore-interest', '/sales-command',
+  '/notifications', '/manual-email', '/email-logs', '/growth/coupons', '/executive', '/support/contact', '/security/sessions', '/feature-flags',
+];
+
+/** Varsayılan iniş sayfası (giriş sonrası ve yetkisiz sayfadan dönüş). */
 export function getDefaultPath(roles: string[]): string {
   const n = roles.map(normalizeRole);
   if (n.includes(ROLES.ADMIN)) return '/dashboard';
@@ -308,9 +335,13 @@ export function getDefaultPath(roles: string[]): string {
   if (n.includes(ROLES.ASSOCIATION)) return '/associations';
   if (n.includes(ROLES.NART_VILLAGE_EDITOR)) return '/heritage/locations';
   if (n.some((r) => r === ROLES.MUSIC_ADMIN || r === ROLES.MUSIC_EDITOR || r === ROLES.RIGHTS_OFFICER)) return '/music';
-  // NartBusiness geçici olarak kapalı → NB-only kullanıcı güvenli NartGo sayfasına iner.
-  if (isNbOnlyRole(n)) return '/my-events';
-  return '/my-events';
+  // NartBusiness geçici olarak kapalı; yalnız NB rolü olan da buraya iner.
+  return LANDING_ORDER.find((p) => canAccessPath(p, n)) ?? '/my-events';
+}
+
+/** Panelde açabileceği bir sayfa var mı? Yalnız `perm:` yetkisi olanlar için de doğrudur. */
+export function hasPanelPermission(roles: string[]): boolean {
+  return permissionsOf(roles).size > 0;
 }
 
 /** Sadece NB rolü mü (klasik panel rollerinden hiçbiri yok)? */
@@ -327,19 +358,10 @@ function isNbOnlyRole(normalizedRoles: string[]): boolean {
   return !hasClassic;
 }
 
-/**
- * Yetkisiz sayfada nereye yönlendirilsin?
- */
+/** Yetkisiz sayfada nereye yönlendirilsin? */
 export function getFallbackPath(roles: string[]): string {
   const n = roles.map(normalizeRole);
-  if (n.includes(ROLES.ADMIN)) return '/dashboard';
-  if (hasOrganizerRole(n)) return '/events';
-  if (n.includes(ROLES.EDITOR)) return '/editor-masasi';
-  if (n.includes(ROLES.ASSOCIATION)) return '/associations';
-  if (n.includes(ROLES.NART_VILLAGE_EDITOR)) return '/heritage/locations';
-  if (n.some((r) => r === ROLES.MUSIC_ADMIN || r === ROLES.MUSIC_EDITOR || r === ROLES.RIGHTS_OFFICER)) return '/music';
-  if (isNbOnlyRole(n)) return '/nartbusiness/dashboard';
-  return '/my-events';
+  return isNbOnlyRole(n) ? '/nartbusiness/dashboard' : getDefaultPath(n);
 }
 
 /**

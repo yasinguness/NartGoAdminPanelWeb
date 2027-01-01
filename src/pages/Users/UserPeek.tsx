@@ -85,11 +85,11 @@ export default function UserPeek({ row, detailHref, onClose, onNotify, onTag, on
           <Stack spacing={1} sx={{ p: 2.5 }}>
             <Button component={RouterLink} to={detailHref(row.id)} variant="contained" fullWidth>Kullanıcı Sayfasını Aç</Button>
             <Stack direction="row" spacing={1}>
-              <Button variant="outlined" fullWidth onClick={() => onNotify(row)}>Bildirim Gönder</Button>
-              <Button variant="outlined" fullWidth onClick={() => onTag(row)}>Etiketle</Button>
+              <Button data-admin variant="outlined" fullWidth onClick={() => onNotify(row)}>Bildirim Gönder</Button>
+              <Button data-admin variant="outlined" fullWidth onClick={() => onTag(row)}>Etiketle</Button>
               {row.status === 'BLOCKED'
-                ? <Button variant="outlined" fullWidth onClick={() => onUnblock(row)}>Engeli Kaldır</Button>
-                : <Button variant="outlined" color="error" fullWidth onClick={() => onBlock(row)}>Engelle</Button>}
+                ? <Button data-edit variant="outlined" fullWidth onClick={() => onUnblock(row)}>Engeli Kaldır</Button>
+                : <Button data-edit variant="outlined" color="error" fullWidth onClick={() => onBlock(row)}>Engelle</Button>}
             </Stack>
           </Stack>
         </>

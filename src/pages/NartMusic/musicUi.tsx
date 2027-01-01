@@ -1,16 +1,36 @@
 import { Chip, type ChipProps } from '@mui/material';
+import { useRole } from '../../hooks/useRole';
 import { useQuery } from '@tanstack/react-query';
 import {
   musicService, MEDIA_STATUS_LABEL, RECORDING_STATUS_LABEL, WORK_STATUS_LABEL,
   type MediaStatus, type MissingKind, type RecordingStatus, type WorkStatus,
 } from '../../services/musicService';
 
-/** Ortak parçalar: yetenekler (sunucudan) ve durum çipleri. */
+/** Ortak parçalar: yetkiler ve durum çipleri. */
 
+/** Hangi düğmenin kime açık olduğu; sunucudaki `MusicRoles` ile aynı ayrım. */
 export function useMusicCaps() {
-  const { data } = useQuery({ queryKey: ['music', 'overview'], queryFn: musicService.overview, staleTime: 60_000 });
-  const caps = data?.capabilities ?? [];
-  return { canEdit: caps.includes('edit'), canRights: caps.includes('rights'), canManage: caps.includes('manage') };
+  const { can, hasRole } = useRole();
+  const canSongs = can('music.songs.edit'), canLyrics = can('music.lyrics.edit'), canCatalog = can('music.catalog.edit');
+  const canDelete = can('music.delete');
+  return {
+    canSongs, canLyrics, canCatalog,
+    canApprove: can('music.lyrics.approve'),
+    canPublish: can('music.publish'),
+    canCommunity: can('music.community'),
+    canSettings: can('music.settings'),
+    /** Uygulamada önce hangi yazının görüneceği; editör de değiştirir. */
+    canPrimaryScript: can('music.settings') || hasRole('MUSIC_EDITOR'),
+    /** Albüme toplu şarkı aktarma iki işi birden yapar. */
+    canAlbumUpload: canSongs && canCatalog,
+    canSources: can('music.songs.edit', 'music.lyrics.edit', 'music.rights'),
+    // Silme, o bölümü düzenleme yetkisiyle birlikte geçerlidir.
+    canDeleteSongs: canDelete && canSongs, canDeleteLyrics: canDelete && canLyrics, canDeleteCatalog: canDelete && canCatalog,
+    /** Dinlenme özeti: hazır müzik rolleri ya da dinleme yetkisi. */
+    canSeeListening: can('music.listening') || hasRole('MUSIC_EDITOR', 'RIGHTS_OFFICER'),
+    /** Kişi kişi dinleme verisi. */
+    canSeeListeners: can('music.listening'),
+  };
 }
 
 export function useDictionaries() {

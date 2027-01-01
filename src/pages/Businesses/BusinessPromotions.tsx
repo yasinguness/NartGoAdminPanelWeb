@@ -144,7 +144,7 @@ export default function BusinessPromotions() {
             <Tooltip title="Yenile">
               <span><IconButton aria-label="Yenile" onClick={() => void load()} disabled={loading}><RefreshIcon /></IconButton></span>
             </Tooltip>
-            <Button variant="contained" startIcon={<AddIcon />}
+            <Button data-edit variant="contained" startIcon={<AddIcon />}
               onClick={(e) => { (e.currentTarget as HTMLElement).blur(); setDrawer(true); }}>
               Deneme Tanımla
             </Button>

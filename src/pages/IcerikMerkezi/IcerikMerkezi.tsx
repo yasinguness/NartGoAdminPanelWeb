@@ -142,12 +142,12 @@ export default function IcerikMerkezi() {
           <Stack direction="row" spacing={1} mt={1.5}>
             <TextField fullWidth size="small" placeholder="Yeni proje başlığı" value={newTitle}
               onChange={e => setNewTitle(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') createProject(); }} />
-            <Button variant="contained" onClick={createProject} sx={{ textTransform: 'none' }}>Ekle</Button>
+            <Button data-edit variant="contained" onClick={createProject} sx={{ textTransform: 'none' }}>Ekle</Button>
           </Stack>
           {status.canApprove && (
             <Stack direction="row" spacing={1} mt={1.5}>
-              <Button size="small" onClick={() => runImport(true)} sx={{ textTransform: 'none' }}>Desk aktarımını dene</Button>
-              <Button size="small" onClick={() => runImport(false)} sx={{ textTransform: 'none' }}>Aktar</Button>
+              <Button data-edit size="small" onClick={() => runImport(true)} sx={{ textTransform: 'none' }}>Desk aktarımını dene</Button>
+              <Button data-edit size="small" onClick={() => runImport(false)} sx={{ textTransform: 'none' }}>Aktar</Button>
             </Stack>
           )}
           {importReport && (
@@ -237,7 +237,7 @@ function ProjectPanel({ id, status, onChanged }: { id: string; status: Status; o
             Sürüm {project.version} · son değişiklik {fmt(project.updatedAt)}{project.updatedBy ? ` · ${project.updatedBy}` : ''}
             {project.deskPostId ? ` · Desk: ${project.deskPostId}` : ''}
           </Typography>
-          <Button variant="contained" size="small" disabled={!dirty} onClick={save} sx={{ textTransform: 'none' }}>Kaydet</Button>
+          <Button data-edit variant="contained" size="small" disabled={!dirty} onClick={save} sx={{ textTransform: 'none' }}>Kaydet</Button>
         </Stack>
         <TextField fullWidth label="Başlık" value={title} onChange={e => setTitle(e.target.value)} sx={{ mb: 1.5 }} />
         <TextField fullWidth multiline minRows={3} label="Notlar ve doğrulanmış bilgiler" value={notes} onChange={e => setNotes(e.target.value)} />
@@ -269,8 +269,8 @@ function ProjectPanel({ id, status, onChanged }: { id: string; status: Status; o
                     {p.account} · {fmt(p.scheduledAt)} · onaylayan {p.approvedBy}
                   </Typography>
                   <Box flex={1} />
-                  {status.canApprove && p.state === 'PENDING' && <Button size="small" onClick={() => act(p.id, 'cancel')}>İptal et</Button>}
-                  {status.canApprove && p.state === 'FAILED' && <Button size="small" onClick={() => act(p.id, 'retry')}>Yeniden dene</Button>}
+                  {status.canApprove && p.state === 'PENDING' && <Button data-edit size="small" onClick={() => act(p.id, 'cancel')}>İptal et</Button>}
+                  {status.canApprove && p.state === 'FAILED' && <Button data-edit size="small" onClick={() => act(p.id, 'retry')}>Yeniden dene</Button>}
                   {status.canApprove && p.state === 'UNKNOWN' && <ReconcileButton publication={p} onDone={load} />}
                 </Stack>
                 {p.externalUrl && <Typography variant="caption" component="a" href={p.externalUrl} target="_blank" rel="noreferrer">{p.externalUrl}</Typography>}
@@ -338,7 +338,7 @@ function PackageBuilder({ projectId, onCreated }: { projectId: string; onCreated
           </TextField>
         </Stack>
       )}
-      <Button variant="outlined" onClick={create} sx={{ mt: 1.5, textTransform: 'none' }}>Önizleme paketini oluştur</Button>
+      <Button data-edit variant="outlined" onClick={create} sx={{ mt: 1.5, textTransform: 'none' }}>Önizleme paketini oluştur</Button>
     </Paper>
   );
 }
@@ -384,7 +384,7 @@ function PackageView({ pkg, status, onScheduled }: { pkg: Pkg; status: Status; o
           <TextField size="small" label="Hedef hesap" value={account} onChange={e => setAccount(e.target.value)} />
           <TextField size="small" type="datetime-local" label="Zaman (İstanbul)" InputLabelProps={{ shrink: true }}
             value={when} onChange={e => setWhen(e.target.value)} />
-          <Button variant="contained" disabled={!account || !when} onClick={() => setConfirm(true)} sx={{ textTransform: 'none' }}>
+          <Button data-edit variant="contained" disabled={!account || !when} onClick={() => setConfirm(true)} sx={{ textTransform: 'none' }}>
             Onayla ve zamanla
           </Button>
         </Stack>
@@ -428,7 +428,7 @@ function ReconcileButton({ publication, onDone }: { publication: Publication; on
   };
   return (
     <>
-      <Button size="small" color="warning" onClick={() => setOpen(true)}>Sonucu uzlaştır</Button>
+      <Button data-edit size="small" color="warning" onClick={() => setOpen(true)}>Sonucu uzlaştır</Button>
       <Dialog open={open} onClose={() => setOpen(false)}>
         <DialogTitle>Belirsiz sonucu uzlaştır</DialogTitle>
         <DialogContent>

@@ -48,7 +48,7 @@ export default function CollectionSongs({ detail, canEdit, items, setItems, onPa
   const album = isAlbum(collection);
   const qc = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
-  const { canRights } = useMusicCaps();
+  const { canSongs, canDeleteSongs, canAlbumUpload, canPublish: canRights } = useMusicCaps();
   const [adding, setAdding] = useState(false);
   const [menu, setMenu] = useState<{ item: CollectionItem; index: number; anchor: HTMLElement } | null>(null);
   const [deleting, setDeleting] = useState<CollectionItem | null>(null);
@@ -117,14 +117,14 @@ export default function CollectionSongs({ detail, canEdit, items, setItems, onPa
       <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap" useFlexGap sx={{ mb: 1.5 }}>
         <Typography variant="h6" component="h2">Şarkılar</Typography>
         <Typography color="text.secondary" sx={{ flex: 1 }}>{shown.length}</Typography>
-        {album && detail.items.length ? <AlbumEthnosField detail={detail} disabled={!canEdit || dirty} /> : null}
+        {album && detail.items.length ? <AlbumEthnosField detail={detail} disabled={!canAlbumUpload || dirty} /> : null}
         {canEdit && !album ? (
           <Tooltip title={dirty ? 'Önce şarkı sırasını kaydedin veya değişiklikleri geri alın.' : ''}>
             <span><Button variant="outlined" startIcon={<UploadIcon />} disabled={dirty || locked}
               component={RouterLink} to={`/music/albums/yeni?list=${collection.id}`}>Bilgisayardan Toplu Yükle</Button></span>
           </Tooltip>
         ) : null}
-        {canEdit && album ? <Button variant="outlined" startIcon={<UploadIcon />} component={RouterLink} to={`/music/albums/yeni?album=${collection.id}`}>Parça Yükle</Button> : null}
+        {canAlbumUpload && album ? <Button variant="outlined" startIcon={<UploadIcon />} component={RouterLink} to={`/music/albums/yeni?album=${collection.id}`}>Parça Yükle</Button> : null}
         {canEdit ? <Button variant="outlined" startIcon={<AddIcon />} disabled={save.isPending} onClick={() => setAdding(true)}>Şarkı Ekle</Button> : null}
       </Stack>
 
@@ -162,7 +162,7 @@ export default function CollectionSongs({ detail, canEdit, items, setItems, onPa
                 {canRights && it.status !== 'archived' ? <QuickPublish disabled={dirty} summary={{ id: it.workId, title: it.title, status: it.status }} /> : <WorkStatusChip status={it.status} />}
               </Box>
               <Stack direction="row" sx={{ flexShrink: 0 }}>
-                {canEdit ? (
+                {canSongs ? (
                   <Tooltip title="Hızlı Düzenle"><span>
                     <IconButton size="small" aria-label={`${it.title}: hızlı düzenle`} disabled={!summary}
                       onClick={() => { if (openId !== it.workId && (!opened || leaveRef.current())) setOpenId(it.workId); }}><EditIcon fontSize="small" /></IconButton>
@@ -202,7 +202,7 @@ export default function CollectionSongs({ detail, canEdit, items, setItems, onPa
         <MenuItem divider sx={{ borderTop: 1, borderColor: 'divider' }} onClick={fromMenu((item) => setItems(shown.filter((x) => x.workId !== item.workId)))}>
           <ListItemText primary={album ? 'Albümden Çıkar' : 'Listeden Çıkar'} secondary="Şarkı silinmez" />
         </MenuItem>
-        <MenuItem onClick={fromMenu((item) => setDeleting(item))}>
+        <MenuItem disabled={!canDeleteSongs} onClick={fromMenu((item) => setDeleting(item))}>
           <ListItemText primary="Şarkıyı Sil" secondary="Sesi ve sözüyle her yerden silinir" primaryTypographyProps={{ color: 'error' }} />
         </MenuItem>
       </Menu>

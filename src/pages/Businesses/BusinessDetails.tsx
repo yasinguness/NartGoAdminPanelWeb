@@ -263,7 +263,7 @@ export default function BusinessDetails() {
                     </Box>
                 </Stack>
                 <Stack direction="row" spacing={2}>
-                     <Button 
+                     <Button data-edit 
                         variant="contained" 
                         startIcon={<SaveIcon />}
                         disabled={!hasChanges || hasContactValidationErrors}
@@ -371,8 +371,8 @@ export default function BusinessDetails() {
                                             </Stack>
                                         </Paper>
                                         <Stack direction="row" spacing={1}>
-                                            <Button fullWidth variant="contained" onClick={() => setFeatureTarget({ id: business.id, name: business.name, activeUntil: business.featuredEndDate ?? null })}>Süreyi uzat</Button>
-                                            <Button fullWidth variant="outlined" color="error" onClick={() => setUnfeatureOpen(true)}>İptal et</Button>
+                                            <Button data-edit fullWidth variant="contained" onClick={() => setFeatureTarget({ id: business.id, name: business.name, activeUntil: business.featuredEndDate ?? null })}>Süreyi uzat</Button>
+                                            <Button data-edit fullWidth variant="outlined" color="error" onClick={() => setUnfeatureOpen(true)}>İptal et</Button>
                                         </Stack>
                                     </Stack>
                                 ) : (
@@ -380,7 +380,7 @@ export default function BusinessDetails() {
                                         <Typography variant="body2" color="text.secondary">
                                             Öne çıkan işletme ana sayfada ve işletmeler listesinde, konumdan bağımsız olarak en üstte gösterilir.
                                         </Typography>
-                                        <Button fullWidth variant="contained" startIcon={<StarIcon />} onClick={() => setFeatureTarget({ id: business.id, name: business.name, activeUntil: null })}>
+                                        <Button data-edit fullWidth variant="contained" startIcon={<StarIcon />} onClick={() => setFeatureTarget({ id: business.id, name: business.name, activeUntil: null })}>
                                             Öne çıkar
                                         </Button>
                                     </Stack>
@@ -629,7 +629,7 @@ export default function BusinessDetails() {
                                     <Paper variant="outlined" sx={{ p: 2 }}>
                                         <FormControlLabel
                                             control={
-                                                <Switch
+                                                <Switch data-edit
                                                     checked={edited.hasSubscriptionSystem ?? business.hasSubscriptionSystem}
                                                     onChange={(e) => handleInputChange('hasSubscriptionSystem', e.target.checked)}
                                                 />

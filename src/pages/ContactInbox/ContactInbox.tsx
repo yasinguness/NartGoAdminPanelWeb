@@ -149,10 +149,10 @@ export default function ContactInbox() {
                       <Button size="small" href={`mailto:${r.email}?subject=${encodeURIComponent('Ynt: ' + (r.subject ?? ''))}`}>E-posta yaz</Button>
                       {r.status === 'PENDING' && (
                         <>
-                          <Button size="small" variant="contained" disabled={saving === r.id} onClick={() => setStatus(r, 'ACCEPTED')} sx={{ ml: 1 }}>
+                          <Button data-edit size="small" variant="contained" disabled={saving === r.id} onClick={() => setStatus(r, 'ACCEPTED')} sx={{ ml: 1 }}>
                             Yanıtlandı
                           </Button>
-                          <Button size="small" color="inherit" disabled={saving === r.id} onClick={() => setStatus(r, 'REJECTED')} sx={{ ml: 1 }}>
+                          <Button data-edit size="small" color="inherit" disabled={saving === r.id} onClick={() => setStatus(r, 'REJECTED')} sx={{ ml: 1 }}>
                             Geçersiz
                           </Button>
                         </>

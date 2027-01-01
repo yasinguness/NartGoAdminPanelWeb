@@ -41,7 +41,7 @@ const unwrap = (body: unknown) =>
   (body && typeof body === 'object' && 'data' in body ? (body as { data: unknown }).data : body) as Record<string, unknown> | null;
 
 export default function Dashboard() {
-  const { isAdmin, canAccess } = useRole();
+  const { isAdmin, can, canAccess } = useRole();
   const user = useAuthStore((s) => s.user);
 
   return (
@@ -53,13 +53,13 @@ export default function Dashboard() {
         actions={(
           <>
             {canAccess('/businesses/new') && <Button component={RouterLink} to="/businesses/new" variant="outlined">İşletme Ekle</Button>}
-            {canAccess('/notifications') && <Button component={RouterLink} to="/notifications" variant="outlined">Bildirim Gönder</Button>}
+            {canAccess('/notifications/new') && <Button component={RouterLink} to="/notifications" variant="outlined">Bildirim Gönder</Button>}
             {canAccess('/event-creation') && <Button component={RouterLink} to="/event-creation" variant="contained">Yeni Etkinlik</Button>}
           </>
         )}
       />
       {isAdmin && <SystemAlerts />}
-      {canAccess('/heritage/families') ? (
+      {can('heritage.family.merge') ? (
         <Box sx={{ display: { lg: 'flex' }, gap: 2.5, alignItems: 'flex-start' }}>
           <Box sx={{ flex: 1, minWidth: 0 }}><AttentionSection /></Box>
           <FamilyDailyCard sx={{ mb: 3, width: { lg: 460 }, flexShrink: 0 }} />

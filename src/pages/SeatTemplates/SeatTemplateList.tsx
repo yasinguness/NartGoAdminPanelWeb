@@ -120,7 +120,7 @@ export default function SeatTemplateList() {
         subtitle="Etkinliklerde kullanılan kayıtlı salon planları."
         actions={(
           <>
-            <Button
+            <Button data-edit
           variant="contained"
           startIcon={<AddIcon />}
           onClick={() => navigate('/seat-templates/new')}
@@ -146,7 +146,7 @@ export default function SeatTemplateList() {
           <Typography variant="body2" color="text.disabled" sx={{ mb: 3 }}>
             PDF veya PNG yükleyerek salon planını otomatik oluşturabilirsiniz
           </Typography>
-          <Button
+          <Button data-edit
             variant="outlined"
             startIcon={<AddIcon />}
             onClick={() => navigate('/seat-templates/new')}
@@ -203,7 +203,7 @@ export default function SeatTemplateList() {
                 </CardContent>
 
                 <CardActions sx={{ justifyContent: 'space-between', px: 2, pb: 1.5 }}>
-                  <Button
+                  <Button data-edit
                     size="small"
                     variant="contained"
                     onClick={() => navigate(`/seat-templates/new?templateId=${tpl.id}`)}
@@ -211,7 +211,7 @@ export default function SeatTemplateList() {
                     Kullan
                   </Button>
                   <Tooltip title="Şablonu Sil">
-                    <IconButton size="small" color="error" onClick={() => setDeleteDialog(tpl.id)}>
+                    <IconButton data-edit size="small" color="error" onClick={() => setDeleteDialog(tpl.id)}>
                       <DeleteIcon fontSize="small" />
                     </IconButton>
                   </Tooltip>

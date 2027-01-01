@@ -68,7 +68,7 @@ export default function NartMusicAlbumUpload() {
 function CollectionUpload({ listMode, initialId }: { listMode: boolean; initialId: string | null }) {
   const qc = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
-  const { canEdit } = useMusicCaps();
+  const { canAlbumUpload: canEdit } = useMusicCaps();
   const { data: dict } = useDictionaries();
   const { data: collections, isError: collectionsError } = useQuery({ queryKey: ['music', 'collections'], queryFn: musicService.collections });
 
@@ -348,7 +348,7 @@ function CollectionUpload({ listMode, initialId }: { listMode: boolean; initialI
         : 'SoundCloud listesinden veya ses dosyalarından albüm oluşturun. Parçaları seçip bilgilerini düzenleyin.'}
     />
   );
-  if (!canEdit) return <PageContainer>{header}<Alert severity="info">Parça yüklemek için müzik editörü yetkisi gerekir.</Alert></PageContainer>;
+  if (!canEdit) return <PageContainer>{header}<Alert severity="info">Parça yüklemek için hem şarkı hem albüm yetkisi gerekir.</Alert></PageContainer>;
 
   if (listMode && !target) return (
     <PageContainer>{header}

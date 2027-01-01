@@ -278,7 +278,7 @@ export default function EmailTemplateEditor() {
                   InputProps={{ sx: { fontFamily: 'monospace', fontSize: 13 } }}
                 />
                 <Stack direction="row" spacing={1} sx={{ mt: 2 }} flexWrap="wrap" useFlexGap>
-                  <Button
+                  <Button data-edit
                     variant="outlined"
                     startIcon={<VisibilityOutlinedIcon />}
                     onClick={doPreview}
@@ -286,7 +286,7 @@ export default function EmailTemplateEditor() {
                   >
                     {previewLoading ? 'Hazırlanıyor…' : 'Önizle'}
                   </Button>
-                  <Button
+                  <Button data-edit
                     variant="contained"
                     startIcon={<SaveOutlinedIcon />}
                     onClick={doSave}
@@ -295,7 +295,7 @@ export default function EmailTemplateEditor() {
                     {saving ? 'Kaydediliyor…' : 'Kaydet'}
                   </Button>
                   <Box sx={{ flex: 1 }} />
-                  <Button
+                  <Button data-edit
                     variant="text"
                     color="warning"
                     startIcon={<RestartAltOutlinedIcon />}

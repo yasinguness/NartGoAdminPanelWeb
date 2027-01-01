@@ -138,7 +138,7 @@ export default function PromotionsTable({ rows, empty, onEdit, onRemove }: {
                   <TableCell align="right" sx={{ color: 'text.secondary' }}>{pct(p.clicks, p.views)}</TableCell>
                   <TableCell sx={{ px: 0.5 }}>
                     {editable(p) && (
-                      <IconButton size="small" aria-label="Deneme işlemleri" onClick={(e) => setMenu({ el: e.currentTarget, row: p })}>
+                      <IconButton data-edit size="small" aria-label="Deneme işlemleri" onClick={(e) => setMenu({ el: e.currentTarget, row: p })}>
                         <MoreIcon fontSize="small" />
                       </IconButton>
                     )}

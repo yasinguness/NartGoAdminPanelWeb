@@ -49,7 +49,7 @@ export default function AssociationDetails() {
             {isAdmin && (
               <Button color="error" disabled={remove.isPending} onClick={() => { void handleDelete(); }}>Sil</Button>
             )}
-            <Button variant="outlined" onClick={() => setEditing(true)}>Düzenle</Button>
+            <Button data-edit variant="outlined" onClick={() => setEditing(true)}>Düzenle</Button>
           </>
         } />
 

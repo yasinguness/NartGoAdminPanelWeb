@@ -197,18 +197,18 @@ export default function NotificationCalendar() {
         actions={(
           <>
             {plans.length === 0 && !failed && (
-            <Button variant="outlined" color="secondary" onClick={() => setSeedConfirmOpen(true)}
+            <Button data-edit variant="outlined" color="secondary" onClick={() => setSeedConfirmOpen(true)}
               startIcon={<ScheduleIcon />} sx={{ borderRadius: 2 }}>
               Varsayılan Planları Yükle
             </Button>
           )}
           {plans.length > 0 && (
-            <Button variant="text" color="warning" size="small" onClick={() => setSeedConfirmOpen(true)}
+            <Button data-edit variant="text" color="warning" size="small" onClick={() => setSeedConfirmOpen(true)}
               sx={{ borderRadius: 2, textTransform: 'none', fontSize: 12 }}>
               Planları Sıfırla
             </Button>
           )}
-          <Button variant="contained" startIcon={<AddIcon />} onClick={openCreate} sx={{ borderRadius: 2 }}>
+          <Button data-edit variant="contained" startIcon={<AddIcon />} onClick={openCreate} sx={{ borderRadius: 2 }}>
             Yeni Plan
           </Button>
           </>
@@ -266,7 +266,7 @@ export default function NotificationCalendar() {
         </DialogContent>
         <DialogActions>
           <Button onClick={() => { setPreviewFor(null); setPreview(null); }}>Vazgeç</Button>
-          <Button
+          <Button data-edit
             variant="contained"
             color={preview?.warnings?.length ? 'warning' : 'primary'}
             disabled={!preview || toggling}
@@ -391,9 +391,9 @@ export default function NotificationCalendar() {
                   <Typography variant="body2" fontWeight={600}>{plan.name}</Typography>
                   <Typography variant="caption" color="text.secondary">{plan.title}</Typography>
                 </Box>
-                <Switch checked={plan.active} onChange={() => void handleToggle(plan)} size="small" />
-                <IconButton size="small" onClick={() => openEdit(plan)}><EditIcon fontSize="small" /></IconButton>
-                <IconButton size="small" color="error" onClick={() => handleDelete(plan.id)}><DeleteIcon fontSize="small" /></IconButton>
+                <Switch data-edit checked={plan.active} onChange={() => void handleToggle(plan)} size="small" />
+                <IconButton data-edit size="small" onClick={() => openEdit(plan)}><EditIcon fontSize="small" /></IconButton>
+                <IconButton data-edit size="small" color="error" onClick={() => handleDelete(plan.id)}><DeleteIcon fontSize="small" /></IconButton>
               </Paper>
             ))}
           </Stack>
@@ -435,14 +435,14 @@ export default function NotificationCalendar() {
                   )}
                 </Box>
 
-                <Switch checked={plan.active} onChange={() => void handleToggle(plan)} size="small" />
+                <Switch data-edit checked={plan.active} onChange={() => void handleToggle(plan)} size="small" />
                 <Tooltip title="Şimdi Gönder">
-                  <IconButton size="small" color="primary" onClick={() => handleSendNow(plan.id)}>
+                  <IconButton data-edit size="small" color="primary" onClick={() => handleSendNow(plan.id)}>
                     <SendIcon fontSize="small" />
                   </IconButton>
                 </Tooltip>
-                <IconButton size="small" onClick={() => openEdit(plan)}><EditIcon fontSize="small" /></IconButton>
-                <IconButton size="small" color="error" onClick={() => handleDelete(plan.id)}>
+                <IconButton data-edit size="small" onClick={() => openEdit(plan)}><EditIcon fontSize="small" /></IconButton>
+                <IconButton data-edit size="small" color="error" onClick={() => handleDelete(plan.id)}>
                   <DeleteIcon fontSize="small" />
                 </IconButton>
               </Stack>

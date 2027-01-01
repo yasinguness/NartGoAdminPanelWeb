@@ -10,7 +10,6 @@ interface UserStore {
     setUsers: (users: UserDTO[]) => void;
     setCurrentUser: (user: UserDTO | null) => void;
     fetchUsers: (params?: any) => Promise<void>;
-    updateUserRole: (userId: string, roles: string[]) => Promise<UserDTO>;
     toggleUserStatus: (userId: string, status: UserStatusEnum) => Promise<UserDTO>;
     getUserActivityLogs: (userId: string, page?: number, size?: number) => Promise<any>;
     deleteAccountById: (userId: string) => Promise<void>;
@@ -39,24 +38,6 @@ export const useUserStore = create<UserStore>((set) => ({
             set({ users: response.data.content });
         } catch (error) {
             set({ error: error instanceof Error ? error.message : 'Failed to fetch users' });
-        } finally {
-            set({ loading: false });
-        }
-    },
-    
-    updateUserRole: async (userId, roles) => {
-        try {
-            set({ loading: true, error: null });
-            const response = await userService.updateUserRole(userId, roles);
-            set((state) => ({
-                users: state.users.map((user) =>
-                    user.id === userId ? response.data : user
-                ),
-            }));
-            return response.data;
-        } catch (error) {
-            set({ error: error instanceof Error ? error.message : 'Failed to update user role' });
-            throw error;
         } finally {
             set({ loading: false });
         }

@@ -69,6 +69,11 @@ export const userSearchService = {
     (await api.post<Blob>(`${base}/search/export`, { reason, includePhone }, { params: q, responseType: 'blob' })).data,
   bulk: async (ids: string[], action: 'block' | 'unblock' | 'tag', opts: { reason?: string; tag?: string } = {}) =>
     (await api.post<BulkResult>(`${base}/bulk`, { ids, action, ...opts })).data,
+  /** Toplu uç yalnız yöneticide; "Kullanıcı Yönetimi" yetkisi tek hesabı bu uçla durdurur, sebep yönetici notuna yazılır. */
+  setBlocked: async (id: string, blocked: boolean, reason: string) => {
+    await api.put(`/auth/users/${id}/status`, { status: blocked ? 'BLOCKED' : 'ACTIVE' });
+    if (reason) await api.post(`${base}/${id}/notes`, { content: `${blocked ? 'Engelleme' : 'Engel kaldırma'} sebebi: ${reason}` });
+  },
   views: async () => (await api.get<SavedView[]>(`${base}/views`)).data,
   saveView: async (name: string, filters: Record<string, string>) =>
     (await api.post<{ id: string; name: string }>(`${base}/views`, { name, filters })).data,

@@ -26,3 +26,15 @@ button {
   font-family: inherit;
   cursor: pointer;
 }
+
+/* Yetkiye göre gizlenen düğmeler; gövde işaretlerini Layout koyar, asıl denetim sunucudadır. */
+body[data-readonly] [data-edit],
+body[data-limited] [data-admin],
+body[data-no-people] [data-people] {
+  display: none !important;
+}
+
+body[data-no-people] [data-people='text'] {
+  display: inline !important;
+  pointer-events: none;
+}

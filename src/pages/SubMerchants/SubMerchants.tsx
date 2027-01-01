@@ -90,7 +90,7 @@ export default function SubMerchants() {
         title="Alt Üye İşyerleri"
         subtitle="Bilet satışından payı iyzico ile aktarılan dernek, işletme ve kişiler."
         actions={
-          <Button variant="contained" startIcon={<AddIcon />} onClick={() => navigate('/sub-merchants/new')}>
+          <Button data-edit variant="contained" startIcon={<AddIcon />} onClick={() => navigate('/sub-merchants/new')}>
             Yeni Alt Üye İşyeri
           </Button>
         }
@@ -195,7 +195,7 @@ export default function SubMerchants() {
                 </ListItemIcon>
                 <ListItemText>Detay</ListItemText>
               </MenuItem>
-              <MenuItem onClick={() => setStatusTarget(row)}>
+              <MenuItem data-edit onClick={() => setStatusTarget(row)}>
                 <ListItemIcon>
                   <StatusIcon fontSize="small" />
                 </ListItemIcon>
@@ -207,7 +207,7 @@ export default function SubMerchants() {
                 </ListItemIcon>
                 <ListItemText>iyzico Bilgisi</ListItemText>
               </MenuItem>
-              <MenuItem onClick={() => handleSync(row)}>
+              <MenuItem data-edit onClick={() => handleSync(row)}>
                 <ListItemIcon>
                   <SyncIcon fontSize="small" />
                 </ListItemIcon>

@@ -49,7 +49,7 @@ function Detail({ detail, backTo }: { detail: CollectionDetail; backTo: string }
   const qc = useQueryClient();
   const navigate = useNavigate();
   const { enqueueSnackbar } = useSnackbar();
-  const { canEdit } = useMusicCaps();
+  const { canCatalog: canEdit, canDeleteCatalog } = useMusicCaps();
   const { data: all = [] } = useCollections();
   const [items, setItems] = useState<CollectionItem[] | null>(null);
   const [editing, setEditing] = useState(false);
@@ -101,7 +101,7 @@ function Detail({ detail, backTo }: { detail: CollectionDetail; backTo: string }
               {c.nameNative ? <Typography color="text.secondary">{c.nameNative}</Typography> : null}
             </Box>
             <Button variant="outlined" startIcon={<EditIcon />} sx={{ flexShrink: 0 }} onClick={() => setEditing(true)}>{canEdit ? 'Düzenle' : 'Bilgiler'}</Button>
-            {canEdit ? <IconButton aria-label="Diğer işlemler" aria-haspopup="menu" onClick={(e) => setMenu(e.currentTarget)}><MoreVertIcon /></IconButton> : null}
+            {canDeleteCatalog ? <IconButton aria-label="Diğer işlemler" aria-haspopup="menu" onClick={(e) => setMenu(e.currentTarget)}><MoreVertIcon /></IconButton> : null}
           </Stack>
           <Typography color="text.secondary" sx={{ mt: 0.75 }}>{meta.filter(Boolean).join(' · ')}</Typography>
           {c.description ? (

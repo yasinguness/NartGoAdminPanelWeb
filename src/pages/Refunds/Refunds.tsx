@@ -3,9 +3,7 @@ import { useState } from 'react';
 import {
   Box, Typography, Stack, Alert,
 } from '@mui/material';
-import { Navigate } from 'react-router-dom';
 import { useSnackbar } from 'notistack';
-import { useRole } from '../../hooks/useRole';
 import { useRefunds } from './useRefunds';
 import RefundSummaryCards from './components/RefundSummary';
 import RefundTable from './components/RefundTable';
@@ -13,14 +11,12 @@ import RefundActionDialog from './components/RefundActionDialog';
 import type { RefundItem, RefundAction } from '../../services/refunds/refundTypes';
 
 export default function Refunds() {
-  const { isAdmin } = useRole();
   const { enqueueSnackbar } = useSnackbar();
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const { refunds, actMutation } = useRefunds({ status: statusFilter });
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selected, setSelected] = useState<RefundItem | null>(null);
 
-  if (!isAdmin) return <Navigate to="/dashboard" replace />;
 
   const data = refunds.data;
   const rows = data?.refunds || [];

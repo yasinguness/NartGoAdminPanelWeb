@@ -39,7 +39,7 @@ export default function FeedSlideOver({ video, open, onClose, onStatusChange, on
             <Box sx={{ px: 3, py: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid', borderColor: 'divider' }}>
               <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>Video Ayrıntısı</Typography>
               <Stack direction="row" spacing={0.5}>
-                <IconButton size="small" onClick={() => { if (video) onDelete(video.id); onClose(); }} sx={{ color: 'error.main' }}>
+                <IconButton data-edit size="small" onClick={() => { if (video) onDelete(video.id); onClose(); }} sx={{ color: 'error.main' }}>
                   <Trash2 size={18} />
                 </IconButton>
                 <IconButton size="small" onClick={onClose}><X size={18} /></IconButton>
@@ -123,7 +123,7 @@ export default function FeedSlideOver({ video, open, onClose, onStatusChange, on
                     const cfg = statusConfig[s];
                     const active = s === video.status;
                     return (
-                      <Chip key={s} label={cfg.label} size="small" onClick={() => onStatusChange(video.id, s)}
+                      <Chip data-edit key={s} label={cfg.label} size="small" onClick={() => onStatusChange(video.id, s)}
                         sx={{ fontSize: '0.75rem', fontWeight: 600, color: active ? cfg.color : '#9ca3af', bgcolor: active ? cfg.bg : 'background.default', border: `1.5px solid ${active ? cfg.border : '#e5e7eb'}`, cursor: 'pointer' }} />
                     );
                   })}

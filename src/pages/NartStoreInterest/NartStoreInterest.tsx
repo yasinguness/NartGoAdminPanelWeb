@@ -181,8 +181,8 @@ function Applications() {
                     <TableCell align="right" onClick={(e) => e.stopPropagation()}>
                       {canDecide(a) && (
                         <Stack direction="row" spacing={1} justifyContent="flex-end">
-                          <Button size="small" color="error" onClick={() => setRejecting(a)}>Reddet</Button>
-                          <Button
+                          <Button data-edit size="small" color="error" onClick={() => setRejecting(a)}>Reddet</Button>
+                          <Button data-edit
                             size="small" variant="contained" disabled={approve.isPending}
                             onClick={() => approve.mutate(a)}
                           >
@@ -237,8 +237,8 @@ function Applications() {
               <Button onClick={() => setSelected(null)}>Kapat</Button>
               {canDecide(selected) && (
                 <>
-                  <Button color="error" onClick={() => setRejecting(selected)}>Reddet</Button>
-                  <Button variant="contained" disabled={approve.isPending} onClick={() => approve.mutate(selected)}>
+                  <Button data-edit color="error" onClick={() => setRejecting(selected)}>Reddet</Button>
+                  <Button data-edit variant="contained" disabled={approve.isPending} onClick={() => approve.mutate(selected)}>
                     Onayla
                   </Button>
                 </>

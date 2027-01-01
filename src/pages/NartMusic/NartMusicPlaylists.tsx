@@ -18,7 +18,7 @@ const SIZE = 50;
 export default function NartMusicPlaylists() {
   const qc = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
-  const { canEdit } = useMusicCaps();
+  const { canCommunity: canEdit } = useMusicCaps();
   const [reported, setReported] = useState(false);
   const [page, setPage] = useState(0);
   const [hiding, setHiding] = useState<ListenerPlaylist | null>(null);

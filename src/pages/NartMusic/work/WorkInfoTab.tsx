@@ -61,7 +61,7 @@ const hasTitle = (f: Form) => !!(f.titleCyrl.trim() || f.titleLatn.trim());
 export default function WorkInfoTab({ work, onUnsaved }: { work: Work; onUnsaved: (unsaved: boolean) => void }) {
   const qc = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
-  const { canEdit } = useMusicCaps();
+  const { canSongs: canEdit } = useMusicCaps();
   const { data: dict } = useDictionaries();
 
   const [f, setF] = useState<Form>(() => formOf(work));
@@ -322,7 +322,7 @@ export function CreditsEditor({ subject, subjectId, credits }: {
 }) {
   const qc = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
-  const { canEdit } = useMusicCaps();
+  const { canSongs: canEdit } = useMusicCaps();
   const initialRows = useMemo(() => credits.map((c) => ({ personId: c.personId, displayName: c.displayName, role: c.role })), [credits]);
   const [rows, setRows] = useState(initialRows);
   const [saving, setSaving] = useState(false);

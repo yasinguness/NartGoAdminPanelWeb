@@ -195,7 +195,7 @@ export default function EventTickets() {
                 {Object.entries(TICKET_STATUS).map(([k, s]) => <MenuItem key={k} value={k}>{s.label}</MenuItem>)}
               </TextField>
               {selected.length > 0 && (
-                <Button color="error" variant="outlined" disabled={busy} onClick={() => void cancelSelected()}>Seçilen {selected.length} Bileti İptal Et</Button>
+                <Button data-edit color="error" variant="outlined" disabled={busy} onClick={() => void cancelSelected()}>Seçilen {selected.length} Bileti İptal Et</Button>
               )}
               <Typography variant="body2" color="text.secondary" sx={{ ml: { sm: 'auto !important' } }}>{rows.length} bilet</Typography>
             </Stack>

@@ -25,11 +25,11 @@ export interface UseDefaultEventResult {
  * - Hiç etkinlik yoksa → null
  */
 export function useDefaultEvent(options?: { enabled?: boolean }): UseDefaultEventResult {
-  const { isAdmin, isOrganizer } = useRole();
+  const { isOrganizer, can } = useRole();
   // Rol yetiyor olsa bile çağıran bağlam kapatabilir: NartBusiness
   // workspace'inde etkinlik verisi hiç kullanılmıyor, boşuna admin
   // etkinlik endpoint'ine gidilmesin.
-  const enabled = (isAdmin || isOrganizer) && options?.enabled !== false;
+  const enabled = (isOrganizer || can('events.view')) && options?.enabled !== false;
 
   const { data, isLoading, error, refetch } = useMyEvents(enabled);
 

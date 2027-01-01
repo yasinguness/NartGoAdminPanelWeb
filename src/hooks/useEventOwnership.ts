@@ -7,11 +7,13 @@ import { EventResponseDTO } from '../types/events/eventModel';
  * Kullanıcının bir etkinlikte admin veya organizatör sahibi olup olmadığını kontrol eder.
  *
  * - Admin her etkinlikte full access
+ * - Panelden "Etkinlikler" yetkisi alan kişi bütün etkinlikleri görür; yönetme yetkisi varsa düzenler
  * - Event Organizator sadece kendi etkinliklerinde full access
  * - Diğer roller → read-only (veya tamamen yasak, çağırana göre)
  */
 export function useEventOwnership(event: EventResponseDTO | null | undefined) {
-  const { isAdmin, isOrganizer } = useRole();
+  const { isAdmin, isOrganizer, can } = useRole();
+  const sees = can('events.view'), manages = can('events.manage');
   const currentUser = useAuthStore(s => s.user);
 
   return useMemo(() => {
@@ -29,14 +31,14 @@ export function useEventOwnership(event: EventResponseDTO | null | undefined) {
     const sameEmail = !!currentUser?.email && !!event.organizerEmail
       && currentUser.email.toLowerCase() === event.organizerEmail.toLowerCase();
     const isOwner = (!!currentUser?.id && currentUser.id === event.organizerId) || sameEmail;
-    const canManage = isAdmin || (isOrganizer && isOwner);
+    const canManage = manages || (isOrganizer && isOwner);
 
     return {
       isOwner,
-      canView: isAdmin || isOwner,
+      canView: sees || isOwner,
       canEdit: canManage,
       canDelete: isAdmin, // Silme sadece admin
       canManage,
     };
-  }, [event, isAdmin, isOrganizer, currentUser?.id, currentUser?.email]);
+  }, [event, isAdmin, isOrganizer, sees, manages, currentUser?.id, currentUser?.email]);
 }

@@ -6,6 +6,7 @@ import { ErrorState, LoadingState } from '../components/Feedback';
 import { useRole } from '../hooks/useRole';
 import { useAuthStore } from '../store/authStore';
 import { executiveService } from '../services/executive/executiveService';
+import { roleLabel } from '../utils/adminLabels';
 import { serviceIssueText } from '../services/executive/serviceIssue';
 import type { ServiceHealth } from '../services/executive/executiveTypes';
 
@@ -44,7 +45,7 @@ export default function Settings() {
         <Typography fontWeight={600}>{userName || 'Adsız'}</Typography>
         {user?.email && <Typography variant="body2" color="text.secondary">{user.email}</Typography>}
         <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-          {isAdmin ? 'Yönetici: bütün sayfaları açabilirsiniz.' : `Yetkileriniz: ${roles.join(', ') || 'yok'}`}
+          {isAdmin ? 'Yönetici: bütün sayfaları açabilirsiniz.' : `Rolünüz: ${roles.map(roleLabel).filter((l, i) => l !== roles[i]).join(', ') || 'Panel Yetkilisi'}`}
         </Typography>
       </PageSection>
 

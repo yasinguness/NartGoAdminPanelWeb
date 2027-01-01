@@ -8,9 +8,8 @@ import {
   OpenInNew as OpenIcon,
   NotificationsActive as NotifyIcon,
 } from '@mui/icons-material';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { useRole } from '../../hooks/useRole';
 import { churnService, type ChurnOverviewResponse } from '../../services/churn/churnService';
 
 const RISK_COLOR: Record<string, string> = {
@@ -34,7 +33,6 @@ function safeDate(iso?: string): string {
 }
 
 export default function ChurnRisk() {
-  const { isAdmin } = useRole();
   const navigate = useNavigate();
   const [filter, setFilter] = useState<string>('ALL');
 
@@ -44,7 +42,6 @@ export default function ChurnRisk() {
     staleTime: 300_000,
   });
 
-  if (!isAdmin) return <Navigate to="/dashboard" replace />;
 
   const summary = data?.summary;
   const users = data?.atRiskUsers || [];
@@ -224,7 +221,7 @@ export default function ChurnRisk() {
                       <TableCell align="center">
                         <Stack direction="row" justifyContent="center" spacing={0.5}>
                           <Tooltip title="Kişiyi Aç" arrow>
-                            <IconButton size="small" onClick={() => navigate(`/users/${u.userId}/360`)} sx={{ color: 'rgba(26,92,40,0.7)' }}>
+                            <IconButton data-people size="small" onClick={() => navigate(`/users/${u.userId}/360`)} sx={{ color: 'rgba(26,92,40,0.7)' }}>
                               <OpenIcon sx={{ fontSize: 14 }} />
                             </IconButton>
                           </Tooltip>

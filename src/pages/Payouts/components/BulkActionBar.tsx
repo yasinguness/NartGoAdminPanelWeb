@@ -39,7 +39,7 @@ export default function BulkActionBar({ selectedCount, onApprove, onRetry, onCle
         <Typography sx={{ fontSize: 13, fontWeight: 700, color: '#1E293B', flex: 1 }}>
           ödeme seçildi
         </Typography>
-        <Button
+        <Button data-edit
           variant="contained"
           size="small"
           startIcon={<ApproveIcon sx={{ fontSize: 16 }} />}
@@ -54,7 +54,7 @@ export default function BulkActionBar({ selectedCount, onApprove, onRetry, onCle
         >
           Toplu Onayla
         </Button>
-        <Button
+        <Button data-edit
           variant="outlined"
           size="small"
           startIcon={<RetryIcon sx={{ fontSize: 16 }} />}
@@ -69,7 +69,7 @@ export default function BulkActionBar({ selectedCount, onApprove, onRetry, onCle
         >
           Yeniden Dene
         </Button>
-        <Button
+        <Button data-edit
           size="small"
           startIcon={<CloseIcon sx={{ fontSize: 16 }} />}
           onClick={onClear}

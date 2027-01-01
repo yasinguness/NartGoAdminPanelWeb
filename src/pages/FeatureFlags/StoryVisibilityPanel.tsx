@@ -205,7 +205,7 @@ const StoryVisibilityPanel = ({ flags, onChange, onError }: Props) => {
                       <Typography fontWeight={600} fontSize={14} noWrap>
                         {known.label}
                       </Typography>
-                      <Switch
+                      <Switch data-edit
                         size="small"
                         checked={isVisible}
                         onChange={(e) => handleToggle(known, e.target.checked)}

@@ -89,7 +89,7 @@ function Members({ associationId }: { associationId: string }) {
         <Typography variant="body2" color="text.secondary" sx={{ flex: 1 }}>
           {data ? `${total.toLocaleString('tr-TR')} üye` : ''}
         </Typography>
-        <Button size="small" variant="contained" startIcon={<AddIcon />} onClick={() => setAdding(true)}>Üye Ekle</Button>
+        <Button data-edit size="small" variant="contained" startIcon={<AddIcon />} onClick={() => setAdding(true)}>Üye Ekle</Button>
       </Stack>
       {error ? <ErrorState compact title="Üyeler yüklenemedi" onRetry={() => { void refetch(); }} /> : (
         <DataTable columns={columns} data={data?.data?.content ?? []} loading={isLoading} onRowClick={setSelected}
@@ -104,10 +104,10 @@ function Members({ associationId }: { associationId: string }) {
 }
 
 function Events({ ownerId }: { ownerId?: string }) {
-  const { isAdmin, isOrganizer } = useRole();
+  const { isOrganizer, can } = useRole();
   const { data, isLoading, error, refetch } = useAssociationEvents(ownerId);
   // Etkinlik sayfası yalnız yönetici ve organizatöre açık; dernek hesabına ölü bağlantı gösterilmez.
-  const canOpen = isAdmin || isOrganizer;
+  const canOpen = isOrganizer || can('events.view');
   const upcomingIds = new Set((data?.upcomingEvents ?? []).map((e) => e.id));
   const rows = [...(data?.upcomingEvents ?? []), ...(data?.completedEvents ?? [])];
 

@@ -13,7 +13,7 @@ import { Panel } from '../listening/parts';
 export default function WorkVisualsCard({ work }: { work: Work }) {
   const qc = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
-  const { canEdit } = useMusicCaps();
+  const { canSongs: canEdit } = useMusicCaps();
   const v = work.visuals ?? {};
 
   const save = useMutation({

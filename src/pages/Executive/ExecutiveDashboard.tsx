@@ -1,7 +1,5 @@
 import { useState } from 'react';
 import { Box, Stack } from '@mui/material';
-import { Navigate } from 'react-router-dom';
-import { useRole } from '../../hooks/useRole';
 import { useExecutiveData } from './useExecutiveData';
 import PeriodSelector from './components/PeriodSelector';
 import RevenueSection from './sections/RevenueSection';
@@ -13,13 +11,8 @@ import AdminShell from '../../components/AdminShell';
 import type { TimeRange } from '../../services/executive/executiveTypes';
 
 export default function ExecutiveDashboard() {
-  const { isAdmin } = useRole();
   const [range, setRange] = useState<TimeRange>('7d');
   const { data, isLoading, isFetching, refetch, dataUpdatedAt } = useExecutiveData(range);
-
-  if (!isAdmin) {
-    return <Navigate to="/dashboard" replace />;
-  }
 
   const partial = data?.partial || { revenue: true, growth: true, funnel: true, operational: true, platform: true };
   const allPartial = partial.revenue && partial.growth && partial.funnel && partial.operational && partial.platform;

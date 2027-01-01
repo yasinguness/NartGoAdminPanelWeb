@@ -1,93 +1,26 @@
-import { roleLabel } from '../utils/adminLabels';
-import { Box, Typography, Button, Stack, Paper, Chip, alpha, useTheme } from '@mui/material';
-import { Lock as LockIcon, Home as HomeIcon, ArrowBack as BackIcon } from '@mui/icons-material';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { Button, Paper, Stack, Typography } from '@mui/material';
+import { useNavigate } from 'react-router-dom';
 import { useRole } from '../hooks/useRole';
-import { getRouteAccess } from '../config/roles';
 
-/**
- * 403 Forbidden sayfası — kullanıcı yetkisiz bir route'a erişmeye çalıştığında gösterilir.
- * Kullanıcıya hangi rol gerektiğini açıklar ve güvenli yönlendirme sunar.
- */
+/** Yetkisi olmayan bir adres açıldığında: ne olduğu, kime söyleneceği ve çalışabileceği ilk sayfa. */
 export default function ForbiddenPage() {
-  const theme = useTheme();
   const navigate = useNavigate();
-  const location = useLocation();
-  const { roles, fallbackPath } = useRole();
-
-  const access = getRouteAccess(location.pathname);
-  const requiredRoles = access?.roles || [];
+  const { fallbackPath, permissions } = useRole();
+  const hasWork = fallbackPath !== '/my-events' || permissions.size > 0;
 
   return (
-    <Box sx={{
-      minHeight: 'calc(100vh - 56px)',
-      display: 'flex', alignItems: 'center', justifyContent: 'center',
-      p: 3,
-    }}>
-      <Paper variant="outlined" sx={{ maxWidth: 540, p: 4, borderRadius: 3, textAlign: 'center' }}>
-        <Box sx={{
-          width: 72, height: 72, borderRadius: '50%',
-          bgcolor: alpha(theme.palette.error.main, 0.1),
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          mx: 'auto', mb: 2,
-        }}>
-          <LockIcon sx={{ fontSize: 36, color: 'error.main' }} />
-        </Box>
-
-        <Typography variant="h5" fontWeight={700} gutterBottom>
-          Erişim Reddedildi
+    <Stack alignItems="center" justifyContent="center" sx={{ minHeight: 'calc(100vh - 120px)', p: 3 }}>
+      <Paper variant="outlined" sx={{ maxWidth: 480, width: '100%', p: 4, textAlign: 'center' }}>
+        <Typography variant="h5" component="h1" gutterBottom>Bu sayfayı açma yetkiniz yok</Typography>
+        <Typography color="text.secondary" sx={{ mb: 3 }}>
+          {hasWork
+            ? 'Hesabınıza verilen yetkiler bu sayfayı kapsamıyor. Açmanız gerekiyorsa yöneticinizden isteyin.'
+            : 'Hesabınıza henüz panel yetkisi verilmemiş. Yöneticiniz yetki verdikten sonra yeniden giriş yapın.'}
         </Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-          Bu sayfayı görüntülemek için gerekli yetkiye sahip değilsiniz.
-        </Typography>
-
-        {/* Path bilgisi */}
-        <Paper variant="outlined" sx={{ p: 2, mb: 3, bgcolor: alpha(theme.palette.background.default, 0.5) }}>
-          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5, fontSize: 12 }}>
-            İstenen Sayfa
-          </Typography>
-          <Typography variant="body2" sx={{ mb: 1.5 }}>
-            {location.pathname}
-          </Typography>
-
-          {requiredRoles.length > 0 && (
-            <>
-              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5, fontSize: 12 }}>
-                Gerekli Rol
-              </Typography>
-              <Stack direction="row" spacing={0.5} flexWrap="wrap" justifyContent="center" useFlexGap>
-                {requiredRoles.map(r => (
-                  <Chip key={r} label={roleLabel(r)} size="small" variant="outlined" sx={{ fontSize: 12 }} />
-                ))}
-              </Stack>
-
-              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5, mb: 0.5, fontSize: 12 }}>
-                Sizin Rolünüz
-              </Typography>
-              <Stack direction="row" spacing={0.5} flexWrap="wrap" justifyContent="center" useFlexGap>
-                {roles.length > 0 ? roles.map(r => (
-                  <Chip key={r} label={roleLabel(r)} size="small" color="primary" variant="outlined" sx={{ fontSize: 12 }} />
-                )) : (
-                  <Typography variant="caption" color="text.disabled">—</Typography>
-                )}
-              </Stack>
-            </>
-          )}
-        </Paper>
-
-        <Typography variant="caption" color="text.disabled" sx={{ display: 'block', mb: 3 }}>
-          Yanlış bir yönlendirme olduğunu düşünüyorsanız sistem yöneticinize başvurun.
-        </Typography>
-
-        <Stack direction="row" spacing={1.5} justifyContent="center">
-          <Button startIcon={<BackIcon />} onClick={() => navigate(-1)} variant="outlined">
-            Geri Dön
-          </Button>
-          <Button startIcon={<HomeIcon />} onClick={() => navigate(fallbackPath, { replace: true })} variant="contained">
-            Ana Sayfaya Git
-          </Button>
-        </Stack>
+        <Button variant="contained" onClick={() => navigate(fallbackPath, { replace: true })}>
+          {hasWork ? 'Çalışma Sayfama Git' : 'Etkinliklerime Git'}
+        </Button>
       </Paper>
-    </Box>
+    </Stack>
   );
 }

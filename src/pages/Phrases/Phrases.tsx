@@ -113,11 +113,11 @@ function Sentences() {
         </TextField>
         <Box sx={{ flex: 1 }} />
         {missing.length ? (
-          <Button variant="outlined" disabled={drafts.isPending} onClick={() => drafts.mutate()}>
+          <Button data-edit variant="outlined" disabled={drafts.isPending} onClick={() => drafts.mutate()}>
             {drafts.isPending ? 'Hazırlanıyor' : `Eksik ${missing.length} Cümleye Taslak Hazırla`}
           </Button>
         ) : null}
-        <Button variant="contained" onClick={() => setAdding(true)}>Cümle Ekle</Button>
+        <Button data-edit variant="contained" onClick={() => setAdding(true)}>Cümle Ekle</Button>
       </Stack>
       {drafts.isPending ? <LinearProgress sx={{ mb: 2 }} /> : null}
 
@@ -176,11 +176,11 @@ function Row({ phrase: p, t, dialect, busy, onEdit, onApprove, onWithdraw }: {
         <Stack direction="row" spacing={1}>
           {state === 'waiting' ? (
             <Tooltip title={blocked}>
-              <span><Button variant="contained" disabled={busy || !!blocked} onClick={onApprove}>Onayla</Button></span>
+              <span><Button data-edit variant="contained" disabled={busy || !!blocked} onClick={onApprove}>Onayla</Button></span>
             </Tooltip>
           ) : null}
-          {state === 'approved' ? <Button color="inherit" disabled={busy} onClick={onWithdraw}>Onayı Geri Al</Button> : null}
-          <Button variant="outlined" onClick={onEdit}>{state === 'missing' ? 'Yaz' : 'Düzenle'}</Button>
+          {state === 'approved' ? <Button data-edit color="inherit" disabled={busy} onClick={onWithdraw}>Onayı Geri Al</Button> : null}
+          <Button data-edit variant="outlined" onClick={onEdit}>{state === 'missing' ? 'Yaz' : 'Düzenle'}</Button>
         </Stack>
       </Stack>
     </Paper>
@@ -374,7 +374,7 @@ function Service() {
         <Typography variant="h6" sx={{ mb: 1 }}>Çeviriyi Dene</Typography>
         <TextField fullWidth label="Türkçe cümle" value={text} onChange={(e) => setText(e.target.value)} inputProps={{ maxLength: 200 }}
           helperText="Deneme kaydedilmez, ama cümle Tarmash’a gider. Kişisel bilgi yazmayın." />
-        <Button variant="contained" sx={{ mt: 1.5 }} disabled={!text.trim() || !s.configured || run.isPending} onClick={() => run.mutate()}>
+        <Button data-edit variant="contained" sx={{ mt: 1.5 }} disabled={!text.trim() || !s.configured || run.isPending} onClick={() => run.mutate()}>
           {run.isPending ? 'Çevriliyor' : 'İki Lehçeye Çevir'}
         </Button>
         {results.map((r) => (

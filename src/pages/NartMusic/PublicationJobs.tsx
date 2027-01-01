@@ -23,7 +23,7 @@ const counts = (job: PublicationJob) => `${job.publishAlbum && !active(job) && !
 const jobKey = (albumId?: string) => ['publication-jobs', albumId ?? 'all'];
 
 export function PublicationActions({ publish, unpublish, disabled, albumId, enableAlbum, onStarted, songs }: Props) {
-  const { canRights, canEdit } = useMusicCaps();
+  const { canPublish: canRights, canCatalog: canEdit } = useMusicCaps();
   const [choice, setChoice] = useState<{ requestId: string; action: PublicationRequest['action']; tracks: Target[] }>();
   const [reason, setReason] = useState('');
   const [publishAlbum, setPublishAlbum] = useState(false);
@@ -82,7 +82,7 @@ export function PublicationActions({ publish, unpublish, disabled, albumId, enab
 }
 
 export function PublicationHistory({ albumId }: { albumId?: string }) {
-  const { canRights } = useMusicCaps();
+  const { canPublish: canRights } = useMusicCaps();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const { data: collections } = useCollections();

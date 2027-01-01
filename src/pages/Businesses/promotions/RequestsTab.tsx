@@ -139,7 +139,7 @@ function RequestRow({ p, onRefunded, busy }: {
             işletmeyi başka sayfada bulup düzeltip geri dönmek zorunda. */}
         {missing.length > 0 && (
           <>
-            <Button size="small" startIcon={<BuildIcon sx={{ fontSize: 15 }} />}
+            <Button data-edit size="small" startIcon={<BuildIcon sx={{ fontSize: 15 }} />}
               onClick={() => setFixing((v) => !v)} sx={{ mt: 0.5, px: 0.5 }}>
               {fixing ? 'Düzeltmeyi kapat' : `${missing.length} eksiği düzelt`}
             </Button>
@@ -151,7 +151,7 @@ function RequestRow({ p, onRefunded, busy }: {
       </TableCell>
       <TableCell align="right" sx={{ verticalAlign: 'top', whiteSpace: 'nowrap' }}>
         {refundNeeded ? (
-          <Button size="small" variant="contained" disabled={busy}
+          <Button data-edit size="small" variant="contained" disabled={busy}
             onClick={() => onRefunded(p.id)}
             sx={{ bgcolor: TONE.go, '&:hover': { bgcolor: '#17402a' } }}>
             {busy ? 'Kapatılıyor…' : 'İade edildi'}

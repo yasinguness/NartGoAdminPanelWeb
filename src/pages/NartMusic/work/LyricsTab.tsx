@@ -71,7 +71,7 @@ const toRows = (lines: LyricLine[]): Row[] => lines.map((l) => ({
 export default function LyricsTab({ work, onUnsaved }: { work: Work; onUnsaved: (unsaved: boolean) => void }) {
   const qc = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
-  const { canEdit } = useMusicCaps();
+  const { canLyrics: canEdit, canDeleteLyrics } = useMusicCaps();
   // Stüdyo, sözü boş olan sürümü `surum` ile açar.
   const [params] = useSearchParams();
   const [selected, setSelected] = useState<string | null>(() => params.get('surum'));
@@ -173,9 +173,11 @@ export default function LyricsTab({ work, onUnsaved }: { work: Work; onUnsaved: 
       <Button size="small" variant="outlined" startIcon={<AddIcon />} disabled={editorDirty} onClick={() => setNewOpen(true)}>Yeni Sürüm</Button>
       {!version.workDefault ? <Button size="small" onClick={() => makeDefault.mutate(version.id)}>Esas Yap</Button> : null}
       <Button size="small" onClick={() => setRenameOpen(true)}>Adını Değiştir</Button>
-      <Button size="small" color="error" disabled={remove.isPending} onClick={() => setDeleteOpen(true)}>
-        {versions.length > 1 ? 'Bu Sürümü Sil' : 'Sözü Sil'}
-      </Button>
+      {canDeleteLyrics ? (
+        <Button size="small" color="error" disabled={remove.isPending} onClick={() => setDeleteOpen(true)}>
+          {versions.length > 1 ? 'Bu Sürümü Sil' : 'Sözü Sil'}
+        </Button>
+      ) : null}
     </Stack>
   ) : null;
   const empty = versions.length === 0 || (!!version && version.lines.length === 0);
@@ -244,7 +246,7 @@ export function VersionEditor({ work, version, onSaved, studio, initialLineId, o
   tools?: ReactNode; onLinked?: () => void; layeredText?: string | null; onLayeredUsed?: () => void;
 }) {
   const { enqueueSnackbar } = useSnackbar();
-  const { canEdit } = useMusicCaps();
+  const { canLyrics: canEdit, canApprove } = useMusicCaps();
   const [rows, setRows] = useState<Row[]>(() => toRows(version.lines));
   const [editing, setEditing] = useState<{ row: Row; field: Field } | null>(null);
   const [removing, setRemoving] = useState<string[]>([]);
@@ -729,7 +731,7 @@ export function VersionEditor({ work, version, onSaved, studio, initialLineId, o
                 </Stack>
                 <LinearProgress variant="determinate" color={all ? 'success' : 'primary'}
                   value={s?.filled ? (s.approved / s.filled) * 100 : 0} sx={{ mt: 1, height: 5, borderRadius: 2 }} />
-                {canEdit && s?.filled ? (
+                {canApprove && s?.filled ? (
                   <Button size="small" sx={{ px: 0, minWidth: 0, mt: 0.5 }} disabled={approve.isPending || dirty}
                     onClick={() => approve.mutate({ kind, lang, ok: !all })}>
                     {all ? 'İşareti Kaldır' : 'Tümünü İşaretle'}
@@ -863,7 +865,7 @@ export function VersionEditor({ work, version, onSaved, studio, initialLineId, o
                         helperText={off.includes(f) ? `${words(r[f])} kelime, ana yazı ${baseCount}` : undefined}
                         inputProps={{ style: f === baseField ? { fontSize: 16, fontWeight: 500 } : undefined }}
                         InputProps={{
-                          endAdornment: unchanged && canEdit ? (
+                          endAdornment: unchanged && canApprove ? (
                             <Tooltip title={approved ? 'Gözden geçirildi; kaldırmak için tıklayın' : 'Gözden geçirildi olarak işaretle (isteğe bağlı)'}>
                               <IconButton size="small" onClick={() => approveOne.mutate({ id: layer.id, ok: !approved })} disabled={dirty}>
                                 {approved ? <CheckIcon fontSize="small" color="success" /> : <PendingIcon fontSize="small" color="disabled" />}
@@ -922,7 +924,7 @@ export function VersionEditor({ work, version, onSaved, studio, initialLineId, o
                       helperText={off.includes(f) ? `${words(r[f])} kelime, ana yazı ${words(r[baseField])}` : undefined}
                       inputProps={{ 'aria-label': `${i + 1}. satır ${LAYER_LABEL[f]}`, style: f === baseField ? { fontSize: 15 } : undefined }}
                       InputProps={{
-                        endAdornment: unchanged && canEdit ? (
+                        endAdornment: unchanged && canApprove ? (
                           <Tooltip title={approved ? 'Gözden geçirildi; kaldırmak için tıklayın' : 'Gözden geçirildi olarak işaretle (isteğe bağlı)'}>
                             <IconButton size="small" onClick={() => approveOne.mutate({ id: layer.id, ok: !approved })} disabled={dirty}>
                               {approved ? <CheckIcon fontSize="small" color="success" /> : <PendingIcon fontSize="small" color="disabled" />}
@@ -997,7 +999,7 @@ function BareRecordingsAlert({ work, version, disabled, onLinked }: {
   work: Work; version: LyricVersion; disabled: boolean; onLinked: () => void;
 }) {
   const { enqueueSnackbar } = useSnackbar();
-  const { canEdit } = useMusicCaps();
+  const { canLyrics: canEdit } = useMusicCaps();
   const { data: recordings = [] } = useQuery({ queryKey: ['music', 'recordings', work.id], queryFn: () => musicService.recordings(work.id) });
   const bare = withoutLyrics(recordings);
   const link = useMutation({

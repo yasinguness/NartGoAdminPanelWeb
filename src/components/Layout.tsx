@@ -3,6 +3,7 @@ import OwnedEventIcon from '@mui/icons-material/EventOutlined';
 import { useEffect, useMemo, useState } from 'react';
 import { Link as RouterLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import {
+    Alert,
     Box,
     CssBaseline,
     Drawer,
@@ -29,10 +30,13 @@ import AttentionBell from './shell/AttentionBell';
 import GlobalSearch from './shell/GlobalSearch';
 import PageBoundary from './shell/PageBoundary';
 import SectionTabs from './shell/SectionTabs';
-import { matchNav } from '../config/nav/lookup';
+import { matchNav, tabPaths } from '../config/nav/lookup';
 import { nb } from '../theme/nbBrand';
 import { theme as baseTheme } from '../theme/index';
 import { nbTheme } from '../theme/nbTheme';
+import type { NavItem } from '../config/nav/types';
+import { routePermissions } from '../config/permissions';
+import { roleLabel } from '../utils/adminLabels';
 import { workspaceForPath, workspacesForRoles, WORKSPACES, type Workspace } from '../config/workspaces';
 import { useWorkspaceStore } from '../store/workspaceStore';
 
@@ -44,6 +48,20 @@ import { useWorkspaceStore } from '../store/workspaceStore';
  * alanından çalınmış boşluktu.
  */
 const DRAWER_W = 236;
+
+/** Kapalı sekmeleri çıkarır; satırın kendi sayfası kapalıysa ilk açık sekmeye götürür. */
+function withOpenTabs(item: NavItem, canAccess: (path: string) => boolean): NavItem {
+    if (!item.tabs) return item;
+    const tabs = item.tabs.filter((t) => canAccess(t.path));
+    if (canAccess(item.path) || !tabs.length) return { ...item, tabs };
+    return { ...item, path: tabs[0].path, text: tabs.length === 1 ? tabs[0].text : item.text, tabs };
+}
+
+/** Kullanıcı satırında rolün adı; yalnız tek tek yetki verilmişse genel bir ad. */
+const roleSummary = (roles: string[]) => {
+    const known = roles.map(roleLabel).filter((label, i) => label !== roles[i]);
+    return known.join(', ') || 'Panel Yetkilisi';
+};
 
 interface LayoutShellProps {
     workspace: Workspace;
@@ -83,7 +101,7 @@ function LayoutShell({ workspace, canSwitch }: LayoutShellProps) {
     const theme = useTheme();
     const navigate = useNavigate();
     const location = useLocation();
-    const { roles, userName, isAdmin, isOrganizer, canAccess } = useRole();
+    const { roles, userName, isAdmin, isOrganizer, canAccess, can, hasRole, isReadOnly } = useRole();
     const { logout } = useAuth();
     // Bekleyen işler: menüdeki sayılar, zil ve Kontrol Paneli aynı listeyi okur.
     const attention = useAttention(!location.pathname.startsWith('/my-events'));
@@ -104,30 +122,18 @@ function LayoutShell({ workspace, canSwitch }: LayoutShellProps) {
             ? [...workspace.nav, { title: 'Etkinliklerim', icon: <OwnedEventIcon />, items: [{ text: 'Etkinliklerim', icon: <OwnedEventIcon />, path: '/my-events' }] }]
             : workspace.nav;
         return sections
-            .filter((s) => {
-                // Section-level rol kontrolü — tüm allowedRoles listesinden en az biri eşleşmeli
-                if (s.allowedRoles && s.allowedRoles.length > 0) {
-                    return isAdmin || s.allowedRoles.some(r => roles.map(x => x.toUpperCase()).includes(r.toUpperCase()));
-                }
-                return true;
-            })
             .map((s) => ({
                 ...s,
+                // Menü satırı: rol listesi (varsa) ya da panelden verilen yetki; ikisi de yoksa görünmez.
                 items: s.items
                     .filter((item) => {
-                        // Item-level allowedRoles varsa önce onu kontrol et
-                        if (item.allowedRoles && item.allowedRoles.length > 0) {
-                            if (!isAdmin && !item.allowedRoles.some(r => roles.map(x => x.toUpperCase()).includes(r.toUpperCase()))) {
-                                return false;
-                            }
-                        }
-                        // Sonra ROLE_ROUTE_MAP kontrolü (default-deny)
-                        return canAccess(item.path);
+                        const byRole = [s.allowedRoles, item.allowedRoles].every((list) => !list?.length || hasRole(...list)) && canAccess(item.path);
+                        return isAdmin || byRole || tabPaths(item).some((p) => can(...routePermissions(p)));
                     })
-                    .map((item) => (item.tabs ? { ...item, tabs: item.tabs.filter((t) => canAccess(t.path)) } : item)),
+                    .map((item) => withOpenTabs(item, canAccess)),
             }))
             .filter((s) => s.items.length > 0);
-    }, [canAccess, isAdmin, roles, workspace.nav, hasOwnedEvents]);
+    }, [canAccess, can, hasRole, isAdmin, workspace.nav, hasOwnedEvents]);
 
     const here = useMemo(() => matchNav(visibleSections, location.pathname), [visibleSections, location.pathname]);
     const activePath = here.item?.path ?? '';
@@ -136,6 +142,16 @@ function LayoutShell({ workspace, canSwitch }: LayoutShellProps) {
     useEffect(() => {
         document.title = here.title === 'NartGo Paneli' ? here.title : `${here.title} | NartGo Paneli`;
     }, [here.title]);
+
+    // `data-edit`, `data-admin` ve `data-people` (kullanıcı sayfasına giden) düğmeler, yetkisi olmayanda görünmez; menü ve pencereler dahil.
+    const readOnly = canAccess(location.pathname) && isReadOnly(location.pathname);
+    const noPeople = !canAccess('/users');
+    useEffect(() => {
+        document.body.toggleAttribute('data-readonly', readOnly);
+        document.body.toggleAttribute('data-limited', !isAdmin);
+        document.body.toggleAttribute('data-no-people', noPeople);
+        return () => ['data-readonly', 'data-limited', 'data-no-people'].forEach((name) => document.body.removeAttribute(name));
+    }, [readOnly, isAdmin, noPeople]);
 
     const isZenMode = location.pathname.includes('seat-map') && new URLSearchParams(location.search).get('zen') === 'true';
     // Kendi tam ekran düzenini taşıyan sayfalar: kenar boşluğu ve genişlik sınırı yok.
@@ -255,7 +271,7 @@ function LayoutShell({ workspace, canSwitch }: LayoutShellProps) {
                             {userName || 'Admin'}
                         </Typography>
                         <Typography sx={{ fontSize: 12, color: 'rgba(255,255,255,0.6)' }} noWrap>
-                            {isAdmin ? 'Yönetici' : roles[0] ?? ''}
+                            {isAdmin ? 'Yönetici' : roleSummary(roles)}
                         </Typography>
                     </Box>
                     <Tooltip title="Çıkış Yap">
@@ -429,6 +445,7 @@ function LayoutShell({ workspace, canSwitch }: LayoutShellProps) {
             >
                 {!isZenMode && tabs.length > 1 && <SectionTabs tabs={tabs} active={location.pathname} badges={badgeCounts} flush={fullBleed} />}
                 {/* Adres değişince hata ve yükleme durumu sıfırlanır; menü yerinde kalır. */}
+                {readOnly && !fullBleed && <Alert severity="info" sx={{ mb: 2 }}>Bu bölümü yalnız görüntüleyebilirsiniz.</Alert>}
                 <PageBoundary key={location.pathname}><Outlet /></PageBoundary>
             </Box>
             <GlobalSearch open={searchOpen} onClose={() => setSearchOpen(false)} sections={visibleSections} />

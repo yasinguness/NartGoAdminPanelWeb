@@ -25,7 +25,7 @@ import { CreditsEditor } from './WorkInfoTab';
 
 /** Kayıtlar: bir şarkının sözlü kayıtları ve altyapıları (karaoke); ses orijinali yüklenir, teslim dosyası sunucuda üretilir. */
 export default function RecordingsTab({ work }: { work: Work }) {
-  const { canEdit } = useMusicCaps();
+  const { canSongs: canEdit } = useMusicCaps();
   const [editing, setEditing] = useState<Recording | 'new' | null>(null);
   const { data: recordings = [], isLoading } = useQuery({
     queryKey: ['music', 'recordings', work.id],
@@ -65,7 +65,7 @@ export default function RecordingsTab({ work }: { work: Work }) {
 function RecordingCard({ r, all, onEdit }: { r: Recording; all: Recording[]; onEdit: () => void }) {
   const qc = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
-  const { canEdit, canRights } = useMusicCaps();
+  const { canSongs: canEdit, canDeleteSongs, canLyrics, canPublish: canRights } = useMusicCaps();
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [showCredits, setShowCredits] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -184,13 +184,13 @@ function RecordingCard({ r, all, onEdit }: { r: Recording; all: Recording[]; onE
             <Button size="small" color="error" variant="outlined" onClick={() => retry.mutate()}>Yeniden Dönüştür</Button>
           ) : null}
           {/* Söz yoksa tek yol Sözler sekmesi; söz varsa stüdyo. */}
-          {canEdit && needsLyrics ? (
+          {canLyrics && needsLyrics ? (
             <Button size="small" variant="contained" startIcon={<AddIcon />} component={RouterLink}
               to={`/music/works/${r.workId}?sekme=sozler${r.lyricVersionId ? `&surum=${r.lyricVersionId}` : ''}`}>
               {loose ? 'Sözü Bağla' : 'Söz Ekle'}
             </Button>
           ) : null}
-          {canTime && canEdit && !needsLyrics && timing?.sync === 'none' && timing.lines.length ? (
+          {canTime && canLyrics && !needsLyrics && timing?.sync === 'none' && timing.lines.length ? (
             <Button size="small" variant="contained" startIcon={<AutoFixIcon />} component={RouterLink} to={`/music/recordings/${r.id}/timing?otomatik=1`}>
               Otomatik Zamanla
             </Button>
@@ -210,7 +210,7 @@ function RecordingCard({ r, all, onEdit }: { r: Recording; all: Recording[]; onE
             <MenuItem onClick={() => { setMenu(null); setShowCredits((v) => !v); }}>
               {showCredits ? 'Emek Verenleri Gizle' : `Emek Verenler (${r.credits.length})`}
             </MenuItem>
-            {canEdit ? (
+            {canDeleteSongs ? (
               <MenuItem sx={{ color: 'error.main' }} disabled={remove.isPending} onClick={() => { setMenu(null); setConfirmDelete(true); }}>
                 Kaydı Sil
               </MenuItem>

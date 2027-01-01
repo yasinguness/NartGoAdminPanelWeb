@@ -215,7 +215,7 @@ export default function GamificationSettings() {
               sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}>
               Yenile
             </Button>
-            <Button variant="contained" startIcon={<SaveIcon />} onClick={handleSave} disabled={saving}
+            <Button data-edit variant="contained" startIcon={<SaveIcon />} onClick={handleSave} disabled={saving}
               sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 700 }}>
               Kaydet
             </Button>
@@ -311,7 +311,7 @@ export default function GamificationSettings() {
                       }} />
                     </Box>
                     <Tooltip title="Düzenle">
-                      <IconButton size="small" onClick={() => setEditingAction({ ...action })} sx={{ color: 'text.secondary' }}>
+                      <IconButton data-edit size="small" onClick={() => setEditingAction({ ...action })} sx={{ color: 'text.secondary' }}>
                         <EditIcon sx={{ fontSize: 18 }} />
                       </IconButton>
                     </Tooltip>

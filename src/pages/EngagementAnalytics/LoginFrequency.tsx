@@ -4,7 +4,6 @@
  * Endpoint: GET /auth/admin/analytics/login-frequency
  */
 import { useMemo, useState } from 'react';
-import { Navigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   Box, Stack, Paper, Grid, Typography, Table, TableHead, TableBody,
@@ -12,7 +11,6 @@ import {
   MenuItem, Select, FormControl, InputLabel,
 } from '@mui/material';
 import AdminShell from '../../components/AdminShell';
-import { useRole } from '../../hooks/useRole';
 import { darkAdmin } from '../../theme/darkAdmin';
 import { userEngagementService } from '../../services/engagement/userEngagementService';
 
@@ -39,7 +37,6 @@ function HeaderCell({ children, align }: { children: React.ReactNode; align?: 'r
 }
 
 export default function LoginFrequency() {
-  const { isAdmin } = useRole();
   const [days, setDays] = useState<number>(30);
   const [platform, setPlatform] = useState<string>('MOBILE');
   const [sort, setSort] = useState<'asc' | 'desc'>('desc');
@@ -48,10 +45,8 @@ export default function LoginFrequency() {
     queryKey: ['engagement', 'login-frequency', days, platform, sort],
     queryFn: () => userEngagementService.getLoginFrequency({ days, platform, sort, limit: 100 }),
     staleTime: 60_000,
-    enabled: isAdmin,
   });
 
-  if (!isAdmin) return <Navigate to="/dashboard" replace />;
 
   const rows = data ?? [];
 

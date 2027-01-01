@@ -165,7 +165,7 @@ export default function MismatchTable({ rows, onResolve }: Props) {
                     {safeDate(m.createdAt)}
                   </TableCell>
                   <TableCell align="right">
-                    <Button size="small" variant="outlined" onClick={() => onResolve(m)} sx={{ whiteSpace: 'nowrap' }}>Karar Ver</Button>
+                    <Button data-edit size="small" variant="outlined" onClick={() => onResolve(m)} sx={{ whiteSpace: 'nowrap' }}>Karar Ver</Button>
                   </TableCell>
                 </TableRow>
               ))}

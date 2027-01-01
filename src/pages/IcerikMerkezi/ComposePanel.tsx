@@ -87,7 +87,7 @@ export default function ComposePanel({ projectId, initialText, onPackage }: Prop
         <TextField select size="small" label="Kart sayısı" value={count} onChange={e => setCount(Number(e.target.value))} sx={{ width: 140 }}>
           {[4, 5, 6, 7, 8].map(n => <MenuItem key={n} value={n}>{n}</MenuItem>)}
         </TextField>
-        <Button variant="contained" disabled={busy || running || text.trim().length < 40} onClick={start} sx={{ textTransform: 'none' }}>
+        <Button data-edit variant="contained" disabled={busy || running || text.trim().length < 40} onClick={start} sx={{ textTransform: 'none' }}>
           {running ? 'Hazırlanıyor' : 'Paylaşımı Hazırla'}
         </Button>
         <Typography variant="caption" color="text.secondary">En çok yaklaşık 1 USD</Typography>
@@ -234,13 +234,13 @@ function RunView({ run, onRun, projectId, onPackage }: { run: ComposeRun; onRun:
         helperText={`Etiketler: ${design.hashtags.join(' ') || 'yok'} · görsel künyeleri pakette açıklamanın sonuna eklenir`} />
 
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ sm: 'center' }} mt={2}>
-        <Button variant="outlined" disabled={!dirty} onClick={save} sx={{ textTransform: 'none' }}>Kart Metinlerini Kaydet</Button>
+        <Button data-edit variant="outlined" disabled={!dirty} onClick={save} sx={{ textTransform: 'none' }}>Kart Metinlerini Kaydet</Button>
         <Box flex={1} />
         {needPermission.length > 0 && (
           <FormControlLabel control={<Checkbox checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />}
             label={<Typography variant="body2">Web'den alınan {needPermission.length} görselin kullanım izni teyit edildi</Typography>} />
         )}
-        <Button variant="contained" disabled={making || rendering || dirty || (needPermission.length > 0 && !confirmed)} onClick={makePackage}
+        <Button data-edit variant="contained" disabled={making || rendering || dirty || (needPermission.length > 0 && !confirmed)} onClick={makePackage}
           sx={{ textTransform: 'none' }}>
           {making ? 'Hazırlanıyor' : 'Instagram Paketi Oluştur'}
         </Button>
@@ -305,7 +305,7 @@ function SlideEditor({ index, slide, row, onChange, onUse, onSearch }: {
                       label={c.needsPermission ? 'İzin Teyidi Gerekli' : `Açık Lisans: ${c.license}`} />
                     <Typography variant="caption" display="block" noWrap title={c.credit}>{c.credit}</Typography>
                     <Stack direction="row" spacing={0.5}>
-                      <Button size="small" onClick={() => onUse(c)} disabled={isChosen} sx={{ textTransform: 'none', minWidth: 0 }}>
+                      <Button data-edit size="small" onClick={() => onUse(c)} disabled={isChosen} sx={{ textTransform: 'none', minWidth: 0 }}>
                         {isChosen ? 'Seçili' : 'Kullan'}
                       </Button>
                       <Button size="small" component="a" href={c.pageUrl} target="_blank" rel="noreferrer" sx={{ textTransform: 'none', minWidth: 0 }}>Kaynak</Button>

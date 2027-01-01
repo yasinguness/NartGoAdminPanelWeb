@@ -10,9 +10,7 @@ import {
   Close as DismissIcon,
   Visibility as ViewIcon,
 } from '@mui/icons-material';
-import { Navigate } from 'react-router-dom';
 import { useSnackbar } from 'notistack';
-import { useRole } from '../../hooks/useRole';
 import { useDlq } from './useDlq';
 import PayloadDialog from './components/PayloadDialog';
 import type { DeadLetterEntry } from '../../services/dlq/dlqTypes';
@@ -24,7 +22,6 @@ const STATUS_FILTERS = [
 ];
 
 export default function DeadLetterQueue() {
-  const { isAdmin } = useRole();
   const { enqueueSnackbar } = useSnackbar();
   const [status, setStatus] = useState('PENDING');
   const [page, setPage] = useState(0);
@@ -33,7 +30,6 @@ export default function DeadLetterQueue() {
   const [selected, setSelected] = useState<DeadLetterEntry | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
 
-  if (!isAdmin) return <Navigate to="/dashboard" replace />;
 
   const pageData = list.data;
   const statsData = stats.data;
@@ -186,12 +182,12 @@ export default function DeadLetterQueue() {
                           {entry.status === 'PENDING' && (
                             <>
                               <Tooltip title="Yeniden dene" arrow>
-                                <IconButton size="small" onClick={() => handleRetry(entry.id)} disabled={anyMutating} sx={{ color: '#1A5C28' }}>
+                                <IconButton data-edit size="small" onClick={() => handleRetry(entry.id)} disabled={anyMutating} sx={{ color: '#1A5C28' }}>
                                   <RetryIcon sx={{ fontSize: 14 }} />
                                 </IconButton>
                               </Tooltip>
                               <Tooltip title="Kapat" arrow>
-                                <IconButton size="small" onClick={() => handleDismiss(entry.id)} disabled={anyMutating} sx={{ color: 'rgba(239,68,68,0.7)' }}>
+                                <IconButton data-edit size="small" onClick={() => handleDismiss(entry.id)} disabled={anyMutating} sx={{ color: 'rgba(239,68,68,0.7)' }}>
                                   <DismissIcon sx={{ fontSize: 14 }} />
                                 </IconButton>
                               </Tooltip>

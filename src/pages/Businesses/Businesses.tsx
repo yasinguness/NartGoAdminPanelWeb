@@ -208,7 +208,7 @@ export default function Businesses() {
                 sx={{ borderRadius: 2.5, textTransform: 'none', fontWeight: 600 }}>
                 Yenile
               </Button>
-              <Button variant="contained" startIcon={<AddIcon />}
+              <Button data-edit variant="contained" startIcon={<AddIcon />}
                 onClick={() => navigate('/businesses/new')}
                 sx={{ borderRadius: 2.5, px: 3, textTransform: 'none', fontWeight: 700,
                   boxShadow: '0 4px 14px 0 rgba(30, 107, 60, 0.39)',
@@ -439,7 +439,7 @@ export default function Businesses() {
                     {/* Öne çıkar kısayolu + menü */}
                     <Stack direction="row" spacing={0.5} alignItems="center">
                     <Tooltip title={featuredById.has(biz.id) ? 'Öne çıkarma süresini değiştir' : 'Öne çıkar'}>
-                      <IconButton size="small" onClick={(e) => { e.stopPropagation(); openFeature(biz.id, biz.name); }}>
+                      <IconButton data-edit size="small" onClick={(e) => { e.stopPropagation(); openFeature(biz.id, biz.name); }}>
                         {featuredById.has(biz.id) ? <StarIcon fontSize="small" sx={{ color: '#f59e0b' }} /> : <StarBorderIcon fontSize="small" />}
                       </IconButton>
                     </Tooltip>
@@ -476,7 +476,7 @@ export default function Businesses() {
           <ListItemIcon><ViewIcon fontSize="small" /></ListItemIcon>
           <ListItemText>Detayları Gör</ListItemText>
         </MenuItem>
-        <MenuItem onClick={() => { if (menuBusiness) handleVerify(menuBusiness); }}>
+        <MenuItem data-edit onClick={() => { if (menuBusiness) handleVerify(menuBusiness); }}>
           <ListItemIcon><CheckIcon fontSize="small" color={menuBusiness?.verified ? 'error' : 'success'} /></ListItemIcon>
           <ListItemText>{menuBusiness?.verified ? 'Doğrulamayı Kaldır' : 'Doğrula'}</ListItemText>
         </MenuItem>
@@ -490,13 +490,13 @@ export default function Businesses() {
             <ListItemText>Öne çıkarmayı iptal et</ListItemText>
           </MenuItem>,
         ] : (
-          <MenuItem onClick={() => { if (menuBusiness) openFeature(menuBusiness.id, menuBusiness.name); setAnchorEl(null); }}>
+          <MenuItem data-edit onClick={() => { if (menuBusiness) openFeature(menuBusiness.id, menuBusiness.name); setAnchorEl(null); }}>
             <ListItemIcon><StarIcon fontSize="small" sx={{ color: '#f59e0b' }} /></ListItemIcon>
             <ListItemText>Öne çıkar</ListItemText>
           </MenuItem>
         )}
         <Divider />
-        <MenuItem onClick={() => { setDeletingId(menuBusiness?.id || null); setDeleteOpen(true); setAnchorEl(null); }}
+        <MenuItem data-admin onClick={() => { setDeletingId(menuBusiness?.id || null); setDeleteOpen(true); setAnchorEl(null); }}
           sx={{ color: 'error.main' }}>
           <ListItemIcon><DeleteIcon fontSize="small" color="error" /></ListItemIcon>
           <ListItemText>Kalıcı Olarak Sil</ListItemText>
@@ -585,8 +585,8 @@ function FeaturedPanel({ data, onOpen, onExtend, onCancel }: {
               <Typography variant="caption" color="text.secondary">{f.clicks.toLocaleString('tr-TR')} tıklama</Typography>
             </Box>
             <Stack direction="row" spacing={1}>
-              <Button size="small" variant="outlined" startIcon={<ExtendIcon />} onClick={() => onExtend(f)} sx={{ textTransform: 'none', borderRadius: 2 }}>Süreyi uzat</Button>
-              <Button size="small" color="error" onClick={() => onCancel(f)} sx={{ textTransform: 'none', borderRadius: 2 }}>İptal et</Button>
+              <Button data-edit size="small" variant="outlined" startIcon={<ExtendIcon />} onClick={() => onExtend(f)} sx={{ textTransform: 'none', borderRadius: 2 }}>Süreyi uzat</Button>
+              <Button data-edit size="small" color="error" onClick={() => onCancel(f)} sx={{ textTransform: 'none', borderRadius: 2 }}>İptal et</Button>
             </Stack>
           </Box>
         );

@@ -106,7 +106,7 @@ export default function PricingTab({ settings, changes, onSave, saving }: {
       <SectionCard
         title="Kapsamlar"
         description="İşletmenin kartı hangi kullanıcılara öne çıkarılır."
-        action={<Button variant="outlined" size="small"
+        action={<Button data-edit variant="outlined" size="small"
           onClick={(e) => { (e.currentTarget as HTMLElement).blur(); setEditScopes(true); }}>
           Düzenle
         </Button>}
@@ -157,7 +157,7 @@ export default function PricingTab({ settings, changes, onSave, saving }: {
                       )}
                     </TableCell>
                     <TableCell align="right">
-                      <Switch
+                      <Switch data-edit
                         checked={open}
                         onChange={(e) => {
                           (e.currentTarget as HTMLElement).blur();
@@ -192,7 +192,7 @@ export default function PricingTab({ settings, changes, onSave, saving }: {
       <SectionCard
         title="Ek ürünler"
         description="Bir kapsama ek olarak satılır, tek başına alınamaz."
-        action={<Button variant="outlined" size="small"
+        action={<Button data-edit variant="outlined" size="small"
           onClick={(e) => { (e.currentTarget as HTMLElement).blur(); setEditStory(true); }}>
           Düzenle
         </Button>}
@@ -211,7 +211,7 @@ export default function PricingTab({ settings, changes, onSave, saving }: {
             <Figure label="7 gün" value={tl(num(settings[storyKey(7)]), 'kapalı')} />
             <Figure label="30 gün" value={tl(num(settings[storyKey(30)]), 'kapalı')} />
             <Figure label="Yer sınırı" value={`Aynı anda ${storySlot}`} />
-            <Switch checked={storyOpen} color="success"
+            <Switch data-edit checked={storyOpen} color="success"
               onChange={(e) => {
                 (e.currentTarget as HTMLElement).blur();
                 if (storyOpen) setConfirmOff('STORY'); else void openScope('STORY');

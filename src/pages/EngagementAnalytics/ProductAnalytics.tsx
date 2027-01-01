@@ -8,7 +8,6 @@
  *   GET /analytics/admin/events/first-screen-distribution
  */
 import { useMemo, useState } from 'react';
-import { Navigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   Box, Stack, Paper, Grid, Typography, Skeleton, Alert, Chip,
@@ -22,7 +21,6 @@ import {
 import AppUsagePanel from './AppUsagePanel';
 import { eventLabel, screenLabel } from './screenLabels';
 import AdminShell from '../../components/AdminShell';
-import { useRole } from '../../hooks/useRole';
 import { darkAdmin } from '../../theme/darkAdmin';
 import { productAnalyticsService } from '../../services/analytics/productAnalyticsService';
 
@@ -65,7 +63,6 @@ function SectionCard({
 }
 
 export default function ProductAnalytics() {
-  const { isAdmin } = useRole();
   const [days, setDays] = useState<number>(7);
   const [selectedEvent, setSelectedEvent] = useState<string | null>(null);
 
@@ -73,21 +70,18 @@ export default function ProductAnalytics() {
     queryKey: ['product-analytics', 'top-events', days],
     queryFn: () => productAnalyticsService.getTopEvents(days, 20),
     staleTime: 120_000,
-    enabled: isAdmin,
   });
 
   const platformQuery = useQuery({
     queryKey: ['product-analytics', 'by-platform', days],
     queryFn: () => productAnalyticsService.getEventsByPlatform(days),
     staleTime: 120_000,
-    enabled: isAdmin,
   });
 
   const firstScreenQuery = useQuery({
     queryKey: ['product-analytics', 'first-screen', days],
     queryFn: () => productAnalyticsService.getFirstScreenDistribution(days),
     staleTime: 120_000,
-    enabled: isAdmin,
   });
 
   // Seçim yapılmadıysa en çok gerçekleşen olay gösterilir.
@@ -97,7 +91,7 @@ export default function ProductAnalytics() {
     queryKey: ['product-analytics', 'daily-trend', effectiveSelected, 30],
     queryFn: () => productAnalyticsService.getDailyTrend(effectiveSelected || '', 30),
     staleTime: 120_000,
-    enabled: isAdmin && !!effectiveSelected,
+    enabled: !!effectiveSelected,
   });
 
   const anyFetching =
@@ -137,7 +131,6 @@ export default function ProductAnalytics() {
   const eventOptions = useMemo(() => topEvents.map(e => e.eventName), [topEvents]);
   const maxEventCount = Math.max(...topEvents.map(e => e.count), 1);
 
-  if (!isAdmin) return <Navigate to="/dashboard" replace />;
 
   return (
     <AdminShell

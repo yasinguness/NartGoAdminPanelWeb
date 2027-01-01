@@ -6,6 +6,7 @@ import {
   TableRow, TextField, Typography, Tab, Tabs } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import AddIcon from '@mui/icons-material/Add';
+import { useRole } from '../../hooks/useRole';
 import { errorText } from '../../services/heritageReviewService';
 import { countryLabel } from '../../data/heritagePlaces';
 import { CONFIDENCE_LABEL, heritageVillageService, type VillageList, type VillageView } from '../../services/heritageVillageService';
@@ -27,6 +28,7 @@ const VIEWS: { v: VillageView; label: string; hint: string }[] = [
  * Bekleyen konum katkıları (koordinatsız kayıtlar dahil) Köy Konumları masasında incelenir.
  */
 export default function HeritageVillages() {
+  const { can } = useRole();
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
   const [province, setProvince] = useState('');
@@ -61,7 +63,7 @@ export default function HeritageVillages() {
   return (
     <PageContainer>
       <PageHeader title="Köyler" subtitle="Köyün adını, konumunu, Çerkesçe adlarını ve sülalelerini düzenlemek için satıra tıklayın. Türkiye dışındaki köyleri de ekleyebilirsiniz."
-        actions={<Button variant="contained" startIcon={<AddIcon />} onClick={() => openVillage('new')}>Yeni Köy Ekle</Button>} />
+        actions={can('heritage.village.create') ? <Button variant="contained" startIcon={<AddIcon />} onClick={() => openVillage('new')}>Yeni Köy Ekle</Button> : undefined} />
       <Tabs value={view} onChange={(_, v: typeof view) => { setView(v); setPage(0); }} variant="scrollable" allowScrollButtonsMobile
         aria-label="Köy görünümü" sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}>
         {VIEWS.map((x) => {
@@ -69,7 +71,7 @@ export default function HeritageVillages() {
           return <Tab key={x.v} value={x.v} title={x.hint} label={n == null ? x.label : `${x.label} (${n.toLocaleString('tr-TR')})`} />;
         })}
       </Tabs>
-      {data && data.pendingWithoutLocation > 0 && (
+      {data && data.pendingWithoutLocation > 0 && can('heritage.village.location') && (
         <Alert severity="info" sx={{ mb: 2 }} action={<Button component={RouterLink} to="/heritage/locations" size="small">İncele</Button>}>
           {data.pendingWithoutLocation} köy kaydının konumu henüz yok. Köy Konumları sayfasında "Konumsuz" sekmesinden tamamlanır.
         </Alert>

@@ -109,7 +109,9 @@ export default function TicketCreationPage() {
   const isConvertMode = searchParams.get('convert') === 'true' && !!eventId;
   const { enqueueSnackbar } = useSnackbar();
   const queryClient = useQueryClient();
-  const { isAdmin } = useRole();
+  const access = useRole();
+  // Düzenleyeni seçebilen kişi: yönetici ya da kullanıcı arayabilen etkinlik yetkilisi. Dönüştürmede etkinliğin sahibi korunur.
+  const isAdmin = access.isAdmin || (!access.isOrganizer && access.can('events.manage') && (access.can('users.view') || isConvertMode));
   const currentUser = useAuthStore((state) => state.user);
 
   const [step, setStep] = useState(1);

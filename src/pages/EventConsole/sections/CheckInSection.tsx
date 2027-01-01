@@ -64,7 +64,7 @@ export default function CheckInSection({ event }: SectionProps) {
               : canOpen ? 'Etkinlikten 2 saat önce kendiliğinden açılır, isterseniz şimdi açabilirsiniz.' : 'Bu etkinlikte kapı girişi açılamaz.'}
           </Typography>
         </Box>
-        <Button variant={event.checkInEnabled ? 'outlined' : 'contained'} disabled={door.saving || (!event.checkInEnabled && !canOpen)} onClick={() => { void door.toggle(); }}>
+        <Button data-edit variant={event.checkInEnabled ? 'outlined' : 'contained'} disabled={door.saving || (!event.checkInEnabled && !canOpen)} onClick={() => { void door.toggle(); }}>
           {event.checkInEnabled ? 'Girişi Kapat' : 'Girişi Aç'}
         </Button>
       </Paper>

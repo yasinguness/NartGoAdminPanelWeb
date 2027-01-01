@@ -17,7 +17,7 @@ const waiting = (r: AlbumImportRow) => r.state === 'queued' || r.state === 'runn
 
 /** Albümün sunucuda süren ya da yarım kalan aktarımı. Sorunsuz bitmiş aktarım albüm sayfasında yer kaplamaz. */
 export default function AlbumImportStatus({ albumId, showFinished }: { albumId: string; showFinished?: boolean }) {
-  const { canEdit } = useMusicCaps();
+  const { canAlbumUpload: canEdit } = useMusicCaps();
   const qc = useQueryClient();
   const queryKey = ['music', 'album-import', albumId];
   const { data: rows = [], error } = useQuery({

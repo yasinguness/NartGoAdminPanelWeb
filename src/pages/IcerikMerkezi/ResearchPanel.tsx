@@ -128,7 +128,7 @@ export default function ResearchPanel({ projectId, projectTitle, notes, projectV
           <TextField fullWidth size="small" label="Araştırma yönü (isteğe bağlı)" value={direction} onChange={e => setDirection(e.target.value)}
             placeholder="Örn. 1864 sonrası göç yolları, köyün kuruluş anlatıları" />
           <Box sx={{ flexShrink: 0 }}>
-            <Button variant="contained" disabled={running || starting || !anyConfigured} onClick={start} sx={{ textTransform: 'none', whiteSpace: 'nowrap' }}>
+            <Button data-edit variant="contained" disabled={running || starting || !anyConfigured} onClick={start} sx={{ textTransform: 'none', whiteSpace: 'nowrap' }}>
               {running ? 'Araştırma sürüyor' : 'Araştır ve Yaz'}
             </Button>
             <Typography variant="caption" color="text.secondary" display="block" mt={0.5}>En çok {usd(worst)}</Typography>
@@ -154,7 +154,7 @@ export default function ResearchPanel({ projectId, projectTitle, notes, projectV
                   {r.label} · {new Date(r.createdAt).toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
                   {r.id === chosenRunId ? ' · Seçili' : ''}
                 </Typography>
-                <Button size="small" onClick={() => choose(r)} disabled={r.id === chosenRunId}>Bunu seç</Button>
+                <Button data-edit size="small" onClick={() => choose(r)} disabled={r.id === chosenRunId}>Bunu seç</Button>
               </Stack>
             ))}
           </Stack>
@@ -197,7 +197,7 @@ function DraftCard({ run, chosen, onChoose }: { run: ResearchRun; chosen: boolea
       )}
       {run.state === 'DONE' && (
         <Stack direction="row" spacing={1} mt={1.5}>
-          <Button size="small" variant={chosen ? 'outlined' : 'contained'} disabled={chosen} onClick={onChoose} sx={{ textTransform: 'none' }}>
+          <Button data-edit size="small" variant={chosen ? 'outlined' : 'contained'} disabled={chosen} onClick={onChoose} sx={{ textTransform: 'none' }}>
             {chosen ? 'Proje taslağında' : 'Bu taslağı seç'}
           </Button>
           <Button size="small" onClick={() => navigator.clipboard?.writeText(run.text ?? '')} sx={{ textTransform: 'none' }}>Metni kopyala</Button>

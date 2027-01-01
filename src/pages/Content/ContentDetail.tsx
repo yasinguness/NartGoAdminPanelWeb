@@ -237,7 +237,7 @@ export default function ContentDetail() {
           canEdit ? (
             <Stack direction="row" spacing={1}>
               {article.status === ArticleStatus.DRAFT && (
-                <Button
+                <Button data-edit
                   variant="contained"
                   startIcon={<PublishIcon />}
                   onClick={handlePublish}
@@ -247,7 +247,7 @@ export default function ContentDetail() {
                 </Button>
               )}
               {article.status === ArticleStatus.PUBLISHED && (
-                <Button
+                <Button data-edit
                   variant="outlined"
                   startIcon={<ArchiveIcon />}
                   onClick={handleArchive}
@@ -256,7 +256,7 @@ export default function ContentDetail() {
                   Arşivle
                 </Button>
               )}
-              <Button
+              <Button data-edit
                 variant="contained"
                 startIcon={<EditIcon />}
                 onClick={() => navigate(`/content/${id}/edit`)}
@@ -264,7 +264,7 @@ export default function ContentDetail() {
               >
                 Düzenle
               </Button>
-              <Button
+              <Button data-edit
                 variant="outlined"
                 color="error"
                 startIcon={<DeleteIcon />}
@@ -414,7 +414,7 @@ export default function ContentDetail() {
                 <Stack direction="row" justifyContent="space-between" alignItems="center">
                   <Typography variant="body2" color="text.secondary">Öne Çıkan</Typography>
                   <Tooltip title={article.featured ? 'Öne çıkarmayı kaldır' : 'Öne çıkar'}>
-                    <IconButton size="small" onClick={handleToggleFeatured}>
+                    <IconButton data-edit size="small" onClick={handleToggleFeatured}>
                       <StarIcon sx={{ fontSize: 20, color: article.featured ? '#f59e0b' : 'text.disabled' }} />
                     </IconButton>
                   </Tooltip>
@@ -425,7 +425,7 @@ export default function ContentDetail() {
                 <Stack direction="row" justifyContent="space-between" alignItems="center">
                   <Typography variant="body2" color="text.secondary">Son Dakika</Typography>
                   <Tooltip title={article.breakingNews ? 'Son dakika kaldır' : 'Son dakika yap'}>
-                    <IconButton size="small" onClick={handleToggleBreaking}>
+                    <IconButton data-edit size="small" onClick={handleToggleBreaking}>
                       <BreakingIcon sx={{ fontSize: 20, color: article.breakingNews ? '#EF4444' : 'text.disabled' }} />
                     </IconButton>
                   </Tooltip>

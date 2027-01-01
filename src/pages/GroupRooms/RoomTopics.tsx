@@ -88,7 +88,7 @@ export function TopicsPanel({ rooms, roomId, onRoomChange, onShowComments }: {
     <Stack gap={2}>
       <Stack direction="row" gap={1.5} alignItems="center" flexWrap="wrap">
         <RoomFilter rooms={rooms} value={roomId} onChange={onRoomChange} />
-        <Button variant="contained" onClick={() => setEditing('new')} disabled={rooms.length === 0}>Konu Ekle</Button>
+        <Button data-edit variant="contained" onClick={() => setEditing('new')} disabled={rooms.length === 0}>Konu Ekle</Button>
       </Stack>
       <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 860 }}>
         Odaya giren kişi önce Haftanın Sorusu'nu, sonra konuları görür. Hiç konusu olmayan bir odayı açmadan önce en az
@@ -122,21 +122,21 @@ export function TopicsPanel({ rooms, roomId, onRoomChange, onShowComments }: {
                 <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>Son yorum: {t.lastCommentPreview}</Typography>
               )}
               <Stack direction="row" gap={1} flexWrap="wrap" sx={{ mt: 1.5 }}>
-                <Button size="small" variant="outlined" onClick={() => setEditing(t)}>Düzenle</Button>
+                <Button data-edit size="small" variant="outlined" onClick={() => setEditing(t)}>Düzenle</Button>
                 <Button size="small" onClick={() => onShowComments(t)}>Yorumlar ({t.commentCount})</Button>
                 {t.featuredUntil
-                  ? <Button size="small" disabled={!!busy} onClick={() => void act(t, 'UNFEATURE', 'Haftanın Sorusu kaldırıldı.')}>Haftanın Sorusu Olmasın</Button>
-                  : <Button size="small" disabled={!!busy} onClick={() => void act(t, 'FEATURE', 'Konu 7 gün Haftanın Sorusu.')}>Haftanın Sorusu Yap</Button>}
-                <Button size="small" disabled={!!busy} onClick={() => void act(t, t.pinned ? 'UNPIN' : 'PIN', t.pinned ? 'Sabitleme kaldırıldı.' : 'Konu sabitlendi.')}>
+                  ? <Button data-edit size="small" disabled={!!busy} onClick={() => void act(t, 'UNFEATURE', 'Haftanın Sorusu kaldırıldı.')}>Haftanın Sorusu Olmasın</Button>
+                  : <Button data-edit size="small" disabled={!!busy} onClick={() => void act(t, 'FEATURE', 'Konu 7 gün Haftanın Sorusu.')}>Haftanın Sorusu Yap</Button>}
+                <Button data-edit size="small" disabled={!!busy} onClick={() => void act(t, t.pinned ? 'UNPIN' : 'PIN', t.pinned ? 'Sabitleme kaldırıldı.' : 'Konu sabitlendi.')}>
                   {t.pinned ? 'Sabitlemeyi Kaldır' : 'Sabitle'}
                 </Button>
-                <Button size="small" disabled={!!busy} onClick={() => void act(t, t.commentsClosed ? 'OPEN' : 'CLOSE', t.commentsClosed ? 'Konu yoruma açıldı.' : 'Konu yoruma kapatıldı.')}>
+                <Button data-edit size="small" disabled={!!busy} onClick={() => void act(t, t.commentsClosed ? 'OPEN' : 'CLOSE', t.commentsClosed ? 'Konu yoruma açıldı.' : 'Konu yoruma kapatıldı.')}>
                   {t.commentsClosed ? 'Yoruma Aç' : 'Yoruma Kapat'}
                 </Button>
-                <Button size="small" disabled={!!busy} onClick={() => void act(t, t.status === 'HIDDEN' ? 'UNHIDE' : 'HIDE', t.status === 'HIDDEN' ? 'Konu yeniden görünür.' : 'Konu gizlendi.')}>
+                <Button data-edit size="small" disabled={!!busy} onClick={() => void act(t, t.status === 'HIDDEN' ? 'UNHIDE' : 'HIDE', t.status === 'HIDDEN' ? 'Konu yeniden görünür.' : 'Konu gizlendi.')}>
                   {t.status === 'HIDDEN' ? 'Göster' : 'Gizle'}
                 </Button>
-                <Button size="small" color="error" disabled={!!busy} onClick={() => void act(t, 'DELETE', 'Konu silindi.')}>Sil</Button>
+                <Button data-edit size="small" color="error" disabled={!!busy} onClick={() => void act(t, 'DELETE', 'Konu silindi.')}>Sil</Button>
               </Stack>
             </Paper>
           ))}
@@ -333,7 +333,7 @@ export function CommentsPanel({ rooms, roomId, onRoomChange, topic, onClearTopic
                 </Typography>
                 {c.hidden && <Chip size="small" color="warning" label="Gizli" />}
                 <Box sx={{ flex: 1 }} />
-                <Button size="small" disabled={busy === c.id} onClick={() => void toggle(c)}>{c.hidden ? 'Göster' : 'Gizle'}</Button>
+                <Button data-edit size="small" disabled={busy === c.id} onClick={() => void toggle(c)}>{c.hidden ? 'Göster' : 'Gizle'}</Button>
               </Stack>
               {c.content && <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', mt: 0.5 }}>{c.content}</Typography>}
               <MediaRow media={c.media} size={72} />
@@ -397,9 +397,9 @@ export function TopicReportsPanel({ onCount }: { onCount?: (n: number) => void }
               <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>Gerekçe: {it.reasons.join(' · ')}</Typography>
             )}
             <Stack direction="row" gap={1} flexWrap="wrap">
-              <Button size="small" variant="outlined" disabled={busy === key} onClick={() => void resolve(it, 'DISMISS')}>Sorun Yok</Button>
-              <Button size="small" variant="contained" disabled={busy === key} onClick={() => void resolve(it, 'HIDE')}>Gizle</Button>
-              <Button size="small" variant="contained" color="error" disabled={busy === key}
+              <Button data-edit size="small" variant="outlined" disabled={busy === key} onClick={() => void resolve(it, 'DISMISS')}>Sorun Yok</Button>
+              <Button data-edit size="small" variant="contained" disabled={busy === key} onClick={() => void resolve(it, 'HIDE')}>Gizle</Button>
+              <Button data-edit size="small" variant="contained" color="error" disabled={busy === key}
                 onClick={() => void resolve(it, 'HIDE_AND_SILENCE')}>Gizle ve 24 Saat Sustur</Button>
             </Stack>
           </Paper>

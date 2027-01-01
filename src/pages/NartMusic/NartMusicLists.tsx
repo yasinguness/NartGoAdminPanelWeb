@@ -21,7 +21,7 @@ const songLine = (c: MusicCollection) => (c.selection === 'tag_rule' ? 'Kategori
 
 /** NartMusic › Listeler: Keşfet'teki listeler kartlarla; halk sayfaları, altlarındaki listelerle birlikte. */
 export default function NartMusicLists() {
-  const { canEdit } = useMusicCaps();
+  const { canCatalog: canEdit } = useMusicCaps();
   const { data = [], isLoading, error, refetch } = useCollections();
   const [params, setParams] = useSearchParams();
   const [adding, setAdding] = useState<{ place: NewListPlace; parentId?: string } | null>(null);

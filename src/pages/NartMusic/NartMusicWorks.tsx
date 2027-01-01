@@ -37,7 +37,7 @@ const FILTERS = ['ara', 'albumId', 'sanatci', 'sanatciAd', 'halk', 'durum', 'soz
 export default function NartMusicWorks() {
   const navigate = useNavigate();
   const worksHref = useHref('/music/works');
-  const { canEdit, canRights } = useMusicCaps();
+  const { canSongs: canEdit, canPublish: canRights, canDeleteSongs, canLyrics, canAlbumUpload } = useMusicCaps();
   const { data: dict } = useDictionaries();
   const [params, setParams] = useSearchParams();
   // Süzgeçler adreste durur: şarkıya girip geri dönünce, sayfa yenilenince ya da bağlantı paylaşılınca kaybolmaz.
@@ -168,15 +168,11 @@ export default function NartMusicWorks() {
     <PageContainer sx={opened ? { pr: { lg: `${QUICK_PANEL_WIDTH}px` } } : undefined}>
       <PageHeader
         title="Şarkılar"
-        subtitle="Düzenlemek için şarkıya tıklayın; yanda açılır, listeden ayrılmazsınız."
+        subtitle={canEdit ? 'Düzenlemek için şarkıya tıklayın; yanda açılır, listeden ayrılmazsınız.' : 'Çalışmak istediğiniz şarkıya tıklayın.'}
         actions={canEdit ? (
           <Stack direction="row" spacing={1} sx={{ '& .MuiButton-root': { whiteSpace: 'nowrap' } }}>
-            <Button variant="outlined" startIcon={<PlaylistAddIcon />} onClick={() => navigate('/music/works/aktar')}>
-              Toplu Aktar
-            </Button>
-            <Button variant="outlined" startIcon={<AlbumIcon />} onClick={() => navigate('/music/albums/yeni')}>
-              Albüm Yükle
-            </Button>
+            {canLyrics ? <Button variant="outlined" startIcon={<PlaylistAddIcon />} onClick={() => navigate('/music/works/aktar')}>Toplu Aktar</Button> : null}
+            {canAlbumUpload ? <Button variant="outlined" startIcon={<AlbumIcon />} onClick={() => navigate('/music/albums/yeni')}>Albüm Yükle</Button> : null}
             <Button variant="contained" startIcon={<AddIcon />} onClick={() => setAdding(true)}>
               Şarkı Ekle
             </Button>
@@ -239,7 +235,7 @@ export default function NartMusicWorks() {
             <PublicationActions publish={targets.filter(w => w.draftRecordings === 1 && !w.publishedRecordings)}
               unpublish={targets.filter(w => w.publishedRecordings > 0)} onStarted={() => setSelected([])} />
             <Button size="small" onClick={() => setSelected([])}>Seçimi Bırak</Button>
-            {canEdit && <Button size="small" variant="outlined" color="error" disabled={remove.isPending} onClick={() => setConfirmDelete(true)}>Sil</Button>}
+            {canDeleteSongs && <Button size="small" variant="outlined" color="error" disabled={remove.isPending} onClick={() => setConfirmDelete(true)}>Sil</Button>}
           </Stack>
         </Paper>
       ) : null}

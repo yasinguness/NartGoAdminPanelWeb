@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
     Box,
     Button,
@@ -20,6 +20,7 @@ import {
     Lock as LockIcon,
 } from '@mui/icons-material';
 import { useAuth } from '../hooks/useAuth';
+import { ACCESS_CHANGED } from '../services/authEvents';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -34,6 +35,8 @@ export default function Login() {
     const [showPassword, setShowPassword] = useState(false);
     const [emailError, setEmailError] = useState('');
     const { login, isLoading, error } = useAuth();
+    const [accessChanged] = useState(() => sessionStorage.getItem(ACCESS_CHANGED) === '1');
+    useEffect(() => { sessionStorage.removeItem(ACCESS_CHANGED); }, []);
     const theme = useTheme();
     const isMobile = useMediaQuery(theme.breakpoints.down('md'));
 
@@ -175,6 +178,11 @@ export default function Login() {
 
                     {/* Form */}
                     <Box component="form" onSubmit={handleSubmit}>
+                        {accessChanged && !error && (
+                            <Alert severity="info" sx={{ mb: 2.5, borderRadius: 2, fontSize: 13 }}>
+                                Yetkileriniz değişti. Lütfen yeniden giriş yapın.
+                            </Alert>
+                        )}
                         {error && (
                             <Alert
                                 severity="error"

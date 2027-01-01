@@ -46,7 +46,8 @@ const errText = (e: unknown) => {
 };
 
 export default function NartMusicImport() {
-  const { canEdit } = useMusicCaps();
+  const { canSongs, canLyrics } = useMusicCaps();
+  const canEdit = canSongs && canLyrics;
   const { enqueueSnackbar } = useSnackbar();
   const qc = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -200,7 +201,7 @@ export default function NartMusicImport() {
         subtitle="Kitaptan çıkarılmış şarkıları taslak olarak açın. Hiçbir şey yayınlanmaz; sözler onay bekler."
       />
 
-      {!canEdit ? <Alert severity="info" sx={{ mb: 2 }}>Aktarma için müzik editörü yetkisi gerekir.</Alert> : null}
+      {!canEdit ? <Alert severity="info" sx={{ mb: 2 }}>Aktarma için hem şarkı hem söz yetkisi gerekir.</Alert> : null}
 
       <PageSection title="Aktarma Dosyası" subtitle="docs/plan/nartmusic-aktarim/bundle.json gibi bir paket seçin." mb={2.5}>
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ sm: 'center' }}>

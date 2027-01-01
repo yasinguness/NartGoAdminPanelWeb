@@ -425,7 +425,7 @@ export default function BusinessClaims() {
                 </Box>
 
                 <Stack direction="row" spacing={1}>
-                  <Button
+                  <Button data-edit
                     variant="contained"
                     color="success"
                     startIcon={<ApproveIcon />}
@@ -435,7 +435,7 @@ export default function BusinessClaims() {
                   >
                     Onayla
                   </Button>
-                  <Button
+                  <Button data-edit
                     variant="outlined"
                     color="error"
                     startIcon={<RejectIcon />}

@@ -10,10 +10,9 @@ import {
   OpenInNew as OpenIcon,
   Remove as UnflagIcon,
 } from '@mui/icons-material';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
-import { useRole } from '../../hooks/useRole';
 import { fraudService, type FraudOverviewResponse, type FraudFlagRequest, type SuspiciousCustomer, type FlaggedCustomer } from '../../services/fraud/fraudService';
 import { askConfirm } from '../../components/Feedback/confirm';
 
@@ -30,7 +29,6 @@ function safeDate(iso?: string): string {
 }
 
 export default function FraudDetection() {
-  const { isAdmin } = useRole();
   const navigate = useNavigate();
   const { enqueueSnackbar } = useSnackbar();
   const qc = useQueryClient();
@@ -55,7 +53,6 @@ export default function FraudDetection() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['fraud'] }),
   });
 
-  if (!isAdmin) return <Navigate to="/dashboard" replace />;
 
   const openFlagDialog = (email?: string, reason?: string) => {
     setFlagEmail(email || '');
@@ -107,7 +104,7 @@ export default function FraudDetection() {
                 <ToggleButton value="SUSPICIOUS">Şüpheli Adaylar</ToggleButton>
                 <ToggleButton value="FLAGGED">İşaretlenenler</ToggleButton>
               </ToggleButtonGroup>
-            <Button
+            <Button data-admin
                 variant="contained" size="small" startIcon={<FlagIcon />}
                 onClick={() => openFlagDialog()}
                 sx={{ bgcolor: '#ef4444', color: '#fff', fontWeight: 700, '&:hover': { bgcolor: '#dc2626' } }}
@@ -233,12 +230,12 @@ function SuspiciousView({ rows, loading, onFlag, onOpenUser }: {
             <TableCell align="center">
               <Stack direction="row" justifyContent="center" spacing={0.5}>
                 <Tooltip title="Kullanıcıyı aç" arrow>
-                  <IconButton size="small" onClick={() => onOpenUser(s.email)} sx={{ color: 'rgba(26,92,40,0.7)' }}>
+                  <IconButton data-people size="small" onClick={() => onOpenUser(s.email)} sx={{ color: 'rgba(26,92,40,0.7)' }}>
                     <OpenIcon sx={{ fontSize: 14 }} />
                   </IconButton>
                 </Tooltip>
                 <Tooltip title="İşaretle" arrow>
-                  <IconButton size="small" onClick={() => onFlag(s)} sx={{ color: '#ef4444' }}>
+                  <IconButton data-admin size="small" onClick={() => onFlag(s)} sx={{ color: '#ef4444' }}>
                     <FlagIcon sx={{ fontSize: 14 }} />
                   </IconButton>
                 </Tooltip>
@@ -291,12 +288,12 @@ function FlaggedView({ rows, loading, onUnflag, onOpenUser }: {
             <TableCell align="center">
               <Stack direction="row" justifyContent="center" spacing={0.5}>
                 <Tooltip title="Kullanıcıyı aç" arrow>
-                  <IconButton size="small" onClick={() => onOpenUser(f.email)} sx={{ color: 'rgba(26,92,40,0.7)' }}>
+                  <IconButton data-people size="small" onClick={() => onOpenUser(f.email)} sx={{ color: 'rgba(26,92,40,0.7)' }}>
                     <OpenIcon sx={{ fontSize: 14 }} />
                   </IconButton>
                 </Tooltip>
                 <Tooltip title="İşareti Kaldır" arrow>
-                  <IconButton size="small" onClick={() => onUnflag(f)} sx={{ color: 'rgba(34,197,94,0.7)' }}>
+                  <IconButton data-admin size="small" onClick={() => onUnflag(f)} sx={{ color: 'rgba(34,197,94,0.7)' }}>
                     <UnflagIcon sx={{ fontSize: 14 }} />
                   </IconButton>
                 </Tooltip>

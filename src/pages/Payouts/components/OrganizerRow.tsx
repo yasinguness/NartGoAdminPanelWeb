@@ -40,7 +40,7 @@ export default function OrganizerRow({ organizer, selectedBatches, onToggleBatch
         }}
         onClick={() => setExpanded(v => !v)}
       >
-        <Checkbox
+        <Checkbox data-edit
           size="small"
           checked={allSelected}
           indeterminate={!allSelected && someSelected}
@@ -162,7 +162,7 @@ function BatchRowInner({ batch, currency, selected, onToggle }: {
   return (
     <TableRow hover sx={{ '&:hover': { bgcolor: 'rgba(26,92,40,0.03) !important' } }}>
       <TableCell padding="checkbox">
-        <Checkbox
+        <Checkbox data-edit
           size="small"
           checked={selected}
           onChange={onToggle}

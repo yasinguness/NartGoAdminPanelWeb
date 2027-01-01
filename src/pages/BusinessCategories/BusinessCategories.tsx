@@ -149,7 +149,7 @@ const BusinessCategories = () => {
       label: 'Durum',
       render: (row: BusinessCategory) => (
         <Stack direction="row" alignItems="center" spacing={1}>
-          <Switch
+          <Switch data-edit
             size="small"
             checked={row.active}
             onChange={(e) => updateActiveStatus(row.id, e.target.checked)}
@@ -166,7 +166,7 @@ const BusinessCategories = () => {
         title="İşletme Kategorileri"
         subtitle="İşletme ve kuruluş kategorilerini yönetin"
         actions={
-          <Button
+          <Button data-edit
             variant="contained"
             startIcon={<AddIcon />}
             onClick={() => handleOpenDialog()}
@@ -182,13 +182,13 @@ const BusinessCategories = () => {
           data={categories}
           renderRowActions={(row) => (
             <ActionMenu>
-              <MenuItem onClick={() => handleOpenDialog(row)}>
+              <MenuItem data-edit onClick={() => handleOpenDialog(row)}>
                 <ListItemIcon>
                   <EditIcon fontSize="small" />
                 </ListItemIcon>
                 <ListItemText>Kategoriyi Düzenle</ListItemText>
               </MenuItem>
-              <MenuItem onClick={() => setDeleteId(row.id)} sx={{ color: 'error.main' }}>
+              <MenuItem data-edit onClick={() => setDeleteId(row.id)} sx={{ color: 'error.main' }}>
                 <ListItemIcon>
                   <DeleteIcon fontSize="small" color="error" />
                 </ListItemIcon>

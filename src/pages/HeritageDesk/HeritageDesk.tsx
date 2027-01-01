@@ -8,6 +8,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
 import { EmptyState, ListDetail, NumberStrip, type NumberItem } from '../../components/Data';
 import { PageContainer, PageHeader } from '../../components/Page';
+import { useRole } from '../../hooks/useRole';
 import { errorText } from '../../services/heritageReviewService';
 import { heritageDeskService, deskQueueTotal, type DeskActivity, type DeskSummary, type DeskVillage } from '../../services/heritageDeskService';
 import { heritagePhotoService, type ArchivePhoto } from '../../services/heritagePhotoService';
@@ -61,6 +62,7 @@ const bulkable = (i: QueueItem) => i.kind === 'photo' || i.kind === 'voice';
 type SortKey = 'name' | 'members' | 'families' | 'photos' | 'voices' | 'albums' | 'announcements30' | 'pending' | 'inviteJoins';
 
 export default function HeritageDesk() {
+  const { can, canAccess } = useRole();
   const { enqueueSnackbar } = useSnackbar();
   const queryClient = useQueryClient();
   const [params, setParams] = useSearchParams();
@@ -323,7 +325,7 @@ export default function HeritageDesk() {
     { label: 'Instagram Yorumu', value: other?.instagramComments ?? 0, to: '/heritage/families?tab=4' },
     { label: 'Göç Yolu', value: p?.migration ?? 0, to: '/heritage/migration' },
     { label: 'Köy Editörlüğü Başvurusu', value: p?.editorRequests ?? 0, to: '/heritage/village-editors' },
-  ].filter((x) => x.value > 0);
+  ].filter((x) => x.value > 0 && canAccess(x.to.split('?')[0]) && (can('heritage.review') || !/\?(pending|tab)=/.test(x.to)));
 
   return (
     <PageContainer sx={{ p: 0 }}>
@@ -412,7 +414,9 @@ export default function HeritageDesk() {
                   {villageRows.map((v) => (
                     <TableRow key={v.id} hover>
                       <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                        <Link component={RouterLink} to={`/heritage/villages?village=${v.id}`} variant="body2" fontWeight={700} color="text.primary" underline="hover">{v.name}</Link>
+                        {canAccess('/heritage/villages')
+                          ? <Link component={RouterLink} to={`/heritage/villages?village=${v.id}`} variant="body2" fontWeight={700} color="text.primary" underline="hover">{v.name}</Link>
+                          : <Typography variant="body2" fontWeight={700}>{v.name}</Typography>}
                         <Typography variant="caption" component="p" color="text.secondary">{v.district}, {v.province}</Typography>
                       </TableCell>
                       <TableCell align="right">{v.pending > 0 ? <Chip size="small" color="warning" label={v.pending} /> : 0}</TableCell>
@@ -425,9 +429,11 @@ export default function HeritageDesk() {
                       <TableCell align="right">{v.inviteJoins}</TableCell>
                       <TableCell>{v.editors ?? <Typography variant="caption" color="text.secondary">Yok</Typography>}</TableCell>
                       <TableCell>
-                        <Link component={RouterLink} to={`/heritage/migration?koy=${v.id}`}>
-                          {v.routeStatus === 'published' ? 'Yayında' : v.routeStatus === 'draft' ? 'Taslak' : 'Gir'}
-                        </Link>
+                        {canAccess('/heritage/migration') ? (
+                          <Link component={RouterLink} to={`/heritage/migration?koy=${v.id}`}>
+                            {v.routeStatus === 'published' ? 'Yayında' : v.routeStatus === 'draft' ? 'Taslak' : 'Gir'}
+                          </Link>
+                        ) : v.routeStatus === 'published' ? 'Yayında' : v.routeStatus === 'draft' ? 'Taslak' : 'Yok'}
                       </TableCell>
                     </TableRow>
                   ))}

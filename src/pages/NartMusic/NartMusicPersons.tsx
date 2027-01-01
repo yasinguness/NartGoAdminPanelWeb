@@ -19,7 +19,7 @@ import { ImageSlot } from './ImageSlot';
 export default function NartMusicPersons() {
   const qc = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
-  const { canEdit } = useMusicCaps();
+  const { canCatalog: canEdit, canDeleteCatalog } = useMusicCaps();
   const [q, setQ] = useState('');
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<Person | 'new' | null>(null);
@@ -119,6 +119,7 @@ export default function NartMusicPersons() {
                     <EditIcon fontSize="small" />
                   </IconButton>
                 </Tooltip>
+                {canDeleteCatalog ? (
                 <Tooltip title={p.creditCount > 0 ? 'Şarkılarda geçtiği için silinemez' : 'Sil'}>
                   <span>
                     <IconButton
@@ -132,6 +133,7 @@ export default function NartMusicPersons() {
                     </IconButton>
                   </span>
                 </Tooltip>
+                ) : null}
               </Stack>
             ),
           }] : []),

@@ -181,7 +181,7 @@ const FeatureFlags = () => {
         title="Özellik Açma / Kapama"
         subtitle="Uygulamadaki bölümleri açıp kapatın. Değişiklik, üye uygulamayı bir sonraki açışında geçerli olur."
         actions={
-          <Button variant="contained" startIcon={<AddIcon />} onClick={openCreate}>
+          <Button data-edit variant="contained" startIcon={<AddIcon />} onClick={openCreate}>
             Yeni Özellik Ekle
           </Button>
         }
@@ -258,7 +258,7 @@ const FeatureFlags = () => {
                           spacing={1}
                           justifyContent="center"
                         >
-                          <Switch
+                          <Switch data-edit
                             size="small"
                             checked={flag.enabled}
                             onChange={() => handleToggle(flag)}
@@ -273,12 +273,12 @@ const FeatureFlags = () => {
                       <TableCell align="right">
                         <Stack direction="row" spacing={0.5} justifyContent="flex-end">
                           <Tooltip title="Düzenle">
-                            <IconButton size="small" onClick={() => openEdit(flag)}>
+                            <IconButton data-edit size="small" onClick={() => openEdit(flag)}>
                               <EditIcon fontSize="small" />
                             </IconButton>
                           </Tooltip>
                           <Tooltip title="Sil">
-                            <IconButton
+                            <IconButton data-edit
                               size="small"
                               color="error"
                               onClick={() => setDeleteId(flag.id)}

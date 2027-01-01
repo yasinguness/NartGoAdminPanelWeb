@@ -4,8 +4,6 @@ import {
   Grid,
   ToggleButtonGroup, ToggleButton,
 } from '@mui/material';
-import { Navigate } from 'react-router-dom';
-import { useRole } from '../../hooks/useRole';
 import { useFinanceOverview } from './useFinanceOverview';
 import PnlWaterfall from './components/PnlWaterfall';
 import KpiTile from './components/KpiTile';
@@ -24,11 +22,9 @@ const RANGES: { key: FinanceRange; label: string }[] = [
 ];
 
 export default function FinanceOverview() {
-  const { isAdmin } = useRole();
   const [range, setRange] = useState<FinanceRange>('30d');
   const { data, isLoading, isFetching, refetch } = useFinanceOverview(range);
 
-  if (!isAdmin) return <Navigate to="/dashboard" replace />;
 
   const currency = data?.currency || 'TRY';
 

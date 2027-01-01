@@ -1,6 +1,9 @@
 import { useAuthStore } from '../store/authStore';
 import { clearTokens } from './tokenStorage';
 
+/** Yetkisi değişen kişi giriş ekranında nedenini görsün diye bırakılan işaret. */
+export const ACCESS_CHANGED = 'nartgo.accessChanged';
+
 let handling = false;
 
 /**
@@ -11,9 +14,10 @@ let handling = false;
  *   - hem localStorage hem Zustand temizlenir,
  *   - basename-uyumlu tek redirect.
  */
-export function handleUnauthorized(): void {
+export function handleUnauthorized(permissionsChanged = false): void {
     if (handling) return;
     handling = true;
+    if (permissionsChanged) sessionStorage.setItem(ACCESS_CHANGED, '1');
     clearTokens();
     try {
         useAuthStore.getState().logout();

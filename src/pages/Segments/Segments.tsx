@@ -7,8 +7,7 @@ import {
   OpenInNew as OpenIcon,
   NotificationsActive as NotifyIcon,
 } from '@mui/icons-material';
-import { Navigate, useNavigate } from 'react-router-dom';
-import { useRole } from '../../hooks/useRole';
+import { useNavigate } from 'react-router-dom';
 import { useSegments } from './useSegments';
 import type { SegmentItem } from '../../services/segments/segmentTypes';
 
@@ -21,11 +20,9 @@ const CATEGORY_COLOR: Record<string, string> = {
 };
 
 export default function Segments() {
-  const { isAdmin } = useRole();
   const navigate = useNavigate();
   const { data, isLoading, isFetching, refetch } = useSegments();
 
-  if (!isAdmin) return <Navigate to="/dashboard" replace />;
 
   const segments = data?.segments || [];
 

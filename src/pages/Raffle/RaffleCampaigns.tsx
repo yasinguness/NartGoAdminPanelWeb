@@ -119,7 +119,7 @@ export default function RaffleCampaigns() {
             <Tooltip title="Yenile">
               <IconButton aria-label="Yenile" onClick={load}><RefreshIcon /></IconButton>
             </Tooltip>
-            <Button variant="contained" startIcon={<AddIcon />} onClick={openCreate}>Yeni Çekiliş</Button>
+            <Button data-edit variant="contained" startIcon={<AddIcon />} onClick={openCreate}>Yeni Çekiliş</Button>
           </>
         )} />
 
@@ -150,7 +150,7 @@ export default function RaffleCampaigns() {
             <Typography variant="body2" color="text.secondary">
               Hediyeleri ve tarihleri belirle, taslak olarak kaydet; hazır olunca yayınla.
             </Typography>
-            <Button variant="contained" startIcon={<AddIcon />} onClick={openCreate}>İlk çekilişi oluştur</Button>
+            <Button data-edit variant="contained" startIcon={<AddIcon />} onClick={openCreate}>İlk çekilişi oluştur</Button>
           </Stack>
         ) : (
           <Table>
@@ -205,7 +205,7 @@ export default function RaffleCampaigns() {
                     </TableCell>
                     <TableCell align="right" onClick={(e) => e.stopPropagation()}>
                       <Tooltip title="Düzenle">
-                        <IconButton size="small" onClick={() => openEdit(c)}><EditIcon fontSize="small" /></IconButton>
+                        <IconButton data-edit size="small" onClick={() => openEdit(c)}><EditIcon fontSize="small" /></IconButton>
                       </Tooltip>
                     </TableCell>
                   </TableRow>

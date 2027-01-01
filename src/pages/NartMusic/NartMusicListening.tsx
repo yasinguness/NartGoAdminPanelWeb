@@ -12,7 +12,7 @@ const PEOPLE_TABS = ['dinleyiciler', 'gecmis', 'ozetler'];
 
 /** NartMusic › Dinleme: genel tablo, dinleyiciler, dinleme geçmişi ve dönem özetleri. Kişi içeren bölümler müzik yöneticisine açık. */
 export default function NartMusicListening() {
-  const { canManage } = useMusicCaps();
+  const { canSeeListeners: canManage } = useMusicCaps();
   const [params, setParams] = useSearchParams();
   const asked = params.get('sekme') ?? '';
   const tab = canManage && PEOPLE_TABS.includes(asked) ? asked : 'genel';

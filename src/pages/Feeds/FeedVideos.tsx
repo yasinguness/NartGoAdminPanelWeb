@@ -314,7 +314,7 @@ export default function FeedVideos() {
         subtitle="Üyelerin yüklediği videolar. Onaylamadığınız video akışta görünmez."
         actions={
           <Stack direction="row" spacing={1} alignItems="center">
-            <Button
+            <Button data-edit
               variant="outlined"
               startIcon={<Instagram size={16} />}
               onClick={() => setInstagramDialogOpen(true)}
@@ -577,9 +577,9 @@ export default function FeedVideos() {
               <Typography variant="body2" sx={{ fontWeight: 600 }}>{selectedIds.size} seçildi</Typography>
               <Box sx={{ width: 1, height: 24, bgcolor: 'rgba(0,0,0,0.10)' }} />
               
-               <Button size="small" startIcon={<CheckCircle2 size={14} />} onClick={() => handleBulkAction('approve')} sx={{ color: '#4ade80' }}>Onayla</Button>
-               <Button size="small" startIcon={<XCircle size={14} />} onClick={() => handleBulkAction('reject')} sx={{ color: '#f87171' }}>Reddet</Button>
-               <Button size="small" startIcon={<Trash2 size={14} />} onClick={() => handleBulkAction('delete')} sx={{ color: '#f87171' }}>Sil</Button>
+               <Button data-edit size="small" startIcon={<CheckCircle2 size={14} />} onClick={() => handleBulkAction('approve')} sx={{ color: '#4ade80' }}>Onayla</Button>
+               <Button data-edit size="small" startIcon={<XCircle size={14} />} onClick={() => handleBulkAction('reject')} sx={{ color: '#f87171' }}>Reddet</Button>
+               <Button data-edit size="small" startIcon={<Trash2 size={14} />} onClick={() => handleBulkAction('delete')} sx={{ color: '#f87171' }}>Sil</Button>
                <IconButton size="small" onClick={() => setSelectedIds(new Set())} sx={{ color: 'rgba(255,255,255,0.5)' }}><X size={16} /></IconButton>
              </Paper>
            </motion.div>

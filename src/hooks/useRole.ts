@@ -8,6 +8,7 @@ import {
   getFallbackPath,
   ROLES,
 } from '../config/roles';
+import { managePermissions, permissionsOf, type Permission } from '../config/permissions';
 
 /**
  * Merkezi rol tabanlı erişim kontrolü hook'u.
@@ -39,6 +40,9 @@ export function useRole() {
     /** Köy Editörü: Ortak Hafıza'da tek kayıt kararları; toplu işler yöneticide. */
     const isVillageEditor = roles.includes(ROLES.NART_VILLAGE_EDITOR);
 
+    const permissions = permissionsOf(roles);
+    const can = (...any: Permission[]) => any.some((p) => permissions.has(p));
+
     const normalizeIdentity = (value?: string | null) => (value || '').trim().toLowerCase();
 
     return {
@@ -49,6 +53,18 @@ export function useRole() {
       isAssociation,
       isVillageEditor,
       isEditorOnly: isEditor && !isAdmin && !isOrganizer,
+
+      /** Etkin yetkiler: panelden verilenler, hazır rollerin karşılığı, yöneticide hepsi. */
+      permissions,
+      /** Yetkilerden en az biri var mı? Düğme ve istek kararları buradan alınır. */
+      can,
+      /** Bu bölümü görüyor ama değiştiremiyor mu? */
+      isReadOnly: (path: string) => {
+        // Sayfayı hazır rolüyle açan kişi (editör, düzenleyen, dernek) eskisi gibi düzenler.
+        if (canAccessPath(path, roles.filter((r) => !/^perm:/i.test(r)))) return false;
+        const needed = managePermissions(path);
+        return needed.length > 0 && !needed.some((p) => permissions.has(p));
+      },
 
       /** Kullanıcı bu path'e erişebilir mi? */
       canAccess: (path: string) => canAccessPath(path, roles),

@@ -188,7 +188,7 @@ export default function ContentIngest() {
             />
             <FormControlLabel
               control={
-                <Switch
+                <Switch data-edit
                   checked={config?.enabled ?? false}
                   onChange={(e) => setConfig((c) => (c ? { ...c, enabled: e.target.checked } : c))}
                 />
@@ -196,13 +196,13 @@ export default function ContentIngest() {
               label="Otomatik yayın açık"
             />
             <Box sx={{ flexGrow: 1 }} />
-            <Button variant="contained" onClick={saveConfig} disabled={saving}>
+            <Button data-edit variant="contained" onClick={saveConfig} disabled={saving}>
               {saving ? 'Kaydediliyor…' : 'Kaydet'}
             </Button>
           </Stack>
           <Divider sx={{ my: 2 }} />
           <Stack direction="row" spacing={2} alignItems="center">
-            <Button
+            <Button data-edit
               variant="outlined"
               startIcon={<CloudSyncIcon />}
               onClick={runIngest}
@@ -210,7 +210,7 @@ export default function ContentIngest() {
             >
               {busy === 'ingest' ? 'Çekiliyor…' : 'Şimdi çek'}
             </Button>
-            <Button
+            <Button data-edit
               variant="outlined"
               startIcon={<PublishIcon />}
               onClick={runDrip}
@@ -262,7 +262,7 @@ export default function ContentIngest() {
                     {s.lastRunAt ? new Date(s.lastRunAt).toLocaleString('tr-TR') : '—'}
                   </TableCell>
                   <TableCell align="right">
-                    <Switch checked={s.enabled} onChange={() => toggleSource(s)} size="small" />
+                    <Switch data-edit checked={s.enabled} onChange={() => toggleSource(s)} size="small" />
                   </TableCell>
                 </TableRow>
               ))}
@@ -345,7 +345,7 @@ export default function ContentIngest() {
                 >
                   Detay
                 </Button>
-                <Button
+                <Button data-edit
                   size="small"
                   color="error"
                   startIcon={<DeleteOutlineIcon />}

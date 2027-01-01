@@ -78,7 +78,7 @@ export default function EventCategories() {
             <PageHeader
                 title="Etkinlik Kategorileri"
                 actions={
-                    <Button
+                    <Button data-edit
                         variant="contained"
                         startIcon={<AddIcon />}
                         onClick={() => handleOpenDialog()}
@@ -94,13 +94,13 @@ export default function EventCategories() {
                     data={categories}
                     renderRowActions={(row) => (
                         <ActionMenu>
-                            <MenuItem onClick={() => handleOpenDialog(row)}>
+                            <MenuItem data-edit onClick={() => handleOpenDialog(row)}>
                                 <ListItemIcon>
                                     <EditIcon fontSize="small" />
                                 </ListItemIcon>
                                 <ListItemText>Kategoriyi Düzenle</ListItemText>
                             </MenuItem>
-                            <MenuItem onClick={() => { void handleDelete(row); }} sx={{ color: 'error.main' }}>
+                            <MenuItem data-edit onClick={() => { void handleDelete(row); }} sx={{ color: 'error.main' }}>
                                 <ListItemIcon>
                                     <DeleteIcon fontSize="small" color="error" />
                                 </ListItemIcon>

@@ -11,8 +11,6 @@ import {
   Search as SearchIcon,
   FiberManualRecord as HealthDot,
 } from '@mui/icons-material';
-import { Navigate } from 'react-router-dom';
-import { useRole } from '../../hooks/useRole';
 import { useJobMonitor } from './useJobMonitor';
 import type { ScheduledJob, ServiceJobs } from '../../services/jobMonitor/jobMonitorTypes';
 
@@ -68,7 +66,6 @@ function shortName(runnable?: string): string {
 }
 
 export default function JobMonitor() {
-  const { isAdmin } = useRole();
   const { data, isLoading, isFetching, refetch } = useJobMonitor();
   const [typeFilter, setTypeFilter] = useState('ALL');
   const [search, setSearch] = useState('');
@@ -97,7 +94,6 @@ export default function JobMonitor() {
     })).filter(svc => svc.visibleJobCount > 0 || svc.status !== 'up');
   }, [services, typeFilter, search]);
 
-  if (!isAdmin) return <Navigate to="/dashboard" replace />;
 
   const downServices = services.filter(s => s.status !== 'up').length;
 

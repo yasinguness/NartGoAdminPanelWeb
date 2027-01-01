@@ -36,14 +36,6 @@ export const useUsers = (params: UserQueryParams = {}) => {
         }
     }, []);
 
-    const updateUserRoleMutation = useMutation({
-        mutationFn: ({ userId, roles }: { userId: string; roles: string[] }) => 
-            userService.updateUserRole(userId, roles),
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['users'] });
-        },
-    });
-
     const toggleUserStatusMutation = useMutation({
         mutationFn: ({ userId, status }: { userId: string; status: UserStatusEnum }) => 
             userService.toggleUserStatus(userId, status),
@@ -93,7 +85,6 @@ export const useUsers = (params: UserQueryParams = {}) => {
         isError,
         error,
         refetch,
-        updateUserRole: updateUserRoleMutation.mutate,
         toggleUserStatus: toggleUserStatusMutation.mutate,
         deleteAccount: deleteAccountMutation.mutate,
         updateUser: updateUserMutation.mutate,

@@ -328,7 +328,7 @@ export default function TicketDetailDrawer({
           {!showCancelForm && !showRefundForm && (
             <Stack direction="row" spacing={1}>
               {canCancel && (
-                <Button fullWidth variant="outlined" color="error" size="small"
+                <Button data-edit fullWidth variant="outlined" color="error" size="small"
                   startIcon={<CancelIcon />}
                   onClick={() => setShowCancelForm(true)}
                   sx={{ textTransform: 'none', borderRadius: 2, fontWeight: 600 }}>
@@ -336,7 +336,7 @@ export default function TicketDetailDrawer({
                 </Button>
               )}
               {canRefund && (
-                <Button fullWidth variant="outlined" color="warning" size="small"
+                <Button data-edit fullWidth variant="outlined" color="warning" size="small"
                   startIcon={<RefundIcon />}
                   onClick={() => setShowRefundForm(true)}
                   sx={{ textTransform: 'none', borderRadius: 2, fontWeight: 600 }}>

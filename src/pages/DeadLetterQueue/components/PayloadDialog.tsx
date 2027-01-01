@@ -97,7 +97,7 @@ export default function PayloadDialog({ open, entry, onClose, onRetry, onDismiss
         </Button>
         {entry.status === 'PENDING' && (
           <>
-            <Button
+            <Button data-edit
               variant="outlined"
               startIcon={<DismissIcon sx={{ fontSize: 14 }} />}
               onClick={() => onDismiss(entry.id)}
@@ -106,7 +106,7 @@ export default function PayloadDialog({ open, entry, onClose, onRetry, onDismiss
             >
               Mesajı Kapat
             </Button>
-            <Button
+            <Button data-edit
               variant="contained"
               startIcon={<RetryIcon sx={{ fontSize: 14 }} />}
               onClick={() => onRetry(entry.id)}

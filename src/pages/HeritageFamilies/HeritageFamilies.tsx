@@ -31,11 +31,14 @@ const RACES = [['adige', 'Çerkes (Adige)'], ['abhaz', 'Abhaz / Abaza'], ['cecen
 
 export default function HeritageFamilies() {
   // Kaynak listesi yalnız yöneticide. Sekme numaraları bağlantılarda (?tab=) kullanılır; 1 numara (eski Köyler) boştur, köyler kendi sayfasında.
-  const { isAdmin } = useRole();
+  const { isAdmin, can } = useRole();
+  const canMerge = can('heritage.family.merge'), canReview = can('heritage.review');
   // ?tab=: panel ana sayfasındaki "bekleyenler" kartı doğrudan ilgili sekmeye götürür.
   const counts = useQuery({ queryKey: ['admin-badge-counts', 'sulale-atlasi'], queryFn: () => heritageVillageService.pendingSummary({ skipAuthRedirect: true }), staleTime: 30_000 }).data;
   const withCount = (label: string, n?: number) => (n ? `${label} (${n.toLocaleString('tr-TR')})` : label);
-  const [tab, setTab] = useState(() => { const t = Number(new URLSearchParams(window.location.search).get('tab')); return t >= 2 && t <= 6 ? t : 0; });
+  const [asked, setTab] = useState(() => { const t = Number(new URLSearchParams(window.location.search).get('tab')); return t >= 2 && t <= 6 ? t : 0; });
+  // Yetkisi olmayan sekmeye bağlantıyla gelinirse liste açılır.
+  const tab = (asked === 2 && !isAdmin) || (asked === 3 && !canMerge) || (asked > 3 && !canReview) ? 0 : asked;
   return (
     <PageContainer>
       <PageHeader title="Sülale Atlası" mb={2}
@@ -43,10 +46,10 @@ export default function HeritageFamilies() {
       <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable" allowScrollButtonsMobile sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}>
         <Tab value={0} label="Sülaleler" />
         {isAdmin && <Tab value={2} label="Kaynak listesi" />}
-        <Tab value={3} label="Aynı Sülale mi?" />
-        <Tab value={4} label={withCount('Instagram yorumları', counts?.instagramComments)} />
-        <Tab value={5} label={withCount('Yeni ad önerileri', counts?.familySuggestions)} />
-        <Tab value={6} label={withCount('İtiraz edilenler', counts?.communityDisputed)} />
+        {canMerge && <Tab value={3} label="Aynı Sülale mi?" />}
+        {canReview && <Tab value={4} label={withCount('Instagram yorumları', counts?.instagramComments)} />}
+        {canReview && <Tab value={5} label={withCount('Yeni ad önerileri', counts?.familySuggestions)} />}
+        {canReview && <Tab value={6} label={withCount('İtiraz edilenler', counts?.communityDisputed)} />}
       </Tabs>
       {tab === 0 && <FamilyList />}
       {tab === 2 && isAdmin && <ImportPanel />}
@@ -152,7 +155,8 @@ function MergeTab() {
 function MergePanel() {
   const { enqueueSnackbar } = useSnackbar();
   // Toplu temizlik ve halklar arası birleştirme yöneticide; editör aynı halk içinde tek tek birleştirir.
-  const { isAdmin } = useRole();
+  const { isAdmin, can } = useRole();
+  const canCyrillic = can('heritage.family.cyrillic');
   const [data, setData] = useState<{ total: number; items: MergeItem[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [last, setLast] = useState<{ id: string; summary: string } | null>(null);
@@ -238,7 +242,7 @@ function MergePanel() {
                   Birleşirse: <b>{links} köy bağı</b> tek kayıtta toplanır{it.sharedVillages ? `, ${it.sharedVillages} ortak köy tekilleşir` : ''}, <b>{spellings} yazım</b> korunur.
                   {' '}Önerilen kalan kayıt: <b>“{keep.name}” #{keep.id}</b> ({it.a.villageCount !== it.b.villageCount ? 'daha çok köy bağı' : it.a.spellings.length !== it.b.spellings.length ? 'daha çok yazım çeşidi' : 'daha eski kayıt'}).
                 </Typography>
-                {cyrConflict && (
+                {cyrConflict && canCyrillic && (
                   <TextField size="small" select label="Kiril yazımlar farklı; hangisi kalsın?" sx={{ mt: 1, minWidth: 280 }}
                     value={cyrPick[pairKey(it)] ?? keep.cyrillic ?? ''} onChange={(e) => setCyrPick((m) => ({ ...m, [pairKey(it)]: e.target.value }))}>
                     <MenuItem value={it.a.cyrillic!}>{it.a.cyrillic} (#{it.a.id})</MenuItem>
@@ -627,6 +631,7 @@ function CrossRaceMergeBox({ onApplied }: { onApplied: () => void }) {
 
 function Side({ s }: { s: MergeSide }) {
   const { enqueueSnackbar } = useSnackbar();
+  const canCyrillic = useRole().can('heritage.family.cyrillic');
   const [cyr, setCyr] = useState(s.cyrillic ?? '');
   const save = async () => {
     try { await familyAtlasService.setCyrillic(s.id, cyr); enqueueSnackbar('Kiril yazım kaydedildi', { variant: 'success' }); }
@@ -638,10 +643,10 @@ function Side({ s }: { s: MergeSide }) {
       <Typography variant="body2" sx={{ mt: 0.5 }}><b>Kabile:</b> {s.tribes.length ? s.tribes.join(', ') : 'bilinmiyor'}</Typography>
       <Typography variant="body2"><b>{s.villageCount} köy:</b> {s.villages.map((v) => `${v.name} (${v.province})`).join(', ') || 'köy bağı yok'}</Typography>
       {s.spellings.length > 0 && <Typography variant="body2" color="text.secondary">Yazımlar: {s.spellings.join(', ')}</Typography>}
-      <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
+      {canCyrillic && <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
         <TextField size="small" label="Kiril yazım (dili bilen moderatör)" value={cyr} onChange={(e) => setCyr(e.target.value)} sx={{ minWidth: 240 }} />
         <Button size="small" onClick={() => void save()}>Kaydet</Button>
-      </Stack>
+      </Stack>}
     </Box>
   );
 }

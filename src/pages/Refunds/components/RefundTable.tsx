@@ -185,7 +185,7 @@ export default function RefundTable({ rows, loading, onAction, statusFilter, onS
                         </Tooltip>
                       )}
                       <Tooltip title="İade aksiyonu" arrow>
-                        <IconButton size="small" onClick={() => onAction(r)} sx={{ color: '#1A5C28' }}>
+                        <IconButton data-edit size="small" onClick={() => onAction(r)} sx={{ color: '#1A5C28' }}>
                           <ActionIcon sx={{ fontSize: 16 }} />
                         </IconButton>
                       </Tooltip>

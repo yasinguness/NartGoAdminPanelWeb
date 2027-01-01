@@ -14,7 +14,7 @@ export function PersonLine({ person, date }: { person: ReadingPerson | null; dat
   return (
     <>
       {person?.userId
-        ? <Link component={RouterLink} to={`/users/${person.userId}`} color="text.primary" underline="hover" fontWeight={600}>{person.name}</Link>
+        ? <Link data-people="text" component={RouterLink} to={`/users/${person.userId}`} color="text.primary" underline="hover" fontWeight={600}>{person.name}</Link>
         : <Typography fontWeight={600}>Adı Okunamayan Üye</Typography>}
       <Typography variant="caption" color="text.secondary">{when(date)}</Typography>
     </>

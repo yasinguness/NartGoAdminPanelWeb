@@ -101,12 +101,12 @@ function PackageCard({ p, canPublish, enabled, onAction }: {
         {canPublish && open && (
           <>
             {p.state === 'SCHEDULED'
-              ? <Button size="small" onClick={() => onAction('unschedule', p)}>Zamanlamayı kaldır</Button>
-              : <Button size="small" startIcon={<ScheduleIcon />} disabled={!enabled} onClick={() => onAction('schedule', p)}>Zamanla</Button>}
-            <Button size="small" variant="contained" startIcon={<SendIcon />} disabled={!enabled} onClick={() => onAction('publish', p)}>
+              ? <Button data-edit size="small" onClick={() => onAction('unschedule', p)}>Zamanlamayı kaldır</Button>
+              : <Button data-edit size="small" startIcon={<ScheduleIcon />} disabled={!enabled} onClick={() => onAction('schedule', p)}>Zamanla</Button>}
+            <Button data-edit size="small" variant="contained" startIcon={<SendIcon />} disabled={!enabled} onClick={() => onAction('publish', p)}>
               {p.state === 'FAILED' ? 'Yeniden dene' : 'Şimdi paylaş'}
             </Button>
-            <Button size="small" color="error" startIcon={<DeleteIcon />} onClick={() => onAction('delete', p)}>Sil</Button>
+            <Button data-edit size="small" color="error" startIcon={<DeleteIcon />} onClick={() => onAction('delete', p)}>Sil</Button>
           </>
         )}
       </Stack>
@@ -144,7 +144,7 @@ function SuggestedTimes({ value, onPick }: { value: string; onPick: (v: string) 
 
 export default function InstagramQueue() {
   const qc = useQueryClient();
-  const { isAdmin } = useRole();
+  const canPublish = useRole().can('content.manage');
   const [dialog, setDialog] = useState<{ kind: 'publish' | 'schedule' | 'delete'; p: IgPackage } | null>(null);
   const [at, setAt] = useState('');
 
@@ -197,7 +197,7 @@ export default function InstagramQueue() {
           Meta Business Suite'te taslak ya da zamanlı paylaşım yapabilirsin.
         </Alert>
       )}
-      {!isAdmin && enabled && <Alert severity="info" sx={{ mb: 2 }}>Paylaşma ve zamanlama yalnız yöneticilere açık.</Alert>}
+      {!canPublish && enabled && <Alert severity="info" sx={{ mb: 2 }}>Paylaşma ve zamanlama için içerik yönetme yetkisi gerekir.</Alert>}
       {packages.error && <Alert severity="error" sx={{ mb: 2 }}>{errText(packages.error, 'Kuyruk yüklenemedi.')}</Alert>}
       {action.error && !dialog && <Alert severity="error" sx={{ mb: 2 }}>{errText(action.error, 'İşlem yapılamadı.')}</Alert>}
       {packages.isLoading && <Stack spacing={2}>{[1, 2].map(i => <Skeleton key={i} variant="rectangular" height={260} sx={{ borderRadius: 2 }} />)}</Stack>}
@@ -207,13 +207,13 @@ export default function InstagramQueue() {
       )}
 
       <Stack spacing={2}>
-        {waiting.map(p => <PackageCard key={p.postId} p={p} canPublish={isAdmin} enabled={enabled} onAction={onAction} />)}
+        {waiting.map(p => <PackageCard key={p.postId} p={p} canPublish={canPublish} enabled={enabled} onAction={onAction} />)}
       </Stack>
       {done.length > 0 && (
         <>
           <Typography sx={{ ...darkAdmin.sx.sectionLabel, mt: 4, mb: 1.5 }}>Paylaşılanlar</Typography>
           <Stack spacing={2}>
-            {done.map(p => <PackageCard key={p.postId} p={p} canPublish={isAdmin} enabled={enabled} onAction={onAction} />)}
+            {done.map(p => <PackageCard key={p.postId} p={p} canPublish={canPublish} enabled={enabled} onAction={onAction} />)}
           </Stack>
         </>
       )}

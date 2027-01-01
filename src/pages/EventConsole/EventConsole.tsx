@@ -57,19 +57,29 @@ const SECTION_COMPONENT: Record<SectionKey, ComponentType<SectionProps>> = {
   history: HistorySection,
 };
 
+/** "Etkinlikleri görme" yetkisiyle açılan bölümler. */
+const READ_SECTIONS: SectionKey[] = ['overview', 'orders', 'sales', 'check-in'];
+
 /** Etkinliğin tek sayfası: takip, düzenleme, satış ve kapı işleri aynı başlığın altında. */
 export default function EventConsole() {
   const { eventId } = useParams<{ eventId: string }>();
   const location = useLocation();
   const [params, setParams] = useSearchParams();
-  const { isAdmin } = useRole();
+  const { isAdmin, isOrganizer, can } = useRole();
   const { data: event, isLoading, isPlaceholderData, error, refetch } = useEventDetail(eventId);
-  const { canView } = useEventOwnership(event);
+  const { canView, canManage } = useEventOwnership(event);
   const checkIn = useCheckInToggle(event);
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
 
   const groups = SECTION_GROUPS
-    .map(group => ({ ...group, items: group.items.filter(item => !item.adminOnly || isAdmin) }));
+    .map(group => ({
+      ...group,
+      items: group.items.filter(item => (!item.adminOnly || isAdmin)
+        // Yalnız görebilen kişiye düzenleme bölümleri, para yetkisi olmayana havale bölümü çıkmaz.
+        && (canManage || !event || READ_SECTIONS.includes(item.key))
+        && (item.key !== 'bank-transfer' || isOrganizer || can('payments.view'))),
+    }))
+    .filter(group => group.items.length > 0);
   const activeGroup = groups.find(g => g.items.some(i => i.key === params.get('section'))) ?? groups[0];
   const active = activeGroup.items.find(i => i.key === params.get('section')) ?? activeGroup.items[0];
 
@@ -121,10 +131,10 @@ export default function EventConsole() {
         subtitle={[`${when}${zone}`, eventPlace(event)].filter(Boolean).join(' · ')}
         actions={(
           <>
-            <Button variant="contained" startIcon={<EditIcon />} onClick={() => openSection('edit')} disabled={active.key === 'edit'}>
+            <Button data-edit variant="contained" startIcon={<EditIcon />} onClick={() => openSection('edit')} disabled={active.key === 'edit'}>
               Düzenle
             </Button>
-            <IconButton aria-label="Diğer işlemler" onClick={e => setMenuAnchor(e.currentTarget)}><MoreIcon /></IconButton>
+            <IconButton data-edit aria-label="Diğer işlemler" onClick={e => setMenuAnchor(e.currentTarget)}><MoreIcon /></IconButton>
             <Menu anchorEl={menuAnchor} open={!!menuAnchor} onClose={() => setMenuAnchor(null)}>
               <MenuItem disabled={checkIn.saving || (!event.checkInEnabled && !doorOpenable)} onClick={runFromMenu(checkIn.toggle)}>
                 <ListItemIcon><CheckInIcon fontSize="small" /></ListItemIcon>

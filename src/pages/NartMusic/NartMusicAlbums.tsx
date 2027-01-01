@@ -27,7 +27,7 @@ const songLine = (c: MusicCollection) => {
 
 /** NartMusic › Albümler: kapaklı kartlar. Arama ve durum adreste durur; albümden geri dönünce kaybolmaz. */
 export default function NartMusicAlbums() {
-  const { canEdit, canRights } = useMusicCaps();
+  const { canCatalog: canEdit, canPublish: canRights, canAlbumUpload } = useMusicCaps();
   const { data = [], isLoading, error, refetch } = useCollections();
   const [params, setParams] = useSearchParams();
   const [ordering, setOrdering] = useState(false);
@@ -56,7 +56,7 @@ export default function NartMusicAlbums() {
         actions={canEdit ? (
           <>
             <Button variant="outlined" startIcon={<SwapVertIcon />} disabled={albums.length < 2} onClick={() => setOrdering(true)}>Sırayı Değiştir</Button>
-            {upload}
+            {canAlbumUpload ? upload : null}
             <CatalogMenu />
           </>
         ) : undefined} />
@@ -85,7 +85,7 @@ export default function NartMusicAlbums() {
       {!isLoading && !error && !shown.length ? (
         albums.length
           ? <EmptyState compact title="Uyan albüm yok" action={<Button onClick={() => setParams({}, { replace: true })}>Filtreleri Temizle</Button>} />
-          : <EmptyState title="Henüz albüm yok" description="Ses dosyalarını birlikte seçin; ad, sanatçı ve sıra dosyalardan okunur." action={canEdit ? upload : undefined} />
+          : <EmptyState title="Henüz albüm yok" description="Ses dosyalarını birlikte seçin; ad, sanatçı ve sıra dosyalardan okunur." action={canAlbumUpload ? upload : undefined} />
       ) : null}
       {selection.length ? (
         <Paper elevation={0} role="region" aria-label="Seçilen albümler" sx={{ position: 'sticky', bottom: 16, zIndex: 2, mt: 2, px: 2, py: 1.25, borderRadius: 2, border: 1, borderColor: 'primary.main' }}>

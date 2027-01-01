@@ -6,6 +6,7 @@ import {
 import CloseIcon from '@mui/icons-material/Close';
 import { useSnackbar } from 'notistack';
 import { useRole } from '../../hooks/useRole';
+import type { Permission } from '../../config/permissions';
 import { askConfirm } from '../Feedback/confirm';
 import LoadError from '../Feedback/LoadError';
 import SendToAdminDialog from './SendToAdminDialog';
@@ -53,7 +54,7 @@ export default function FamilyEditor(props: FamilyEditorProps) {
 }
 
 function Body({ familyId, initialName, onClose, onChanged, onOpenVillage, onCreated, refreshKey = 0, dirty }: FamilyEditorProps & { dirty: MutableRefObject<boolean> }) {
-  const { isAdmin } = useRole();
+  const { isAdmin, can } = useRole();
   const { enqueueSnackbar } = useSnackbar();
   const [id, setId] = useState<number | null>(familyId === 'new' ? null : familyId);
   const [detail, setDetail] = useState<FamilyRecord | null>(null);
@@ -139,6 +140,12 @@ function Body({ familyId, initialName, onClose, onChanged, onOpenVillage, onCrea
   const mustReview = !id && same.some((s) => s.name.toLocaleLowerCase('tr') === body.name.trim().toLocaleLowerCase('tr'));
   const loading = !!id && detail?.id !== id;
   const locked = !!detail?.deleted;
+  // Her alanın yetkisi ayrıdır; kural sunucuda (HeritageFamilyAdminService).
+  const canCreate = can('heritage.family.create'), canDelete = can('heritage.family.delete');
+  const canLatin = can('heritage.family.latin') || (!id && canCreate);
+  const canCyrillic = can('heritage.family.cyrillic'), canSpellings = can('heritage.family.spellings');
+  const canSave = id ? canLatin || canCyrillic || canSpellings : canCreate;
+  const partly = !!id && canSave && !(canLatin && canCyrillic && canSpellings);
 
   return (
     <>
@@ -158,26 +165,28 @@ function Body({ familyId, initialName, onClose, onChanged, onOpenVillage, onCrea
         <IconButton onClick={onClose} aria-label="Kapat"><CloseIcon /></IconButton>
       </DialogTitle>
       <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable" allowScrollButtonsMobile sx={{ px: { xs: 1, sm: 3 }, borderBottom: 1, borderColor: 'divider', flexShrink: 0 }}>
-        <Tab label="Ad ve Yazılışlar" />
-        <Tab disabled={!id} label={detail?.villages.length ? `Köyler (${detail.villages.length})` : 'Köyler'} />
-        <Tab disabled={!id || locked} label="Birleştir" />
-        <Tab disabled={!id} label="Geçmiş" />
+        <Tab value={0} label="Ad ve Yazılışlar" />
+        <Tab value={1} disabled={!id} label={detail?.villages.length ? `Köyler (${detail.villages.length})` : 'Köyler'} />
+        {can('heritage.family.merge') && <Tab value={2} disabled={!id || locked} label="Birleştir" />}
+        <Tab value={3} disabled={!id} label="Geçmiş" />
       </Tabs>
       <DialogContent sx={{ '&&': { pt: 2.5 } }}>
         {failed ? <LoadError message={failed} onRetry={() => { if (id) void load(id); }} /> : loading ? <Box sx={{ p: 6, textAlign: 'center' }}><CircularProgress /></Box> : (
           <>
             {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError('')}>{error}</Alert>}
-            {locked && <Alert severity="warning" sx={{ mb: 2 }} action={<Button color="inherit" size="small" disabled={busy} onClick={() => void restore()}>Geri Al</Button>}>Bu sülale silinmiş. Düzenlemek için önce geri alın.</Alert>}
+            {locked && <Alert severity="warning" sx={{ mb: 2 }} action={canDelete ? <Button color="inherit" size="small" disabled={busy} onClick={() => void restore()}>Geri Al</Button> : undefined}>Bu sülale silinmiş. {canDelete ? 'Düzenlemek için önce geri alın.' : 'Geri almak için sülale silme yetkisi gerekir.'}</Alert>}
             {tab === 0 && (
               <Stack component="fieldset" disabled={locked} spacing={2.5} sx={{ border: 0, p: 0, m: 0, minWidth: 0 }}>
+                {!canSave && <Alert severity="info">Bu kaydı yalnız görüntüleyebilirsiniz.</Alert>}
+                {partly && <Alert severity="info">Size açık alanlar: {[canLatin && 'Latin ad', canSpellings && 'Latin yazılışlar', canCyrillic && 'Kiril yazım'].filter(Boolean).join(', ')}.</Alert>}
                 <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-                  <TextField label="Sülale adı" required fullWidth autoFocus={!id} value={body.name} onChange={(e) => set({ name: e.target.value })} helperText="Sayfada ve haritada görünen ad." />
+                  <TextField label="Sülale adı" disabled={!canLatin} required fullWidth autoFocus={!id} value={body.name} onChange={(e) => set({ name: e.target.value })} helperText="Sayfada ve haritada görünen ad." />
                   <TextField select label="Halk" value={FAMILY_RACES.some(([v]) => v === body.race.toLowerCase()) ? body.race.toLowerCase() : ''} disabled={locked || (!!id && !isAdmin)}
                     onChange={(e) => set({ race: e.target.value })} sx={{ minWidth: { sm: 220 } }} helperText={id && !isAdmin ? 'Halkı yalnız yönetici değiştirir.' : undefined}>
                     {FAMILY_RACES.map(([v, l]) => <MenuItem key={v} value={v}>{l}</MenuItem>)}
                   </TextField>
                 </Stack>
-                {renamed && (
+                {renamed && canSpellings && (
                   <FormControlLabel control={<Checkbox checked={keepOld} onChange={(e) => setKeepOld(e.target.checked)} />}
                     label={`Eski ad "${detail?.name}" yazılış olarak kalsın (aramada bulunur)`} />
                 )}
@@ -189,9 +198,9 @@ function Body({ familyId, initialName, onClose, onChanged, onOpenVillage, onCrea
                     {mustReview && <FormControlLabel control={<Checkbox checked={reviewed} onChange={(e) => setReviewed(e.target.checked)} />} label="Ayrı bir sülale, yine de ekle" />}
                   </Alert>
                 )}
-                <SpellingsField value={body.spellings} onChange={(spellings) => set({ spellings })}
+                <SpellingsField disabled={!canSpellings} canMakeMain={canLatin} value={body.spellings} onChange={(spellings) => set({ spellings })}
                   onMakeMain={(s) => setBody((b) => ({ ...b, name: s, spellings: [...b.spellings.filter((x) => x !== s), ...(b.name.trim() && b.name.trim() !== detail?.name ? [b.name.trim()] : [])] }))} />
-                <TextField label="Kiril yazım" value={body.cyrillic} onChange={(e) => set({ cyrillic: e.target.value })} placeholder="Örn. Къэнэкъо" sx={{ maxWidth: { sm: 360 } }} />
+                <TextField label="Kiril yazım" disabled={!canCyrillic} value={body.cyrillic} onChange={(e) => set({ cyrillic: e.target.value })} placeholder="Örn. Къэнэкъо" sx={{ maxWidth: { sm: 360 } }} />
                 {!!detail?.unplaced.length && (
                   <Alert severity="info">Kaynaklarda bu adın geçtiği {detail.unplaced.length} köy henüz sistemde yok: {detail.unplaced.slice(0, 6).map((u) => `${u.name} (${u.district}, ${u.province})`).join('; ')}{detail.unplaced.length > 6 ? ' ve diğerleri' : ''}.</Alert>
                 )}
@@ -210,14 +219,14 @@ function Body({ familyId, initialName, onClose, onChanged, onOpenVillage, onCrea
       </DialogContent>
       {tab === 0 && !loading && !failed && !locked && (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 3, py: 1.5, borderTop: 1, borderColor: 'divider' }}>
-          {detail && (isAdmin || detail.people === 0
+          {detail && canDelete && (isAdmin || detail.people === 0
             ? <Button color="error" disabled={busy} onClick={() => void remove()}>Sülaleyi Sil</Button>
             : <Typography variant="body2" color="text.secondary">{detail.people} üyesi olduğu için yalnız yönetici silebilir.</Typography>)}
           <Box sx={{ flex: 1 }} />
           {edited && id && <Typography variant="body2" color="text.secondary" sx={{ display: { xs: 'none', sm: 'block' } }}>Kaydedilmemiş değişiklik var</Typography>}
-          <Button variant="contained" onClick={() => void save()} disabled={busy || body.name.trim().length < 2 || (!!id && !edited) || (mustReview && !reviewed)}>
+          {canSave && <Button variant="contained" onClick={() => void save()} disabled={busy || body.name.trim().length < 2 || (!!id && !edited) || (mustReview && !reviewed)}>
             {busy ? 'Kaydediliyor…' : id ? 'Değişiklikleri Kaydet' : 'Sülaleyi Ekle'}
-          </Button>
+          </Button>}
         </Box>
       )}
     </>
@@ -226,7 +235,9 @@ function Body({ familyId, initialName, onClose, onChanged, onOpenVillage, onCrea
 
 const place = (v: { province?: string; district?: string }) => [v.district, v.province].filter(Boolean).join(', ');
 
-function VillagesTab({ detail, locked, onChange, onOpenVillage }: { detail: FamilyRecord; locked: boolean; onChange: () => void; onOpenVillage?: (id: string) => void }) {
+function VillagesTab({ detail, locked: deleted, onChange, onOpenVillage }: { detail: FamilyRecord; locked: boolean; onChange: () => void; onOpenVillage?: (id: string) => void }) {
+  const { can, canAccess } = useRole();
+  const locked = deleted || !can('heritage.family.villages');
   const { enqueueSnackbar } = useSnackbar();
   const [q, setQ] = useState('');
   const [hits, setHits] = useState<VillageHit[]>([]);
@@ -259,7 +270,7 @@ function VillagesTab({ detail, locked, onChange, onOpenVillage }: { detail: Fami
               <Typography fontWeight={600}>{v.name}</Typography>
               <Typography variant="body2" color="text.secondary">{place(v)}{v.trust === 'pending' ? ' · Teyit Bekliyor' : v.trust === 'disputed' ? ' · İtiraz Var' : ''}</Typography>
             </Box>
-            {onOpenVillage && <Button size="small" onClick={() => onOpenVillage(v.id)}>Köyü Düzenle</Button>}
+            {onOpenVillage && canAccess('/heritage/villages') && <Button size="small" onClick={() => onOpenVillage(v.id)}>Köyü Düzenle</Button>}
             {!locked && <Button size="small" color="error" disabled={busy} onClick={async () => {
               if (await askConfirm({ message: `"${detail.name}" sülalesi ${v.name} köyünden kaldırılsın mı?`, confirmText: 'Kaldır', danger: true })) void act(() => heritageVillageService.removeFamily(v.id, v.linkId));
             }}>Kaldır</Button>}
@@ -353,7 +364,18 @@ function describe(c: FamilyChange): string {
   return out.join(' · ');
 }
 
+/** Geri alma da bir düzenlemedir: kayıtta değişen her alanın yetkisi gerekir. */
+function undoAllowed(c: FamilyChange, can: (p: Permission) => boolean, isAdmin: boolean): boolean {
+  if (isAdmin) return true;
+  const keys = (x: FamilyChange['old']) => JSON.stringify(Object.keys(x.spellings ?? {}).sort());
+  return c.old.race === c.new.race
+    && (c.old.name === c.new.name || can('heritage.family.latin'))
+    && ((c.old.cyrillic ?? '') === (c.new.cyrillic ?? '') || can('heritage.family.cyrillic'))
+    && (keys(c.old) === keys(c.new) || can('heritage.family.spellings'));
+}
+
 function LogTab({ log, busy, onUndo }: { log: FamilyChange[]; busy: boolean; onUndo: (batchId: string) => void }) {
+  const { isAdmin, can } = useRole();
   if (!log.length) return <Typography color="text.secondary">Panelden yapılmış bir değişiklik yok.</Typography>;
   return (
     <Stack divider={<Box sx={{ borderTop: 1, borderColor: 'divider' }} />}>
@@ -364,7 +386,7 @@ function LogTab({ log, busy, onUndo }: { log: FamilyChange[]; busy: boolean; onU
             {describe(c) && <Typography variant="body2">{describe(c)}</Typography>}
             <Typography variant="body2" color="text.secondary">{c.admin} · {new Date(c.createdAt).toLocaleString('tr-TR')}</Typography>
           </Box>
-          {c.canUndo && <Button size="small" disabled={busy} onClick={() => onUndo(c.batchId)}>Geri Al</Button>}
+          {c.canUndo && undoAllowed(c, can, isAdmin) && <Button size="small" disabled={busy} onClick={() => onUndo(c.batchId)}>Geri Al</Button>}
         </Stack>
       ))}
     </Stack>

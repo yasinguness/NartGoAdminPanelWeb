@@ -9,8 +9,6 @@ import {
   TrendingDown,
   TrendingFlat,
 } from '@mui/icons-material';
-import { Navigate } from 'react-router-dom';
-import { useRole } from '../../hooks/useRole';
 import { useFunnelAnalytics } from './useFunnelAnalytics';
 import type { TimeRange } from '../../services/executive/executiveTypes';
 
@@ -22,7 +20,6 @@ const PERIODS: { key: TimeRange; label: string }[] = [
 ];
 
 export default function FunnelAnalytics() {
-  const { isAdmin } = useRole();
   const [period, setPeriod] = useState<TimeRange>('30d');
   const [compare, setCompare] = useState(true);
 
@@ -31,7 +28,6 @@ export default function FunnelAnalytics() {
 
   const { curQuery, prevQuery } = useFunnelAnalytics(period, compareRange);
 
-  if (!isAdmin) return <Navigate to="/dashboard" replace />;
 
   const current = curQuery.data;
   const previous = prevQuery.data;

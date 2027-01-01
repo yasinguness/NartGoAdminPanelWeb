@@ -87,7 +87,7 @@ export default function NartMusicTiming() {
   const { id = '' } = useParams();
   const qc = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
-  const { canEdit, canRights } = useMusicCaps();
+  const { canLyrics: canEdit, canPublish: canRights } = useMusicCaps();
   const theme = useTheme();
 
   const { data: recording, isLoading: recordingLoading, error: recordingError } = useQuery({
