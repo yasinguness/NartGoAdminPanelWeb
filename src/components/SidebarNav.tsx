@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Box, Tooltip, Typography } from '@mui/material';
 import type { NavItem, NavSection } from '../config/nav/types';
@@ -9,8 +9,8 @@ import { nb } from '../theme/nbBrand';
  * Kenar çubuğu menüsü. Satırlar gerçek bağlantıdır: orta tuş ya da Cmd ile yeni
  * sekmede açılır. Arama üst çubukta (⌘K).
  *
- * Aynı anda tek bölüm açıktır; sayfa değişince o sayfanın bölümü açılır.
- * Böylece bütün alanlar kaydırmadan görünür, alt sayfalar bir tık uzakta kalır.
+ * Bölümler birbirinden bağımsız açılıp kapanır: bir bölüm açılınca öbürü kapanmaz,
+ * yoksa tıklanan satır imlecin altından kayar. Sayfa değişince o sayfanın bölümü açılır.
  */
 
 const LABEL = 'rgba(255,255,255,0.86)';
@@ -28,16 +28,35 @@ interface Props {
     onNavigate: () => void;
 }
 
+/** Öğeyi listede görünecek kadar kaydırır; zaten görünüyorsa hiçbir şey yapmaz, sayfanın kendisini oynatmaz. */
+function reveal(list: HTMLElement | null, target?: Element | null, smooth = false) {
+    if (!list || !target) return;
+    const a = list.getBoundingClientRect(), b = target.getBoundingClientRect();
+    const below = Math.min(b.bottom - a.bottom, b.top - a.top);
+    const by = b.top < a.top ? b.top - a.top : Math.max(below, 0);
+    if (by) list.scrollBy({ top: by, behavior: smooth ? 'smooth' : 'auto' });
+}
+
 export default function SidebarNav({ sections, activePath, badges, notes, onNavigate }: Props) {
     const activeTitle = sections.find((s) => s.items.some((i) => i.path === activePath))?.title ?? null;
-    const [openTitle, setOpenTitle] = useState<string | null>(activeTitle);
-    useEffect(() => { setOpenTitle(activeTitle); }, [activeTitle, activePath]);
+    const [openTitles, setOpenTitles] = useState<string[]>(activeTitle ? [activeTitle] : []);
+    useEffect(() => {
+        if (activeTitle) setOpenTitles((all) => (all.includes(activeTitle) ? all : [...all, activeTitle]));
+    }, [activeTitle, activePath]);
 
-    // Alttaki bir bölüm açılınca o sayfanın satırı ekranın dışında kalmasın.
+    // Başka yerden (arama, sayfa içi bağlantı) gelinen sayfanın satırı görünür olsun; görünüyorsa liste oynamaz.
     const nav = useRef<HTMLElement>(null);
     useEffect(() => {
-        nav.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest' });
-    }, [activePath, openTitle]);
+        const frame = requestAnimationFrame(() => reveal(nav.current, nav.current?.querySelector('[aria-current="page"]')));
+        return () => cancelAnimationFrame(frame);
+    }, [activePath]);
+
+    const toggle = (title: string, row: HTMLElement) => {
+        const opening = !openTitles.includes(title);
+        setOpenTitles(opening ? [...openTitles, title] : openTitles.filter((t) => t !== title));
+        // En alttaki bölüm açılınca alt sayfaları ekranın dışında kalmasın.
+        if (opening) requestAnimationFrame(() => reveal(nav.current, row.parentElement, true));
+    };
 
     // Yalnız bir iki alanı olan kullanıcıda (köy editörü, müzik editörü) katlamanın anlamı yok.
     const alwaysOpen = sections.length <= 2;
@@ -48,11 +67,11 @@ export default function SidebarNav({ sections, activePath, badges, notes, onNavi
     const note = (items: NavItem[]) => [...new Set(items.flatMap(tabPaths))].flatMap((p) => notes[p] ?? []);
 
     return (
-            <Box component="nav" ref={nav} aria-label="Ana menü" sx={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', px: 1.5, pt: 1.5, pb: 2 }}>
+            <Box component="nav" ref={nav} aria-label="Ana menü" sx={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', scrollbarGutter: 'stable', px: 1.5, pt: 1.5, pb: 2 }}>
                 {sections.map((section, index) => {
                     const newGroup = section.group && section.group !== sections[index - 1]?.group;
                     const single = section.icon && section.items.length === 1 ? section.items[0] : null;
-                    const open = alwaysOpen || openTitle === section.title;
+                    const open = alwaysOpen || openTitles.includes(section.title);
                     return (
                         <Box key={section.title}>
                             {newGroup && (
@@ -67,7 +86,7 @@ export default function SidebarNav({ sections, activePath, badges, notes, onNavi
                                 <>
                                     <SectionRow section={section} open={open} hasActive={section.title === activeTitle}
                                         badge={section.items.reduce((sum, i) => sum + count(i), 0)} note={note(section.items)}
-                                        onClick={() => setOpenTitle(open ? null : section.title)} />
+                                        onClick={(e) => toggle(section.title, e.currentTarget)} />
                                     {open && (
                                         <Box role="group" aria-label={section.title}
                                             sx={{ ml: 2.25, pl: 1, mb: 1, borderLeft: '1px solid rgba(255,255,255,0.12)' }}>
@@ -93,7 +112,7 @@ const rowSx = {
 } as const;
 
 function SectionRow({ section, open, hasActive, badge, note, onClick }: {
-    section: NavSection; open: boolean; hasActive: boolean; badge: number; note: string[]; onClick: () => void;
+    section: NavSection; open: boolean; hasActive: boolean; badge: number; note: string[]; onClick: (e: MouseEvent<HTMLElement>) => void;
 }) {
     return (
         <Box component="button" type="button" onClick={onClick} aria-expanded={open}
